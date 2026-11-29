@@ -8,7 +8,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'₹'+format.format(n);
  const empty=()=>({key:'',status:'idle',value:null,loadedAt:0});
- let sandboxPanel=null,sandboxCashfree=null,suspendedPlans=null;
+ let sandboxPanel=null,paidPanel=null,sandboxCashfree=null,suspendedPlans=null;
  let ctx,usage=empty(),catalog=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
  const doc=()=>root.document;
  function owner(){
@@ -162,10 +162,10 @@
     return '<article><div><h3>'+name+'</h3><strong>'+money(plan.amount_paise/100)+' / '+(plan.billing_months===1?'month':'year')+'</strong></div>'+
      '<p>'+(plan.pos_bill_limit?format.format(plan.pos_bill_limit)+' POS bills / year':'Unlimited POS bills')+' · '+plan.room_limit+' rooms'+(!offers[tier+'_month']?' · Yearly only':'')+'</p></article>';
    }).join('')+'</div>'+
-   '<details><summary>POS bill recharge <strong>'+money(recharge.amount_paise/100)+' · '+recharge.extra_pos_bills+' bills</strong></summary><p>Adds extra standard POS bills to an eligible plan. Recharge purchases are currently unavailable.</p></details>'+
+   '<details><summary>POS bill recharge <strong>'+money(recharge.amount_paise/100)+' · '+recharge.extra_pos_bills+' bills</strong></summary><p>Adds extra standard POS bills to an eligible plan. Purchase availability depends on your active plan.</p></details>'+
    '<details><summary>Custom plan</summary><p>More than 60 rooms or multiple properties. Pricing is quoted per business.</p></details>'+
    '<p class="bs-note">Hotel checkout invoices are unlimited on active hotel plans.</p>'+
-   '<p class="bs-note">Paid checkout is currently unavailable. Applicable taxes will be shown at checkout.</p>';
+   '<p class="bs-note">Displayed plan prices are final payable amounts.</p>';
  }
  function sandboxCheckout(scope){
   const property=scope.property;
@@ -286,6 +286,114 @@
    .catch(()=>{if(isCurrent()){status.textContent='Subscription sandbox is unavailable.';render();}});
   return area;
  }
+ function paidCheckout(scope){
+  const area=doc().createElement('section');
+  area.className='bh-subscription-purchase';
+  area.setAttribute('aria-label','Paid subscription');
+  area.innerHTML='<h3>Manage subscription</h3><p data-paid-summary></p><p role="status" data-paid-status>Checking payment availability…</p><label class="bh-field" hidden><span>Choose a plan</span><select aria-label="Choose a paid plan"></select></label><div class="bh-actions"><button type="button" class="btn" data-paid-pay hidden>Pay now</button><button type="button" class="btn secondary" data-paid-check hidden>Check payment</button><button type="button" data-paid-refresh>Refresh</button></div>';
+  const summary=area.querySelector('[data-paid-summary]'),message=area.querySelector('[data-paid-status]');
+  const picker=area.querySelector('select'),pay=area.querySelector('[data-paid-pay]'),check=area.querySelector('[data-paid-check]'),retry=area.querySelector('[data-paid-refresh]');
+  const current=()=>paidPanel===area&&owner()?.key===scope.key&&tab==='plans'&&(dialog?.open||suspendedPlans===dialog);
+  const key='bite_paid_subscription:'+scope.key;
+  let state=null,available=false,busy=false,pending=null,options=[];
+  try{pending=JSON.parse(root.localStorage.getItem(key)||'null');}catch{}
+  function remember(value){
+   pending=value;
+   try{if(value)root.localStorage.setItem(key,JSON.stringify(value));else root.localStorage.removeItem(key);}catch{}
+  }
+  const offerName=o=>o.extra_pos_bills?'POS recharge':tiers.find(t=>t[1]===o.tier)?.[0]||'Plan';
+  async function call(name,action,fields={}){
+   const {data,error}=await ctx.sb.functions.invoke(name,{body:{action,property_id:scope.property.id,...fields}});
+   if(error||data?.environment!=='production')throw Error('Subscription service unavailable');
+   return data;
+  }
+  function paintPaid(){
+   const term=state?.active_term,offer=term?.offer;
+   const bits=[];
+   if(state?.status==='active'&&offer){
+    bits.push(offerName(offer)+' until '+dateFormat.format(new Date(term.ends_at))+' IST');
+    if(scope.property.business_type!=='hotel')bits.push(offer.pos_bill_limit===null?'Unlimited POS bills':Math.max(0,offer.pos_bill_limit-term.included_pos_bills_used)+' included bills left');
+    if(scope.property.business_type!=='restaurant')bits.push(state.active_rooms+' / '+offer.room_limit+' rooms');
+   }else if(state?.status==='expired')bits.push('Paid plan expired');
+   if(state?.next_term?.offer)bits.push(offerName(state.next_term.offer)+' scheduled '+dateFormat.format(new Date(state.next_term.starts_at))+' IST');
+   if(state?.recharge_balance>0)bits.push(state.recharge_balance+' recharge bills left');
+   summary.textContent=bits.join(' · ');
+   picker.closest('label').hidden=!available||!!pending||!options.length||!!state?.pending_other_owner;
+   pay.hidden=!available||!!state?.pending_other_owner||(pending?pending.check_only===true:!options.length);
+   pay.textContent=pending?'Continue payment':'Pay '+(picker.value&&catalog.value?.[picker.value]?money(catalog.value[picker.value].amount_paise/100):'now');
+   check.hidden=!pending?.attempt_id;
+   for(const button of [pay,check,retry])button.disabled=busy;
+  }
+  async function load(){
+   available=false;paintPaid();
+   const result=await call('bite-paid-subscription-verify','status');
+   if(!current())return;
+   state=result.subscription;
+   if(!state||!Array.isArray(state.available_offer_codes))throw Error('Invalid subscription status');
+   available=result.sales_available===true;
+   if(state.pending_checkout){
+    const recovered=state.pending_checkout;
+    remember({...recovered,check_only:pending?.attempt_id===recovered.attempt_id&&pending?.check_only===true});
+   }else if(pending?.attempt_id)remember(null);
+   options=state.available_offer_codes.map(code=>catalog.value?.[code]).filter(o=>o&&(o.extra_pos_bills
+    ?scope.property.business_type!=='hotel'&&state.active_term?.offer?.tier==='starter'
+    :!state.next_term&&(!o.room_limit||state.active_rooms<=o.room_limit)));
+   picker.replaceChildren(...options.map(o=>new Option(offerName(o)+' · '+money(o.amount_paise/100)+(o.extra_pos_bills?' / '+o.extra_pos_bills+' bills':o.billing_months===12?' / year':' / month'),o.offer_code)));
+   message.textContent=state.pending_other_owner?'An existing checkout needs the initiating Owner.':pending?'A previous payment is saved. Continue or check payment.':available?'Choose a plan. The displayed amount is the final payable price.':'New paid purchases are currently unavailable.';
+   paintPaid();
+  }
+  async function verify(){
+   if(!pending?.attempt_id)return;
+   const result=await call('bite-paid-subscription-verify','verify',{attempt_id:pending.attempt_id});
+   if(!current())return;
+   if(result.status==='verified'||result.status==='closed_unpaid'){
+    remember(null);await load();
+    if(current())message.textContent=result.status==='verified'?'Payment verified. Your subscription has been recorded.':'Unpaid checkout closed. You can choose a plan again.';
+   }else message.textContent=result.status==='awaiting_review'?'Payment needs review. Do not pay again.':'Payment is awaiting confirmation.';
+  }
+  async function checkout(){
+   if(!available||state?.pending_other_owner)return;
+   if(!pending){
+    const chosen=options.find(o=>o.offer_code===picker.value);
+    if(!chosen||!root.confirm('Pay '+money(chosen.amount_paise/100)+' for '+offerName(chosen)+'? This is a real payment.'))return;
+    remember({request_id:root.crypto.randomUUID(),catalog_version:chosen.catalog_version,offer_code:chosen.offer_code,amount_paise:chosen.amount_paise});
+   }
+   const request=pending;
+   const result=await call('bite-paid-subscription-checkout','checkout',{request_id:request.request_id,catalog_version:request.catalog_version,offer_code:request.offer_code});
+   if(!current())return;
+   if(typeof result.attempt_id!=='string')throw Error('Missing checkout reference');
+   const amountMatches=result.amount_paise===request.amount_paise&&result.currency==='INR';
+   remember({...request,attempt_id:result.attempt_id,check_only:!amountMatches||result.status==='check_payment'});
+   if(!amountMatches){message.textContent='Checkout price differs. Check the existing payment; do not pay again.';return;}
+   if(result.status==='check_payment')return verify();
+   if(result.status!=='ready'||typeof result.payment_session_id!=='string'||!result.payment_session_id)throw Error('Payment session unavailable');
+   await loadSandboxCashfree();
+   if(!current())return;
+   const plans=dialog;suspendedPlans=plans;plans.close();
+   try{await root.Cashfree({mode:'production'}).checkout({paymentSessionId:result.payment_session_id,redirectTarget:'_modal'});}
+   finally{
+    if(suspendedPlans===plans)suspendedPlans=null;
+    if(dialog===plans&&paidPanel===area&&owner()?.key===scope.key){
+     if(!plans.open)plans.showModal();
+     await verify();
+    }
+   }
+  }
+  async function run(action){
+   if(busy||!current())return;
+   busy=true;paintPaid();area.setAttribute('aria-busy','true');
+   try{await action();}
+   catch{if(current()){available=false;message.textContent='Could not confirm subscription status. Refresh or check your existing payment before paying again.';}}
+   finally{busy=false;if(current()){area.removeAttribute('aria-busy');paintPaid();}}
+  }
+  picker.addEventListener('change',paintPaid);
+  pay.addEventListener('click',()=>void run(checkout));
+  check.addEventListener('click',()=>void run(verify));
+  retry.addEventListener('click',()=>void run(load));
+  // Start after the dialog and panel are mounted.
+  Promise.resolve().then(()=>run(load));
+  return area;
+ }
  function loadSandboxCashfree(){
   if(typeof root.Cashfree==='function')return Promise.resolve();
   if(!sandboxCashfree){
@@ -311,6 +419,11 @@
   if(tab==='plans'&&catalog.status==='ready'&&(doc().documentElement.dataset.biteSubscriptionSandbox==='true'||new URLSearchParams(root.location?.search).get('subscription_sandbox')==='1')){
    if(!sandboxPanel)sandboxPanel=sandboxCheckout(scope);
    body.append(sandboxPanel);
+  }else if(tab==='plans'&&catalog.status==='ready'){
+   if(!paidPanel)paidPanel=paidCheckout(scope);
+   body.append(paidPanel);
+  }else if(tab!=='plans'){
+   paidPanel=null;
   }
  }
  function open(view='usage',anchor=doc()?.activeElement){
@@ -321,7 +434,7 @@
    dialog.innerHTML='<header><button type="button" data-sub-back>Back</button><button type="button" data-sub-close aria-label="Close subscription">×</button></header><h2 id="biteSubscriptionTitle"></h2><p data-sub-property-name></p><div data-sub-content></div>';
    doc().body.append(dialog);
    const panel=dialog;
-   panel.addEventListener('close',()=>{if(dialog!==panel||panel.open||suspendedPlans===panel)return;sandboxPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
+   panel.addEventListener('close',()=>{if(dialog!==panel||panel.open||suspendedPlans===panel)return;sandboxPanel=null;paidPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
    dialog.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-sub-close')){dialog.close();return;}
@@ -344,7 +457,7 @@
   void refresh();
  }
  function clear(){
-  generation++;usage=empty();catalog=empty();sandboxPanel=null;suspendedPlans=null;closeMenu();
+  generation++;usage=empty();catalog=empty();sandboxPanel=null;paidPanel=null;suspendedPlans=null;closeMenu();
   if(dialog){const panel=dialog;dialog=null;opener=null;if(panel.open)panel.close();panel.remove();}
   doc()?.getElementById('biteSubscriptionReminder')?.remove();
   const button=doc()?.getElementById('biteDesktopSubscription');if(button)button.hidden=true;
