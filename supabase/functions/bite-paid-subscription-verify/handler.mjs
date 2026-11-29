@@ -8,7 +8,7 @@ const cors = {
  'cache-control':'no-store'
 };
 function reply(status,data){return Response.json(data,{status,headers:cors});}
-export function createPaidVerificationHandler({authenticate,loadAttempt,record,close,adapter}){
+export function createPaidVerificationHandler({authenticate,loadAttempt,record,close,adapter,subscriptionStatus,env=()=>undefined}){
  return async request=>{
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
   if(request.method!=='POST')return reply(405,{error:'Use POST'});
@@ -16,14 +16,23 @@ export function createPaidVerificationHandler({authenticate,loadAttempt,record,c
   if(!token.startsWith('Bearer '))return reply(401,{error:'Owner login required'});
   let body;
   try{body=await request.json();}catch{return reply(400,{error:'Invalid request'});}
-  if(body?.action!=='verify'||typeof body.property_id!=='string'||!uuid.test(body.property_id)
-    ||typeof body.attempt_id!=='string'||!uuid.test(body.attempt_id)){
+  const reading=body?.action==='status';
+  if((!reading&&body?.action!=='verify')||typeof body.property_id!=='string'||!uuid.test(body.property_id)
+    ||(!reading&&(typeof body.attempt_id!=='string'||!uuid.test(body.attempt_id)))){
    return reply(400,{error:'Choose a property and subscription checkout'});
   }
   try{
    const actor=await authenticate(token);
    if(!actor)return reply(401,{error:'Owner login required'});
-   const scope={p_property:body.property_id.toLowerCase(),p_actor:actor,p_attempt:body.attempt_id.toLowerCase()};
+   const propertyScope={p_property:body.property_id.toLowerCase(),p_actor:actor};
+   if(reading){
+    const state=await subscriptionStatus(propertyScope);
+    if(state.error?.code==='42501')return reply(403,{error:'Active property Owner required'});
+    if(state.error||!state.data)return reply(503,{error:'Subscription status unavailable'});
+    const available=env('BITE_SUBSCRIPTION_LIVE_SALES_ENABLED')==='true'&&!!env('BITE_SUBSCRIPTION_CASHFREE_LIVE_APP_ID')&&!!env('BITE_SUBSCRIPTION_CASHFREE_LIVE_SECRET_KEY');
+    return reply(200,{environment:'production',sales_available:available,subscription:{...state.data,available_offer_codes:available?state.data.available_offer_codes:[]}});
+   }
+   const scope={...propertyScope,p_attempt:body.attempt_id.toLowerCase()};
    const stored=await loadAttempt(scope);
    if(stored.error?.code==='42501')return reply(403,{error:'Active property Owner required'});
    const quote=stored.data;
