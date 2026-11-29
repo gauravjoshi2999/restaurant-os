@@ -1,18 +1,14 @@
 /* Public plan presentation and property-scoped trial usage in the existing Owner shell. */
 (function(root){
  'use strict';
- const plans=[
-  {name:'Starter',year:1499,bills:1000,rooms:15},
-  {name:'Plus',month:399,year:3999,rooms:30},
-  {name:'Pro',month:699,year:6999,rooms:60}
- ];
- const recharge={bills:500,price:199};
- const format=new Intl.NumberFormat('en-IN');
+ const tiers=[['Starter','starter'],['Plus','plus'],['Pro','pro']];
+ const offerCodes=['starter_year','plus_month','plus_year','pro_month','pro_year','pos_recharge_500'];
+ const format=new Intl.NumberFormat('en-IN',{maximumFractionDigits:2});
  const dateFormat=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'₹'+format.format(n);
  const empty=()=>({key:'',status:'idle',value:null,loadedAt:0});
- let ctx,usage=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
+ let ctx,usage=empty(),catalog=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
  const doc=()=>root.document;
  function owner(){
   const access=ctx?.getAccess(),user=ctx?.getUser(),property=access?.property;
@@ -64,6 +60,39 @@
    usage={key:scope.key,status:'error',loadedAt:Date.now(),value:null};
   }finally{clearTimeout(timer);}
   paint();
+ }
+ function normalizeCatalog(data){
+  if(data?.version!==1||!Array.isArray(data.offers)||data.offers.length!==offerCodes.length)throw Error('Invalid plan catalog');
+  const offers=Object.fromEntries(data.offers.map(offer=>[offer.offer_code,offer]));
+  const positive=n=>Number.isSafeInteger(n)&&n>0;
+  for(const code of offerCodes){
+   const offer=offers[code];
+   if(offer?.currency!=='INR'||!positive(offer.amount_paise))throw Error('Invalid offer price');
+   if(code==='pos_recharge_500'){
+    if(!positive(offer.extra_pos_bills))throw Error('Invalid recharge allowance');
+   }else if(offer.billing_months!==(code.endsWith('_month')?1:12)||!positive(offer.room_limit)||
+    !(code.startsWith('starter_')?positive(offer.pos_bill_limit):offer.pos_bill_limit===null)||
+    offer.hotel_checkout_unlimited!==true)throw Error('Invalid plan allowances');
+  }
+  return offers;
+ }
+ async function loadCatalog(){
+  const scope=owner();
+  if(!scope||catalog.status==='loading'||catalog.status==='ready'&&catalog.key===scope.key&&Date.now()-catalog.loadedAt<60000)return;
+  const request={...empty(),key:scope.key,status:'loading'};
+  catalog=request;
+  if(dialog?.open&&tab==='plans')renderDialog();
+  let timer;
+  try{
+   const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Catalog request timed out')),8000);});
+   const {data,error}=await Promise.race([ctx.sb.rpc('bite_owner_subscription_catalog',{p_property:scope.property.id}),timeout]);
+   if(error)throw error;
+   request.value=normalizeCatalog(data);
+   request.loadedAt=Date.now();
+   request.status='ready';
+  }catch{request.status='error';}
+  finally{clearTimeout(timer);}
+  if(catalog===request&&owner()?.key===scope.key&&dialog?.open&&tab==='plans')renderDialog();
  }
  function paintHome(){
   if(!doc())return;
@@ -124,13 +153,15 @@
   return detail+'<button class="bs-primary" type="button" data-sub-tab="plans">View plans</button><button type="button" data-sub-tab="history">Billing history</button>';
  }
  function plansHtml(){
+  if(catalog.status==='error')return '<p role="status">Could not load subscription plans.</p><button type="button" data-sub-catalog-retry>Retry</button>';
+  if(catalog.status!=='ready')return '<p role="status">Loading subscription plans…</p>';
+  const offers=catalog.value,recharge=offers.pos_recharge_500;
   return '<div class="bs-cycle" role="group" aria-label="Billing period">'+['month','year'].map(option=>'<button type="button" data-sub-cycle="'+option+'" aria-pressed="'+(cycle===option)+'">'+(option==='month'?'Monthly':'Yearly')+'</button>').join('')+'</div>'+
-   '<div class="bs-plans">'+plans.map(plan=>{const selected=plan[cycle]??plan.year;
-    const period=cycle==='month'&&plan.month?'month':'year';
-    return '<article><div><h3>'+plan.name+'</h3><strong>'+money(selected)+' / '+period+'</strong></div>'+
-     '<p>'+(plan.bills?format.format(plan.bills)+' POS bills / year':'Unlimited POS bills')+' · '+plan.rooms+' rooms'+(!plan.month?' · Yearly only':'')+'</p></article>';
+   '<div class="bs-plans">'+tiers.map(([name,tier])=>{const plan=offers[tier+'_'+cycle]??offers[tier+'_year'];
+    return '<article><div><h3>'+name+'</h3><strong>'+money(plan.amount_paise/100)+' / '+(plan.billing_months===1?'month':'year')+'</strong></div>'+
+     '<p>'+(plan.pos_bill_limit?format.format(plan.pos_bill_limit)+' POS bills / year':'Unlimited POS bills')+' · '+plan.room_limit+' rooms'+(!offers[tier+'_month']?' · Yearly only':'')+'</p></article>';
    }).join('')+'</div>'+
-   '<details><summary>POS bill recharge <strong>'+money(recharge.price)+' · '+recharge.bills+' bills</strong></summary><p>Adds extra standard POS bills to an eligible plan. Recharge purchases are currently unavailable.</p></details>'+
+   '<details><summary>POS bill recharge <strong>'+money(recharge.amount_paise/100)+' · '+recharge.extra_pos_bills+' bills</strong></summary><p>Adds extra standard POS bills to an eligible plan. Recharge purchases are currently unavailable.</p></details>'+
    '<details><summary>Custom plan</summary><p>More than 60 rooms or multiple properties. Pricing is quoted per business.</p></details>'+
    '<p class="bs-note">Hotel checkout invoices are unlimited on active hotel plans.</p>'+
    '<p class="bs-note">Paid checkout is currently unavailable. Applicable taxes will be shown at checkout.</p>';
@@ -156,9 +187,11 @@
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-sub-close')){dialog.close();return;}
     if(b.hasAttribute('data-sub-retry')){usage.loadedAt=0;void refresh(true);renderDialog();return;}
+    if(b.hasAttribute('data-sub-catalog-retry')){void loadCatalog();dialog.querySelector('h2').focus();return;}
     if(b.dataset.subCycle){cycle=b.dataset.subCycle;renderDialog();dialog.querySelector('[data-sub-cycle="'+cycle+'"]')?.focus();return;}
     if(b.dataset.subTab||b.hasAttribute('data-sub-back')){
      tab=b.dataset.subTab||'usage';renderDialog();dialog.querySelector('h2').focus();
+     if(tab==='plans')void loadCatalog();
     }
    });
    dialog.querySelector('h2').tabIndex=-1;
@@ -168,10 +201,11 @@
   renderDialog();
   if(!dialog.open)dialog.showModal();
   dialog.querySelector('h2').focus();
+  if(tab==='plans')void loadCatalog();
   void refresh();
  }
  function clear(){
-  generation++;usage=empty();closeMenu();
+  generation++;usage=empty();catalog=empty();closeMenu();
   if(dialog){const panel=dialog;dialog=null;opener=null;if(panel.open)panel.close();panel.remove();}
   doc()?.getElementById('biteSubscriptionReminder')?.remove();
   const button=doc()?.getElementById('biteDesktopSubscription');if(button)button.hidden=true;
