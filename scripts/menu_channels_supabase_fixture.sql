@@ -69,6 +69,9 @@ GRANT SELECT ON public.menu_items, public.menu_option_groups, public.menu_option
 GRANT SELECT,UPDATE ON public.menu_items TO service_role;
 GRANT SELECT,INSERT,UPDATE ON public.bite_live_checkout_intents TO service_role;
 GRANT SELECT,INSERT ON public.restaurant_members TO service_role;
+\if :{?menu_rehearsal_baseline}
+COMMIT;
+\else
 \ir ../docs/sql/menu_channels_visibility_candidate.sql
 \ir ../docs/sql/menu_channels_options_candidate.sql
 \ir menu_channels_quote_candidate_fixture.sql
@@ -90,3 +93,4 @@ INSERT INTO public.menu_item_option_groups VALUES
  ('10000000-0000-0000-0000-000000000001','20000000-0000-0000-0000-000000000002','30000000-0000-0000-0000-000000000001',true);
 NOTIFY pgrst, 'reload schema';
 COMMIT;
+\endif
