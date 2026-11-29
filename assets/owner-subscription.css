@@ -1,0 +1,88 @@
+#biteDesktopSubscription[hidden], #biteOwnerSubscription [hidden]{display:none!important}
+#biteDesktopSubscription,#biteOwnerHomeProperty:not(:disabled){
+ border:1px solid #e4d7cf;background:#fff;color:#3f2733;border-radius:10px;
+ font:inherit;font-size:.875rem;font-weight:650;line-height:1.25;min-height:44px;padding:8px 12px;cursor:pointer
+}
+#biteDesktopSubscription::after,#biteOwnerHomeProperty:not(:disabled)::after{
+ content:"";display:inline-block;width:6px;height:6px;margin:0 0 3px 8px;
+ border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg)
+}
+#biteDesktopSubscription{margin-left:auto}
+#mainApp:not(:has(#overview.page.active)) #biteDesktopSubscription{display:none}
+#biteSubscriptionMenu{
+ position:absolute;right:14px;top:calc(100% + 5px);z-index:32;
+ width:min(260px,calc(100vw - 28px));background:white;color:#402936;
+ border:1px solid #e9ddd6;border-radius:12px;padding:6px;box-shadow:0 12px 30px #321b2826
+}
+#biteSubscriptionMenu button{
+ display:block;width:100%;min-height:44px;text-align:left;background:white;border:0;
+ border-radius:8px;color:inherit;padding:9px 11px;font:inherit;cursor:pointer
+}
+#biteSubscriptionMenu p{padding:0 10px;font-size:.875rem}
+#biteSubscriptionMenu button:hover,#biteOwnerSubscription button:not(.bs-primary):hover{background:#f7eee8}
+#biteSubscriptionReminder{
+ display:flex;width:min(100%,500px);margin:0 0 12px auto;min-height:44px;align-items:center;justify-content:space-between;gap:10px;
+ color:#713510;background:#fff3e5;border:1px solid #edcfae;border-radius:10px;padding:8px 12px;text-align:left;font:inherit;cursor:pointer
+}
+#biteSubscriptionReminder span{font-size:.875rem;font-weight:700;white-space:nowrap}
+#biteOwnerSubscription{
+ box-sizing:border-box;max-width:calc(100vw - 24px);width:490px;max-height:calc(100dvh - 24px);
+ border:1px solid #e7dcd6;border-radius:18px;padding:20px;background:#fffdfb;color:#3f2733;
+ font:400 1rem/1.45 system-ui,sans-serif;box-shadow:0 18px 60px #321b2840
+}
+#biteOwnerSubscription::backdrop{background:#27162170}
+#biteOwnerSubscription header{display:flex;justify-content:space-between}
+#biteOwnerSubscription [data-sub-close]{margin-left:auto;font-size:1.25rem}
+#biteOwnerSubscription h2{font-size:1.55rem;margin:10px 0 0;line-height:1.2}
+#biteOwnerSubscription [data-sub-property-name]{margin:5px 0 20px;color:#705764}
+#biteOwnerSubscription [data-sub-content]{display:grid;gap:12px}
+#biteOwnerSubscription button{
+ min-height:44px;border:1px solid #e6d8d0;border-radius:9px;background:#fff;color:#562d42;
+ padding:7px 13px;font:inherit;font-weight:650;cursor:pointer
+}
+#biteOwnerSubscription .bs-primary,#biteOwnerSubscription .bs-cycle button[aria-pressed="true"]{
+ color:#fff;background:#a44812;border-color:#a44812
+}
+#biteOwnerSubscription .bs-usage,#biteOwnerSubscription .bs-plans article,#biteOwnerSubscription details{
+ background:#fff9f3;border:1px solid #ecdccf;border-radius:12px;padding:14px
+}
+#biteOwnerSubscription h3,#biteOwnerSubscription p{margin:0;overflow-wrap:anywhere}
+#biteOwnerSubscription h3{font-size:1.1rem}
+#biteOwnerSubscription .bs-usage>strong{display:block;font-size:1.3rem;color:#9c3d0e;margin:3px 0}
+#biteOwnerSubscription .bs-usage dl{display:grid;gap:13px;margin:14px 0 10px}
+#biteOwnerSubscription .bs-usage dl div{display:grid;grid-template-columns:1fr auto;gap:3px 10px}
+#biteOwnerSubscription dd{margin:0;font-weight:700}
+#biteOwnerSubscription progress{grid-column:1/-1;width:100%;height:9px;accent-color:#ac4a15}
+#biteOwnerSubscription .bs-cycle,#biteOwnerSubscription .bs-plans,#biteOwnerSubscription .bs-plans article>div{display:flex;gap:9px}
+#biteOwnerSubscription .bs-cycle button{flex:1}
+#biteOwnerSubscription .bs-plans{flex-direction:column}
+#biteOwnerSubscription .bs-plans article>div{justify-content:space-between;flex-wrap:wrap}
+#biteOwnerSubscription .bs-plans article strong{color:#9c3d0e}
+#biteOwnerSubscription .bs-plans p,#biteOwnerSubscription details p,#biteOwnerSubscription .bs-note{font-size:.875rem;color:#68515e;margin-top:5px}
+#biteOwnerSubscription summary{cursor:pointer;font-weight:650}
+#biteOwnerSubscription summary strong{display:inline-block;margin-left:4px;font-size:.875rem}
+@media(max-width:760px){
+ #biteDesktopSubscription{display:none!important}
+ body[data-role="owner"].bite-v3-active #mainApp>.main>.top #biteOwnerHomeProperty:not(:disabled){
+  display:block;order:4!important;flex:0 1 auto!important;color:#4b2e3c!important;background:#fff9f3;
+  padding:8px!important;text-align:right!important;font-size:.875rem!important;white-space:nowrap!important;
+  overflow:hidden;text-overflow:ellipsis;max-width:54%;overflow-wrap:normal
+ }
+}
+@media(min-width:761px){
+ body[data-role="owner"] #mainApp:has(#overview.page.active) #biteOwnerNoticeTray:not([hidden]){
+  display:block!important;position:absolute;right:18px;top:64px;z-index:35;
+  max-height:min(68vh,500px);overflow:auto;width:min(360px,calc(100vw - 36px));
+  background:white;border:1px solid #e8d9cf;border-radius:12px;padding:12px;box-shadow:0 12px 28px #321b2826
+ }
+ body[data-role="owner"] #mainApp:has(#overview.page.active) #biteV3HeaderBell:not([hidden]){
+  width:44px;min-height:44px;border:1px solid #e8d9cf;background:white;color:#562d42;border-radius:10px;position:relative
+ }
+ body[data-role="owner"] #biteV3HeaderBell svg{width:20px;height:20px}
+ body[data-role="owner"] #biteV3HeaderBell i:not([hidden]){position:absolute;top:1px;right:3px;color:#9c3d0e;font-size:.75rem}
+ body[data-role="owner"] #biteOwnerNoticeTray .boh-notice-head{display:flex;align-items:center;justify-content:space-between}
+ body[data-role="owner"] #biteOwnerNoticeTray button{min-height:44px;background:white;border:0;color:#452838;cursor:pointer}
+ body[data-role="owner"] #biteOwnerNoticeTray .boh-notice-item{display:flex;gap:8px;align-items:center;text-align:left;width:100%;border-top:1px solid #eee2d9}
+ body[data-role="owner"] #biteOwnerNoticeTray .boh-notice-item svg{width:18px;height:18px}
+ body[data-role="owner"] #biteOwnerNoticeTray .boh-notice-item small{display:block}
+}

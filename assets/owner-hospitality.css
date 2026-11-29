@@ -232,12 +232,3 @@ body[data-role="owner"] #biteHousekeepingVisibilitySetting #biteHousekeepingRetr
 
 
 /* Subscription usage stays inside the Owner's existing property Settings. */
-.bh-trial-usage{margin:0 0 16px}
-.bh-trial-usage h2{font-size:18px;margin:0 0 6px}
-.bh-trial-usage .bh-trial-status{margin:0;color:#565c59;font-size:15px}
-.bh-trial-usage dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(128px,100%),1fr));gap:12px;margin:14px 0 0}
-.bh-trial-usage dl[hidden],.bh-trial-usage button[hidden]{display:none}
-.bh-trial-usage dl div{min-width:0;padding:10px 12px;background:#faf5ef;border-radius:10px}
-.bh-trial-usage dt{font-size:14px;color:#51483f}
-.bh-trial-usage dd{margin:4px 0 0;font-size:18px;font-weight:700;overflow-wrap:anywhere}
-.bh-trial-usage .btn{margin-top:10px}

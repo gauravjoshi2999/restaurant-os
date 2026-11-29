@@ -35,6 +35,8 @@ PUBLIC_FILES = (
     "assets/bite-pos-payment-ui.js",
     "assets/owner-capabilities.js",
     "assets/owner-hospitality.js",
+    "assets/owner-subscription.js",
+    "assets/owner-subscription.css",
     "assets/owner-hotel-polish.css",
     "assets/owner-hospitality.css",
     "assets/owner-reference-v3.js",
