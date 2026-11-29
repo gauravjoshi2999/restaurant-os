@@ -113,9 +113,14 @@ const direct = await owner.client.rpc('bite_prepare_subscription_sandbox',{
 });
 assert.ok(['42501','PGRST202'].includes(direct.error?.code),'Owner REST session must not call the service RPC directly');
 
+const offerCatalog = await owner.client.rpc('bite_owner_subscription_catalog',{p_property:property});
+assert.ok(!offerCatalog.error && offerCatalog.data?.version===1);
+const starter = offerCatalog.data.offers.find(offer=>offer.offer_code===purchase.offer_code);
+assert.equal(starter.amount_paise,149900);
+assert.equal((await receptionist.client.rpc('bite_owner_subscription_catalog',{p_property:property})).error?.code,'42501');
 const plan = await call(owner,{...purchase,amount:1});
 assert.equal(plan.environment,'sandbox');
-assert.equal(plan.amount,1499);
+assert.equal(plan.amount,starter.amount_paise/100);
 assert.deepEqual(await call(owner,purchase),plan);
 const verifyPlan = {action:'verify',attempt_id:plan.attempt_id};
 assert.equal((await call(owner,verifyPlan)).status,'awaiting_payment');

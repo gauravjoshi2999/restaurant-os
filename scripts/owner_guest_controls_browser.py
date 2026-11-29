@@ -16,15 +16,27 @@ trial_fixture = """<script>
  window.supabase.createClient=(...args)=>{
   const client=create(...args),rpc=client.rpc.bind(client);
   window.__BITE_TRIAL_QA={calls:[],status:'trial'};
+  const catalog=window.__BITE_CATALOG_QA={calls:[],unavailable:true};
   client.rpc=async(name,params)=>{
+   if(name==='bite_owner_subscription_catalog'){
+    catalog.calls.push(params.p_property);
+    if(catalog.unavailable)return {error:{message:'Synthetic catalog outage'}};
+    return {data:{version:1,offers:[
+     ['starter_year',149900,12,1000,15,null],['plus_month',39900,1,null,30,null],
+     ['plus_year',399900,12,null,30,null],['pro_month',69900,1,null,60,null],
+     ['pro_year',699900,12,null,60,null],['pos_recharge_500',19900,null,null,null,500]
+    ].map(([offer_code,amount_paise,billing_months,pos_bill_limit,room_limit,extra_pos_bills])=>({
+     offer_code,amount_paise,billing_months,pos_bill_limit,room_limit,extra_pos_bills,currency:'INR',hotel_checkout_unlimited:billing_months!==null
+    }))}};
+   }
    if(name!=='bite_property_trial_usage')return rpc(name,params);
    const trial=window.__BITE_TRIAL_QA;
    trial.calls.push(params.p_property);
    if(trial.status==='error')return {error:{message:'Synthetic backend outage'}};
    if(trial.status==='stalled')return new Promise(resolve=>{trial.finishStalled=resolve;});
    if(trial.status==='not_enrolled')return {data:{status:trial.status}};
-   return {data:{status:trial.status,ends_at:'2026-12-28T13:42:00Z',
-    pos_bills_used:125,pos_bill_limit:300,pos_bills_remaining:175,active_rooms:12,room_limit:15}};
+   return {data:{status:trial.status,ends_at:trial.endsAt||'2026-12-28T13:42:00Z',
+    pos_bills_used:300-(trial.left??175),pos_bill_limit:300,pos_bills_remaining:trial.left??175,active_rooms:12,room_limit:15}};
   };
   return client;
  };
@@ -58,7 +70,7 @@ purchase_fixture = """<script>
     if(data.action==='checkout'){
      if(state.mode==='create_lost')return {error:{message:'Synthetic lost checkout response'}};
      if(state.mode==='recover')return {data:{environment:'sandbox',status:'check_payment',attempt_id:data.request_id}};
-     return {data:{environment:'sandbox',attempt_id:data.request_id,payment_session_id:'synthetic-session'}};
+     return {data:{environment:'sandbox',attempt_id:data.request_id,payment_session_id:'synthetic-session',amount:offers.find(offer=>offer.offer_code===data.offer_code).amount_paise/100}};
     }
     if(state.mode==='verified')state.tier='starter';
     return {data:{environment:'sandbox',status:['pending','recover'].includes(state.mode)?'awaiting_payment':state.mode}};
@@ -137,48 +149,69 @@ try:
   check(not page.locator('#folios').is_visible(),'Guest-entry check-in saves and returns to Reservations without opening a bill')
   nav(page,'settings')
   page.locator('#settings').get_by_role('heading',name='Settings',exact=True).wait_for()
-  check(not page.locator('#biteTrialUsage').count() and page.evaluate('__BITE_TRIAL_QA.calls.length')==0,
-        'Reception cannot see or fetch the Owner trial usage card')
+  nav(page,'overview')
+  check(not page.locator('#biteOwnerSubscription').count() and page.evaluate('__BITE_TRIAL_QA.calls.length+__BITE_CATALOG_QA.calls.length')==0,
+        'Reception cannot fetch the Owner subscription')
   c.close()
   for width,kind in [(320,'hybrid'),(360,'hotel'),(390,'hybrid'),(430,'hybrid'),(1440,'restaurant')]:
    c,page=visit(browser,width,kind=kind)
-   nav(page,'settings')
-   card=page.locator('#biteTrialUsage')
+   nav(page,'overview')
+   button=page.locator('#biteOwnerHomeProperty' if width<761 else '#biteDesktopSubscription')
+   button.click()
+   page.locator('#biteSubscriptionMenu [data-sub-open]').click()
+   card=page.locator('#biteOwnerSubscription')
    card.get_by_text('Trial ends 28 Dec 2026, 7:12 pm IST.',exact=True).wait_for()
-   if kind!='hotel':
-    check(card.get_by_text('125 of 300 used',exact=True).is_visible() and card.get_by_text('175',exact=True).is_visible(),
-          f'{width}px {kind} Owner sees issued and remaining POS bills')
-   else:
-    check(not card.get_by_text('POS bills',exact=True).count(),'Hotel-only Settings omits POS usage')
-   if kind!='restaurant':
-    check(card.get_by_text('12 of 15',exact=True).is_visible(),f'{width}px {kind} Owner sees active room usage')
-   else:
-    check(not card.get_by_text('Active rooms',exact=True).count(),'Restaurant-only Settings omits room usage')
+   check(card.get_by_text('125 / 300',exact=True).is_visible() if kind!='hotel' else not card.get_by_text('POS bills',exact=True).count(),
+         f'{width}px Owner shows POS usage where applicable')
+   check(card.get_by_text('12 / 15',exact=True).is_visible() if kind!='restaurant' else not card.get_by_text('Active rooms',exact=True).count(),
+         f'{width}px Owner shows room usage where applicable')
    check(page.evaluate("BiteHospitality.prop().id===__BITE_TRIAL_QA.calls.at(-1)"),'Trial loads for the selected property')
    check(card.evaluate('(el)=>el.getBoundingClientRect().right<=innerWidth+1&&el.scrollWidth<=el.clientWidth+1'),
-         f'{width}px subscription card fits the viewport')
+         f'{width}px subscription dialog fits the screen')
    if width==390:
     card.screenshot(path=str(OUT/'guest-controls-trial-usage-390.png'))
-    page.evaluate("__BITE_TRIAL_QA.status='error'; showPage('settings')")
-    card.get_by_text('Could not load trial usage.',exact=True).wait_for()
-    check(not card.locator('dl').is_visible(),'Trial request failure clears previous figures')
-    page.evaluate("__BITE_TRIAL_QA.status='expired'")
+    card.get_by_role('button',name='View plans',exact=True).click()
+    card.get_by_text('Could not load subscription plans.',exact=True).wait_for()
+    page.evaluate('__BITE_CATALOG_QA.unavailable=false')
     card.get_by_role('button',name='Retry',exact=True).click()
-    card.get_by_text('Trial ended 28 Dec 2026, 7:12 pm IST.',exact=True).wait_for()
-    check(not card.get_by_text('POS bills left',exact=True).count(),'Expired trial omits remaining POS allowance')
-    page.evaluate("__BITE_TRIAL_QA.status='stalled'; showPage('settings')")
+    card.get_by_text('₹3,999 / year',exact=True).wait_for()
+    check(page.evaluate("BiteHospitality.prop().id===__BITE_CATALOG_QA.calls.at(-1)"),'Plan catalog reads the selected Owner property')
+    check(card.get_by_text('₹3,999 / year',exact=True).is_visible(),'Yearly plans show the approved catalog')
+    card.get_by_role('button',name='Monthly',exact=True).click()
+    check(card.get_by_text('₹399 / month',exact=True).is_visible() and card.get_by_text('₹699 / month',exact=True).is_visible()
+          and card.get_by_text('₹1,499 / year',exact=True).is_visible(),'Monthly toggle preserves the yearly-only Starter offer')
+    card.get_by_text('POS bill recharge').click()
+    check(card.get_by_text('₹199 · 500 bills',exact=True).is_visible(),'Recharge shows its accurate price and allowance')
+    card.get_by_role('button',name='Close subscription').click()
+    page.evaluate("""__BITE_TRIAL_QA.endsAt=new Date(Date.now()+5*86400000-10000).toISOString();__BITE_TRIAL_QA.left=50;
+    BiteOwnerSubscription.clear();window.dispatchEvent(new Event('bite:capabilities'))""")
+    banner=page.locator('#biteSubscriptionReminder');banner.get_by_text('Trial ends in 5 days',exact=True).wait_for()
+    banner.click();card.get_by_role('heading',name='Choose a plan').wait_for()
+    card.get_by_role('button',name='Close subscription').click()
+    page.locator('#biteV3HeaderBell').click()
+    page.locator('#biteOwnerNoticeTray').get_by_text('50 POS bills left',exact=True).click()
+    card.get_by_text('50 POS bills left',exact=True).wait_for()
+    card.get_by_role('button',name='Close subscription').click()
+    page.evaluate("__BITE_TRIAL_QA.status='stalled'; BiteOwnerSubscription.clear(); window.dispatchEvent(new Event('bite:capabilities'))")
+    button.click();page.locator('#biteSubscriptionMenu [data-sub-open]').click()
     card.get_by_text('Loading trial usage…',exact=True).wait_for()
     card.get_by_text('Could not load trial usage.',exact=True).wait_for(timeout=12000)
-    check(card.get_by_role('button',name='Retry',exact=True).is_visible(),'A stalled trial request offers a retry')
+    check(not card.locator('dl').count(),'Failed usage request shows Retry without old figures')
     page.evaluate("__BITE_TRIAL_QA.status='not_enrolled'")
     card.get_by_role('button',name='Retry',exact=True).click()
     card.get_by_text('This property has no trial yet.',exact=True).wait_for()
     page.evaluate("__BITE_TRIAL_QA.finishStalled({error:{message:'Late response'}})")
     check(card.get_by_text('This property has no trial yet.',exact=True).is_visible()
-          and not card.locator('dl').is_visible(),'A late trial response cannot replace the successful retry')
+          and not card.locator('dl').count(),'Late trial response cannot replace the successful retry')
+    card.get_by_role('button',name='Close subscription').click()
+    nav(page,'settings')
+    check(not page.locator('#settings').get_by_text('Subscription & usage',exact=True).count(),
+          'Subscription entry is on Home instead of Settings')
    c.close()
   c,page=visit(browser,390,kind='hybrid',subscription='sandbox')
-  nav(page,'settings')
+  def open_test_plans(page):
+   page.evaluate("__BITE_CATALOG_QA.unavailable=false; BiteOwnerSubscription.open('plans')")
+  open_test_plans(page)
   purchase=page.locator('.bh-subscription-purchase')
   chooser=purchase.get_by_role('combobox',name='Choose a plan or recharge')
   chooser.wait_for()
@@ -190,11 +223,11 @@ try:
   pending_id=page.evaluate("__BITE_SUBSCRIPTION_QA.calls.find(x=>x.action==='checkout').request_id")
   page.reload(wait_until='domcontentloaded')
   page.wait_for_function("document.body.dataset.businessType==='hybrid'")
-  nav(page,'settings')
+  open_test_plans(page)
   purchase.get_by_role('button',name='Continue test payment').click()
   purchase.get_by_text('Payment is awaiting confirmation.',exact=True).wait_for()
   check(page.evaluate("__BITE_SUBSCRIPTION_QA.calls.find(x=>x.action==='checkout').request_id")==pending_id,
-        'Returning to Settings reuses the same attempt after reload')
+        'Returning to Owner Plans reuses the same attempt after reload')
   page.evaluate("__BITE_SUBSCRIPTION_QA.mode='verified'")
   purchase.get_by_role('button',name='Check payment').click()
   purchase.get_by_text('Test payment verified.',exact=True).wait_for()
@@ -217,12 +250,12 @@ try:
         'Recovering the original recharge opens no second provider modal')
   c.close()
   c,page=visit(browser,390,scenario='guest-entry',subscription='sandbox')
-  nav(page,'settings')
+  open_test_plans(page)
   check(not page.locator('.bh-subscription-purchase').count(),'Reception cannot see sandbox subscription purchase controls')
   c.close()
   c,page=visit(browser,390,kind='hybrid')
-  nav(page,'settings')
-  page.locator('#biteTrialUsage').wait_for()
+  open_test_plans(page)
+  page.locator('#biteOwnerSubscription').get_by_text('Paid checkout is currently unavailable.',exact=False).wait_for()
   check(not page.locator('.bh-subscription-purchase').count(),'Normal Owner app exposes trial usage without paid checkout')
   c.close()
   check(not errors,'No JavaScript page errors: '+str(errors[:2]));browser.close()

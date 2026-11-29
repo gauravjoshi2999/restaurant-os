@@ -174,11 +174,12 @@
     subtitle:'#'+String(item.intent_id||'').slice(0,8).toUpperCase()+' · '+String(item.customer_name||'Customer'),route:'orders',filter:'new'}));
   const snap=hotelSnapshot();
   const checkouts=permitted('checkouts')?(root.BiteHospitality?.checkoutDue?.()||[]).map(stay=>{const db=root.BiteHospitality.getWorkspace(),guest=db.guests.find(g=>g.id===stay.guest_id),room=db.rooms.find(r=>r.id===stay.room_id),folio=db.folios.find(f=>f.stay_id===stay.id);return {id:'checkout:'+stay.id,kind:'checkout',title:stay.departure<root.BiteOwner.day()?'Overdue checkout':'Checkout today',subtitle:(guest?.full_name||'Guest')+' · Room '+(room?.number||'—'),route:folio?'folios':'checkouts',folioId:folio?.id}}):[];
-  if(snap?.restaurant===false)return checkouts.concat(approvals);
+  const subscription=root.BiteOwnerSubscription?.notices()||[];
+  if(snap?.restaurant===false)return checkouts.concat(approvals,subscription);
   const pid=currentAccess?.restaurantId;
   const verified=root.BiteOwnerOrderBurst?.paidOrderIds?.(currentState?.financials||[],pid);
   const paid=(data?.active||[]).filter(order=>order.status==='Received'&&verified?.has?.(order.id));
-  return checkouts.concat(approvals,paid.map(order=>({id:'paid:'+order.id,kind:'paid',title:'New paid Bite order',
+  return checkouts.concat(approvals,subscription,paid.map(order=>({id:'paid:'+order.id,kind:'paid',title:'New paid Bite order',
    subtitle:'#'+String(order.code||order.id||'').slice(0,14),route:'orders',filter:'new'})));
  }
  let notificationList=[],noticeOpen=false;
@@ -195,7 +196,7 @@
  }
  function setNotices(items){
   notificationList=items;
-  updateOrderBadge(items.length,items.filter(n=>n.kind!=='checkout').length);
+  updateOrderBadge(items.length,items.filter(n=>n.kind==='approval'||n.kind==='paid').length);
   if(noticeOpen)paintNoticeTray();
  }
  function toggleNoticeTray(force){
@@ -409,6 +410,7 @@
   if(overview)overview.dataset.biteHomeCompact='true';
   root.document.body.classList.add('bite-v3-active');
   syncLegacyHomeVisibility();
+  root.BiteOwnerSubscription?.paintHome();
   setNotices(notices);
   tick();
  }
@@ -597,7 +599,7 @@
    header.append(bell);
    const tray=root.document.createElement('section');
    tray.id='biteOwnerNoticeTray';tray.className='boh-notice-tray';tray.hidden=true;
-   tray.setAttribute('aria-label','Hotel and order notifications');tray.setAttribute('role','region');
+   tray.setAttribute('aria-label','Owner notifications');tray.setAttribute('role','region');
    root.document.querySelector('#mainApp>.main')?.append(tray);
    tray.addEventListener('click',e=>{
     if(e.target.closest?.('[data-bv3-close-notices]')){toggleNoticeTray(false);return;}
@@ -605,6 +607,7 @@
     if(!button)return;
     const item=notificationList[Number(button.dataset.bv3NoticeIndex)];
     toggleNoticeTray(false);
+    if(item?.kind==='subscription'){root.BiteOwnerSubscription?.open(item.tab,bell);return;}
     if(item)route(item.route,item.filter,false,item);
    });
    root.document.addEventListener('click',e=>{

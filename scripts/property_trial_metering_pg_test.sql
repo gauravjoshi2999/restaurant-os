@@ -77,11 +77,28 @@ declare
  property uuid:=(select property_id from trial_test_properties where restaurant_id='fc010000-0000-4000-8000-000000000001');
  other_property uuid:=(select property_id from trial_test_properties where restaurant_id='fc010000-0000-4000-8000-000000000002');
  usage jsonb;
+ catalog jsonb;
 begin
  usage:=public.bite_property_trial_usage(property);
  if not (usage @> '{"status":"trial","pos_bills_used":300,"pos_bill_limit":300,"pos_bills_remaining":0,"active_rooms":15,"room_limit":15,"rooms_remaining":0}') then
   raise exception 'Incorrect trial summary: %',usage;
  end if;
+ catalog:=public.bite_owner_subscription_catalog(property);
+ if catalog->'version' is distinct from '1'::jsonb
+    or jsonb_array_length(catalog->'offers') is distinct from 6
+    or not catalog->'offers' @> '[{"offer_code":"plus_year","amount_paise":399900,"room_limit":30}]'
+    or exists(select from jsonb_array_elements(catalog->'offers') o where o ? 'sale_enabled') then
+  raise exception 'Owner catalog must contain approved display fields only';
+ end if;
+ if has_function_privilege('anon','public.bite_owner_subscription_catalog(uuid)','EXECUTE')
+    or has_function_privilege('service_role','public.bite_owner_subscription_catalog(uuid)','EXECUTE') then
+  raise exception 'Catalog access is broader than the authenticated Owner route';
+ end if;
+ begin
+  perform public.bite_owner_subscription_catalog(other_property);
+  raise exception 'Owner could read the catalog for another property';
+ exception when insufficient_privilege then null;
+ end;
  begin
   perform public.bite_property_trial_usage(other_property);
   raise exception 'Owner could read another property';
@@ -100,6 +117,12 @@ begin
 end $$;
 set local request.jwt.claim.sub='33333333-3333-4333-8333-333333333333';
 do $$begin
+ begin
+  perform public.bite_owner_subscription_catalog(property_id) from trial_test_properties
+  where restaurant_id='fc010000-0000-4000-8000-000000000001';
+  raise exception 'Reception could read Owner-only catalog';
+ exception when insufficient_privilege then null;
+ end;
  begin
   perform public.bite_property_trial_usage(property_id) from trial_test_properties
   where restaurant_id='fc010000-0000-4000-8000-000000000001';

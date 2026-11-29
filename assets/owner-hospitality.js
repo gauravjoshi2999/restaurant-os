@@ -4,7 +4,6 @@
  const C=root.BiteCapabilities;
  const titles={'hotel-register':'Check-in','reservations':'Reservations','rooms':'Rooms','guests':'Guest register','folios':'Guest Bills','housekeeping':'Housekeeping','business-modules':'Business Modules','room-service':'Room service','daily-book':'Daily Book','checkouts':'Checkouts'};
  let ctx,properties=[],data=empty(),workspaceReady=false,selectedFolio=null,loadVersion=0,poll=null,setupStep=1,setupDraft=null,activeWrites=0,reportFrom='',reportTo='',hotelReportPeriod=null;
- let sandboxCheckoutBusy=false,sandboxCashfree=null;
  let foodFolio=null,foodMenu=[],foodCart=new Map(),foodQuery='';
  let roomFilters={floor:'',type:''},reservationView='upcoming',reservationPeriod=null;
  let housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''},housekeepingRequest=0;
@@ -46,184 +45,6 @@
  }
  const header=(title,detail,actions='')=>`<div class="bh-heading"><div><p class="bh-eyebrow">${esc(prop()?.name||'Bite Partner')}</p><h1>${esc(title)}</h1><p>${esc(detail)}</p></div><div class="bh-actions">${actions}</div></div>`+hotelSubnav(title);
  const stateCard=(text)=>`<div class="bh-empty">${esc(text)}</div>`;
- function mountTrialUsage(target){
-  const property=prop();
-  $('biteTrialUsage')?.remove();
-  if(!target||property?.role!=='owner'||!ctx.getUser()?.id)return;
-  const scope=identity();
-  const card=document.createElement('article');
-  card.id='biteTrialUsage';
-  card.className='card bh-trial-usage';
-  card.setAttribute('aria-labelledby','biteTrialUsageTitle');
-  card.innerHTML='<h2 id="biteTrialUsageTitle">Subscription &amp; usage</h2><p role="status" class="bh-trial-status"></p><dl hidden></dl><div class="bh-actions"><button type="button" class="btn secondary" hidden>Retry</button></div>';
-  const heading=target.querySelector('.bh-heading,.welcome');
-  if(heading)heading.after(card);else target.prepend(card);
-  const status=card.querySelector('.bh-trial-status'),details=card.querySelector('dl'),retry=card.querySelector('button');
-  const isCurrent=()=>card.isConnected&&identity()===scope&&prop()?.role==='owner';
-  const dateFormat=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Kolkata'});
-  const format=new Intl.NumberFormat('en-IN');
-  function metric(label,value){
-   const term=document.createElement('dt'),definition=document.createElement('dd');
-   term.textContent=label;definition.textContent=value;
-   const row=document.createElement('div');row.append(term,definition);details.append(row);
-  }
-  async function load(){
-   if(!isCurrent())return;
-   status.textContent='Loading trial usage…';retry.hidden=true;details.hidden=true;details.replaceChildren();
-   let timer;
-   try{
-    const deadline=new Promise((_,reject)=>{
-     timer=setTimeout(()=>reject(new Error('Trial usage request timed out')),8000);
-    });
-    const {data:usage,error}=await Promise.race([
-     ctx.sb.rpc('bite_property_trial_usage',{p_property:property.id}),deadline
-    ]);
-    if(!isCurrent())return;
-    if(error)throw error;
-    if(usage?.status==='not_enrolled'){status.textContent='This property has no trial yet.';return;}
-    if(!['trial','expired'].includes(usage?.status))throw Error('Trial status unavailable');
-    const {ends_at:endsAt,pos_bills_used:billsUsed,pos_bill_limit:billLimit,
-     pos_bills_remaining:billsLeft,active_rooms:activeRooms,room_limit:roomLimit}=usage;
-    if(typeof endsAt!=='string'||![billsUsed,billLimit,billsLeft,activeRooms,roomLimit]
-     .every(value=>Number.isSafeInteger(value)&&value>=0))throw Error('Trial usage unavailable');
-    const end=dateFormat.format(new Date(endsAt));
-    const expired=usage.status==='expired';
-    status.textContent=expired?'Trial ended '+end+' IST.':'Trial ends '+end+' IST.';
-    if(property.business_type!=='hotel'){
-     metric('POS bills',format.format(billsUsed)+' of '+format.format(billLimit)+' used');
-     if(!expired)metric('POS bills left',format.format(billsLeft));
-    }
-    if(property.business_type!=='restaurant')metric('Active rooms',format.format(activeRooms)+' of '+format.format(roomLimit));
-    details.hidden=false;
-   }catch{
-    if(!isCurrent())return;
-    status.textContent='Could not load trial usage.';retry.hidden=false;
-   }finally{
-    clearTimeout(timer);
-   }
-  }
-  retry.addEventListener('click',load);
-  void load();
-  mountSandboxSubscription(card,property,isCurrent);
- }
- function mountSandboxSubscription(card,property,isCurrent){
-  if(document.documentElement.dataset.biteSubscriptionSandbox!=='true')return;
-  const area=document.createElement('section');
-  area.className='bh-subscription-purchase';
-  area.innerHTML='<h3>Subscription plans</h3><p class="bh-note">Sandbox · test payments</p><p role="status" data-subscription-status></p><p data-subscription-summary></p><label class="bh-field" hidden><span>Choose a plan or recharge</span><select aria-label="Choose a plan or recharge"></select></label><div class="bh-actions"><button type="button" class="btn" data-subscription-pay hidden></button><button type="button" class="btn secondary" data-subscription-verify hidden>Check payment</button></div>';
-  card.append(area);
-  const status=area.querySelector('[data-subscription-status]'),summary=area.querySelector('[data-subscription-summary]');
-  const picker=area.querySelector('select'),pay=area.querySelector('[data-subscription-pay]'),verify=area.querySelector('[data-subscription-verify]');
-  const storageKey='bite_sandbox_subscription:'+identity();
-  const name={starter:'Starter',plus:'Plus',pro:'Pro'};
-  const endDate=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'});
-  let pending,plan,offers=[];
-  try{pending=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{}
-  function remember(value){
-   if(value)localStorage.setItem(storageKey,JSON.stringify(value));else localStorage.removeItem(storageKey);
-   pending=value;
-  }
-  async function request(action,fields={}){
-   const {data,error}=await ctx.sb.functions.invoke('bite-subscription-sandbox',{body:{action,property_id:property.id,...fields}});
-   if(error||data?.environment!=='sandbox')throw Error('Sandbox subscription request failed');
-   return data;
-  }
-  function render(){
-   const selected=offers.find(offer=>offer.offer_code===picker.value);
-   const current=name[plan?.tier];
-   const bits=[];
-   if(plan?.status==='active'&&current){
-    bits.push(current+' until '+endDate.format(new Date(plan.ends_at)));
-    if(property.business_type!=='hotel')bits.push(plan.pos_bills_remaining===null?'Unlimited POS bills':plan.pos_bills_remaining+' POS bills left');
-    if(property.business_type!=='restaurant')bits.push(plan.room_limit+' rooms');
-   }else if(plan?.status==='expired')bits.push('Plan expired');
-   if(plan?.next_tier)bits.push(name[plan.next_tier]+' starts '+endDate.format(new Date(plan.next_starts_at)));
-   if(plan?.recharge_bills_saved)bits.push(plan.recharge_bills_saved+' unused recharge bills');
-   summary.textContent=bits.join(' · ');
-   picker.closest('label').hidden=!!pending||!offers.length;
-   pay.hidden=pending?pending.check_only===true:!selected;
-   pay.textContent=pending?'Continue test payment':!selected?'':selected.extra_pos_bills?'Recharge':(plan.tier===selected.tier?'Renew ':'Choose ')+name[selected.tier];
-   verify.hidden=!pending?.attempt_id;
-  }
-  async function load(){
-   const data=await request('status');
-   if(!isCurrent())return;
-   plan=data.subscription;
-   offers=Array.isArray(plan?.offers)?plan.offers.filter(offer=>offer.tier
-    ?!!name[offer.tier]&&!plan.next_tier
-    :property.business_type!=='hotel'&&plan.tier==='starter'&&offer.extra_pos_bills>0):[];
-   picker.innerHTML=offers.map(offer=>option(offer.offer_code,offer.tier
-    ?name[offer.tier]+' · '+money(offer.amount_paise/100)+(offer.billing_months===12?'/year':'/month')+' · '+offer.room_limit+' rooms'+(property.business_type==='hotel'?'':' · '+(offer.pos_bill_limit===null?'Unlimited':offer.pos_bill_limit)+' POS bills')
-    :money(offer.amount_paise/100)+' · '+offer.extra_pos_bills+' extra POS bills')).join('');
-   render();
-  }
-  async function checkPayment(){
-   const result=await request('verify',{attempt_id:pending.attempt_id});
-   if(!isCurrent())return;
-   if(result.status==='verified'){
-    remember(null);render();status.textContent='Test payment verified.';await load();
-   }else if(result.status==='expired'){
-    remember(null);render();status.textContent='Test payment expired. You can start again.';
-   }else status.textContent='Payment is awaiting confirmation.';
-  }
-  async function openPayment(){
-   if(!pending){
-    const chosen=offers.find(offer=>offer.offer_code===picker.value);
-    if(!chosen)return;
-    const verb=chosen.extra_pos_bills?'Recharge':plan?.tier===chosen.tier?'Renew':'Purchase';
-    if(!root.confirm(verb+' for '+money(chosen.amount_paise/100)+' in Cashfree sandbox?'))return;
-    remember({request_id:crypto.randomUUID(),catalog_version:chosen.catalog_version,offer_code:chosen.offer_code});
-   }
-   const session=await request('checkout',{request_id:pending.request_id,catalog_version:pending.catalog_version,offer_code:pending.offer_code});
-   if(!isCurrent())return;
-   if(!session.attempt_id)throw Error('Sandbox attempt unavailable');
-   if(session.status==='check_payment'){
-    remember({...pending,attempt_id:session.attempt_id,check_only:true});
-    return checkPayment();
-   }
-   if(typeof session.payment_session_id!=='string'||!session.payment_session_id)throw Error('Sandbox session unavailable');
-   remember({...pending,attempt_id:session.attempt_id});
-   render();
-   await loadSandboxCashfree();
-   if(!isCurrent())return;
-   try {
-    await root.Cashfree({mode:'sandbox'}).checkout({paymentSessionId:session.payment_session_id,redirectTarget:'_modal'});
-   }finally{
-    if(isCurrent())await checkPayment();
-   }
-  }
-  async function update(action){
-   if(sandboxCheckoutBusy||!isCurrent())return;
-   sandboxCheckoutBusy=true;area.setAttribute('aria-busy','true');pay.disabled=true;verify.disabled=true;
-   status.textContent='Connecting to sandbox…';
-   try{await action();}
-   catch{if(isCurrent())status.textContent=pending?'Could not confirm the test payment. Retry the same attempt.':'Subscription sandbox is unavailable.';}
-   finally{
-    sandboxCheckoutBusy=false;
-    if(isCurrent()){area.removeAttribute('aria-busy');pay.disabled=false;verify.disabled=false;render();}
-   }
-  }
-  picker.addEventListener('change',render);
-  pay.addEventListener('click',()=>void update(openPayment));
-  verify.addEventListener('click',()=>void update(checkPayment));
-  void load().then(()=>{if(isCurrent()&&pending)status.textContent='A test payment is saved for verification.';})
-   .catch(()=>{if(isCurrent()){status.textContent='Subscription sandbox is unavailable.';render();}});
- }
- function loadSandboxCashfree(){
-  if(typeof root.Cashfree==='function')return Promise.resolve();
-  if(!sandboxCashfree){
-   sandboxCashfree=new Promise((resolve,reject)=>{
-    const script=document.createElement('script');
-    script.src='https://sdk.cashfree.com/js/v3/cashfree.js';
-    const fail=()=>{clearTimeout(timeout);script.remove();reject(Error('Cashfree SDK unavailable'));};
-    const timeout=setTimeout(fail,12000);
-    script.onload=()=>{clearTimeout(timeout);if(typeof root.Cashfree==='function')resolve();else fail();};
-    script.onerror=fail;
-    document.head.append(script);
-   }).catch(error=>{sandboxCashfree=null;throw error;});
-  }
-  return sandboxCashfree;
- }
  function renderHousekeepingPreference(){
   const settings=$('settings'),p=prop();
   if(!settings)return;
@@ -294,7 +115,7 @@
   }
  }
  function init(context){
-  ctx=context;root.BiteOwnerAccess?.init(context);root.BiteOwnerOperations?.init(context);root.BiteGuestDocuments?.init(context);root.BiteHotelAccounts?.init(context);root.BiteGuestRegister?.init(context);
+  ctx=context;root.BiteOwnerSubscription?.init(context);root.BiteOwnerAccess?.init(context);root.BiteOwnerOperations?.init(context);root.BiteGuestDocuments?.init(context);root.BiteHotelAccounts?.init(context);root.BiteGuestRegister?.init(context);
   const content=document.querySelector('#mainApp .main>.content');if(!content)return;
   for(const [id,title] of Object.entries(titles)){
    if(!$(id)){const s=document.createElement('section');s.id=id;s.className='page bh-workspace';s.hidden=true;s.setAttribute('aria-label',title);content.append(s)}
@@ -338,7 +159,7 @@
   root.addEventListener('online',()=>{if(has('hotel_rooms')){const form=document.querySelector('#hotel-register.active #bhCheckinForm');if(form)void refreshRegistration(form).catch(()=>{});else void reload().catch(showError)}});
   startPolling();
  }
- function startPolling(){if(!poll)poll=root.setInterval(()=>{if(document.visibilityState==='visible'&&!sandboxCheckoutBusy&&!!prop()&&!root.BiteGuestDocuments?.busy()&&!root.BiteHotelAccounts?.busy()&&!root.BiteGuestRegister?.busy()&&!$('bhFoodPicker')&&!document.querySelector('.bh-workspace form:focus-within')&&!document.querySelector('#hotel-register.active #bhCheckinForm'))void reload().catch(()=>{});syncOrderBadge()},30000)}
+ function startPolling(){if(!poll)poll=root.setInterval(()=>{if(document.visibilityState==='visible'&&!!prop()&&!root.BiteGuestDocuments?.busy()&&!root.BiteHotelAccounts?.busy()&&!root.BiteGuestRegister?.busy()&&!$('bhFoodPicker')&&!document.querySelector('.bh-workspace form:focus-within')&&!document.querySelector('#hotel-register.active #bhCheckinForm'))void reload().catch(()=>{});syncOrderBadge()},30000)}
  async function loadContext(){
   const {data:rows,error}=await ctx.sb.rpc('bite_owner_context');
   if(error){
@@ -354,7 +175,7 @@
   return properties.find(p=>p.id===saved)||properties[0]||null;
  }
  function setProperty(property){
-  $('biteTrialUsage')?.remove();
+  root.BiteOwnerSubscription?.clear();
   reservationPeriod=null;reservationView='upcoming';roomFilters={floor:'',type:''};
   root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();setupDraft=null;setupStep=1;reportFrom='';reportTo='';hotelReportPeriod=null;
   if(property)try{localStorage.setItem('bite_property_v1:'+ctx.getUser().id,property.id)}catch{}
@@ -522,7 +343,7 @@
    (folio&&has('folios')?btn('folio','Open guest bill',folio.id):'')+
    (canFood?btn('room-detail-food','＋ Add food',folio.id):'')+
    (canCharge?btn('room-detail-extra','＋ Hotel extra',folio.id):'')+
-   (inHouse?btn('stay-options','Extend / move stay',inHouse.id):'')+
+   (inHouse?btn('stay-options','Manage stay',inHouse.id):'')+
    (inHouse&&folio&&has('folios')?btn('folio','Review checkout',folio.id):'')+
    (nextBooking?btn('route','Reservations','reservations'):'')+
    (hk&&room.active&&['owner','manager','receptionist'].includes(prop().role)?btn('room-status','Update room readiness',room.id):'')+
@@ -621,7 +442,7 @@
   if(id==='folios'){renderFolios();return}
   if(id==='reports'){renderReports(target);return}
   if(id==='settings'){
-   target.innerHTML=header('Settings','Manage this property and its enabled business modules.')+`<article class="bh-panel"><h2>${esc(prop().name)}</h2><p>${esc(prop().address)}</p><p>${esc(prop().phone)}</p>${prop().can_configure?btn('modules','Business Modules'):stateCard('Only the property owner can change modules.')}</article>`;root.BiteOwnerOperations?.settings(target);root.BiteHotelAccounts?.settings(target);renderHousekeepingPreference();root.BiteOwnerAccess?.settings(target);mountTrialUsage(target);return;
+   target.innerHTML=header('Settings','Manage this property and its enabled business modules.')+`<article class="bh-panel"><h2>${esc(prop().name)}</h2><p>${esc(prop().address)}</p><p>${esc(prop().phone)}</p>${prop().can_configure?btn('modules','Business Modules'):stateCard('Only the property owner can change modules.')}</article>`;root.BiteOwnerOperations?.settings(target);root.BiteHotelAccounts?.settings(target);renderHousekeepingPreference();root.BiteOwnerAccess?.settings(target);return;
   }
   if(id==='hr'){renderStaffAccess(target);root.BiteHotelAccounts?.mountStaffLedger?.(target);return}
   if(id==='expenses'){
@@ -765,7 +586,7 @@
   if(pending&&!resume){$('bhCheckinForm').inert=true;$('bhCheckinForm').setAttribute('aria-label','Resume or start fresh before entering another guest');}
  }
  function persistDraft(form){
-  try{const fields=Object.fromEntries(Array.from(new FormData(form)).filter(([,value])=>typeof value==='string'));root.BiteFamilyCheckin?.saveDraft(form,fields);fields.guest_id=form.elements.guest_id.value;fields.stay_id=form.dataset.stayId||'';localStorage.setItem('bite_register_draft:'+identity(),JSON.stringify({savedAt:Date.now(),fields}));return true}catch{return false}
+  try{const fields=Object.fromEntries(Array.from(new FormData(form)).filter(([,value])=>typeof value==='string'));root.BiteFamilyCheckin?.saveDraft(form,fields);fields.guest_id=form.elements.guest_id.value;fields.stay_id=form.dataset.stayId||'';fields.correcting_guest=form.dataset.correctingGuest||'';localStorage.setItem('bite_register_draft:'+identity(),JSON.stringify({savedAt:Date.now(),fields}));return true}catch{return false}
  }
  function linkedPOSSource(entry,folioId,restaurantId,order){
   return !!(entry&&entry.kind==='charge'&&entry.folio_id===folioId&&entry.source_order_id&&restaurantId&&order?.id===entry.source_order_id&&order.restaurant_id===restaurantId&&!order.is_demo&&String(order.channel||'').startsWith('POS - '));
@@ -814,11 +635,12 @@
     searchBox('Search guest name or room number')+
     sorted.map(x=>{
      const s=data.stays.find(s=>s.id===x.stay_id),g=data.guests.find(g=>g.id===s?.guest_id),r=data.rooms.find(r=>r.id===s?.room_id),due=Number(x.totals?.balance||0);
-     return '<article class="bh-record bh-guest-list" data-hotel-search-card="'+esc([g?.full_name,g?.phone,r?.number].join(' ').toLowerCase())+'"><div><strong>'+esc(g?.full_name||'Guest')+'</strong><p>Room '+esc(r?.number||'—')+' · '+esc(s?.status==='in_house'?'Staying':x.status==='open'?'Open bill':'Checked out')+'</p><p>'+esc(due>0?'To collect':due<0?'Credit / refund due':'All paid')+'</p></div><strong>'+money(Math.abs(due))+'</strong>'+btn('folio','View bill',x.id)+'</article>';
+     return '<article class="bh-record bh-guest-list" data-hotel-search-card="'+esc([g?.full_name,g?.phone,r?.number].join(' ').toLowerCase())+'"><div><strong>'+esc(g?.full_name||'Guest')+'</strong><p>Room '+esc(r?.number||'—')+' · '+esc(s?.status==='in_house'?'Staying':s?.status==='cancelled'?'Cancelled':x.status==='open'?'Open bill':'Checked out')+'</p><p>'+esc(due>0?'To collect':due<0?'Credit / refund due':'All paid')+'</p></div><strong>'+money(Math.abs(due))+'</strong>'+btn('folio','View bill',x.id)+'</article>';
     }).join('')+(!sorted.length?stateCard('No guest bills yet. Create a guest check-in first.'):'' );
    return;
   }
   const s=data.stays.find(s=>s.id===f.stay_id),g=data.guests.find(g=>g.id===s?.guest_id),r=data.rooms.find(r=>r.id===s?.room_id),t=f.totals||{},entries=data.entries.filter(e=>e.folio_id===f.id);
+  const cancelledUnissued=s?.status==='cancelled'&&!f.invoice_snapshot;
   const writable=f.status==='open'&&['owner','manager','receptionist'].includes(prop().role);
   const manager=writable&&['owner','manager'].includes(prop().role);
   const canFood=writable&&s?.status==='in_house'&&has('charge_to_room')&&restaurantAccess()&&['owner','manager'].includes(prop().role);
@@ -829,7 +651,8 @@
   const checkoutAction=canCheckout?'<div class="bh-folio-checkout">'+btn('checkout','Checkout',f.id,!enhancedCheckout&&(balance!==0||pending>0||held>0)?'disabled':'')+
    '<span>'+esc(balance>0?'To collect':balance<0?'Guest credit':'Balance')+' <strong>'+money(Math.abs(balance))+'</strong></span></div>'+
    (checkoutHint||(!enhancedCheckout&&balance>0)?'<p class="bh-checkout-hint">'+esc(checkoutHint||'Receive the outstanding payment before checkout.')+'</p>':''):'';
-  const card='<section class="bh-guest-bill-top"><div class="bh-guest-identity"><div><p class="bh-guest-bill-overline">Room '+esc(r?.number||'—')+' · Guest bill</p><h2>'+esc(g?.full_name||'Guest')+'</h2></div><span class="bh-chip '+(s?.status==='in_house'?'in_house':'')+'">'+esc(s?.status==='in_house'?'Checked in':f.status==='open'?'Open bill':'Checked out')+'</span></div><p class="bh-stay-dates">'+esc(shortDate(s?.arrival))+' – '+esc(shortDate(s?.departure))+'</p>'+checkoutAction+'</section>';
+  const actualCheckout=root.BiteHotelAccounts?.checkoutTime(s?.checked_out_at);
+  const card='<section class="bh-guest-bill-top"><div class="bh-guest-identity"><div><p class="bh-guest-bill-overline">Room '+esc(r?.number||'—')+' · Guest bill</p><h2>'+esc(g?.full_name||'Guest')+'</h2></div><span class="bh-chip '+(s?.status==='in_house'?'in_house':'')+'">'+esc(s?.status==='in_house'?'Checked in':s?.status==='cancelled'?'Cancelled':f.status==='open'?'Open bill':'Checked out')+'</span></div><p class="bh-stay-dates">'+esc(shortDate(s?.arrival))+' – '+esc(shortDate(s?.departure))+'</p>'+(actualCheckout?'<p class="bh-stay-dates" data-actual-checkout>Actual checkout '+esc(actualCheckout)+'</p>':'')+checkoutAction+'</section>';
   const summary='<section class="bh-guest-bill-summary" aria-label="Guest bill summary"><div><span>Total room + food bill</span><strong>'+money(t.charges)+'</strong></div><div><span>Received & verified</span><strong>−'+money(paid)+'</strong></div><div class="bh-guest-bill-due"><span>'+esc(balance>0?'Amount due':balance<0?'Credit / refund due':pending>0?'Receipt review pending':held>0?'Deposit review pending':'Fully paid')+'</span><strong>'+money(Math.abs(balance))+'</strong></div></section>';
   const foreignGuest=!!(g&&(g.is_oci||!['india','indian','bharat','भारत'].includes(String(g.country||'India').trim().toLowerCase())));
   const pendingReceipt=entries.find(e=>e.status==='pending'&&['payment','advance','deposit_hold'].includes(e.kind));
@@ -841,9 +664,11 @@
    (canFood?btn('food-menu','＋ Add food',f.id):'')+
    (balance>0?btn('entry','Receive payment','payment'):'')+
    btn('preview','View bill',f.id)+btn('share','Share bill',f.id)+
+   (g&&has('guest_register')&&root.BiteOwnerAccess?.can('guest_entry')!==false?btn('edit-guest','Edit guest profile',g.id):'')+
    '</div><details class="bh-guest-more"><summary>More guest actions</summary><div class="bh-actions" data-guest-more></div></details>'+
    (writable&&!canFood&&s?.status==='in_house'&&!has('charge_to_room')?'<p class="bh-note">Food billing needs Hotel + Restaurant / Charge to Room enabled.</p>':'')+'</section>':
-   '<section class="bh-guest-bill-steps"><div class="bh-guest-bill-buttons">'+btn('preview','View bill',f.id)+btn('share','Share bill',f.id)+(f.invoice_snapshot?.splits||[]).map((x,i)=>btn('split-preview','Print '+x.guest.name,String(i))).join('')+'</div></section>';
+   (cancelledUnissued?'<p class="bh-note">Cancelled check-in. See the original charges and any reversal below.</p>':
+   '<section class="bh-guest-bill-steps"><div class="bh-guest-bill-buttons">'+btn('preview','View bill',f.id)+btn('share','Share bill',f.id)+(f.invoice_snapshot?.splits||[]).map((x,i)=>btn('split-preview','Print '+x.guest.name,String(i))).join('')+'</div></section>');
   const activity=entries.map(e=>{
    const amount=Number(e.amount||0)+Number(e.tax_amount||0),negative=e.status!=='pending'&&['payment','advance','discount','reversal','deposit_apply'].includes(e.kind);
    const foodItems=e.source_order_id&&(e.source_items||[]).length?'<div class="bh-guest-food-lines">'+e.source_items.map(i=>'<span>'+esc(i.quantity)+' × '+esc(i.name)+' · '+money(Number(i.quantity)*Number(i.unit_price))+'</span>').join('')+'</div>':'';
@@ -991,7 +816,9 @@
   if(!attempt){attempt={id:crypto.randomUUID(),signature};try{localStorage.setItem(key,JSON.stringify(attempt))}catch{throw Error('Safe retry storage unavailable. Action was not sent.')}}
   try{
    activeWrites++;
-   const response=action==='reserve'&&payload.checkin_deposit?
+   const response=action.startsWith('front_desk_')?
+    await ctx.sb.rpc('bite_front_desk_command',{p_property:prop().id,p_action:action.slice('front_desk_'.length),p_payload:payload,p_request:attempt.id}):
+    action==='reserve'&&payload.checkin_deposit?
     await ctx.sb.rpc('bite_booking_with_deposit',{p_property:prop().id,p_booking_kind:'single',p_payload:payload,p_request:attempt.id}):
     await ctx.sb.rpc('bite_property_command',{p_property:prop().id,p_action:action,p_payload:payload,p_request:attempt.id});
    if(response.error){if(['P0001','42501','P0002'].includes(response.error.code)||/^(22|23)/.test(response.error.code||''))localStorage.removeItem(key);throw response.error}
@@ -1130,12 +957,53 @@
     editor(`<form class="bh-form" data-hotel-form="reservation-modify" data-stay-id="${esc(id)}"><h2>Modify reservation</h2><p>Room ${esc(data.rooms.find(r=>r.id===s.room_id)?.number||'—')} · ${esc(s.arrival)} → ${esc(s.departure)}</p><div class="bh-form-grid">${field('arrival','New arrival','date',s.arrival,'required')}${field('departure','New checkout','date',s.departure,'required')}${select('room_id','Room',option('','Choose room')+data.rooms.filter(r=>r.active&&r.housekeeping!=='blocked').map(r=>option(r.id,r.number+' · '+r.room_type,r.id===s.room_id)).join(''),'required')}</div><p class="bh-note">Review the server price and availability before changing this room reservation. The original agreed rate is retained. No new payment or refund is sent.</p>${notice()}<div class="bh-actions">${btn('close-editor','Back')}<button class="btn" type="submit">Review price & availability</button></div></form>`);
    }else if(action==='stay-options'){
     const s=data.stays.find(s=>s.id===id);if(!s)return;
-    editor(`<form class="bh-form" data-hotel-form="stay" data-stay-id="${esc(id)}"><h2>Manage stay</h2>${select('action','Action',(s.status==='in_house'?option('extend','Extend stay')+option('move','Move room'):option('cancel','Cancel reservation')+option('no_show','Mark no-show')))}${field('departure','New departure (for extension)','date',datePlus(2))}${['owner','manager'].includes(prop().role)&&s.status==='in_house'?field('nightly_rate','Extension nightly rate (₹)','number',s.nightly_rate,'min="0" step="0.01"'):''}${select('room_id','New room (for move)',option('','Choose')+data.rooms.filter(r=>r.active&&r.id!==s.room_id).map(r=>option(r.id,r.number+' · '+roomState(r))).join(''))}<p class="bh-note">Extension uses the displayed agreed rate; only a manager can authorize a new rate for added nights. Advances/deposits must be resolved before cancellation.</p>${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Review & apply</button></div></form>`);
+    const f=data.folios.find(f=>f.stay_id===id&&f.status==='open');
+    editor(`<form class="bh-form" data-hotel-form="stay data-stay-id="${esc(id)}"><h2>Manage stay</h2>${s.status==='in_house'&&f?`<div class="bh-actions">${btn('early-checkout','Guest left early',f.id)}${canCancelCheckin(s,f)?btn('cancel-checkin','Cancel mistaken check-in',s.id):''}</div>`:''}${select('action','Action',(s.status==='in_house'?option('extend','Extend stay')+option('move','Move room'):option('cancel','Cancel reservation')+option('no_show','Mark no-show')))}${field('departure','New departure (for extension)','date',datePlus(2))}${['owner','manager'].includes(prop().role)&&s.status==='in_house'?field('nightly_rate','Extension nightly rate (₹)','number',s.nightly_rate,'min="0" step="0.01"'):''}${select('room_id','New room (for move)',option('','Choose')+data.rooms.filter(r=>r.active&&r.id!==s.room_id).map(r=>option(r.id,r.number+' · '+roomState(r))).join(''))}<p class="bh-note">Extension uses the displayed agreed rate; only a manager can authorize a new rate for added nights. Advances/deposits must be resolved before cancellation.</p>${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Review & apply</button></div></form>`);
+   }else if(action==='early-checkout'){
+    const f=data.folios.find(x=>x.id===id&&x.status==='open'),stay=data.stays.find(s=>s.id===f?.stay_id);
+    if(stay?.status!=='in_house'||!has('folios'))throw Error('Open an active stay to review its departure.');
+    const scope=identity();selectedFolio=f.id;await ctx.navigate('folios');
+    if(scope!==identity()||selectedFolio!==f.id||!$('folios')?.classList.contains('active'))return;
+    editor('<section class="bh-form"><h2>Guest left early</h2><p>Review room charges and any unused-night credit, then resolve pending receipts, deposits and refunds before checkout.</p><div class="bh-actions">'+
+     (stay.policy_snapshot?.reviewed&&['owner','manager'].includes(prop().role)?'<button type="button" class="btn secondary" data-ops-action="policy-review" data-id="'+esc(f.id)+'">Review checkout policy</button>':'')+
+     (root.BiteOwnerAccess?.can('checkout')!==false?'<button type="button" class="btn" data-ha-action="checkout" data-id="'+esc(f.id)+'">Continue to checkout</button>':'')+'</div></section>');
+   }else if(action==='cancel-checkin'){
+    const stay=data.stays.find(s=>s.id===id),folio=data.folios.find(f=>f.stay_id===id);
+    if(!canCancelCheckin(stay,folio))throw Error('Review the Guest Bill and use early checkout for this stay.');
+    const room=data.rooms.find(r=>r.id===stay.room_id);
+    editor('<form class="bh-form" data-hotel-form="cancel-checkin" data-stay-id="'+esc(id)+'"><h2>Cancel mistaken check-in</h2><p>Room '+esc(room?.number||'—')+'. The register will keep the cancellation. Unpaid room charges will be reversed and the room will be marked for inspection.</p>'+
+     field('reason','Reason for cancellation','text','','required minlength="3" maxlength="250"')+notice()+
+     '<div class="bh-actions">'+btn('close-editor','Back')+'<button type="submit" class="btn">Confirm cancellation</button></div></form>');
    }else if(action==='edit-guest'){
-    const g=data.guests.find(g=>g.id===id);if(!g)return;
-    editor(`<form class="bh-form" data-hotel-form="guest" data-guest-id="${esc(id)}"><h2>Correct guest details</h2>${['full_name','phone','country','email','address','id_type','id_last4'].map(k=>field(k,k.replaceAll('_',' '),k==='email'?'email':'text',g[k]||'',(k==='id_last4'?'maxlength="4"':k==='id_type'?'maxlength="40"':'maxlength="120"')+(['full_name','phone','country'].includes(k)?' required':''))).join('')}${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Save correction</button></div></form>`);
+    openGuestEditor(id);
    }
   }catch(e){showError(e)}finally{b.disabled=false}
+ }
+ function canCancelCheckin(stay,folio){
+  return stay?.status==='in_house'&&stay.booking_source!=='external_booking'&&
+   !!stay.checked_in_at&&root.BiteOwner.day(new Date(stay.checked_in_at))===today()&&folio?.status==='open'&&
+   has('folios')&&has('guest_register')&&['owner','manager'].includes(prop()?.role)&&root.BiteOwnerAccess?.can('stay_manage')!==false&&
+   !data.entries.some(entry=>entry.folio_id===folio.id&&(entry.status!=='confirmed'||entry.category!=='room'||!['charge','reversal'].includes(entry.kind)||entry.source_order_id))&&
+   !(data.refund_requests||[]).some(refund=>refund.folio_id===folio.id)&&
+   !(data.tasks||[]).some(task=>task.stay_id===stay.id&&task.kind==='room_service');
+ }
+ const guestDetailsFields=new Map([
+  ['full_name',['Guest name','text','required maxlength="120"']],
+  ['phone',['Mobile','tel','required minlength="7" maxlength="20"']],
+  ['country',['Country','text','required maxlength="60"']],
+  ['email',['Email','email','maxlength="120"']],
+  ['address',['Permanent address','text','maxlength="500"']],
+  ['id_type',['ID type','text','maxlength="40"']],
+  ['id_last4',['ID last 4','text','maxlength="4"']]
+ ]);
+ function openGuestEditor(id,stayId=''){
+    if(!has('guest_register')||root.BiteOwnerAccess?.can('guest_entry')===false)throw Error('Guest entry permission is required.');
+    const g=data.guests.find(g=>g.id===id);if(!g)throw Error('Guest profile is unavailable. Refresh the register.');
+    const stay=stayId?data.stays.find(s=>s.id===stayId&&s.guest_id===id):null;
+    if(stayId&&!stay)throw Error('Stay is unavailable. Refresh the register.');
+    const snapshot=stay?.registration?.guest_snapshot??null,values={...g,...snapshot};
+    editor(`<form class="bh-form" data-hotel-form="${stay?'register-correction':'guest'}" data-guest-id="${esc(id)}" data-stay-id="${esc(stayId)}"><h2>${stay?'Correct this register entry':'Correct saved guest profile'}</h2><p>${stay?'The correction applies to this stay’s register only. Use Edit guest profile to correct future bookings and draft invoices.':'These details are used for future check-ins. Existing register entries with a snapshot and issued invoices keep their saved details.'}</p>${[...guestDetailsFields].map(([key,[label,type,attributes]])=>field(key,label,type,values[key]??'',attributes)).join('')}${stay?field('reason','Reason for correction','text','','required minlength="3" maxlength="250"'):''}${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Save correction</button></div></form>`);
+    if(stay)$('bhActionEditor').querySelector('form').__expectedGuestSnapshot=snapshot;
  }
  async function handleSubmit(event){
   const form=event.target.closest('[data-hotel-form]');if(!form)return;event.preventDefault();
@@ -1186,12 +1054,20 @@
     }
     if(form.dataset.reviewed!=='true'){
      if(!f.room_id)throw Error('Choose a room');if(f.departure<=f.arrival)throw Error('Departure must be after arrival.');
-     const r=data.rooms.find(r=>r.id===f.room_id),n=Math.round((new Date(f.departure)-new Date(f.arrival))/86400000),quote=await root.BiteOwnerOperations.reservationQuote(f,form.dataset.stayId);form.dataset.quoteHash=quote.quote_hash;
+     const propertyKey=identity();
+     const r=data.rooms.find(r=>r.id===f.room_id),n=Math.round((new Date(f.departure)-new Date(f.arrival))/86400000);
+     const operations=root.BiteOwnerOperations;
+     const [quote,familyQuotes]=await Promise.all([
+      operations.reservationQuote(f,form.dataset.stayId),
+      Promise.all((family?.rooms||[]).map(unit=>operations.reservationQuote({...f,room_id:unit.room_id,adults:unit.adults,children:unit.children,nightly_rate:unit.nightly_rate},'')))
+     ]);
+     if(propertyKey!==identity()||!form.isConnected)return;
+     form.dataset.quoteHash=quote.quote_hash;
      let familyReview='',familyPayload=null;const roomQuotes=[];
      if(family){
       const details=[];
-      for(const unit of family.rooms){
-       const quoted=await root.BiteOwnerOperations.reservationQuote({...f,room_id:unit.room_id,adults:unit.adults,children:unit.children,nightly_rate:unit.nightly_rate},'');
+      for(const [i,unit] of family.rooms.entries()){
+       const quoted=familyQuotes[i];
        details.push({...unit,quote_hash:quoted.quote_hash});roomQuotes.push(quoted.total);
        const room=data.rooms.find(r=>r.id===unit.room_id);
        familyReview+='<p>Room '+esc(room?.number||'?')+' · '+unit.adults+' adults · '+unit.children+' children · rent '+money(quoted.room)+' · tax '+money(quoted.room_tax)+' · early/other '+money(Number(quoted.early_fee||0)+Number(quoted.early_tax||0))+' · <strong>'+money(quoted.total)+'</strong></p>';
@@ -1213,9 +1089,11 @@
      const review=document.createElement('div');review.className='bh-review bh-payment-review';
      review.innerHTML='<h2>Confirm details</h2><section class="bh-review-guest"><strong>'+esc(f.full_name)+' · '+guests+' guests</strong><p>'+esc(f.phone||'')+'</p><details><summary>Guest details</summary><p>'+esc(f.address||'')+'</p><p>'+esc(f.arrived_from||'')+' → '+esc(f.next_destination||'')+' · '+esc(f.transport||'')+(f.vehicle_number?' · '+esc(f.vehicle_number):'')+'</p></details><p>Rooms '+esc(roomNumbers)+' · '+esc(f.arrival)+' → '+esc(f.departure)+' · '+n+' night(s)</p>'+(f.arrival_time?'<p>Arrival: '+esc(f.arrival)+' · '+esc(f.arrival_time)+' ('+esc(prop().timezone||'Asia/Kolkata')+')</p>':'')+'</section><div class="bh-review-line"><span>Room quote · Agreed total:</span><strong>'+sumMoney(family?roomQuotes:[quote.total])+'</strong></div>'+
       (family?'<details><summary>Room-wise quote</summary><div class="bf-family-review">'+familyReview+'</div></details>':'<p>Room '+sumMoney([quote.room])+' · tax '+sumMoney([quote.room_tax])+' · early arrival '+sumMoney([quote.early_fee??0,quote.early_tax??0])+'</p>')+
+      '<p>Booking source: '+esc(({walk_in:'Walk-in',phone:'Phone reservation',external_booking:'Online booking platform'})[f.booking_source||data.stays.find(s=>s.id===form.dataset.stayId)?.booking_source]||'Walk-in')+
+      (f.booking_reference?' · '+esc(f.booking_reference):'')+'</p>'+
       '<div class="bh-review-line"><span>Advance received'+(form.dataset.stayId?'':' (on confirmation)')+'</span><strong>'+sumMoney(confirmed)+'</strong></div>'+
       '<div class="bh-review-line"><span>Pending receipt verification</span><strong>'+sumMoney(pending)+'</strong></div>'+
-      (!form.dataset.stayId&&advance>0?'<p>'+esc(f.advance_method||'Cash')+' · '+(paidStatus?(online?'Verified receipt':'Cash reported received'):'Not counted as received')+'</p>':'')+
+      (!form.dataset.stayId&&advance>0?'<p>'+esc(f.advance_method||'Cash')+(online&&f.advance_account?' · '+esc(f.advance_account):'')+' · '+(paidStatus?(online?'Verified receipt':'Cash reported received'):'Not counted as received')+'</p>':'')+
       '<section class="bh-review-deposit"><strong>Refundable security deposit</strong><p>'+(deposit?sumMoney([deposit.amount])+' · '+esc(deposit.method)+' · '+(deposit.method==='Cash'||deposit.verified?'Separate held receipt on confirmation':'Pending verification, not received'):'No new refundable deposit entered. Existing deposits remain in Guest Bill.')+'</p><p>Deposit is not room sales or advance.</p></section>'+
       '<details><summary>Guest IDs</summary><p>'+people.map(esc).join(', ')+'</p></details>'+
       '<div class="ha-review-edits"><button type="button" class="btn secondary" data-review-edit="guest">Edit guest</button><button type="button" class="btn secondary" data-review-back>Edit rooms</button><button type="button" class="btn secondary" data-review-edit="ids">Edit IDs</button></div>';
@@ -1254,6 +1132,14 @@
     if(type==='room-privacy'){action='room_privacy';payload={...f,id:form.dataset.roomId,do_not_disturb:f.do_not_disturb==='on',cleaning_requested:f.cleaning_requested==='on'}}
     if(type==='room-status'){action='room_status';payload={...f,id:form.dataset.roomId}}
     if(type==='guest'){action='guest_save';payload={...f,id:form.dataset.guestId}}
+    if(type==='register-correction'){
+     action='front_desk_correct_guest';
+     payload={id:form.dataset.stayId,reason:f.reason.trim(),expected_snapshot:form.__expectedGuestSnapshot,
+      guest:Object.fromEntries([...guestDetailsFields.keys()].map(key=>[key,f[key].trim()]))};
+    }
+    if(type==='cancel-checkin'){
+     action='front_desk_cancel_checkin';payload={id:form.dataset.stayId,reason:f.reason.trim()};
+    }
     if(type==='entry'){action=form.dataset.action;payload={...f,folio_id:selectedFolio,...(f.amount?{amount:Number(f.amount)}:{}),...(form.dataset.entryId?{id:form.dataset.entryId}:{})}}
     if(type==='reservation-modify'){
      const before=identity(),fresh=await reload(false);if(before!==identity()||!form.isConnected)return;if(!fresh)throw Error('Booking refresh interrupted. Try again.');
@@ -1295,6 +1181,11 @@
     }
     if(!action)throw Error('Unknown action');await command(action,payload);await reload();
     const active=document.querySelector('.page.active')?.id;if(active){if(handles(active))renderPage(active);else await augmentPage(active)}
+    if(['guest','register-correction','cancel-checkin'].includes(type)&&active){
+     const status=document.createElement('p');status.className='bh-note';status.setAttribute('role','status');
+     status.textContent=type==='cancel-checkin'?'Check-in cancelled. The entry remains in the register.':'Guest correction saved.';
+     $(active)?.prepend(status);
+    }
    }
   }catch(e){
    form.inert=false;
@@ -1360,15 +1251,15 @@
  function postedOrder(id){return data.entries.find(e=>e.source_order_id===id)||null}
  async function augmentPage(id){
   if(!prop())return;
-  if(id==='settings'&&restaurantAccess()){await reload();root.BiteOwnerOperations?.settings($('settings'));root.BiteHotelAccounts?.settings($('settings'));renderHousekeepingPreference();root.BiteOwnerAccess?.settings($('settings'));mountTrialUsage($('settings'))}
+  if(id==='settings'&&restaurantAccess()){await reload();root.BiteOwnerOperations?.settings($('settings'));root.BiteHotelAccounts?.settings($('settings'));renderHousekeepingPreference();root.BiteOwnerAccess?.settings($('settings'))}
   root.BiteOwnerAccess?.apply?.($(''+id)||document);
   if(!restaurantAccess())return;
   if(id==='hr'&&prop().can_configure){await reload();let box=$('bitePropertyStaffAccess');if(!box){box=document.createElement('div');box.id='bitePropertyStaffAccess';box.className='bh-workspace bh-panel';$('hr').append(box)}renderStaffAccess(box,true)}
   if(id==='hr')root.BiteHotelAccounts?.mountStaffLedger?.($('hr'));
   if(id==='reports'&&has('folios')){await reload();let box=$('biteHotelReports');if(!box){box=document.createElement('div');box.id='biteHotelReports';box.className='bh-workspace';$('reports').append(box)}renderReports(box)}
  }
- function clear(){$('biteTrialUsage')?.remove();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
+ function clear(){root.BiteOwnerSubscription?.clear();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
  async function refreshContext(switchOutlet=false){const id=prop()?.id;await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===id)||null;applyShell();if(switchOutlet)await ctx.switchProperty(id)}
- root.BiteHospitality={header,reservationRows,reservationAvailability,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>sandboxCheckoutBusy||activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
+ root.BiteHospitality={header,reservationRows,reservationAvailability,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
   getTabs:()=>C.tabs(prop(),restaurantAccess()).filter(t=>t.page==='more'||allowed()?.includes(t.page)),getMore:()=>[...C.hotel,...C.restaurant,...C.common,['settings','Settings','membership']].filter(r=>allowed()?.includes(r[0])).map(([page,label])=>[page,page==='expenses'&&expenseOnly()?'Record expense':label,'Open '+label,'›'])};
 })(typeof window!=='undefined'?window:globalThis);

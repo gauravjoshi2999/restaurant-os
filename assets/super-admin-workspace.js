@@ -216,7 +216,7 @@
  function init(config){ctx=config;setInterval(()=>{if(authorized()&&document.visibilityState==='visible'&&['overview','orders','financials'].includes(current)&&!detail&&!document.activeElement?.closest('form'))void open(current);},60000);document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-sa-route],[data-sa-attention],[data-sa-tab],[data-sa-action]');if(!el||!el.closest('[data-sa-ui]')||!authorized())return;
   if(el.dataset.saRoute){await navigate(el.dataset.saRoute);return;}
-  if(el.dataset.saAttention){const dest=el.dataset.saAttention,f=el.dataset.filter;if(dest==='financials')tab=f;await navigate(dest);if(dest==='financials'){filter=f==='settlements'?'pending':'followup';offset=0;await open(dest);}else if(f!=='all'){filter=f;offset=0;await open(dest);}return;}
+  if(el.dataset.saAttention){const dest=el.dataset.saAttention,f=el.dataset.filter;if(dest==='financials')tab=f;await navigate(dest);if(dest==='financials'){filter=f==='refunds'?'followup':f==='settlements'?'pending':'all';offset=0;await open(dest);}else if(f!=='all'){filter=f;offset=0;await open(dest);}return;}
   if(el.dataset.saTab){tab=el.dataset.saTab;filter='all';offset=0;detail=null;await open('financials');return;}
   const action=el.dataset.saAction,id=el.dataset.id;
   if(['refresh','back'].includes(action)){detail=null;await open(current);}

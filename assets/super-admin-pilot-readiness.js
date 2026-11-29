@@ -5,11 +5,11 @@
   'use strict';
   const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const ISSUE_URL='https://github.com/gauravjoshi2999/restaurant-os/issues/124';
-  async function count(client,table,filters=[]){
+  async function count(client,table,filters=[],columns='id'){
     if(!client?.from)throw Error('Authenticated source unavailable');
-    let query=client.from(table).select('id',{count:'exact',head:true});
+    let query=client.from(table).select(columns,{count:'exact',head:true});
     for(const [method,...args] of filters){
-      if(!['eq','in'].includes(method)||typeof query[method]!=='function')throw Error('Invalid source filter');
+      if(!['eq','in','not'].includes(method)||typeof query[method]!=='function')throw Error('Invalid source filter');
       query=query[method](...args);
     }
     const {count:total,error}=await query;
@@ -19,35 +19,43 @@
   }
   async function load(client,isCurrent){
     if(typeof isCurrent!=='function'||!isCurrent())throw Error('Admin session unavailable');
-    const [providerChecks,settlements,refundsAwaiting]=await Promise.all([
+    const refunds=[
+      ['eq','orders.channel','Own Platform'],['eq','orders.is_demo',false],
+      ['in','status',['pending_approval','approved','processing','submitted','failed']]
+    ];
+    const checked=['not','provider_checked_at','is',null];
+    const countRefunds=(...filters)=>count(client,'bite_refund_jobs',[...refunds,...filters],'id,orders!inner()');
+    const [providerChecks,settlements,refundsAwaiting,refundsChecked,refundsNotInitiated]=await Promise.all([
       count(client,'bite_provider_checks'),
       count(client,'restaurant_settlements'),
-      count(client,'bite_refund_jobs',[['in','status',['pending_approval','approved','processing','submitted']]])
+      countRefunds(),
+      countRefunds(checked),
+      countRefunds(checked,['eq','provider_status','NOT_INITIATED'])
     ]);
     if(!isCurrent())throw Error('Admin session changed');
-    return {providerChecks,settlements,refundsAwaiting,
-      // These require external merchant/bank records and real Android/Owner sessions.
-      bankSettlementVerified:false,restaurantPayoutVerified:false,
-      authenticatedOwnerAccepted:false,androidDeviceAccepted:false};
+    const refundProgress=refundsNotInitiated<=refundsChecked&&refundsChecked<=refundsAwaiting
+      ?{checked:refundsChecked,notInitiated:refundsNotInitiated}:null;
+    return {providerChecks,settlements,refundsAwaiting,refundProgress};
   }
   function render(data){
-    const provider=Number.isSafeInteger(data?.providerChecks)?data.providerChecks:null;
-    const settlements=Number.isSafeInteger(data?.settlements)?data.settlements:null;
-    const refunds=Number.isSafeInteger(data?.refundsAwaiting)?data.refundsAwaiting:null;
     const stat=(heading,value,note)=>'<div class="sa-pilot-stat"><small>'+esc(heading)+'</small><strong>'+
-       esc(value===null?'Unverified':value)+'</strong><span>'+esc(note)+'</span></div>';
+       esc(Number.isSafeInteger(value)?value:'Unavailable')+'</strong><span>'+esc(note)+'</span></div>';
+    const review=(tab,label)=>'<button type="button" class="btn secondary" data-sa-attention="financials" data-filter="'+tab+'">'+label+'</button>';
+    const progress=data?.refundProgress;
+    const refundNote=progress&&data.refundsAwaiting>0
+      ?progress.checked+' of '+data.refundsAwaiting+' checked with Cashfree · '+progress.notInitiated+' reported as not initiated'
+      :data?.refundsAwaiting===0?'No website refunds need follow-up.':'Refund check progress is unavailable. Refresh to retry.';
     return '<section class="sa-card sa-pilot" aria-label="Pilot launch readiness" data-sa-pilot-readiness>'+
        '<div class="sa-pilot-head"><h2>Pilot Launch Readiness</h2>'+
-       '<p>Limited pilot requires external approval. A green website build is not a live-money certification.</p></div>'+
+       '<p>Bank reconciliation and signed-in device checks are pending.</p></div>'+
        '<div class="sa-pilot-stats">'+
-       stat('Provider reconciliation records',provider,'Records only; merchant bank credit not proven')+
-       stat('Restaurant settlement records',settlements,'Records or drafts; vendor bank payout not proven')+
-       stat('Refunds awaiting follow-up',refunds,'No customer bank credit inferred')+
-       '</div><div class="sa-pilot-note"><strong>Manual acceptance remains required:</strong> '+
-       'real Cashfree dashboard + bank reconciliation, correct refund status, authenticated Owner/Customer workflows, '+
-       'and physical Android foreground/lock-screen alerts. No money was moved by this check.</div>'+
+       stat('Saved Cashfree checks',data?.providerChecks,'Review collections and match merchant deposits to bank records.')+
+       stat('Restaurant settlement records',data?.settlements,'Match restaurant payouts to bank records.')+
+       stat('Refunds awaiting follow-up',data?.refundsAwaiting,refundNote)+
+       '</div><div class="sa-pilot-actions">'+review('payments','Review payments')+
+       review('settlements','Review pending settlements')+review('refunds','Review refunds')+'</div>'+
        '<a class="sa-pilot-link" target="_blank" rel="noopener noreferrer" href="'+ISSUE_URL+
-       '">Open the pilot acceptance checklist</a></section>';
+       '">View pilot acceptance checklist</a></section>';
   }
   async function mount({client,container,isCurrent}={}){
     if(!container||typeof isCurrent!=='function'||!isCurrent())return;
@@ -59,7 +67,7 @@
     }catch(e){
       if(!isCurrent())return;
       container.innerHTML='<section class="sa-card sa-pilot" role="status"><h2>Pilot Launch Readiness</h2>'+
-       '<p>Provider, refund or settlement evidence could not be verified. Do not certify launch readiness or infer any bank credit.</p>'+
+       '<p>Could not load pilot evidence. Refresh Home to retry.</p>'+
        '<a class="sa-pilot-link" target="_blank" rel="noopener noreferrer" href="'+ISSUE_URL+
        '">Review the pilot acceptance checklist</a></section>';
     }

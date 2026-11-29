@@ -7,6 +7,7 @@ on:
       - 'scripts/subscription_sandbox_*'
       - 'supabase/functions/bite-subscription-sandbox/**'
       - 'supabase/migrations/*_paid_subscription_offers.sql'
+      - 'supabase/migrations/*_owner_subscription_catalog.sql'
       - 'supabase/migrations/*_subscription_sandbox_*.sql'
   workflow_dispatch:
 

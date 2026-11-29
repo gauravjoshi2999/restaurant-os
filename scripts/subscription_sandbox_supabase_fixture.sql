@@ -2,6 +2,7 @@
 \set ON_ERROR_STOP on
 begin;
 create schema if not exists private;
+grant usage on schema private to authenticated;
 create table public.bite_properties(id uuid primary key);
 create table public.bite_property_members(
  property_id uuid references public.bite_properties,
@@ -17,7 +18,12 @@ alter table public.platform_admins enable row level security;
 grant select,insert,update on public.bite_property_members to service_role;
 insert into public.bite_properties values
  ('f7130000-0000-4000-8000-000000000001'),('f7130000-0000-4000-8000-000000000002');
+create function private.bite_property_role(p_property uuid) returns text
+language sql stable security definer set search_path='' as $$
+ select role from public.bite_property_members where property_id=p_property and user_id=auth.uid() and active;
+$$;
 \ir ../supabase/migrations/20261128154000_paid_subscription_offers.sql
+\ir ../supabase/migrations/20261129110119_owner_subscription_catalog.sql
 \ir ../supabase/migrations/20261128160000_subscription_sandbox_attempts.sql
 \ir ../supabase/migrations/20261128162500_subscription_sandbox_receipts.sql
 \ir ../supabase/migrations/20261128170000_subscription_sandbox_lifecycle.sql
