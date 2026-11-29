@@ -1,5 +1,5 @@
 // A signed server-only reconciliation worker. Never creates a provider order or charges money.
-export function createReconciliationHandler({authorize,loadBatch,adapter,record,close,observe}){
+export function createReconciliationHandler({authorize,loadBatch,adapter,record,close,observe,configuration=()=>({gateway_configured:true,sales_switch:false})}){
  const reply=(status,data)=>Response.json(data,{status,headers:{'cache-control':'no-store'}});
  return async request=>{
   if(request.method!=='POST')return reply(405,{error:'Use POST'});
@@ -9,6 +9,8 @@ export function createReconciliationHandler({authorize,loadBatch,adapter,record,
   try{
    const auth=await authorize({p_timestamp:Number(ts),p_signature:sig});
    if(auth.error||auth.data!==true)return reply(401,{error:'Invalid scheduler signature'});
+   const readiness=configuration();
+   if(readiness.gateway_configured!==true)return reply(503,{error:'Subscription gateway credentials unavailable',gateway_configured:false,sales_switch:readiness.sales_switch===true});
    const batch=await loadBatch();
    if(batch.error||!Array.isArray(batch.data)||batch.data.length>10)return reply(503,{error:'Reconciliation queue unavailable'});
    const totals={checked:0,verified:0,closed:0,review:0,waiting:0};
@@ -28,7 +30,7 @@ export function createReconciliationHandler({authorize,loadBatch,adapter,record,
     try{await observe({p_attempt:row.attempt_id,p_outcome:outcome});}catch{}
     totals.checked++;totals[outcome]++;
    }
-   return reply(200,totals);
+   return reply(200,{...totals,gateway_configured:true,sales_switch:readiness.sales_switch===true});
   }catch{return reply(503,{error:'Reconciliation unavailable'});}
  };
 }

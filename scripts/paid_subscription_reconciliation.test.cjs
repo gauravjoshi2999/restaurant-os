@@ -31,3 +31,9 @@ test('pending order is observed without ledger mutation',async()=>{
  const w=await worker({observe:async args=>assert.deepEqual(args,{p_attempt:'a',p_outcome:'waiting'})});
  assert.equal((await (await w(signed())).json()).waiting,1);
 });
+
+test('signed readiness reports only configuration booleans; missing secrets stop before queue',async()=>{
+ const w=await worker({configuration:()=>({gateway_configured:false,sales_switch:false}),loadBatch:async()=>assert.fail('queue accessed')});
+ const r=await w(signed());assert.equal(r.status,503);
+ assert.deepEqual(await r.json(),{error:'Subscription gateway credentials unavailable',gateway_configured:false,sales_switch:false});
+});
