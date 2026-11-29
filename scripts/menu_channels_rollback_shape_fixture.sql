@@ -11,9 +11,9 @@ create schema if not exists private;
 \i :legacy_quote_file
 
 create function public.bite_prepare_live_checkout(p_restaurant_id uuid,text,uuid,text,jsonb) returns integer
-language sql as $$ select count(*)::integer from public.menu_items where restaurant_id=p_restaurant_id and is_available; $$;
+language sql as $$ select count(*)::integer from public.menu_items where true and restaurant_id=p_restaurant_id and is_available; $$;
 create function public.create_bite_sandbox_order_draft(p_restaurant_id uuid,text,uuid,text,jsonb) returns integer
-language sql as $$ select count(*)::integer from public.menu_items where restaurant_id=p_restaurant_id and is_available; $$;
+language sql as $$ select count(*)::integer from public.menu_items where true and restaurant_id=p_restaurant_id and is_available; $$;
 create function public.bite_reorder_items(uuid) returns integer
 language sql as $$ select count(*)::integer from (select mi.id,mi.price,mi.is_available from public.menu_items mi) q $$;
 create function public.bite_storefront(text) returns integer language sql as $$
