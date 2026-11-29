@@ -8,7 +8,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'₹'+format.format(n);
  const empty=()=>({key:'',status:'idle',value:null,loadedAt:0});
- let sandboxPanel=null,sandboxCashfree=null;
+ let sandboxPanel=null,sandboxCashfree=null,suspendedPlans=null;
  let ctx,usage=empty(),catalog=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
  const doc=()=>root.document;
  function owner(){
@@ -254,10 +254,18 @@
    render();
    await loadSandboxCashfree();
    if(!isCurrent())return;
+   const plans=dialog;
+   // Cashfree appends its overlay outside the native dialog's top layer.
+   suspendedPlans=plans;
+   plans.close();
    try {
     await root.Cashfree({mode:'sandbox'}).checkout({paymentSessionId:session.payment_session_id,redirectTarget:'_modal'});
    }finally{
-    if(isCurrent())await checkPayment();
+    if(suspendedPlans===plans)suspendedPlans=null;
+    if(dialog===plans&&sandboxPanel===area&&owner()?.key===scope.key){
+     if(!plans.open)plans.showModal();
+     await checkPayment();
+    }
    }
   }
   async function update(action){
@@ -306,14 +314,14 @@
   }
  }
  function open(view='usage',anchor=doc()?.activeElement){
-  if(!owner()||!doc())return;
+  if(!owner()||!doc()||(dialog&&suspendedPlans===dialog))return;
   closeMenu();
   if(!dialog){
    dialog=doc().createElement('dialog');dialog.id='biteOwnerSubscription';dialog.setAttribute('aria-labelledby','biteSubscriptionTitle');
    dialog.innerHTML='<header><button type="button" data-sub-back>Back</button><button type="button" data-sub-close aria-label="Close subscription">×</button></header><h2 id="biteSubscriptionTitle"></h2><p data-sub-property-name></p><div data-sub-content></div>';
    doc().body.append(dialog);
    const panel=dialog;
-   panel.addEventListener('close',()=>{if(dialog!==panel)return;sandboxPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
+   panel.addEventListener('close',()=>{if(dialog!==panel||panel.open||suspendedPlans===panel)return;sandboxPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
    dialog.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-sub-close')){dialog.close();return;}
@@ -336,7 +344,7 @@
   void refresh();
  }
  function clear(){
-  generation++;usage=empty();catalog=empty();sandboxPanel=null;closeMenu();
+  generation++;usage=empty();catalog=empty();sandboxPanel=null;suspendedPlans=null;closeMenu();
   if(dialog){const panel=dialog;dialog=null;opener=null;if(panel.open)panel.close();panel.remove();}
   doc()?.getElementById('biteSubscriptionReminder')?.remove();
   const button=doc()?.getElementById('biteDesktopSubscription');if(button)button.hidden=true;

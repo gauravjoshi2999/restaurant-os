@@ -47,7 +47,10 @@ purchase_fixture = """<script>
 (function(){
  if(new URLSearchParams(location.search).get('subscription')!=='sandbox')return;
  const state=window.__BITE_SUBSCRIPTION_QA={calls:[],mode:'pending',tier:null,openings:[]};
- window.Cashfree=options=>({checkout:async args=>state.openings.push({options,args})});
+ window.Cashfree=options=>({checkout:args=>new Promise(resolve=>{
+  state.openings.push({options,args,plansOpen:document.getElementById('biteOwnerSubscription')?.open});
+  state.finishCheckout=resolve;
+ })});
  const offers=[
   {offer_code:'starter_year',catalog_version:1,tier:'starter',billing_months:12,amount_paise:149900,room_limit:15,pos_bill_limit:1000},
   {offer_code:'plus_month',catalog_version:1,tier:'plus',billing_months:1,amount_paise:39900,room_limit:30,pos_bill_limit:null},
@@ -216,14 +219,20 @@ try:
   chooser.wait_for()
   chooser.select_option('starter_year')
   purchase.get_by_role('button',name='Choose Starter').click()
+  page.wait_for_function("typeof __BITE_SUBSCRIPTION_QA.finishCheckout==='function'")
+  check(page.evaluate("__BITE_SUBSCRIPTION_QA.openings[0].options.mode==='sandbox' && !__BITE_SUBSCRIPTION_QA.openings[0].plansOpen"),
+        'Owner suspends its Plans dialog before opening Cashfree sandbox')
+  page.evaluate("__BITE_SUBSCRIPTION_QA.finishCheckout()")
   purchase.get_by_text('Payment is awaiting confirmation.',exact=True).wait_for()
-  check(page.evaluate("__BITE_SUBSCRIPTION_QA.openings[0].options.mode")=='sandbox',
-        'Owner checkout opens Cashfree sandbox')
+  check(page.locator('#biteOwnerSubscription[open]').is_visible(),
+        'Owner restores Plans and verifies the same payment after Cashfree finishes')
   pending_id=page.evaluate("__BITE_SUBSCRIPTION_QA.calls.find(x=>x.action==='checkout').request_id")
   page.reload(wait_until='domcontentloaded')
   page.wait_for_function("document.body.dataset.businessType==='hybrid'")
   open_test_plans(page)
   purchase.get_by_role('button',name='Continue test payment').click()
+  page.wait_for_function("typeof __BITE_SUBSCRIPTION_QA.finishCheckout==='function'")
+  page.evaluate("__BITE_SUBSCRIPTION_QA.finishCheckout()")
   purchase.get_by_text('Payment is awaiting confirmation.',exact=True).wait_for()
   check(page.evaluate("__BITE_SUBSCRIPTION_QA.calls.find(x=>x.action==='checkout').request_id")==pending_id,
         'Returning to Owner Plans reuses the same attempt after reload')
