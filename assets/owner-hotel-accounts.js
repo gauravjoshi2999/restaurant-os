@@ -72,6 +72,7 @@
   let lastAmount=amount.value,lastMethod=method.value;
   const invalidateAmount=()=>{if(amount.value!==lastAmount){lastAmount=amount.value;verified.checked=false;}};
   amount.addEventListener('input',invalidateAmount);amount.addEventListener('change',invalidateAmount);
+  form.elements.advance_account?.addEventListener('input',()=>{verified.checked=false});
   method.addEventListener('change',()=>{
    if(method.value===lastMethod)return;
    lastMethod=method.value;verified.checked=false;
@@ -111,14 +112,15 @@
   form.dataset.enhanced='true';form.noValidate=true;
   const rooms=db().rooms||[],guests=db().guests||[];
   const roomId=draft.room_id||'',room=rooms.find(r=>r.id===roomId),saved=!!draft.id_front_id;
+  const guestValue=(key,fallback='')=>draft[key]??guest?.[key]??fallback;
   form.innerHTML='<section class="ha-step-panel" data-ha-step="guest"><div class="ha-register-meta">'+field('serial_number','Serial number','text',db().next_register_number||1,'readonly')+field('register_date','Entry date','text',today(),'readonly aria-label="Automatic entry date"')+'</div>'+
    '<h2>1 · Guest details</h2>'+
    '<details class="ha-returning"><summary>Returning guest</summary>'+field('guest_search','Find by name or mobile','search','','data-guest-search autocomplete="off"')+select('guest_id','Use saved guest',option('','New guest')+guests.map(g=>option(g.id,g.full_name+' · '+g.phone,g.id===(guest?.id||draft.guest_id))).join(''),'data-guest-picker')+'</details>'+
-   '<div class="bh-form-grid">'+field('phone','Mobile number *','tel',guest?.phone||draft.phone||'','required minlength="7" maxlength="20" autocomplete="tel"')+field('full_name','Guest name *','text',guest?.full_name||draft.full_name||'','required maxlength="120" autocomplete="name"')+'</div><div class="bh-form-grid ha-guest-counts">'+field('male','Male','number',draft.male??1,'required min="0" max="20" step="1"')+field('female','Female','number',draft.female??0,'required min="0" max="20" step="1"')+field('children','Children','number',draft.children??0,'required min="0" max="20" step="1"')+'</div><input type="hidden" name="adults" value="1"><div class="bh-form-grid">'+
-   field('address','Permanent address *','text',guest?.address||draft.address||'','required maxlength="500" autocomplete="street-address"')+field('arrived_from','Arriving from *','text',draft.arrived_from||'','required maxlength="120"')+field('next_destination','Next destination *','text',draft.next_destination||'','required maxlength="120"')+
+   '<div class="bh-form-grid">'+field('phone','Mobile number *','tel',guestValue('phone'),'required minlength="7" maxlength="20" autocomplete="tel"')+field('full_name','Guest name *','text',guestValue('full_name'),'required maxlength="120" autocomplete="name"')+'</div><div class="bh-form-grid ha-guest-counts">'+field('male','Male','number',draft.male??1,'required min="0" max="20" step="1"')+field('female','Female','number',draft.female??0,'required min="0" max="20" step="1"')+field('children','Children','number',draft.children??0,'required min="0" max="20" step="1"')+'</div><input type="hidden" name="adults" value="1"><div class="bh-form-grid">'+
+   field('address','Permanent address *','text',guestValue('address'),'required maxlength="500" autocomplete="street-address"')+field('arrived_from','Arriving from *','text',draft.arrived_from||'','required maxlength="120"')+field('next_destination','Next destination *','text',draft.next_destination||'','required maxlength="120"')+
    select('transport','Arrived by *',['Car','Bike','Bus','Train','Other'].map(x=>option(x,x,x===(draft.transport||'Bus'))).join(''),'required')+
    field('vehicle_number','Vehicle registration number *','text',draft.vehicle_number||'','maxlength="30" data-ha-vehicle')+'</div>'+
-   '<details><summary>Additional guest details</summary><div class="bh-form-grid">'+field('country','Nationality / country','text',guest?.country||draft.country||'India','required maxlength="60"')+field('email','Email · Optional','email',guest?.email||draft.email||'','maxlength="120"')+field('id_type','ID type','text',guest?.id_type||draft.id_type||'','maxlength="40"')+field('id_last4','Last 4 ID characters only','text',guest?.id_last4||draft.id_last4||'','maxlength="4" autocomplete="off"')+field('compliance_note','Arrival note · Optional','text',draft.compliance_note||'','maxlength="250"')+'</div></details>'+
+   '<details><summary>Additional guest details</summary><div class="bh-form-grid">'+field('country','Nationality / country','text',guestValue('country','India'),'required maxlength="60"')+field('email','Email · Optional','email',guestValue('email'),'maxlength="120"')+field('id_type','ID type','text',guestValue('id_type'),'maxlength="40"')+field('id_last4','Last 4 ID characters only','text',guestValue('id_last4'),'maxlength="4" autocomplete="off"')+field('compliance_note','Arrival note · Optional','text',draft.compliance_note||'','maxlength="250"')+'</div></details>'+
    '<div class="bh-actions" data-h07-guest-actions><button type="button" class="btn" data-h07-continue>Continue to rooms</button>'+button('draft','Save draft')+'</div></section><section class="ha-step-panel" data-ha-step="ids">'+
    '<div class="ha-id-section"><h3>Guest ID</h3><div class="bh-form-grid"><label class="bh-field"><span>ID front — Required</span><input type="file" name="id_front" accept="image/jpeg,image/png,application/pdf" '+(saved?'':'required')+'><small data-front-status>'+esc(saved?'Previously saved front will be checked again.':'Take a clear photo or choose a file · Up to 4 MB')+'</small></label><label class="bh-field"><span>ID back — Optional, if available</span><input type="file" name="id_back" accept="image/jpeg,image/png,application/pdf"><small>JPEG, PNG or PDF · Up to 4 MB</small></label></div>'+
    '<input type="hidden" name="id_front_id" value="'+esc(draft.id_front_id||'')+'"><input type="hidden" name="id_back_id" value="'+esc(draft.id_back_id||'')+'">'+
@@ -130,11 +132,12 @@
    '<input type="hidden" name="upload_requests" value="'+esc(draft.upload_requests||'{}')+'"></section><section class="ha-step-panel" data-ha-step="payment"><div data-ha-booking></div></section>'+message()+'<div class="bh-form-actions"><button type="submit" class="btn">Review check-in</button></div>';
   if(booking){
    booking.querySelector('h3').textContent='Booking & advance';
-   booking.querySelector('.bh-note').textContent='Record received money only. Online receipts stay pending until verified.';
-   booking.querySelector('[name=booking_reference]').closest('label').querySelector('span').textContent='Booking reference *';
+   booking.querySelector('.bh-note').textContent='Use the booking source for where the reservation came from. Enter an advance only when the guest or platform has paid the property. A platform booking awaiting settlement is not a receipt.';
+   booking.insertAdjacentHTML('beforeend','<p class="bh-note" data-ha-collection-note hidden></p>');
+   booking.querySelector('[name=booking_reference]').closest('label').querySelector('span').textContent='Online platform / booking reference *';
    booking.querySelector('[name=advance_amount]').closest('label').querySelector('span').textContent='Advance received (₹)';
    booking.querySelector('[name=advance_method]').closest('label').querySelector('span').textContent='Payment method';
-   booking.insertAdjacentHTML('beforeend',field('advance_account','Online account · Short note','text',draft.advance_account||p().tax_profile?.primary_account||'','maxlength="80" placeholder="Owner account / second account"'));
+   booking.insertAdjacentHTML('beforeend',field('advance_account','Received in account','text',draft.advance_account||'','maxlength="80" placeholder="Owner UPI / property bank / other account"'));
    form.querySelector('[data-ha-booking]').append(booking);
    wireMoneyFields(form,'advance_method','advance_account','advance_verified','advance_reference');
    wireAdvanceVerification(form);
@@ -155,6 +158,9 @@
    const refreshPayment=()=>{const source=form.elements.booking_source,advance=form.elements.advance_amount,deposit=form.elements.deposit_amount;
     form.dataset.haExternal=String(source?.value==='external_booking'||!!form.elements.booking_reference?.value);
     form.dataset.haAdvance=String(Number(advance?.value||0)!==0||!!advance?.validity.badInput);
+    const note=booking.querySelector('[data-ha-collection-note]'),method=form.elements.advance_method?.value;
+    note.hidden=advance?.disabled||form.dataset.haAdvance!=='true';
+    note.textContent=method==='Cash'?'Cash received goes into the Daily Book cash drawer.':'Verified receipts appear under UPI / Bank in Daily Book, with the receiving account. Unverified receipts stay pending.';
     form.dataset.haDeposit=String(Number(deposit?.value||0)!==0||!!deposit?.validity.badInput);
     for(const [name,group] of [['booking_reference','external'],['advance_method','advance'],['advance_reference','advance'],['advance_account','advance'],['advance_verified','advance'],['deposit_method','deposit'],['deposit_reference','deposit'],['deposit_account','deposit'],['deposit_verified','deposit']]){const label=form.elements[name]?.closest('label');if(label)label.dataset.haPaymentExtra=group;}
    };form.addEventListener('input',refreshPayment);form.addEventListener('change',refreshPayment);refreshPayment();
@@ -213,7 +219,7 @@
    const reviewing=form.dataset.reviewed==='true'&&!!form.querySelector('.bh-review');
    for(const [key,el] of Object.entries(panels)){el.hidden=!full&&(key!==step||(key==='payment'&&reviewing));if(el.hidden)el.style.setProperty('display','none','important');else el.style.removeProperty('display')}
    roomActions.hidden=full;idActions.hidden=full;paymentBack.hidden=full||step!=='payment';paymentBack.textContent=reviewing?'Edit payment':'Back to rooms';submit.hidden=!full&&step!=='payment';
-   roomActions.querySelector('[data-ha-room-next]').textContent=returnToReview?'Return to review':'Continue to payment';guestActions.querySelector('[data-h07-continue]').textContent=returnToReview?'Return to review':'Continue to rooms';idActions.querySelector('[data-ha-return-rooms]').textContent=returnToReview?'Return to review':idsForPayment?'Continue to payment':'Save & return';
+   roomActions.querySelector('[data-ha-room-next]').textContent=returnToReview?'Return to review':'Continue to payment';guestActions.querySelector('[data-h07-continue]').textContent=returnToReview?'Return to review':'Continue to rooms';idActions.querySelector('[data-ha-return-rooms]').textContent=returnToReview?'Return to review':'Continue to payment';
    toggle.textContent=full?'Step-by-step':'Full form';header.querySelector('[data-ha-step-caption]').textContent=full?'CHECK-IN':labels[step][0];header.querySelector('[data-ha-step-title]').textContent=full?'All check-in details':step==='payment'?(reviewing?'Review & confirm':'Payment'):step==='rooms'?'Room allocation':labels[step][1];
    progress.hidden=full;const current=step==='ids'?'rooms':step;const order=['guest','rooms','payment'];for(const li of progress.children){li.classList.toggle('done',order.indexOf(li.dataset.progress)<order.indexOf(current));if(li.dataset.progress===current)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current')}
    const review=form.querySelector('.bh-review');if(review)review.hidden=!full&&step!=='payment';
@@ -225,7 +231,7 @@
   }
   function finishStep(){
    if(!form.dataset.stayId&&!validate(photos)){idsForPayment=true;show('ids',false);return}
-   idsForPayment=false;show('payment');if(returnToReview){returnToReview=false;form.requestSubmit()}
+   idsForPayment=false;show('payment');if(returnToReview){returnToReview=false;queueMicrotask(()=>{if(form.isConnected&&!form.inert)form.requestSubmit()})}
   }
   function advance(){
    if(full)return false;
@@ -240,7 +246,13 @@
     try{root.BiteFamilyCheckin?.plan(form,Object.fromEntries(new FormData(form)),H().getWorkspace())}catch(e){if(!showRegisterError(form,e))form.querySelector('.bh-message').textContent=e.message||String(e);return true}
     finishStep();return true;
    }
-   if(step==='ids'){if(!validate(photos))return true;if(returnToReview||idsForPayment){idsForPayment=false;finishStep()}else show('rooms');return true}return false;
+   if(step==='ids'){
+    if(!validate(photos))return true;
+    if(returnToReview||idsForPayment){idsForPayment=false;finishStep()}
+    else{show('rooms',false);advance()}
+    return true;
+   }
+   return false;
   }
   function back(next){invalidate();show(next)}
   function edit(next){if(!panels[next])return;returnToReview=true;invalidate();show(next)}
@@ -248,7 +260,7 @@
   form.__haSteps={advance,reveal(input){if(full)return;const id=input.closest('[data-ha-step]')?.dataset.haStep;if(id&&(id!==step||form.dataset.reviewed==='true')){if(form.dataset.reviewed==='true'){returnToReview=true;invalidate()}show(id,false)}},back,show,edit,showReview,invalidate};
   toggle.onclick=()=>{full=!full;try{root.sessionStorage.setItem('bite_checkin_full_form',full?'1':'0')}catch{}show(step)};
   guestActions.querySelector('[data-h07-continue]').addEventListener('click',e=>{if(!full){e.preventDefault();e.stopImmediatePropagation();advance()}},true);
-  roomActions.querySelector('[data-ha-open-ids]').onclick=()=>show('ids');roomActions.querySelector('[data-ha-room-next]').onclick=advance;roomActions.querySelector('[data-ha-back-guest]').onclick=()=>back('guest');idActions.querySelector('[data-ha-id-back]').onclick=()=>back('rooms');idActions.querySelector('[data-ha-return-rooms]').onclick=()=>{if(returnToReview||idsForPayment)advance();else show('rooms')};paymentBack.onclick=()=>{if(form.dataset.reviewed==='true')edit('payment');else back('rooms')};
+  roomActions.querySelector('[data-ha-open-ids]').onclick=()=>show('ids');roomActions.querySelector('[data-ha-room-next]').onclick=advance;roomActions.querySelector('[data-ha-back-guest]').onclick=()=>back('guest');idActions.querySelector('[data-ha-id-back]').onclick=()=>back('rooms');idActions.querySelector('[data-ha-return-rooms]').onclick=advance;paymentBack.onclick=()=>{if(form.dataset.reviewed==='true')edit('payment');else back('rooms')};
   form.addEventListener('input',()=>{submit.textContent='Review check-in'});
   show(draft.stay_id?'rooms':'guest',false);
  }
@@ -267,6 +279,7 @@
    if(!form.elements.id_checked.checked)throw fieldError('id_checked','Check the guest ID before continuing.');
    if(f.booking_source==='external_booking'&&!String(f.booking_reference||'').trim())throw fieldError('booking_reference','Enter the external booking reference.');
    if(Number(f.advance_amount)>0&&['UPI','Card','Bank Transfer'].includes(f.advance_method)&&f.advance_verified==='on'&&!String(f.advance_reference||'').trim())throw fieldError('advance_reference','Enter the bank or receipt reference for the verified advance.');
+   if(Number(f.advance_amount)>0&&f.advance_method==='UPI'&&f.advance_verified==='on'&&!String(f.advance_account||'').trim())throw fieldError('advance_account','Name the account that received this UPI payment.');
   }
  }
  async function saveDocuments(guest,form){
@@ -725,8 +738,9 @@
   const a=b.dataset.haAction,id=b.dataset.id;
   try{
    if(a==='draft'){
-    const form=document.getElementById('bhCheckinForm'),fields=Object.fromEntries(Array.from(new FormData(form)).filter(([,v])=>typeof v==='string'));fields.stay_id=form.dataset.stayId||'';
-    localStorage.setItem('bite_register_draft:'+scope(),JSON.stringify({savedAt:Date.now(),fields}));form.querySelector('.bh-message').textContent='Draft saved. Unuploaded ID files must be selected again.';return;
+    const form=document.getElementById('bhCheckinForm');
+    form.querySelector('.bh-message').textContent=H().persistRegistration(form)?'Draft saved. Unuploaded ID files must be selected again.':'Could not save the draft on this device.';
+    return;
    }
    if(a==='close'){document.getElementById('bhActionEditor')?.remove();return}
    if(['income','expense','staff_advance','salary_expense','salary_payment','opening','transfer_in','transfer_out'].includes(a)){entryEditor(a);return}

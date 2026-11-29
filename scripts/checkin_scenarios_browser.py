@@ -150,17 +150,17 @@ try:
   for code,seed,word in [('S04','overdue','Occupied'),('S05','reserved','Reserved')]:
    c,p,f=open_case(browser,seed)
    option=f.locator('[name=room_id] option[value=room-a]')
-   check(option.is_disabled()and word in option.inner_text(),'Room unavailable with a specific reason')
-   check(not f.locator('[name=room_id] option[value=room-b]').is_disabled(),'A free room remains selectable');record(code,seed+' room cannot be allocated');c.close()
+   check(option.evaluate('(el) => el.disabled')and word in option.inner_text(),'Room unavailable with a specific reason')
+   check(not f.locator('[name=room_id] option[value=room-b]').evaluate('(el) => el.disabled'),'A free room remains selectable');record(code,seed+' room cannot be allocated');c.close()
 
   c,p,f=open_case(browser,'occupied')
   f.locator('[name=mode]').select_option('reserve')
   dates=p.evaluate('[2,3].map(n=>BiteOwner.day(new Date(Date.now()+n*86400000)))')
   f.locator('[name=departure]').fill(dates[1]);f.locator('[name=arrival]').fill(dates[0])
-  check(not f.locator('[name=room_id] option[value=room-a]').is_disabled(),'Room occupied now is bookable after the prior stay ends');record('S06','Future reservation uses date availability');c.close()
+  check(not f.locator('[name=room_id] option[value=room-a]').evaluate('(el) => el.disabled'),'Room occupied now is bookable after the prior stay ends');record('S06','Future reservation uses date availability');c.close()
 
   c,p,f=open_case(browser,'dirty')
-  check(not f.locator('[name=room_id] option[value=room-a]').is_disabled(),'Housekeeping OFF makes a vacant room immediately available')
+  check(not f.locator('[name=room_id] option[value=room-a]').evaluate('(el) => el.disabled'),'Housekeeping OFF makes a vacant room immediately available')
   check(not f.locator('[data-room-release]').is_visible(),'No manual readiness action is required');record('S07','Vacant rooms stay available with Housekeeping OFF');c.close()
 
   c,p,f=open_case(browser);fill(f);raw_id(f)
@@ -170,7 +170,7 @@ try:
 
   c,p,f=open_case(browser);fill(f);raw_id(f);f.locator('[name=advance_amount]').fill('100');review(f)
   p.evaluate('__BITE_HOTEL_QA.injectRace()');f.locator('button[type=submit]').click();focused(p,'room_id')
-  check(f.locator('[name=room_id] option[value=room-a]').is_disabled(),'Server rejection refreshes room choices')
+  check(f.locator('[name=room_id] option[value=room-a]').evaluate('(el) => el.disabled'),'Server rejection refreshes room choices')
   check(p.evaluate('__BITE_HOTEL_QA.db.folios.length===0&&__BITE_HOTEL_QA.db.entries.length===0'),'Losing staff creates no extra folio or advance');record('S09','Another staff member takes the reviewed room');c.close()
 
   c,p,f=open_case(browser);fill(f,{'nightly_rate':'875','male':'2','female':'1','children':'2'});raw_id(f);review(f);confirm(p,f)
@@ -190,7 +190,14 @@ try:
   c,p,f=open_case(browser,'returning');f.locator('[name=full_name]').fill('Returning');f.locator('[data-guest-suggestion=guest-old]').click()
   check(f.locator('[name=phone]').input_value()=='9999999999'and f.locator('[name=address]').input_value()=='Synthetic old address','Personal profile fills')
   check(f.locator('[name=vehicle_number]').input_value()=='RJ00QA0000'and f.locator('[name=nightly_rate]').input_value()=='','Travel fills while this stay rent is fresh')
-  check('New guest'not in f.inner_text(),'No contradictory New guest dropdown');record('S13','Saved guest suggestions and autofill');c.close()
+  check('New guest'not in f.inner_text(),'No contradictory New guest dropdown')
+  f.locator('[data-edit-selected]').click();f.locator('[name=phone]').fill('9999999900')
+  check(f.locator('[name=guest_id]').input_value()=='guest-old' and f.locator('[name=address]').input_value()=='Synthetic old address','Explicit correction keeps the saved guest and address')
+  f.locator('[data-ha-action=draft]').click();p.reload(wait_until='domcontentloaded');p.wait_for_function("document.body.dataset.businessType==='hotel'")
+  p.evaluate("showPage('hotel-register')");p.locator('[data-hotel-action=resume-register]').click()
+  p.wait_for_function("document.querySelector('#bhCheckinForm').dataset.correctingGuest==='true'")
+  check(f.locator('[name=phone]').input_value()=='9999999900','Resume keeps the edited value on the same guest profile')
+  record('S13','Saved guest suggestions, correction and draft recovery');c.close()
 
   c,p,f=open_case(browser,'same-name');f.locator('[name=full_name]').fill('Returning')
   check(f.locator('[data-guest-suggestion]').count()==2,'Same names remain separate phone-labelled suggestions')
