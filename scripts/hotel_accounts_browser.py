@@ -151,7 +151,9 @@ try:
    f.locator('[name=phone]').fill('badphone');f.locator('button[type=submit]').click();field_error(page,f,'phone','Invalid mobile number');f.locator('[name=phone]').fill('9999999999')
    f.locator('[name=male]').fill('0');f.locator('button[type=submit]').click();field_error(page,f,'male','Missing adult guest');f.locator('[name=male]').fill('1')
    f.locator('[name=booking_source]').select_option('external_booking');f.locator('button[type=submit]').click();field_error(page,f,'booking_reference','Missing external booking reference');f.locator('[name=booking_source]').select_option('walk_in')
-   f.locator('[name=advance_method]').select_option('UPI');f.locator('[name=advance_verified]').check();f.locator('button[type=submit]').click();field_error(page,f,'advance_reference','Missing verified online advance reference');f.locator('[name=advance_method]').select_option('Cash')
+   f.locator('[name=advance_method]').select_option('UPI');f.locator('[name=advance_verified]').check();f.locator('button[type=submit]').click();field_error(page,f,'advance_reference','Missing verified online advance reference')
+   f.locator('[name=advance_reference]').fill('SYNTHETIC-ADVANCE');f.locator('button[type=submit]').click();field_error(page,f,'advance_account','Missing UPI receiving account')
+   f.locator('[name=advance_method]').select_option('Cash')
    f.locator('[name=male]').fill('2');f.locator('[name=female]').fill('1')
    capture_id(page,f)
    for i in range(2):
