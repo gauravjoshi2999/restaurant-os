@@ -20,8 +20,8 @@ make_fake="""() => {
  const response={bite_provider_checks:0,restaurant_settlements:0,bite_refund_jobs:3};
  const logs=[];window.__logs=logs;window.__ok=true;
  const client={from(table){logs.push(table);return{select(fields,options){
-  if(fields!=='id'||options.head!==true)throw Error('Sensitive row data requested');
-  return {in(){return this},then(done){return Promise.resolve({count:response[table],error:null}).then(done)}};
+  if(!['id','id,orders!inner()'].includes(fields)||options.head!==true)throw Error('Sensitive row data requested');
+  return {in(){return this},eq(){return this},not(){return this},then(done){return Promise.resolve({count:response[table],error:null}).then(done)}};
  }}}};
  window.__client=client;
  return BitePilotReadiness.mount({client,container:document.getElementById('pilot'),isCurrent:()=>window.__ok});
@@ -34,15 +34,16 @@ with sync_playwright() as pw:
   page.evaluate(make_fake)
   page.wait_for_function("document.getElementById('pilot').textContent.includes('Pilot Launch Readiness')")
   text=page.locator('#pilot').inner_text()
-  assert 'Provider reconciliation records' in text
-  assert 'merchant bank credit not proven' in text
+  assert 'Saved Cashfree checks' in text
+  assert 'Bank reconciliation and signed-in device checks are pending' in text
   assert 'Restaurant settlement records' in text
-  assert 'vendor bank payout not proven' in text
   assert 'Refunds awaiting follow-up' in text
-  assert 'real Cashfree dashboard' in text
-  assert page.evaluate('window.__logs.length')==3
+  assert '3 of 3 checked with Cashfree' in text
+  assert '3 reported as not initiated' in text
+  assert page.get_by_role('button',name='Review refunds').is_visible()
+  assert page.evaluate('window.__logs.length')==5
   assert page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),f'horizontal overflow at {width}px'
   page.screenshot(path=str(OUT/f'super-admin-pilot-{width}.png'))
-  print(f'PASS pilot readiness: 3 aggregate sources, no bank claims, {width}px')
+  print(f'PASS pilot readiness: 5 aggregate counts with scoped refund progress, {width}px')
   page.close()
  browser.close()
