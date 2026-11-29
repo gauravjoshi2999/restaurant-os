@@ -12,6 +12,17 @@ create table public.bite_property_members(
  primary key(property_id,user_id)
 );
 create table public.platform_admins(user_id uuid primary key references auth.users);
+create table public.bite_property_outlets(
+ property_id uuid references public.bite_properties, restaurant_id uuid unique not null
+);
+create table public.bite_rooms(
+ id uuid primary key default gen_random_uuid(), property_id uuid references public.bite_properties,
+ active boolean not null default true
+);
+create table public.orders(
+ id uuid primary key default gen_random_uuid(), restaurant_id uuid not null,
+ channel text, is_demo boolean, order_code text
+);
 alter table public.bite_properties enable row level security;
 alter table public.bite_property_members enable row level security;
 alter table public.platform_admins enable row level security;
