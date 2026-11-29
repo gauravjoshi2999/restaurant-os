@@ -99,7 +99,10 @@
     homeLogo.src='assets/bite-selected-icon.png';
     homeLogo.alt='Bite';
     homeLogo.width=38;homeLogo.height=38;homeLogo.hidden=true;
-    const homeProperty=doc.createElement('strong');
+    const homeProperty=doc.createElement('button');
+    homeProperty.type='button';
+    homeProperty.setAttribute('aria-expanded','false');
+    homeProperty.addEventListener('click',()=>root.BiteOwnerSubscription?.propertyMenu(homeProperty));
     homeProperty.id='biteOwnerHomeProperty';
     homeProperty.setAttribute('aria-live','polite');
     homeProperty.hidden=true;
@@ -140,7 +143,11 @@
       homeLogo.hidden=!show;
       homeBrand.hidden=!show;
       homeProperty.hidden=!show;
-      if(show)homeProperty.textContent=property.name||'Your business';
+      if(show){
+        homeProperty.textContent=property.name||'Your business';
+        homeProperty.disabled=property.role!=='owner';
+        homeProperty.setAttribute('aria-label',homeProperty.textContent+(homeProperty.disabled?'':' property menu'));
+      }
     }
     for(const section of sections){
       const group=doc.createElement('section');group.className='bite-more-group';
