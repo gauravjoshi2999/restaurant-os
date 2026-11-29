@@ -121,3 +121,13 @@ test('Daily Book rejects incomplete, out-of-order or duplicate days and malforme
  assert.equal(collections.validDailyTotals({...report,days:[{...row,gross_sales:90071992547409},{...next,gross_sales:1}]}),false);
  assert.match(accounts,/BiteV3Collections\?\.validDailyTotals\(r.data\)/);
 });
+
+test('UPI and bank receipts show their receiving account without adding cash, payouts or transfers',()=>{
+ const entries=journal.map((row,index)=>({...row,account_note:({1:'Owner UPI',2:'Property bank',4:'Property bank',8:'Owner UPI'})[index]}));
+ entries.push({...entries[2],id:'same-account-second',method:'UPI',account_note:' property BANK ',amount:0.25});
+ entries.push({...entries[2],id:'unknown-account',method:'UPI',account_note:'',amount:10});
+ const bank=collections.summarize(entries,'bank','2026-10-01');
+ assert.deepEqual(bank.accounts,[{label:'Owner UPI',amount:90},{label:'Property bank',amount:350.25},{label:'',amount:10}]);
+ assert.equal(bank.received,450.25);
+ assert.deepEqual(collections.summarize(entries,'cash').accounts,[]);
+});
