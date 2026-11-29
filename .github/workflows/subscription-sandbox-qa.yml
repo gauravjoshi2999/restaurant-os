@@ -5,8 +5,10 @@ on:
     paths:
       - '.github/workflows/subscription-sandbox-qa.yml'
       - 'scripts/subscription_sandbox_*'
+      - 'scripts/paid_subscription_ledger_pg_test.sql'
       - 'supabase/functions/bite-subscription-sandbox/**'
       - 'supabase/migrations/*_paid_subscription_offers.sql'
+      - 'supabase/migrations/*_paid_subscription_ledger.sql'
       - 'supabase/migrations/*_owner_subscription_catalog.sql'
       - 'supabase/migrations/*_subscription_sandbox_*.sql'
   workflow_dispatch:
@@ -54,6 +56,14 @@ jobs:
             end if;
           end $$;
           SQL
+      - name: Verify paid subscription receipts and term isolation
+        run: |
+          set -euo pipefail
+          status=$(supabase --workdir "$RUNNER_TEMP" status -o json)
+          db=$(jq -er '.DB_URL' <<<"$status")
+          [[ "$db" == postgresql://*@127.0.0.1:54322/postgres ]]
+          psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261129163630_paid_subscription_ledger.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_ledger_pg_test.sql
       - name: Stop disposable Supabase
         if: always()
         working-directory: ${{ runner.temp }}
