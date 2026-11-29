@@ -23,6 +23,12 @@
  function currentArrivalTime(at=new Date(),timeZone=p()?.timezone||'Asia/Kolkata'){
   return new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(at);
  }
+ function checkoutTime(value,timeZone=p()?.timezone||'Asia/Kolkata'){
+  if(!value)return '';
+  const at=new Date(value);
+  if(!Number.isFinite(at.getTime()))return '';
+  return new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeStyle:'short',timeZone}).format(at);
+ }
  function clearFieldError(input){
   if(!input?.name)return;
   const label=input.type==='file'?input.closest('[data-ha-id-card]')?.querySelector('.ha-id-capture-row'):input.closest('label'),error=[...(label?.querySelectorAll('[data-ha-field-error]')||[])].find(el=>el.id==='ha-error-'+input.name);if(!error)return;
@@ -378,8 +384,10 @@
   const groups=s.gst||billTaxGroups(entries);
   const tax=groups.length?groups.reduce((n,g)=>n+Number(g.cgst)+Number(g.sgst),0):entries.reduce((n,e)=>n+(['discount','reversal'].includes(e.kind)?-1:1)*Number(e.tax_amount||0),0);
   const draft=String(s.number||'').startsWith('DRAFT'),registered=!!s.tax_profile?.gstin&&s.tax_profile?.reviewed;
+  const actualCheckout=checkoutTime(s.stay?.checked_out_at,s.property?.timezone||'Asia/Kolkata');
   const section=(title,body)=>body?'<h3>'+title+'</h3><table><thead><tr><th>Description</th><th>Amount</th></tr></thead><tbody>'+body+'</tbody></table>':'';
   return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>'+esc(s.number)+'</title><style>body{font:14px/1.5 system-ui,sans-serif;max-width:800px;margin:32px auto;padding:0 20px;color:#202020}h1{margin-bottom:4px;font-size:28px;line-height:1.2}.bill-toolbar{display:flex;gap:10px;position:sticky;top:0;background:#fff;padding:12px 0;border-bottom:1px solid #ddd;z-index:2}.bill-toolbar a{padding:10px 14px;border:1px solid #e2b78e;border-radius:10px;color:#753c18;text-decoration:none;font-weight:700}.invoice-page{break-after:page}.invoice-page:last-child{break-after:auto}.invoice-credit{border:1px solid #c9a56e;padding:12px;margin:16px 0;border-radius:8px;break-inside:avoid}.invoice-credit h3{margin:0}.invoice-payment{break-inside:auto}.bill-toolbar{flex-wrap:wrap}h2,h3{margin-top:22px}table{width:100%;border-collapse:collapse;margin:10px 0 18px}th,td{padding:9px 2px;text-align:left;border-bottom:1px solid #ddd;vertical-align:top}th:last-child,td:last-child{text-align:right;white-space:nowrap}small{color:#555}.totals{margin-left:auto;max-width:360px}.sign{margin-top:45px;text-align:right}button{padding:12px 20px}@media print{button,.bill-toolbar{display:none}body{margin:0;max-width:none}tr{break-inside:avoid}}@page{size:A4;margin:16mm}</style></head><body>'+billToolbar()+'<h1>'+esc(s.property?.name)+'</h1><div>'+esc(s.property?.address||'')+'<br>'+esc(s.property?.phone||'')+(registered?'<br>GSTIN: '+esc(s.tax_profile.gstin):'')+'</div><h2>'+(draft?'Bill estimate':registered?'Tax invoice':'Guest bill')+'</h2><p>Bill no. '+esc(s.number)+' · Date '+esc(s.issued_at?root.BiteOwner.day(s.issued_at):today())+'</p><p>'+esc(s.guest?.name)+'<br>'+esc(s.guest?.address||'')+'</p><p>Room '+esc(s.room?.number)+' · '+esc(s.stay?.arrival)+' to '+esc(s.stay?.departure)+'</p>'+
+   (actualCheckout?'<p>Actual checkout '+esc(actualCheckout)+'</p>':'')+
    section('Room rent',lines('room'))+section('Food bill',lines('food'))+section('Extra charges',lines('extras'))+invoiceReceiptSections(s)+
    '<table class="totals"><tbody><tr><td>Subtotal</td><td>'+money(Number(s.totals?.charges||0)-tax)+'</td></tr>'+
    (registered?'<tr><td>CGST'+(groups.length===1?' '+Number(groups[0].rate)/2+'%':'')+'</td><td>'+money(groups.length?groups.reduce((n,g)=>n+Number(g.cgst),0):Math.round(tax*50)/100)+'</td></tr><tr><td>SGST'+(groups.length===1?' '+Number(groups[0].rate)/2+'%':'')+'</td><td>'+money(groups.length?groups.reduce((n,g)=>n+Number(g.sgst),0):tax-Math.round(tax*50)/100)+'</td></tr>':'')+
@@ -799,6 +807,6 @@
   }catch(err){if(msg)msg.textContent=err.message||String(err)}
   finally{if(b)b.disabled=false}
  }
- const api={init,clear,enabled,findPosReceipt,focusPosReceipt,busy:()=>active>0||root.BiteCheckinFlow?.busy()||root.BiteHotelBilling?.busy(),decorateRegister,mountRegisterSteps,prepareRegister,showRegisterError,saveDocuments,registration,decorateFolio,decoratePayment,renderDailyBook,mountStaffLedger,reportOwnerHomeDay,selectOwnerHomeMonth,settings,printStatement,validateRegistration,wireAdvanceVerification,depositPayload,currentArrivalTime,validArrivalTime,reportRows,gstRows,billHTML,billTaxGroups,billTotalsReady,combinedBillHTML,invoicePDF,downloadInvoice,historicalRoomSummary};
+ const api={init,clear,enabled,findPosReceipt,focusPosReceipt,busy:()=>active>0||root.BiteCheckinFlow?.busy()||root.BiteHotelBilling?.busy(),decorateRegister,mountRegisterSteps,prepareRegister,showRegisterError,saveDocuments,registration,decorateFolio,decoratePayment,renderDailyBook,mountStaffLedger,reportOwnerHomeDay,selectOwnerHomeMonth,settings,printStatement,validateRegistration,wireAdvanceVerification,depositPayload,currentArrivalTime,checkoutTime,validArrivalTime,reportRows,gstRows,billHTML,billTaxGroups,billTotalsReady,combinedBillHTML,invoicePDF,downloadInvoice,historicalRoomSummary};
  if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteHotelAccounts=api;
 })(typeof window!=='undefined'?window:globalThis);
