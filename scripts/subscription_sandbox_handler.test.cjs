@@ -63,6 +63,26 @@ test('sandbox authenticates owner and sends the server price with a stable provi
  assert.deepEqual(calls[0],calls[1]);
 });
 
+test('subscription sandbox can reuse the existing Cashfree order test credentials',async()=>{
+ const existing = {CASHFREE_TEST_APP_ID:'order-test-id',CASHFREE_TEST_SECRET_KEY:'order-test-secret'};
+ const enabled = {...existing,BITE_SUBSCRIPTION_SANDBOX_ENABLED:'true'};
+ const dedicated = {...enabled,BITE_SUBSCRIPTION_CASHFREE_TEST_APP_ID:'dedicated-id',
+  BITE_SUBSCRIPTION_CASHFREE_TEST_SECRET_KEY:'dedicated-secret'};
+ for(const [settings,expected] of [[enabled,['order-test-id','order-test-secret']],[dedicated,['dedicated-id','dedicated-secret']]]){
+  const edge=await handler({env:key=>settings[key],fetchProvider:async(url,options)=>{
+   assert.equal(url,endpoint);
+   assert.deepEqual([options.headers['x-client-id'],options.headers['x-client-secret']],expected);
+   return Response.json(providerOrder);
+  }});
+  assert.equal((await edge(request())).status,200);
+ }
+ for(const settings of [existing,{...enabled,BITE_SUBSCRIPTION_CASHFREE_TEST_APP_ID:'partial'},
+  {BITE_SUBSCRIPTION_SANDBOX_ENABLED:'true',CASHFREE_APP_ID:'live-id',CASHFREE_SECRET_KEY:'live-secret'}]){
+  const edge=await handler({env:key=>settings[key]});
+  assert.equal((await edge(request())).status,503);
+ }
+});
+
 test('disabled, expired and unauthorized attempts cannot request a provider order',async()=>{
  assert.equal((await (await handler({env:()=>undefined}))(request())).status,503);
  assert.equal((await (await handler())(request({},''))).status,401);

@@ -75,10 +75,17 @@ async function verifyPayment({scope, receipt, fetchProvider, headers}) {
 export function createSandboxHandler({env, authenticate, prepare, receipt, subscription, fetchProvider = fetch, now = Date.now}) {
  return async function handle(request) {
   if (request.method !== 'POST') return reply(405, {error: 'Use POST'});
-  const app = env('BITE_SUBSCRIPTION_CASHFREE_TEST_APP_ID');
-  const secret = env('BITE_SUBSCRIPTION_CASHFREE_TEST_SECRET_KEY');
-  if (env('BITE_SUBSCRIPTION_SANDBOX_ENABLED') !== 'true' || !app || !secret) {
+  if (env('BITE_SUBSCRIPTION_SANDBOX_ENABLED') !== 'true') {
    return reply(503, {error: 'Subscription sandbox is disabled'});
+  }
+  const subscriptionApp = env('BITE_SUBSCRIPTION_CASHFREE_TEST_APP_ID');
+  const subscriptionSecret = env('BITE_SUBSCRIPTION_CASHFREE_TEST_SECRET_KEY');
+  // Reuse the existing BITE order test credentials only as a complete pair.
+  const dedicatedCredentials = subscriptionApp || subscriptionSecret;
+  const app = dedicatedCredentials ? subscriptionApp : env('CASHFREE_TEST_APP_ID');
+  const secret = dedicatedCredentials ? subscriptionSecret : env('CASHFREE_TEST_SECRET_KEY');
+  if (!app || !secret) {
+   return reply(503, {error: 'Subscription sandbox credentials are unavailable'});
   }
   const token = request.headers.get('authorization') ?? '';
   if (!token.startsWith('Bearer ')) return reply(401, {error: 'Owner login required'});
