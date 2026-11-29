@@ -26,6 +26,7 @@ function fixture(response,options={}){
   return typeof response==='function'?response():response;}};
  const ctx=vm.createContext({
   BITE_SANDBOX_CHECKOUT:false,
+  window:{},
   activeCustomerId:'user-1',pendingLiveCheckout:null,checkoutRequestKey:null,
   restoreToken:0,lastRestoreAttemptKey:null,recoveryBusy:false,
   readPending:()=>stored,
@@ -94,6 +95,16 @@ test('valid unresolved intent is restored and verified once in background',async
  assert.equal(x.ctx.pendingLiveCheckout.verifyOnly,true);
  assert.match(x.get('checkoutSummary').innerHTML,/Thali/);
 });
+test('a stale payment session still requires replacement after restoring the checkout',async()=>{
+ const x=fixture({data:{id:'intent-1',status:'awaiting_payment',restaurant_id:'restaurant-1',
+  confirmation_required:true,amount:174},error:null},{saved:{customerId:'user-1',id:'intent-1',
+  started:true,sessionNeedsReplacement:true}});
+ await x.run();
+ assert.equal(x.ctx.pendingLiveCheckout.sessionNeedsReplacement,true);
+ assert.equal(x.ctx.pendingLiveCheckout.verifyOnly,true);
+ assert.equal(x.ctx.pendingLiveCheckout.session,null);
+ assert.equal(x.stats().autoChecks,1);
+});
 test('late lookup must not show account A payment in account B session',async()=>{
  let resolve;
  const pending=new Promise(r=>{resolve=r;});
@@ -111,7 +122,7 @@ test('late lookup must not show account A payment in account B session',async()=
 });
 test('account switch clears attempt guard and mobile cache loads corrected script',()=>{
  assert.match(source,/lastRestoreAttemptKey=null;recoveryBusy=false/);
- assert.match(html,/assets\/customer-completion\.js\?v=20261117-ownerconfirm1/);
+ assert.match(html,/assets\/customer-completion\.js\?v=20261129-payment-session-recovery1/);
  assert.doesNotMatch(restore,/notice\('Could not check the previous payment/);
  assert.match(source,/restoreUnavailable\?'Previous payment status unavailable'/);
  assert.match(source,/lastRestoreAttemptKey=null;recoveryBusy=false;pendingLiveCheckout=null/);
