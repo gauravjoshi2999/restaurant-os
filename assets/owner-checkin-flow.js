@@ -75,25 +75,70 @@
   close();const n=names(key),row=form.querySelector('[data-ha-id-card="'+(key||'lead')+'"]'),trigger=row.querySelector('[data-id-open]');
   if(key&&!form.elements[n.name].value.trim()){root.BiteHotelAccounts.showRegisterError(form,fail(n.name,'Enter the guest name on this ID.'));return}
   dialog=document.createElement('dialog');dialog.className='ha-id-dialog';dialog.setAttribute('aria-label','Guest ID photos');dialogForm=form;
-  dialog.innerHTML='<div class="ha-id-dialog-head"><div><p class="bh-eyebrow">'+esc(form.elements[n.name].value||'Lead guest')+'</p><h2>Guest ID photos</h2></div><button type="button" class="ha-dialog-close" aria-label="Close ID photos">×</button></div><div data-id-stage></div><input type="file" data-id-camera accept="image/jpeg,image/png" capture="environment" hidden><input type="file" data-id-upload accept="image/jpeg,image/png,application/pdf" hidden>';
+  dialog.innerHTML='<div class="ha-id-dialog-head"><div><p class="bh-eyebrow">'+esc(form.elements[n.name].value||'Lead guest')+'</p><h2>Guest ID photos</h2></div><button type="button" class="ha-dialog-close" aria-label="Close ID photos">×</button></div><div data-id-stage></div><input type="file" data-id-camera accept="image/*" capture="environment" hidden><input type="file" data-id-upload accept="image/jpeg,image/png,application/pdf" hidden>';
   document.body.append(dialog);let stage=preferred||((sideValue(form,n,'front').file||sideValue(form,n,'front').id)&&!(sideValue(form,n,'back').file||sideValue(form,n,'back').id)?'back':'front'),checking=false,message='';
   const box=dialog,body=box.querySelector('[data-id-stage]'),camera=box.querySelector('[data-id-camera]'),upload=box.querySelector('[data-id-upload]'),cache=new Map(),loading=new Set(),failed=new Map(),guest=form.elements.guest_id.value,property=H().prop().id;
   const current=()=>dialog===box&&form.isConnected&&form.elements.guest_id.value===guest&&H().prop()?.id===property;
   const value=side=>{const v=sideValue(form,n,side);return {...v,photo:v.file||cache.get(v.id),has:!!(v.file||v.id)}};
-  dialogCleanup=()=>{for(const photo of cache.values())forget(photo);cache.clear()};
+  let liveStream=null,liveRequest=0;
+  const stopCamera=()=>{
+   liveRequest++;
+   for(const track of liveStream?.getTracks()||[])track.stop();
+   liveStream=null;
+   box.querySelector('[data-live-camera]')?.remove();
+  };
+  dialogCleanup=()=>{stopCamera();for(const photo of cache.values())forget(photo);cache.clear()};
   const done=()=>{close();if(form.isConnected)trigger.focus({preventScroll:true})};box.querySelector('.ha-dialog-close').addEventListener('click',done);box.addEventListener('cancel',e=>{e.preventDefault();done()});
   async function loadSaved(side){const id=sideValue(form,n,side).id;if(!id||cache.has(id)||loading.has(id)||failed.has(id))return;loading.add(id);
    try{const file=await root.BiteGuestDocuments.readCopy(guest,id);if(!current()||sideValue(form,n,side).id!==id)return;cache.set(id,file)}catch(e){if(current())failed.set(id,e.message||'Photo unavailable. Retry or retake it.')}finally{loading.delete(id);if(current())draw()}
   }
+  async function openLiveCamera(){
+   stopCamera();
+   const request=liveRequest,side=stage;
+   const panel=document.createElement('section');
+   panel.dataset.liveCamera='';
+   panel.innerHTML='<video autoplay muted playsinline aria-label="Private camera preview"></video><p role="status">Opening camera…</p><div class="ha-id-choice"><button type="button" class="btn" data-snap disabled>Use this photo</button><button type="button" class="btn secondary" data-stop-camera>Close camera</button></div>';
+   body.hidden=true;box.append(panel);
+   const video=panel.querySelector('video'),snap=panel.querySelector('[data-snap]'),status=panel.querySelector('p');
+   const stillOpen=()=>current()&&request===liveRequest;
+   panel.querySelector('[data-stop-camera]').onclick=()=>{stopCamera();draw()};
+   try{
+    const stream=await root.navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:'environment'}}});
+    if(!stillOpen()){for(const track of stream.getTracks())track.stop();return}
+    liveStream=stream;
+    video.srcObject=stream;
+    await video.play();
+    if(!stillOpen())return;
+    snap.disabled=false;status.textContent='Position the '+side+' of the ID inside the preview.';
+    snap.onclick=()=>{
+     if(!stillOpen()||!video.videoWidth||!video.videoHeight)return;
+     snap.disabled=true;
+     const canvas=document.createElement('canvas'),scale=Math.min(1,2200/Math.max(video.videoWidth,video.videoHeight));
+     canvas.width=Math.round(video.videoWidth*scale);canvas.height=Math.round(video.videoHeight*scale);
+     try{
+      canvas.getContext('2d').drawImage(video,0,0,canvas.width,canvas.height);
+      canvas.toBlob(blob=>{
+       if(!stillOpen())return;
+       stopCamera();
+       if(blob)void choose(new File([blob],'guest-id.jpg',{type:'image/jpeg'}),side);
+       else{message='Photo could not be captured. Retake it or upload from your device.';draw()}
+      },'image/jpeg',.9);
+     }catch{stopCamera();message='Photo could not be captured. Retake it or upload from your device.';draw()}
+    };
+   }catch{
+    if(stillOpen()){stopCamera();message='Camera unavailable. Allow camera access in your browser or use Upload from device.';draw()}
+   }
+  }
   function draw(){
-   if(!current())return;const v=value(stage),front=stage==='front',both=value('front').has&&value('back').has;
+   if(!current()||box.querySelector('[data-live-camera]'))return;body.hidden=false;const v=value(stage),front=stage==='front',both=value('front').has&&value('back').has;
    body.innerHTML='<p class="ha-id-flow-note">Front → Back → Check both photos</p><div class="ha-id-review-pair">'+['front','back'].map(side=>{const x=value(side);return '<button type="button" class="ha-id-review-tab '+(stage===side?'active':'')+'" data-select-side="'+side+'" aria-pressed="'+(stage===side)+'">'+thumbnail(x.photo,side)+'<strong>'+(side==='front'?'1 · Front':'2 · Back')+'</strong><small>'+(x.has?(x.photo?'View / change':'Saved privately'):'Required')+'</small></button>'}).join('')+'</div><h3>'+(front?(v.has?'Check the ID front':'Capture the ID front'):'Add the ID back')+'</h3><p>'+(front?'Check the photo before continuing to the back.':'Check both photos above. You can change either side before finishing.')+'</p>'+
     (v.photo?'<button type="button" class="ha-id-large-preview" data-enlarge aria-label="View '+stage+' photo enlarged">'+picture(v.photo)+'</button>':v.id?'<p class="ha-saved-id" role="status">'+esc(failed.get(v.id)||'Opening saved private photo…')+'</p>':'')+
-    (v.id&&failed.has(v.id)?'<button type="button" class="btn secondary" data-retry-photo>Retry saved photo</button>':'')+'<p class="ha-camera-error" role="status">'+esc(checking?'Preparing a clear ID copy…':message)+'</p><div class="ha-id-choice"><button type="button" class="btn" data-capture>'+(v.has?'Retake '+stage:'Take '+stage+' photo')+'</button><button type="button" class="btn secondary" data-upload>'+(v.has?'Replace from device':'Upload from device')+'</button></div>'+
+    (v.id&&failed.has(v.id)?'<button type="button" class="btn secondary" data-retry-photo>Retry saved photo</button>':'')+'<p class="ha-camera-error" role="status">'+esc(checking?'Preparing a clear ID copy…':message)+'</p><div class="ha-id-choice"><button type="button" class="btn" data-capture>'+(v.has?'Retake '+stage:'Take '+stage+' photo')+'</button><button type="button" class="btn secondary" data-upload>'+(v.has?'Replace from device':'Upload from device')+'</button></div>'+(root.navigator?.mediaDevices?.getUserMedia?'<button type="button" class="ha-text-button" data-live-capture>Camera preview</button>':'')+
     (v.has?'<div class="ha-id-photo-tools">'+(v.photo?'<button type="button" class="ha-text-button" data-view-large>View larger</button>':'')+'<button type="button" class="ha-text-button ha-id-remove-photo" data-remove-photo>'+(v.id?'Remove '+stage+' from this check-in':'Remove '+stage)+'</button></div>':'')+
     '<div class="ha-id-dialog-actions">'+(!front?'<button type="button" class="btn secondary" data-prev>Back to front</button>':'')+'<button type="button" class="btn" data-next '+(!(front?v.has:both)||checking?'disabled':'')+'>'+(front?'Continue to back':'Save & return')+'</button></div>';
    body.querySelectorAll('[data-select-side]').forEach(b=>b.onclick=()=>{stage=b.dataset.selectSide;message='';draw()});
    body.querySelector('[data-capture]').onclick=()=>{camera.value='';camera.click()};body.querySelector('[data-upload]').onclick=()=>{upload.value='';upload.click()};
+   body.querySelector('[data-live-capture]')?.addEventListener('click',()=>void openLiveCamera());
    const zoom=b=>enlarge(v.photo,stage,b);body.querySelector('[data-enlarge]')?.addEventListener('click',e=>zoom(e.currentTarget));body.querySelector('[data-view-large]')?.addEventListener('click',e=>zoom(e.currentTarget));
    body.querySelector('[data-remove-photo]')?.addEventListener('click',()=>{if(checking)return;closeViewer();const saved=removePhoto(form,key,stage);if(v.id&&cache.has(v.id)){forget(cache.get(v.id));cache.delete(v.id)}message=saved?'Removed from this check-in. The saved copy remains in guest history.':'Photo removed. Add the correct photo to continue.';draw()});
    body.querySelector('[data-retry-photo]')?.addEventListener('click',()=>{failed.delete(v.id);void loadSaved(stage);draw()});
@@ -102,18 +147,24 @@
    if(checking)body.querySelectorAll('button').forEach(b=>b.disabled=true);
    for(const side of ['front','back'])if(sideValue(form,n,side).id)void loadSaved(side);
   }
-  async function choose(input){
-   const original=input.files[0];if(!original||checking)return;const chosenStage=stage;checking=true;message='';draw();
+  async function choose(original,chosenStage=stage){
+   if(!original||checking)return;checking=true;message='';draw();
    try{const file=await root.BiteGuestDocuments.prepare(original);if(!current())return;const transfer=new DataTransfer();transfer.items.add(file);(form.__haIdTouched||=new Set()).add((key||'lead')+':'+chosenStage);forget(form.elements[n[chosenStage]].files[0]);form.elements[n[chosenStage]].files=transfer.files;form.elements[n[chosenStage+'Id']].value='';if(form.elements.id_checked)form.elements.id_checked.checked=false;form.elements[n[chosenStage]].dispatchEvent(new Event('change',{bubbles:true}));changed(form);if(chosenStage==='front'&&!value('back').has)stage='back'}catch(error){if(current())message=error.message||String(error)}finally{checking=false;if(current())draw()}
   }
-  camera.onchange=()=>void choose(camera);upload.onchange=()=>void choose(upload);draw();box.showModal();
+  camera.onchange=()=>void choose(camera.files[0]);upload.onchange=()=>void choose(upload.files[0]);draw();box.showModal();
  }
  function decorate(form,draft={}){
   const db=H().getWorkspace(),picker=form.elements.guest_id,returning=form.querySelector('.ha-returning');
   picker.hidden=true;picker.setAttribute('aria-hidden','true');picker.tabIndex=-1;returning.before(picker);returning.remove();
-  const chip=document.createElement('div');chip.className='ha-saved-guest';chip.hidden=true;chip.innerHTML='<span data-selected-guest></span><button type="button" class="ha-text-button">Change guest</button>';
+  const chip=document.createElement('div');chip.className='ha-saved-guest';chip.hidden=true;chip.innerHTML='<span data-selected-guest></span><div class="bh-actions"><button type="button" class="ha-text-button" data-edit-selected>Correct details</button><button type="button" class="ha-text-button" data-change-selected>Change guest</button></div>';
   form.elements.full_name.closest('label').before(chip);
   let selected=db.guests.find(g=>g.id===picker.value)||null;
+  const correction=chip.querySelector('[data-edit-selected]');
+  function setCorrection(value){
+   form.dataset.correctingGuest=String(value);
+   correction.disabled=value;correction.textContent=value?'Editing saved guest':'Correct details';
+  }
+  setCorrection(!!selected&&draft.correcting_guest==='true');
   const phoneStatus=document.createElement('p');phoneStatus.className='ha-duplicate-phone';phoneStatus.setAttribute('role','status');phoneStatus.hidden=true;
   form.elements.phone.closest('label').after(phoneStatus);
   const phoneKey=value=>{const n=String(value||'').replace(/\D/g,'');return n.length===12&&n.startsWith('91')?n.slice(2):n};
@@ -124,7 +175,14 @@
    for(const key of ['full_name','phone','address','country','email','id_type','id_last4','arrived_from','next_destination','vehicle_number'])if(key!==edited)form.elements[key].value=key==='country'?'India':'';
    form.elements.transport.value='Bus';form.elements.transport.dispatchEvent(new Event('change',{bubbles:true}));root.BiteCheckinGuard?.selectedGuest(form,null);selection();
   }
-  chip.querySelector('button').onclick=()=>{detach();changed(form);form.elements.full_name.focus()};
+  chip.querySelector('[data-change-selected]').onclick=()=>{if(form.dataset.stayId)return;detach();changed(form);form.elements.full_name.focus()};
+  correction.onclick=()=>{
+   if(form.dataset.stayId)return;
+   setCorrection(true);
+   form.elements.full_name.focus();
+  };
+  if(form.dataset.stayId)chip.querySelectorAll('button').forEach(button=>{button.hidden=true});
+  picker.addEventListener('change',()=>setCorrection(false));
   for(const key of ['full_name','phone']){
    const input=form.elements[key],label=input.closest('label'),wrapper=document.createElement('div');wrapper.className='ha-guest-lookup';label.before(wrapper);wrapper.append(label);
    const list=document.createElement('div');list.className='ha-guest-matches';list.id='ha-guests-'+key;list.setAttribute('role','listbox');list.setAttribute('aria-label','Saved guest suggestions');list.hidden=true;wrapper.append(list);
@@ -147,7 +205,7 @@
     const rect=input.getBoundingClientRect(),vv=root.visualViewport,top=Math.max(vv?.offsetTop||0,document.querySelector('#mainApp>.main>.top')?.getBoundingClientRect().bottom||0),bottom=(vv?.offsetTop||0)+(vv?.height||root.innerHeight),below=bottom-rect.bottom-16,above=rect.top-top-16;
     const upward=below<150&&above>below;list.style.top=upward?'auto':'calc(100% - 10px)';list.style.bottom=upward?'calc(100% + 6px)':'auto';list.style.maxHeight=Math.max(70,Math.min(300,upward?above:below))+'px';
    }
-   input.addEventListener('input',()=>{if(selected)detach(key);show();duplicateNotice()});input.addEventListener('focus',show);
+   input.addEventListener('input',()=>{if(selected&&form.dataset.correctingGuest!=='true')detach(key);show();duplicateNotice()});input.addEventListener('focus',show);
    input.addEventListener('keydown',e=>{
     if(e.key==='Escape'){hide();return}
     if(['ArrowDown','ArrowUp'].includes(e.key)&&results.length){e.preventDefault();if(list.hidden)show();index=index<0?(e.key==='ArrowDown'?0:results.length-1):(index+(e.key==='ArrowDown'?1:-1)+results.length)%results.length;list.querySelectorAll('[role=option]').forEach((el,i)=>el.setAttribute('aria-selected',String(i===index)));input.setAttribute('aria-activedescendant',list.id+'-'+index);list.children[index+1]?.scrollIntoView({block:'nearest'});}

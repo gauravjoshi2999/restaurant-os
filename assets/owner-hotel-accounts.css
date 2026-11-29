@@ -190,3 +190,7 @@ body[data-role="owner"] #mainApp #bhCheckinForm .ha-invalid :is(input,select,tex
  .ha-many-days :is(th,td):first-child{width:38%}
  .ha-many-days button{min-height:44px;padding:.4rem;font-variant-numeric:tabular-nums}
 }
+
+.ha-id-dialog [data-live-camera] video{display:block;width:100%;max-height:50dvh;object-fit:contain;background:#241d25;border-radius:12px}
+.ha-id-dialog [data-live-capture]{min-height:44px;margin-top:4px}
+.ha-saved-guest{flex-wrap:wrap}

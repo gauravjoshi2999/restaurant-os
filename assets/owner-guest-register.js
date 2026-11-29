@@ -172,7 +172,7 @@
    if(action==='new'){close();await H().navigate('hotel-register');return}
    if(action==='repeat'){close();await H().useGuest(id);return}
    if(action==='bill'){close();await H().openFolio(id);return}
-   if(action==='edit'){close();await H().navigate('guests');document.querySelector('#guests [data-hotel-action="edit-guest"][data-id="'+id+'"]')?.click();if(!document.querySelector('#bhActionEditor'))throw Error('Guest profile is unavailable. Refresh the register.');return}
+   if(action==='edit'){close();H().openGuestEditor(id);return}
    if(action==='view-photo'){const box=dialog;if(box?.__record)await loadPhoto(box.__record,Number(b.dataset.person),b.dataset.side,scope(),epoch,box,true,b);return}
    const target=document.getElementById('guests');if(action==='tab'){if(!['stays','drafts','past'].includes(id)||(id==='past'&&!canReadPastBills()))return;registerTab=id;page=1;paint(target);return}
    if(action==='sheet'){registerTab='stays';sheetOpen=!sheetOpen;render(target);target.querySelector(sheetOpen?'.gr-sheet-scroll':'.gr-stay-cards')?.scrollIntoView({block:'nearest'});return}

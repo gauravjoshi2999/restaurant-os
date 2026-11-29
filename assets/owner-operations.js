@@ -55,7 +55,7 @@
  function registerFields(form,draft,guest){
   const box=document.createElement('section');box.className='bh-panel';box.id='biteRegistrationOperations';
   box.innerHTML=check('is_oci','Guest is an Overseas Citizen of India (OCI)',guest?.is_oci||draft.is_oci==='on')+
-   '<h3>Booking & advance</h3><div class="bh-form-grid">'+select('booking_source','Booking source',['walk_in','phone','external_booking'].map(v=>option(v,{walk_in:'Walk-in',phone:'Phone reservation',external_booking:'External / prepaid booking'}[v],v===(draft.booking_source||'walk_in'))).join(''))+
+   '<h3>Booking & advance</h3><div class="bh-form-grid">'+select('booking_source','Booking source',['walk_in','phone','external_booking'].map(v=>option(v,{walk_in:'Walk-in',phone:'Phone reservation',external_booking:'Online booking platform'}[v],v===(draft.booking_source||'walk_in'))).join(''))+
    field('booking_reference','Booking reference (required for external booking)','text',draft.booking_reference||'','maxlength="120"')+
    field('advance_amount','Already received room advance (₹)','number',draft.advance_amount||0,'min="0" step="0.01"')+select('advance_method','Advance received by',methods())+field('advance_reference','Bank / receipt reference','text',draft.advance_reference||'','maxlength="100"')+'</div>'+
    (manager()?check('advance_verified','I verified receipt in the bank (required reference)',draft.advance_verified==='on'):'')+
