@@ -3,7 +3,7 @@
 begin;
 create schema if not exists private;
 grant usage on schema private to authenticated;
-create table public.bite_properties(id uuid primary key);
+create table public.bite_properties(id uuid primary key, phone text);
 create table public.bite_property_members(
  property_id uuid references public.bite_properties,
  user_id uuid references auth.users,
