@@ -300,7 +300,7 @@
   dialog.querySelector('[data-sub-back]').hidden=tab==='usage';
   const body=dialog.querySelector('[data-sub-content]');
   body.innerHTML=tab==='plans'?plansHtml():tab==='history'?'<p>Paid subscription receipts are currently unavailable.</p>':usageHtml(scope.property);
-  if(tab==='plans'&&catalog.status==='ready'&&doc().documentElement.dataset.biteSubscriptionSandbox==='true'){
+  if(tab==='plans'&&catalog.status==='ready'&&(doc().documentElement.dataset.biteSubscriptionSandbox==='true'||new URLSearchParams(root.location?.search).get('subscription_sandbox')==='1')){
    if(!sandboxPanel)sandboxPanel=sandboxCheckout(scope);
    body.append(sandboxPanel);
   }

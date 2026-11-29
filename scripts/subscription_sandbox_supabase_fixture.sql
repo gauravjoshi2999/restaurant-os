@@ -27,5 +27,7 @@ $$;
 \ir ../supabase/migrations/20261128160000_subscription_sandbox_attempts.sql
 \ir ../supabase/migrations/20261128162500_subscription_sandbox_receipts.sql
 \ir ../supabase/migrations/20261128170000_subscription_sandbox_lifecycle.sql
+insert into private.bite_subscription_sandbox_pilots(property_id,enabled_until)
+ values ('f7130000-0000-4000-8000-000000000001',statement_timestamp()+interval '1 hour');
 notify pgrst, 'reload schema';
 commit;

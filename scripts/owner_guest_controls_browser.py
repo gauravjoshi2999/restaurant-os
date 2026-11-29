@@ -46,7 +46,6 @@ property_fixture='<script>window.__BITE_HOSPITALITY_TYPE=new URLSearchParams(loc
 purchase_fixture = """<script>
 (function(){
  if(new URLSearchParams(location.search).get('subscription')!=='sandbox')return;
- document.documentElement.dataset.biteSubscriptionSandbox='true';
  const state=window.__BITE_SUBSCRIPTION_QA={calls:[],mode:'pending',tier:null,openings:[]};
  window.Cashfree=options=>({checkout:async args=>state.openings.push({options,args})});
  const offers=[
@@ -88,7 +87,7 @@ def check(value,label):
  assert value,label
  evidence.append(label);print('PASS:',label,flush=True)
 def visit(browser,width=390,scenario='',kind='hotel',subscription=''):
- context=browser.new_context(viewport={'width':width,'height':950});page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept());page.route('**/*.supabase.co/**',lambda r:r.abort());page.goto('http://127.0.0.1:4194/qa/owner-guest-controls.html?scenario='+scenario+'&kind='+kind+'&subscription='+subscription,wait_until='domcontentloaded');page.wait_for_function("(kind)=>document.body.dataset.businessType===kind",arg=kind);return context,page
+ context=browser.new_context(viewport={'width':width,'height':950});page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept());page.route('**/*.supabase.co/**',lambda r:r.abort());page.goto('http://127.0.0.1:4194/qa/owner-guest-controls.html?scenario='+scenario+'&kind='+kind+'&subscription='+subscription+('&subscription_sandbox=1' if subscription=='sandbox' else ''),wait_until='domcontentloaded');page.wait_for_function("(kind)=>document.body.dataset.businessType===kind",arg=kind);return context,page
 def nav(page,route):
  page.evaluate('(id)=>showPage(id)',route);page.locator('#'+route+'.active').wait_for(state='visible')
 def photo(form,name):

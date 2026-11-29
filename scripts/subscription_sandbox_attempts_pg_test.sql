@@ -7,10 +7,16 @@ grant select on sandbox_checkout_properties to service_role;
 do $$begin
  if has_function_privilege('authenticated','public.bite_prepare_subscription_sandbox(uuid,uuid,uuid,integer,text)','EXECUTE')
     or has_function_privilege('anon','public.bite_prepare_subscription_sandbox(uuid,uuid,uuid,integer,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.bite_subscription_sandbox_pilot_allowed(uuid,uuid)','EXECUTE')
+    or has_table_privilege('service_role','private.bite_subscription_sandbox_pilots','INSERT')
     or has_table_privilege('service_role','private.bite_subscription_sandbox_attempts','INSERT') then
   raise exception 'Sandbox checkout boundary is too broad';
  end if;
 end $$;
+
+insert into private.bite_subscription_sandbox_pilots(property_id,enabled_until)
+select property_id,statement_timestamp()+case when restaurant_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+ then interval '1 hour' else interval '-1 hour' end from sandbox_checkout_properties;
 
 create temporary table sandbox_checkout_evidence (attempt jsonb);
 grant select,insert on sandbox_checkout_evidence to service_role;
@@ -24,6 +30,11 @@ declare
  first_attempt jsonb;
  recharge jsonb;
 begin
+ if not public.bite_subscription_sandbox_pilot_allowed(property,owner_id)
+    or public.bite_subscription_sandbox_pilot_allowed(property,'33333333-3333-4333-8333-333333333333')
+    or public.bite_subscription_sandbox_pilot_allowed(other_property,owner_id) then
+  raise exception 'Hosted sandbox pilot access was not property-scoped and Owner-only';
+ end if;
  first_attempt:=public.bite_prepare_subscription_sandbox(property,owner_id,request_id,1,'starter_year');
  if not (first_attempt @> '{"amount_paise":149900,"currency":"INR"}')
     or first_attempt->>'attempt_id' is null or first_attempt->>'expires_at' is null then

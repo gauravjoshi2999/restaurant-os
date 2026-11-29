@@ -72,10 +72,12 @@ async function verifyPayment({scope, receipt, fetchProvider, headers}) {
  return reply(503, {error: 'Could not record sandbox payment. Retry verification.'});
 }
 
-export function createSandboxHandler({env, authenticate, prepare, receipt, subscription, fetchProvider = fetch, now = Date.now}) {
+export function createSandboxHandler({env, authenticate, prepare, receipt, subscription, pilotAllowed, fetchProvider = fetch, now = Date.now}) {
  return async function handle(request) {
   if (request.method !== 'POST') return reply(405, {error: 'Use POST'});
-  if (env('BITE_SUBSCRIPTION_SANDBOX_ENABLED') !== 'true') {
+  const sandboxMode = env('BITE_SUBSCRIPTION_SANDBOX_ENABLED');
+  const isolatedMode = sandboxMode === 'true';
+  if (!isolatedMode && (sandboxMode === 'false' || !pilotAllowed)) {
    return reply(503, {error: 'Subscription sandbox is disabled'});
   }
   const subscriptionApp = env('BITE_SUBSCRIPTION_CASHFREE_TEST_APP_ID');
@@ -110,6 +112,11 @@ export function createSandboxHandler({env, authenticate, prepare, receipt, subsc
   try {
    actor = await authenticate(token);
    if (!actor) return reply(401, {error: 'Owner login required'});
+   if (!isolatedMode) {
+    const access = await pilotAllowed({p_property:body.property_id,p_actor:actor});
+    if (access.error) return reply(503, {error: 'Could not check subscription sandbox access'});
+    if (access.data !== true) return reply(403, {error: 'Subscription sandbox requires an active Owner pilot'});
+   }
    if (reading) {
     const state = await subscription({p_property:body.property_id,p_actor:actor});
     if (state.error?.code === '42501') return reply(403, {error: 'Active property Owner required'});

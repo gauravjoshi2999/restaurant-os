@@ -20,6 +20,9 @@ Deno.serve(createSandboxHandler({
   const { data, error } = await client.auth.getUser();
   return error ? null : data.user?.id ?? null;
  },
+ async pilotAllowed(args: Record<string, unknown>) {
+  return await serviceClient().rpc("bite_subscription_sandbox_pilot_allowed", args);
+ },
  async prepare(args: Record<string, unknown>) {
   return await serviceClient().rpc("bite_prepare_subscription_sandbox", args);
  },

@@ -83,6 +83,30 @@ test('subscription sandbox can reuse the existing Cashfree order test credential
  }
 });
 
+test('hosted sandbox requires an authorized Owner pilot before any checkout activity',async()=>{
+ const keys={CASHFREE_TEST_APP_ID:'order-test-id',CASHFREE_TEST_SECRET_KEY:'order-test-secret'};
+ const env=key=>keys[key];
+ const allow=async args=>{
+  assert.deepEqual(args,{p_property:property,p_actor:actor});
+  return {data:true};
+ };
+ const edge=await handler({env,pilotAllowed:allow,fetchProvider:async url=>{
+  assert.equal(url,endpoint);
+  return Response.json(providerOrder);
+ }});
+ assert.equal((await edge(request())).status,200);
+ for(const action of ['checkout','status','verify']){
+  const deny=await handler({env,pilotAllowed:async()=>({data:false}),
+   prepare:async()=>assert.fail('Denied pilot reached checkout'),
+   receipt:async()=>assert.fail('Denied pilot reached receipt verification'),
+   subscription:async()=>assert.fail('Denied pilot reached subscription status')});
+  assert.equal((await deny(request({action,attempt_id:attemptId}))).status,403);
+ }
+ const paused=await handler({env:key=>key==='BITE_SUBSCRIPTION_SANDBOX_ENABLED'?'false':env(key),
+  pilotAllowed:async()=>assert.fail('Explicit pause must bypass the pilot lookup')});
+ assert.equal((await paused(request())).status,503);
+});
+
 test('disabled, expired and unauthorized attempts cannot request a provider order',async()=>{
  assert.equal((await (await handler({env:()=>undefined}))(request())).status,503);
  assert.equal((await (await handler())(request({},''))).status,401);

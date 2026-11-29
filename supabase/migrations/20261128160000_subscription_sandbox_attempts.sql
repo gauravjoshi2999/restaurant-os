@@ -1,3 +1,25 @@
+-- Hosted sandbox access expires automatically and is restricted to property Owners.
+create table private.bite_subscription_sandbox_pilots (
+ property_id uuid primary key references public.bite_properties(id),
+ enabled_until timestamptz not null
+);
+alter table private.bite_subscription_sandbox_pilots enable row level security;
+revoke all on private.bite_subscription_sandbox_pilots from public,anon,authenticated,service_role;
+
+create function public.bite_subscription_sandbox_pilot_allowed(p_property uuid,p_actor uuid)
+returns boolean language sql stable security definer set search_path='' as $$
+ select exists (
+  select from private.bite_subscription_sandbox_pilots p
+  join public.bite_property_members m on m.property_id=p.property_id
+  where p.property_id=p_property and p.enabled_until>statement_timestamp()
+   and m.user_id=p_actor and m.role='owner' and m.active
+ ) and not exists (select from public.platform_admins where user_id=p_actor);
+$$;
+revoke all on function public.bite_subscription_sandbox_pilot_allowed(uuid,uuid)
+ from public,anon,authenticated,service_role;
+grant execute on function public.bite_subscription_sandbox_pilot_allowed(uuid,uuid)
+ to service_role;
+
 -- Sandbox purchase attempts. No production order, entitlement or charge is created here.
 create table private.bite_subscription_sandbox_attempts (
  id uuid primary key default gen_random_uuid(),

@@ -104,6 +104,11 @@ async function call(actor, body, expected=200) {
  assert.equal(response.status,expected,`Expected ${expected}, got ${response.status} (${data.error ?? data.status ?? 'checkout'})`);
  return data;
 }
+delete env.BITE_SUBSCRIPTION_SANDBOX_ENABLED;
+assert.equal((await call(owner,{action:'status'})).subscription.status,'no_plan');
+await call(receptionist,{action:'status'},403);
+await call(otherOwner,{action:'status',property_id:otherProperty},403);
+
 const purchase = {request_id:randomUUID(),catalog_version:1,offer_code:'starter_year'};
 await call(receptionist,purchase,403);
 await call(otherOwner,purchase,403);
@@ -140,8 +145,10 @@ assert.deepEqual(retry,first);
 const recharge = await call(owner,{...purchase,request_id:randomUUID(),offer_code:'pos_recharge_500'});
 assert.equal(recharge.amount,199);
 orders.get(recharge.order_id).order_status='PAID';
-const grant = await call(owner,{action:'verify',attempt_id:recharge.attempt_id});
+const verifyRecharge = {action:'verify',attempt_id:recharge.attempt_id};
+const [grant,rechargeRetry] = await Promise.all([call(owner,verifyRecharge),call(owner,verifyRecharge)]);
 assert.equal(grant.receipt.offer.extra_pos_bills,500);
+assert.deepEqual(rechargeRetry,grant);
 const state = await call(owner,{action:'status'});
 assert.equal(state.subscription.status,'active');
 assert.equal(state.subscription.tier,'starter');
