@@ -55,3 +55,16 @@ test('failed ledger writes remain retryable, no false receipt',async()=>{
  const edge=await handler({adapter:{verify:async()=>({status:'verified',amount_paise:149900,currency:'INR',provider_payment_id:'123'})},record:async()=>({error:{code:'XX000'}})});
  assert.equal((await edge(request())).status,503);
 });
+
+test('Owner status restores pending attempt across devices even with new sales disabled',async()=>{
+ const state={status:'not_subscribed',pending_checkout:{attempt_id:attempt,request_id:'10000000-0000-4000-8000-000000000004'},available_offer_codes:['starter_year']};
+ const edge=await handler({subscriptionStatus:async args=>{assert.deepEqual(args,{p_property:property,p_actor:actor});return {data:state};}});
+ const result=await edge(request({action:'status',attempt_id:null}));
+ assert.equal(result.status,200);
+ const body=await result.json();
+ assert.equal(body.sales_available,false);
+ assert.deepEqual(body.subscription.pending_checkout,state.pending_checkout);
+ assert.deepEqual(body.subscription.available_offer_codes,[]);
+ const deny=await handler({subscriptionStatus:async()=>({error:{code:'42501'}})});
+ assert.equal((await deny(request({action:'status',attempt_id:null}))).status,403);
+});

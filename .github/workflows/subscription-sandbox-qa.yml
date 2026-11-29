@@ -7,6 +7,11 @@ on:
       - 'scripts/subscription_sandbox_*'
       - 'scripts/paid_subscription_ledger_pg_test.sql'
       - 'scripts/paid_subscription_attempt_lookup_pg_test.sql'
+      - 'scripts/paid_subscription_checkout_pg_test.sql'
+      - 'scripts/paid_subscription_status_pg_test.sql'
+      - 'docs/sql/paid_subscription_status_staging.sql'
+      - 'docs/sql/paid_subscription_checkout_staging.sql'
+      - 'supabase/functions/bite-paid-subscription-checkout/**'
       - 'docs/sql/paid_subscription_attempt_lookup_staging.sql'
       - 'supabase/functions/bite-paid-subscription-verify/**'
       - 'supabase/functions/bite-subscription-sandbox/**'
@@ -69,6 +74,10 @@ jobs:
           psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_ledger_pg_test.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f docs/sql/paid_subscription_attempt_lookup_staging.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_attempt_lookup_pg_test.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f docs/sql/paid_subscription_checkout_staging.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_checkout_pg_test.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f docs/sql/paid_subscription_status_staging.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_status_pg_test.sql
       - name: Stop disposable Supabase
         if: always()
         working-directory: ${{ runner.temp }}

@@ -263,8 +263,10 @@ try:
   c.close()
   c,page=visit(browser,390,kind='hybrid')
   open_test_plans(page)
-  page.locator('#biteOwnerSubscription').get_by_text('Paid checkout is currently unavailable.',exact=False).wait_for()
-  check(not page.locator('.bh-subscription-purchase').count(),'Normal Owner app exposes trial usage without paid checkout')
+  page.locator('#biteOwnerSubscription').get_by_text('Displayed plan prices are final payable amounts.',exact=True).wait_for()
+  paid=page.locator('[aria-label="Paid subscription"]')
+  paid.get_by_text('Could not confirm subscription status.',exact=False).wait_for()
+  check(not paid.locator('[data-paid-pay]').is_visible() and not paid.locator('[data-paid-check]').is_visible(),'Unavailable production backend fails closed without payment controls')
   c.close()
   check(not errors,'No JavaScript page errors: '+str(errors[:2]));browser.close()
 finally:

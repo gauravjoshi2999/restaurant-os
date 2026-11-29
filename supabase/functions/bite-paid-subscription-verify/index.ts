@@ -8,7 +8,8 @@ function service(){
  return createClient(url,env("SUPABASE_SERVICE_ROLE_KEY")??"",{auth:{persistSession:false,autoRefreshToken:false}});
 }
 Deno.serve(createPaidVerificationHandler({
- adapter:createPaidCashfreeAdapter({env}),
+ env,adapter:createPaidCashfreeAdapter({env}),
+ async subscriptionStatus(args:Record<string,unknown>){return await service().rpc("bite_paid_subscription_status",args);},
  async authenticate(authorization:string){
   const client=createClient(url,env("SUPABASE_ANON_KEY")??"",{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data,error}=await client.auth.getUser();
