@@ -68,7 +68,7 @@ try:
   p.evaluate("window.qaCameraTrack=document.querySelector('[data-live-camera] video').srcObject.getVideoTracks()[0]")
   d.locator('[data-stop-camera]').click()
   check(p.evaluate("qaCameraTrack.readyState==='ended'&&!document.querySelector('[name=id_back]').files.length"),'Closing live camera keeps the front and stops the stream')
-  p.evaluate("navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('Denied','NotAllowedError'))")
+  p.evaluate("()=>{navigator.mediaDevices.getUserMedia=()=>Promise.reject(new DOMException('Denied','NotAllowedError'))}")
   d.locator('[data-live-capture]').click();p.wait_for_function("document.querySelector('.ha-camera-error')?.textContent.includes('Camera unavailable')")
   photo(p,d.locator('[data-upload]'),file('back'));d.locator('[data-next]').click();c.close()
   c,p,f=new_case(browser);fill(f);f.locator('[name=male]').fill('2');d=capture(p,f);d.locator('[data-next]').click();f.locator('[data-add-id]').click();row=f.locator('[data-ha-party-list] [data-ha-id-card]');key=row.get_attribute('data-ha-id-card');row.locator('[name$=_name]').fill('Synthetic companion');d=capture(p,f,key);d.locator('[data-remove-photo]').click();check(f.locator('[name=id_back]').evaluate('(e)=>e.files.length')==1 and f.locator('[name=party_'+key+'_back]').evaluate('(e)=>e.files.length')==0,'Removing companion back does not change the lead guest photos');c.close()

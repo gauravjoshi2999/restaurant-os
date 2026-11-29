@@ -150,17 +150,17 @@ try:
   for code,seed,word in [('S04','overdue','Occupied'),('S05','reserved','Reserved')]:
    c,p,f=open_case(browser,seed)
    option=f.locator('[name=room_id] option[value=room-a]')
-   check(option.is_disabled()and word in option.inner_text(),'Room unavailable with a specific reason')
-   check(not f.locator('[name=room_id] option[value=room-b]').is_disabled(),'A free room remains selectable');record(code,seed+' room cannot be allocated');c.close()
+   check(option.evaluate('(el) => el.disabled')and word in option.inner_text(),'Room unavailable with a specific reason')
+   check(not f.locator('[name=room_id] option[value=room-b]').evaluate('(el) => el.disabled'),'A free room remains selectable');record(code,seed+' room cannot be allocated');c.close()
 
   c,p,f=open_case(browser,'occupied')
   f.locator('[name=mode]').select_option('reserve')
   dates=p.evaluate('[2,3].map(n=>BiteOwner.day(new Date(Date.now()+n*86400000)))')
   f.locator('[name=departure]').fill(dates[1]);f.locator('[name=arrival]').fill(dates[0])
-  check(not f.locator('[name=room_id] option[value=room-a]').is_disabled(),'Room occupied now is bookable after the prior stay ends');record('S06','Future reservation uses date availability');c.close()
+  check(not f.locator('[name=room_id] option[value=room-a]').evaluate('(el) => el.disabled'),'Room occupied now is bookable after the prior stay ends');record('S06','Future reservation uses date availability');c.close()
 
   c,p,f=open_case(browser,'dirty')
-  check(not f.locator('[name=room_id] option[value=room-a]').is_disabled(),'Housekeeping OFF makes a vacant room immediately available')
+  check(not f.locator('[name=room_id] option[value=room-a]').evaluate('(el) => el.disabled'),'Housekeeping OFF makes a vacant room immediately available')
   check(not f.locator('[data-room-release]').is_visible(),'No manual readiness action is required');record('S07','Vacant rooms stay available with Housekeeping OFF');c.close()
 
   c,p,f=open_case(browser);fill(f);raw_id(f)
@@ -170,7 +170,7 @@ try:
 
   c,p,f=open_case(browser);fill(f);raw_id(f);f.locator('[name=advance_amount]').fill('100');review(f)
   p.evaluate('__BITE_HOTEL_QA.injectRace()');f.locator('button[type=submit]').click();focused(p,'room_id')
-  check(f.locator('[name=room_id] option[value=room-a]').is_disabled(),'Server rejection refreshes room choices')
+  check(f.locator('[name=room_id] option[value=room-a]').evaluate('(el) => el.disabled'),'Server rejection refreshes room choices')
   check(p.evaluate('__BITE_HOTEL_QA.db.folios.length===0&&__BITE_HOTEL_QA.db.entries.length===0'),'Losing staff creates no extra folio or advance');record('S09','Another staff member takes the reviewed room');c.close()
 
   c,p,f=open_case(browser);fill(f,{'nightly_rate':'875','male':'2','female':'1','children':'2'});raw_id(f);review(f);confirm(p,f)
