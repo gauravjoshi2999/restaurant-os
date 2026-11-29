@@ -4,7 +4,7 @@
  const pendingKey='bite_pending_checkout_v2',dismissedPendingKey='bite_hidden_payment_reminder';let favouritesUser=null,offersToken=0,restoreToken=0,recoveryBusy=false,lastRestoreAttemptKey=null;
  const notice=(message)=>{let el=document.getElementById('biteCustomerNotice');if(!el){el=document.createElement('div');el.id='biteCustomerNotice';el.className='bite-toast';el.setAttribute('role','status');document.body.append(el);}el.textContent=message;el.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.hidden=true,7000);};
  const readPending=()=>{try{return JSON.parse(localStorage.getItem(pendingKey)||'null');}catch{return null;}};
- function savePendingCheckout(){try{if(!pendingLiveCheckout){localStorage.removeItem(pendingKey);return;}localStorage.setItem(pendingKey,JSON.stringify({customerId:activeCustomerId,id:pendingLiveCheckout.id,key:checkoutRequestKey,restaurantId:pendingLiveCheckout.restaurantId||null,cartSignature:pendingLiveCheckout.cartSignature||null,intentCreatedAt:pendingLiveCheckout.intentCreatedAt||null,started:pendingLiveCheckout.started,verifyOnly:pendingLiveCheckout.verifyOnly,confirmationRequired:!!pendingLiveCheckout.confirmationRequired,expectedAmount:pendingLiveCheckout.expectedAmount,amountReviewRequired:pendingLiveCheckout.amountReviewRequired}));}catch{}}
+ function savePendingCheckout(){try{if(!pendingLiveCheckout){localStorage.removeItem(pendingKey);return;}localStorage.setItem(pendingKey,JSON.stringify({customerId:activeCustomerId,id:pendingLiveCheckout.id,key:checkoutRequestKey,restaurantId:pendingLiveCheckout.restaurantId||null,cartSignature:pendingLiveCheckout.cartSignature||null,intentCreatedAt:pendingLiveCheckout.intentCreatedAt||null,started:pendingLiveCheckout.started,verifyOnly:pendingLiveCheckout.verifyOnly,sessionNeedsReplacement:!!pendingLiveCheckout.sessionNeedsReplacement,confirmationRequired:!!pendingLiveCheckout.confirmationRequired,expectedAmount:pendingLiveCheckout.expectedAmount,amountReviewRequired:pendingLiveCheckout.amountReviewRequired}));}catch{}}
  function saveCheckoutKey(key){try{localStorage.setItem(pendingKey,JSON.stringify({customerId:activeCustomerId,key}));}catch{}}
  function dismissPendingPaymentBanner(id){
   if(id)try{sessionStorage.setItem(dismissedPendingKey,id);}catch{}
@@ -48,6 +48,7 @@
    id:saved.id,restaurantId:saved.restaurantId||null,
    cartSignature:saved.cartSignature||null,intentCreatedAt:saved.intentCreatedAt||null,
    session:null,started:!!saved.started,verifyOnly:true,confirmationRequired:!!saved.confirmationRequired,
+   sessionNeedsReplacement:!!saved.sessionNeedsReplacement,
    expectedAmount:Number.isFinite(Number(saved.expectedAmount))?Number(saved.expectedAmount):null
   };
   try{
@@ -72,7 +73,8 @@
       lines.map(i=>[i.menu_item_id,i.quantity])),
     intentCreatedAt:data.created_at,session:null,
     started:!!data.provider_order_id||!!data.provider_attempted_at||!!saved.started,
-    verifyOnly:!!data.provider_order_id||!!data.provider_attempted_at||!!saved.started,
+    verifyOnly:!!data.provider_order_id||!!data.provider_attempted_at||!!saved.started||!!saved.sessionNeedsReplacement,
+    sessionNeedsReplacement:!!saved.sessionNeedsReplacement,
     confirmationRequired:!!data.confirmation_required||!!saved.confirmationRequired,expectedAmount:Number(data.amount)
    };
    savePendingCheckout();

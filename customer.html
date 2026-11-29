@@ -2015,7 +2015,7 @@ function syncCheckoutPaymentButton(){
  const approvalRequired=!BITE_SANDBOX_CHECKOUT&&!!pendingLiveCheckout?.confirmationRequired;
  if(approvalRequired)window.BiteOrderConfirmation?.watch(sb,pendingLiveCheckout.id,()=>syncCheckoutPaymentButton(),pendingLiveCheckout.intentCreatedAt);
  const approval=approvalRequired?window.BiteOrderConfirmation?.view(pendingLiveCheckout.id):null;
- const confirmationLocked=approvalRequired&&approval?.state!=='approved';
+ const confirmationLocked=approvalRequired&&approval?.state!=='approved'&&!pendingLiveCheckout?.sessionNeedsReplacement;
  // Never show an actionable payment button for a closed restaurant without a future slot.
  const needsScheduleTime=!BITE_SANDBOX_CHECKOUT&&!pendingLiveCheckout&&typeof activeRestaurant!=='undefined'&&
   !!activeRestaurant&&checkoutMode()==='delivery'&&window.BiteDiscovery?.isClosed?.(activeRestaurant)===true&&
@@ -2023,7 +2023,7 @@ function syncCheckoutPaymentButton(){
  const missingSchedule=needsScheduleTime&&!window.BiteSchedule?.getSelectedFor?.(activeRestaurant.id);
  btn.disabled=checkoutPaymentBusy||Boolean(window.BiteCheckoutUX?.sandboxSuccess)||(!BITE_SANDBOX_CHECKOUT&&!pendingLiveCheckout&&!checkoutPaymentReady)||missingSchedule||confirmationLocked;
  btn.setAttribute('aria-disabled',String(btn.disabled));
- if($('quickCancelCheckout')&&approvalRequired)$('quickCancelCheckout').textContent='Cancel confirmation request';
+ if($('quickCancelCheckout')&&approvalRequired)$('quickCancelCheckout').textContent=pendingLiveCheckout.started?'Cancel old checkout · Start fresh':'Cancel confirmation request';
  btn.textContent=checkoutPaymentBusy?'Opening secure payment…':BITE_SANDBOX_CHECKOUT?(window.BiteCheckoutUX?.sandboxPending?'Check test status':'Pay (test only)'):freshPending?'Check earlier payment':confirmationLocked?(approval?.label||'Waiting for restaurant confirmation'):pendingLiveCheckout?(pendingLiveCheckout.amountReviewRequired?'Pay updated total ₹'+pendingLiveCheckout.amountReviewRequired:pendingLiveCheckout.verifyOnly?'Check payment status':'Pay online'):missingSchedule?'Choose delivery time':checkoutPaymentReady?'Request restaurant confirmation':'Online payment unavailable';
  // Reopen a pending approval, including after refresh/login, without
 // replacing its frozen cart or generating a second payment attempt.
@@ -2107,7 +2107,7 @@ async function continueLiveCheckout(){
  if(BITE_SANDBOX_CHECKOUT)throw new Error('Sandbox mode mein live payment resume nahi hoga. Normal checkout par uska status check karein.');
  const pending=pendingLiveCheckout,accountSequence=bitePaymentAccountSequence;
  if(!pending?.id)throw new Error('No current checkout. Sign in to see your orders.');
- if(pending.confirmationRequired)await window.BiteOrderConfirmation.assertApproved(sb,pending.id);
+ if(pending.confirmationRequired&&!pending.sessionNeedsReplacement)await window.BiteOrderConfirmation.assertApproved(sb,pending.id);
  const createdMs=Date.parse(pending.intentCreatedAt||'');
  if(Number.isFinite(createdMs)&&Date.now()-createdMs>15*60*1000){
   const last=await verifyPendingLiveCheckout();
@@ -2121,12 +2121,16 @@ async function continueLiveCheckout(){
   throw new Error('Yeh checkout 15 minute se purana hai. Iska Cashfree session dubara nahi khulega. Payment status check karein ya Cancel old checkout se naya order banayein.');
  }
  if(pending.amountReviewRequired){pending.expectedAmount=pending.amountReviewRequired;pending.amountReviewRequired=null;}
- if(pending.started||pending.verifyOnly){
+ if(pending.sessionNeedsReplacement||pending.started||pending.verifyOnly){
   const checkOnly=pending.verifyOnly;
   const status=await verifyPendingLiveCheckout();
   if(status?.status==='activated'){await finishVerifiedCheckout(status);return;}
   if(['expired','failed'].includes(status?.status)){pendingLiveCheckout=null;checkoutRequestKey=null;window.BiteCustomerExtras?.savePendingCheckout();$('pendingPaymentBanner')?.remove();throw new Error('Pichhla checkout expire ho gaya. Cart review karke naya checkout karein.');}
   if(status?.status!=='awaiting_payment'){pending.verifyOnly=true;throw new Error('Payment status pending hai. Dobara pay na karein.');}
+  if(pending.sessionNeedsReplacement){
+   $('checkoutError').textContent='Payment abhi confirm nahi hua. Fresh payment ke liye Cancel old checkout dabayein.';
+   return;
+  }
   pending.verifyOnly=false;
   if(checkOnly){$('checkoutError').textContent='Payment confirm nahi hua. Agar paise kate hain to dobara pay na karein. Status check karein.';return;}
  }
@@ -2143,9 +2147,10 @@ async function continueLiveCheckout(){
     pending.verifyOnly=true;window.BiteCustomerExtras?.savePendingCheckout();
     throw new Error('Cashfree order ka status pehle check karna zaroori hai. Dobara payment na karein.');
    }
-   if(detail?.status==='session_expiring'){
-    pending.verifyOnly=true;pending.session=null;window.BiteCustomerExtras?.savePendingCheckout();
-    throw new Error('Purana Cashfree payment session expire hone wala hai. Cancel old checkout se fresh order shuru karein.');
+   if(['session_stale','session_expiring'].includes(detail?.status)){
+    pending.sessionNeedsReplacement=true;pending.started=true;pending.verifyOnly=true;pending.session=null;
+    window.BiteCustomerExtras?.savePendingCheckout();
+    throw new Error('Purana Cashfree session dobara nahi khulega. Payment status check karein ya Cancel old checkout se aage badhein.');
    }
    if(detail?.status==='expired'&&pendingLiveCheckout?.id===pending.id){
     pendingLiveCheckout=null;checkoutRequestKey=null;checkoutQuotedTotal=null;appliedCheckoutCoupon=null;
@@ -2755,7 +2760,7 @@ function showOrderActionResult(message,type='success'){const root=ensureOrderAct
  verify();
 })();
 </script>
-<script src="assets/customer-reorder-review.js?v=20261119-reorder1"></script><script src="assets/customer-completion.js?v=20261117-ownerconfirm1"></script><script src="./android-update-check.js" defer></script>
+<script src="assets/customer-reorder-review.js?v=20261119-reorder1"></script><script src="assets/customer-completion.js?v=20261129-payment-session-recovery1"></script><script src="./android-update-check.js" defer></script>
 <script id="bite-customer-update-prompt">
 /* Only offer a reload after comparing the actual deployed SHA; never reload during payment. */
 (async function(){

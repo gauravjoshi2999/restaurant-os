@@ -24,8 +24,10 @@ function setup(options={}){
   sb:{auth:{getSession:async()=>({data:{session:{user:{id:'test-customer'}}}})},from:()=>db,rpc:async(name,args)=>{calls.push({kind:'rpc',name,args});return{data:'checkout-1'};},functions:{invoke:async(name,args)=>{
    calls.push({kind:'function',name,args});
    if(name==='bite-live-create-session'&&args.body.action==='readiness')return options.unavailable?{error:{message:'disabled'}}:{data:{ready:true,provider:'cashfree',environment:'production'}};
+   if(name==='bite-live-create-session'&&options.rejectedSession)return{error:{context:{json:async()=>({status:options.rejectedSession})}}};
    if(name==='bite-live-create-session'||name==='cashfree-sandbox-draft-checkout')return{data:{payment_session_id:'test-session',amount:options.paymentAmount??150,currency:'INR',issued_at:new Date().toISOString(),expires_at:new Date(Date.now()+20*60*1000).toISOString()}};
    if(name==='bite-live-verify-checkout'){const result=verify.shift()||{status:'awaiting_payment'};return result.error?{error:{message:'network'}}:{data:result};}
+   if(name==='bite-live-cancel-checkout'&&options.cancelResult)return{data:options.cancelResult};
    if(name==='cashfree-sandbox-verify-draft')return{data:{verified:true}};
    throw Error('Unexpected API '+name);
   }}},
@@ -45,6 +47,7 @@ function setup(options={}){
    if(!options.confirmationOnly&&!options.sandbox&&!before&&after)await context.submitCustomerOrder();
   },
   approve:()=>{restaurantApproved=true;context.syncCheckoutPaymentButton();},
+  expireApproval:()=>{restaurantApproved=false;context.syncCheckoutPaymentButton();},
   refresh:()=>context.refreshCheckoutPaymentReadiness()};
 }
 test('new customer request waits for restaurant and does not invoke payment provider',async()=>{
@@ -195,6 +198,36 @@ test('status-only pending checkout recheck never launches Cashfree or creates an
  assert.equal(t.calls.filter(c=>c.name==='bite-live-create-session'||c.kind==='rpc'||c.kind==='sdk').length,0);
  assert.match(t.element('checkoutError').textContent,/Payment is not confirmed/);
  assert.match(t.element('checkoutError').textContent,/before paying again/i);
+});
+
+for(const status of ['session_stale','session_expiring'])test(`Cashfree ${status} switches checkout to repeatable status checks`,async()=>{
+ const t=setup({rejectedSession:status,verify:[{status:'awaiting_payment'},{status:'awaiting_payment'}]});
+ vm.runInContext("pendingLiveCheckout={id:'checkout-1',restaurantId:'restaurant-1',confirmationRequired:true,started:false,session:null,verifyOnly:false,expectedAmount:150}",t.context);
+ await t.submit();
+ assert.equal(t.element('placeOrderBtn').textContent,'Check payment status');
+ assert.match(t.element('checkoutError').textContent,/Cancel old checkout/);
+ await t.submit();
+ t.expireApproval();
+ assert.equal(t.element('placeOrderBtn').disabled,false);
+ assert.equal(t.element('quickCancelCheckout').textContent,'Cancel old checkout · Start fresh');
+ await t.submit();
+ assert.equal(t.element('placeOrderBtn').textContent,'Check payment status');
+ assert.match(t.element('checkoutError').textContent,/Cancel old checkout/);
+ const sessionRequests=t.calls.filter(c=>c.name==='bite-live-create-session'&&!c.args.body.action);
+ assert.equal(sessionRequests.length,1);
+ assert.equal(t.calls.filter(c=>c.name==='bite-live-verify-checkout').length,2);
+ assert.equal(t.calls.filter(c=>c.kind==='sdk'||c.kind==='rpc').length,0);
+});
+
+test('cancelling a stale approved session uses payment reconciliation',async()=>{
+ const t=setup({rejectedSession:'session_stale',cancelResult:{status:'payment_verified'}});
+ t.context.window.BiteCheckoutUX={};
+ t.context.window.BiteOrderConfirmation.cancel=()=>assert.fail('Provider session must be reconciled before cancellation');
+ vm.runInContext("pendingLiveCheckout={id:'checkout-1',restaurantId:'restaurant-1',confirmationRequired:true,started:false,session:null,verifyOnly:false,expectedAmount:150}",t.context);
+ await t.submit();
+ assert.equal(await t.context.cancelPendingCustomerCheckout({background:true}),false);
+ assert.equal(t.calls.filter(c=>c.name==='bite-live-cancel-checkout').length,1);
+ assert.equal(vm.runInContext('pendingLiveCheckout.id',t.context),'checkout-1');
 });
 
 test('automatic background reconciliation never reopens gateway or interrupts shopping when unpaid',async()=>{
