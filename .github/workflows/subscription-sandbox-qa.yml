@@ -6,6 +6,9 @@ on:
       - '.github/workflows/subscription-sandbox-qa.yml'
       - 'scripts/subscription_sandbox_*'
       - 'scripts/paid_subscription_ledger_pg_test.sql'
+      - 'scripts/paid_subscription_attempt_lookup_pg_test.sql'
+      - 'docs/sql/paid_subscription_attempt_lookup_staging.sql'
+      - 'supabase/functions/bite-paid-subscription-verify/**'
       - 'supabase/functions/bite-subscription-sandbox/**'
       - 'supabase/migrations/*_paid_subscription_offers.sql'
       - 'supabase/migrations/*_paid_subscription_ledger.sql'
@@ -64,6 +67,8 @@ jobs:
           [[ "$db" == postgresql://*@127.0.0.1:54322/postgres ]]
           psql "$db" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261129163630_paid_subscription_ledger.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_ledger_pg_test.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f docs/sql/paid_subscription_attempt_lookup_staging.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_attempt_lookup_pg_test.sql
       - name: Stop disposable Supabase
         if: always()
         working-directory: ${{ runner.temp }}
