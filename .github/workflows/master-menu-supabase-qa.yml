@@ -1,0 +1,75 @@
+name: Master Menu isolated Supabase QA
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/master-menu-supabase-qa.yml'
+      - 'docs/sql/menu_channels_*.sql'
+      - 'scripts/menu_channels_*'
+      - 'supabase/functions/bite-live-create-session/**'
+      - 'supabase/functions/bite-live-verify-checkout/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Start disposable Supabase database, Auth and REST
+        working-directory: ${{ runner.temp }}
+        run: |
+          supabase init
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+      - name: Verify Master Menu with real local Auth sessions
+        run: |
+          set -euo pipefail
+          status=$(supabase --workdir "$RUNNER_TEMP" status -o json)
+          api=$(jq -er '.API_URL' <<<"$status")
+          db=$(jq -er '.DB_URL' <<<"$status")
+          [[ "$api" == http://127.0.0.1:54321 ]]
+          [[ "$db" == postgresql://*@127.0.0.1:54322/postgres ]]
+          credentials=$(mktemp)
+          trap 'rm -f "$credentials"' EXIT
+          jq -e '{anon: .ANON_KEY, service: .SERVICE_ROLE_KEY}' <<<"$status" >"$credentials"
+          # Use a second disposable database for the legacy schema and guarded rollback.
+          psql "$db" -X -v ON_ERROR_STOP=1 -c 'create database bite_menu_rollback'
+          rollback_db="${db%/*}/bite_menu_rollback"
+          bundle="$RUNNER_TEMP/menu-rehearsal.sql"
+          legacy_quotes="$RUNNER_TEMP/menu-legacy-quotes.sql"
+          python scripts/menu_channels_build_rehearsal.py >"$bundle"
+          sed 's/ and m.available_online;/;/' scripts/menu_channels_quote_candidate_fixture.sql >"$legacy_quotes"
+          psql "$rollback_db" -X -v ON_ERROR_STOP=1 -v legacy_quote_file="$legacy_quotes" -f scripts/menu_channels_rollback_shape_fixture.sql
+          psql "$rollback_db" -X -v ON_ERROR_STOP=1 -f "$bundle"
+          psql "$rollback_db" -X -v ON_ERROR_STOP=1 -c 'select public.assert_menu_rehearsal_rolled_back()'
+          psql "$rollback_db" -X -v ON_ERROR_STOP=1 -c "
+            create or replace function public.place_customer_order(uuid,text,uuid,text,jsonb)
+            returns uuid language sql as 'select null::uuid' "
+          # Record the drifted legacy body as the new baseline. The attempted rehearsal
+          # must fail at its anchor check and leave even that altered baseline untouched.
+          psql "$rollback_db" -X -v ON_ERROR_STOP=1 -c "
+            update public.menu_rollback_baseline set body=pg_get_functiondef(oid)
+            where oid='public.place_customer_order(uuid,text,uuid,text,jsonb)'::regprocedure"
+          if psql "$rollback_db" -X -v ON_ERROR_STOP=1 -f "$bundle" >"$RUNNER_TEMP/menu-drift-check.log" 2>&1; then
+            echo "Expected the exact-match guard to reject the drifted writer"
+            exit 1
+          fi
+          grep -F 'Unexpected function body public.place_customer_order' "$RUNNER_TEMP/menu-drift-check.log"
+          psql "$rollback_db" -X -v ON_ERROR_STOP=1 -c 'select public.assert_menu_rehearsal_rolled_back()'
+          echo "PASS: complete menu migration rolls back on success and exact-anchor drift"
+          psql "$db" -X -f scripts/menu_channels_supabase_fixture.sql
+          npm install --prefix "$RUNNER_TEMP/bite-rehearsal" --no-audit --no-fund @supabase/supabase-js@2.49.8
+          BITE_REHEARSAL_DEPENDENCIES="$RUNNER_TEMP/bite-rehearsal" BITE_REHEARSAL_API="$api" node scripts/menu_channels_supabase_smoke.mjs "$credentials"
+      - name: Stop disposable stack
+        if: always()
+        working-directory: ${{ runner.temp }}
+        run: supabase stop
