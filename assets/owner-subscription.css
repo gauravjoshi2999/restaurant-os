@@ -86,3 +86,8 @@
  body[data-role="owner"] #biteOwnerNoticeTray .boh-notice-item svg{width:18px;height:18px}
  body[data-role="owner"] #biteOwnerNoticeTray .boh-notice-item small{display:block}
 }
+
+#biteOwnerSubscription .bh-subscription-purchase{border-top:1px solid #e8ded5;margin-top:16px;padding-top:16px}
+#biteOwnerSubscription .bh-subscription-purchase h3{font-size:1rem;margin:0}
+#biteOwnerSubscription .bh-subscription-purchase [hidden]{display:none}
+#biteOwnerSubscription .bh-subscription-purchase select{max-width:100%;overflow:hidden;text-overflow:ellipsis}

@@ -8,6 +8,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'₹'+format.format(n);
  const empty=()=>({key:'',status:'idle',value:null,loadedAt:0});
+ let sandboxPanel=null,sandboxCashfree=null;
  let ctx,usage=empty(),catalog=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
  const doc=()=>root.document;
  function owner(){
@@ -166,6 +167,132 @@
    '<p class="bs-note">Hotel checkout invoices are unlimited on active hotel plans.</p>'+
    '<p class="bs-note">Paid checkout is currently unavailable. Applicable taxes will be shown at checkout.</p>';
  }
+ function sandboxCheckout(scope){
+  const property=scope.property;
+  const area=document.createElement('section');
+  area.setAttribute('aria-label','Test subscription payments');
+  area.className='bh-subscription-purchase';
+  area.innerHTML='<h3>Subscription plans</h3><p class="bh-note">Sandbox · test payments</p><p role="status" data-subscription-status></p><p data-subscription-summary></p><label class="bh-field" hidden><span>Choose a plan or recharge</span><select aria-label="Choose a plan or recharge"></select></label><div class="bh-actions"><button type="button" class="btn" data-subscription-pay hidden></button><button type="button" class="btn secondary" data-subscription-verify hidden>Check payment</button></div>';
+  const isCurrent=()=>sandboxPanel===area&&dialog?.open&&owner()?.key===scope.key;
+  const status=area.querySelector('[data-subscription-status]'),summary=area.querySelector('[data-subscription-summary]');
+  const picker=area.querySelector('select'),pay=area.querySelector('[data-subscription-pay]'),verify=area.querySelector('[data-subscription-verify]');
+  const storageKey='bite_sandbox_subscription:'+scope.key;
+  const name={starter:'Starter',plus:'Plus',pro:'Pro'};
+  const endDate=new Intl.DateTimeFormat('en-IN',{dateStyle:'medium',timeZone:'Asia/Kolkata'});
+  let pending,plan,offers=[],busy=false;
+  const sameCatalogPrice=offer=>offer.catalog_version===1&&catalog.value?.[offer.offer_code]?.amount_paise===offer.amount_paise;
+  try{pending=JSON.parse(localStorage.getItem(storageKey)||'null');}catch{}
+  function remember(value){
+   if(value)localStorage.setItem(storageKey,JSON.stringify(value));else localStorage.removeItem(storageKey);
+   pending=value;
+  }
+  async function request(action,fields={}){
+   const {data,error}=await ctx.sb.functions.invoke('bite-subscription-sandbox',{body:{action,property_id:property.id,...fields}});
+   if(error||data?.environment!=='sandbox')throw Error('Sandbox subscription request failed');
+   return data;
+  }
+  function render(){
+   const selected=offers.find(offer=>offer.offer_code===picker.value);
+   const current=name[plan?.tier];
+   const bits=[];
+   if(plan?.status==='active'&&current){
+    bits.push(current+' until '+endDate.format(new Date(plan.ends_at)));
+    if(property.business_type!=='hotel')bits.push(plan.pos_bills_remaining===null?'Unlimited POS bills':plan.pos_bills_remaining+' POS bills left');
+    if(property.business_type!=='restaurant')bits.push(plan.room_limit+' rooms');
+   }else if(plan?.status==='expired')bits.push('Plan expired');
+   if(plan?.next_tier)bits.push(name[plan.next_tier]+' starts '+endDate.format(new Date(plan.next_starts_at)));
+   if(plan?.recharge_bills_saved)bits.push(plan.recharge_bills_saved+' unused recharge bills');
+   summary.textContent=bits.join(' · ');
+   picker.closest('label').hidden=!!pending||!offers.length;
+   pay.hidden=pending?pending.check_only===true:!selected;
+   pay.textContent=pending?'Continue test payment':!selected?'':selected.extra_pos_bills?'Recharge':(plan.tier===selected.tier?'Renew ':'Choose ')+name[selected.tier];
+   verify.hidden=!pending?.attempt_id;
+  }
+  async function load(){
+   const data=await request('status');
+   if(!isCurrent())return;
+   plan=data.subscription;
+   offers=Array.isArray(plan?.offers)?plan.offers.filter(offer=>offer.tier
+    ?!!name[offer.tier]&&!plan.next_tier
+    :property.business_type!=='hotel'&&plan.tier==='starter'&&offer.extra_pos_bills>0).filter(sameCatalogPrice):[];
+   picker.replaceChildren(...offers.map(offer=>new Option(offer.tier
+    ?name[offer.tier]+' · '+money(offer.amount_paise/100)+(offer.billing_months===12?'/year':'/month')+' · '+offer.room_limit+' rooms'+(property.business_type==='hotel'?'':' · '+(offer.pos_bill_limit===null?'Unlimited':offer.pos_bill_limit)+' POS bills')
+    :money(offer.amount_paise/100)+' · '+offer.extra_pos_bills+' extra POS bills',offer.offer_code)));
+   render();
+  }
+  async function checkPayment(){
+   const result=await request('verify',{attempt_id:pending.attempt_id});
+   if(!isCurrent())return;
+   if(result.status==='verified'){
+    remember(null);render();status.textContent='Test payment verified.';await load();
+   }else if(result.status==='expired'){
+    remember(null);render();status.textContent='Test payment expired. You can start again.';
+   }else status.textContent='Payment is awaiting confirmation.';
+  }
+  async function openPayment(){
+   if(!pending){
+    const chosen=offers.find(offer=>offer.offer_code===picker.value);
+    if(!chosen)return;
+    const verb=chosen.extra_pos_bills?'Recharge':plan?.tier===chosen.tier?'Renew':'Purchase';
+    if(!root.confirm(verb+' for '+money(chosen.amount_paise/100)+' in Cashfree sandbox?'))return;
+    remember({request_id:crypto.randomUUID(),catalog_version:chosen.catalog_version,offer_code:chosen.offer_code});
+   }
+   const session=await request('checkout',{request_id:pending.request_id,catalog_version:pending.catalog_version,offer_code:pending.offer_code});
+   if(!isCurrent())return;
+   if(!session.attempt_id)throw Error('Sandbox attempt unavailable');
+   if(session.status==='check_payment'){
+    remember({...pending,attempt_id:session.attempt_id,check_only:true});
+    return checkPayment();
+   }
+   if(typeof session.payment_session_id!=='string'||!session.payment_session_id)throw Error('Sandbox session unavailable');
+   if(session.amount*100!==catalog.value?.[pending.offer_code]?.amount_paise){
+    remember({...pending,attempt_id:session.attempt_id,check_only:true});
+    status.textContent='Test payment amount differs from the catalog. Check the existing payment status.';
+    return;
+   }
+   remember({...pending,attempt_id:session.attempt_id});
+   render();
+   await loadSandboxCashfree();
+   if(!isCurrent())return;
+   try {
+    await root.Cashfree({mode:'sandbox'}).checkout({paymentSessionId:session.payment_session_id,redirectTarget:'_modal'});
+   }finally{
+    if(isCurrent())await checkPayment();
+   }
+  }
+  async function update(action){
+   if(busy||!isCurrent())return;
+   busy=true;area.setAttribute('aria-busy','true');pay.disabled=true;verify.disabled=true;
+   status.textContent='Connecting to sandbox…';
+   try{await action();}
+   catch{if(isCurrent())status.textContent=pending?'Could not confirm the test payment. Retry the same attempt.':'Subscription sandbox is unavailable.';}
+   finally{
+    busy=false;
+    if(isCurrent()){area.removeAttribute('aria-busy');pay.disabled=false;verify.disabled=false;render();}
+   }
+  }
+  picker.addEventListener('change',render);
+  pay.addEventListener('click',()=>void update(openPayment));
+  verify.addEventListener('click',()=>void update(checkPayment));
+  void load().then(()=>{if(isCurrent()&&pending)status.textContent='A test payment is saved for verification.';})
+   .catch(()=>{if(isCurrent()){status.textContent='Subscription sandbox is unavailable.';render();}});
+  return area;
+ }
+ function loadSandboxCashfree(){
+  if(typeof root.Cashfree==='function')return Promise.resolve();
+  if(!sandboxCashfree){
+   sandboxCashfree=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src='https://sdk.cashfree.com/js/v3/cashfree.js';
+    const fail=()=>{clearTimeout(timeout);script.remove();reject(Error('Cashfree SDK unavailable'));};
+    const timeout=setTimeout(fail,12000);
+    script.onload=()=>{clearTimeout(timeout);if(typeof root.Cashfree==='function')resolve();else fail();};
+    script.onerror=fail;
+    document.head.append(script);
+   }).catch(error=>{sandboxCashfree=null;throw error;});
+  }
+  return sandboxCashfree;
+ }
  function renderDialog(){
   const scope=owner();if(!dialog||!scope)return;
   dialog.querySelector('h2').textContent=tab==='plans'?'Choose a plan':tab==='history'?'Billing history':'Subscription & usage';
@@ -173,6 +300,10 @@
   dialog.querySelector('[data-sub-back]').hidden=tab==='usage';
   const body=dialog.querySelector('[data-sub-content]');
   body.innerHTML=tab==='plans'?plansHtml():tab==='history'?'<p>Paid subscription receipts are currently unavailable.</p>':usageHtml(scope.property);
+  if(tab==='plans'&&catalog.status==='ready'&&(doc().documentElement.dataset.biteSubscriptionSandbox==='true'||new URLSearchParams(root.location?.search).get('subscription_sandbox')==='1')){
+   if(!sandboxPanel)sandboxPanel=sandboxCheckout(scope);
+   body.append(sandboxPanel);
+  }
  }
  function open(view='usage',anchor=doc()?.activeElement){
   if(!owner()||!doc())return;
@@ -182,7 +313,7 @@
    dialog.innerHTML='<header><button type="button" data-sub-back>Back</button><button type="button" data-sub-close aria-label="Close subscription">×</button></header><h2 id="biteSubscriptionTitle"></h2><p data-sub-property-name></p><div data-sub-content></div>';
    doc().body.append(dialog);
    const panel=dialog;
-   panel.addEventListener('close',()=>{if(dialog!==panel)return;if(opener?.isConnected)opener.focus();opener=null;});
+   panel.addEventListener('close',()=>{if(dialog!==panel)return;sandboxPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
    dialog.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-sub-close')){dialog.close();return;}
@@ -205,7 +336,7 @@
   void refresh();
  }
  function clear(){
-  generation++;usage=empty();catalog=empty();closeMenu();
+  generation++;usage=empty();catalog=empty();sandboxPanel=null;closeMenu();
   if(dialog){const panel=dialog;dialog=null;opener=null;if(panel.open)panel.close();panel.remove();}
   doc()?.getElementById('biteSubscriptionReminder')?.remove();
   const button=doc()?.getElementById('biteDesktopSubscription');if(button)button.hidden=true;
