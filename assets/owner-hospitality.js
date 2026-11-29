@@ -699,6 +699,7 @@
    return;
   }
   const s=data.stays.find(s=>s.id===f.stay_id),g=data.guests.find(g=>g.id===s?.guest_id),r=data.rooms.find(r=>r.id===s?.room_id),t=f.totals||{},entries=data.entries.filter(e=>e.folio_id===f.id);
+  const cancelledUnissued=s?.status==='cancelled'&&!f.invoice_snapshot;
   const writable=f.status==='open'&&['owner','manager','receptionist'].includes(prop().role);
   const manager=writable&&['owner','manager'].includes(prop().role);
   const canFood=writable&&s?.status==='in_house'&&has('charge_to_room')&&restaurantAccess()&&['owner','manager'].includes(prop().role);
@@ -724,7 +725,8 @@
    (g&&has('guest_register')&&root.BiteOwnerAccess?.can('guest_entry')!==false?btn('edit-guest','Edit guest profile',g.id):'')+
    '</div><details class="bh-guest-more"><summary>More guest actions</summary><div class="bh-actions" data-guest-more></div></details>'+
    (writable&&!canFood&&s?.status==='in_house'&&!has('charge_to_room')?'<p class="bh-note">Food billing needs Hotel + Restaurant / Charge to Room enabled.</p>':'')+'</section>':
-   '<section class="bh-guest-bill-steps"><div class="bh-guest-bill-buttons">'+btn('preview','View bill',f.id)+btn('share','Share bill',f.id)+(f.invoice_snapshot?.splits||[]).map((x,i)=>btn('split-preview','Print '+x.guest.name,String(i))).join('')+'</div></section>';
+   (cancelledUnissued?'<p class="bh-note">Cancelled check-in. See the original charges and any reversal below.</p>':
+   '<section class="bh-guest-bill-steps"><div class="bh-guest-bill-buttons">'+btn('preview','View bill',f.id)+btn('share','Share bill',f.id)+(f.invoice_snapshot?.splits||[]).map((x,i)=>btn('split-preview','Print '+x.guest.name,String(i))).join('')+'</div></section>');
   const activity=entries.map(e=>{
    const amount=Number(e.amount||0)+Number(e.tax_amount||0),negative=e.status!=='pending'&&['payment','advance','discount','reversal','deposit_apply'].includes(e.kind);
    const foodItems=e.source_order_id&&(e.source_items||[]).length?'<div class="bh-guest-food-lines">'+e.source_items.map(i=>'<span>'+esc(i.quantity)+' × '+esc(i.name)+' · '+money(Number(i.quantity)*Number(i.unit_price))+'</span>').join('')+'</div>':'';
@@ -1038,7 +1040,10 @@
  function canCancelCheckin(stay,folio){
   return stay?.status==='in_house'&&stay.booking_source!=='external_booking'&&
    !!stay.checked_in_at&&root.BiteOwner.day(new Date(stay.checked_in_at))===today()&&folio?.status==='open'&&
-   has('folios')&&has('guest_register')&&['owner','manager'].includes(prop()?.role)&&root.BiteOwnerAccess?.can('stay_manage')!==false;
+   has('folios')&&has('guest_register')&&['owner','manager'].includes(prop()?.role)&&root.BiteOwnerAccess?.can('stay_manage')!==false&&
+   !data.entries.some(entry=>entry.folio_id===folio.id&&(entry.status!=='confirmed'||entry.category!=='room'||!['charge','reversal'].includes(entry.kind)||entry.source_order_id))&&
+   !(data.refund_requests||[]).some(refund=>refund.folio_id===folio.id)&&
+   !(data.tasks||[]).some(task=>task.stay_id===stay.id&&task.kind==='room_service');
  }
  const guestDetailsFields=new Map([
   ['full_name',['Guest name','text','required maxlength="120"']],
