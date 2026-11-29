@@ -16,7 +16,19 @@ trial_fixture = """<script>
  window.supabase.createClient=(...args)=>{
   const client=create(...args),rpc=client.rpc.bind(client);
   window.__BITE_TRIAL_QA={calls:[],status:'trial'};
+  const catalog=window.__BITE_CATALOG_QA={calls:[],unavailable:true};
   client.rpc=async(name,params)=>{
+   if(name==='bite_owner_subscription_catalog'){
+    catalog.calls.push(params.p_property);
+    if(catalog.unavailable)return {error:{message:'Synthetic catalog outage'}};
+    return {data:{version:1,offers:[
+     ['starter_year',149900,12,1000,15,null],['plus_month',39900,1,null,30,null],
+     ['plus_year',399900,12,null,30,null],['pro_month',69900,1,null,60,null],
+     ['pro_year',699900,12,null,60,null],['pos_recharge_500',19900,null,null,null,500]
+    ].map(([offer_code,amount_paise,billing_months,pos_bill_limit,room_limit,extra_pos_bills])=>({
+     offer_code,amount_paise,billing_months,pos_bill_limit,room_limit,extra_pos_bills,currency:'INR',hotel_checkout_unlimited:billing_months!==null
+    }))}};
+   }
    if(name!=='bite_property_trial_usage')return rpc(name,params);
    const trial=window.__BITE_TRIAL_QA;
    trial.calls.push(params.p_property);
@@ -102,7 +114,7 @@ try:
   nav(page,'settings')
   page.locator('#settings').get_by_role('heading',name='Settings',exact=True).wait_for()
   nav(page,'overview')
-  check(not page.locator('#biteOwnerSubscription').count() and page.evaluate('__BITE_TRIAL_QA.calls.length')==0,
+  check(not page.locator('#biteOwnerSubscription').count() and page.evaluate('__BITE_TRIAL_QA.calls.length+__BITE_CATALOG_QA.calls.length')==0,
         'Reception cannot fetch the Owner subscription')
   c.close()
   for width,kind in [(320,'hybrid'),(360,'hotel'),(390,'hybrid'),(430,'hybrid'),(1440,'restaurant')]:
@@ -123,6 +135,11 @@ try:
    if width==390:
     card.screenshot(path=str(OUT/'guest-controls-trial-usage-390.png'))
     card.get_by_role('button',name='View plans',exact=True).click()
+    card.get_by_text('Could not load subscription plans.',exact=True).wait_for()
+    page.evaluate('__BITE_CATALOG_QA.unavailable=false')
+    card.get_by_role('button',name='Retry',exact=True).click()
+    card.get_by_text('₹3,999 / year',exact=True).wait_for()
+    check(page.evaluate("BiteHospitality.prop().id===__BITE_CATALOG_QA.calls.at(-1)"),'Plan catalog reads the selected Owner property')
     check(card.get_by_text('₹3,999 / year',exact=True).is_visible(),'Yearly plans show the approved catalog')
     card.get_by_role('button',name='Monthly',exact=True).click()
     check(card.get_by_text('₹399 / month',exact=True).is_visible() and card.get_by_text('₹699 / month',exact=True).is_visible()
