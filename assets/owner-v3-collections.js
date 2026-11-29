@@ -53,9 +53,19 @@
   const paid=valid.filter(x=>type(x)==='paid');
   const other=valid.filter(x=>type(x)==='other'||type(x)==='unverified');
   function total(rows){let sum=0;for(const x of rows){sum+=values.get(x);if(!Number.isSafeInteger(sum))return null;}return sum/100;}
+  const bankReceipts=new Map();
+  for(const entry of received){
+   if(group(entry.method)!=='bank')continue;
+   const label=String(entry.account_note||'').trim();
+   const key=label.toLocaleLowerCase();
+   let account=bankReceipts.get(key);
+   if(!account){account={label,entries:[]};bankReceipts.set(key,account)}
+   account.entries.push(entry);
+  }
+  const accounts=[...bankReceipts.values()].map(account=>({label:account.label,amount:total(account.entries)}));
   const totals=[total(received),total(paid),total(other)];
-  if(totals.includes(null))return invalid();
-  return {entries:valid,received:totals[0],paid:totals[1],other:totals[2],
+  if(totals.includes(null)||accounts.some(account=>account.amount===null))return invalid();
+  return {entries:valid,accounts,received:totals[0],paid:totals[1],other:totals[2],
    receiptCount:received.length,paymentCount:paid.length,excludedCount:other.length};
  }
  const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00:00Z'))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s;
@@ -111,6 +121,9 @@
       '</span><span>Record: '+enc(String(x.id||'').slice(0,12))+'</span>'+
       (x.account_note?'<span>Account: '+enc(x.account_note)+'</span>':'')+sourceButton+'</div></details>';
     }).join(''):'<p class="v3-money-empty">No recorded movements for these filters. Change date, method or source.</p>';
+   const accounts=selected.method==='bank'&&sum.accounts?.length?
+    '<details class="v3-money-row"><summary><b>Confirmed receipts by receiving account</b></summary><div class="v3-money-detail">'+
+    sum.accounts.map(account=>'<span>'+enc(account.label||'Account not recorded')+' · <strong>'+money(account.amount)+'</strong></span>').join('')+'</div></details>':'';
    target.innerHTML='<div class="v3-money-heading"><div><h2>Collections</h2><p>Money movement date · source-linked records</p></div>'+
     '<small>'+enc(from)+' → '+enc(to)+'</small></div><div class="v3-money-filter-row">'+
     '<label>Source<select data-v3-money-source-filter>'+Object.entries(sources).map(([k,label])=>
@@ -121,7 +134,7 @@
     '</strong><small>'+sum.receiptCount+' confirmed receipts</small></div><div><span>Paid out</span><strong>'+money(sum.paid)+
     '</strong><small>'+sum.paymentCount+' posted outgoing movements</small></div></div>'+
     '<p class="v3-money-note">'+(sum.excludedCount?sum.excludedCount+' other or unverified entries are shown below but excluded from Received. ':'')+
-    'Opening balances, transfers and refundable deposits are not sales. Gateway receivables are separate from settled money.</p>'+entries);
+    'Opening balances, transfers and refundable deposits are not sales. Gateway receivables are separate from settled money.</p>'+accounts+entries);
   }
   target.addEventListener('click',event=>{
    if(!visible())return;
