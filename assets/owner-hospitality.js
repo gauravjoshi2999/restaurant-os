@@ -402,7 +402,7 @@
    (folio&&has('folios')?btn('folio','Open guest bill',folio.id):'')+
    (canFood?btn('room-detail-food','＋ Add food',folio.id):'')+
    (canCharge?btn('room-detail-extra','＋ Hotel extra',folio.id):'')+
-   (inHouse?btn('stay-options','Extend / move stay',inHouse.id):'')+
+   (inHouse?btn('stay-options','Manage stay',inHouse.id):'')+
    (inHouse&&folio&&has('folios')?btn('folio','Review checkout',folio.id):'')+
    (nextBooking?btn('route','Reservations','reservations'):'')+
    (hk&&room.active&&['owner','manager','receptionist'].includes(prop().role)?btn('room-status','Update room readiness',room.id):'')+
@@ -694,11 +694,12 @@
     searchBox('Search guest name or room number')+
     sorted.map(x=>{
      const s=data.stays.find(s=>s.id===x.stay_id),g=data.guests.find(g=>g.id===s?.guest_id),r=data.rooms.find(r=>r.id===s?.room_id),due=Number(x.totals?.balance||0);
-     return '<article class="bh-record bh-guest-list" data-hotel-search-card="'+esc([g?.full_name,g?.phone,r?.number].join(' ').toLowerCase())+'"><div><strong>'+esc(g?.full_name||'Guest')+'</strong><p>Room '+esc(r?.number||'—')+' · '+esc(s?.status==='in_house'?'Staying':x.status==='open'?'Open bill':'Checked out')+'</p><p>'+esc(due>0?'To collect':due<0?'Credit / refund due':'All paid')+'</p></div><strong>'+money(Math.abs(due))+'</strong>'+btn('folio','View bill',x.id)+'</article>';
+     return '<article class="bh-record bh-guest-list" data-hotel-search-card="'+esc([g?.full_name,g?.phone,r?.number].join(' ').toLowerCase())+'"><div><strong>'+esc(g?.full_name||'Guest')+'</strong><p>Room '+esc(r?.number||'—')+' · '+esc(s?.status==='in_house'?'Staying':s?.status==='cancelled'?'Cancelled':x.status==='open'?'Open bill':'Checked out')+'</p><p>'+esc(due>0?'To collect':due<0?'Credit / refund due':'All paid')+'</p></div><strong>'+money(Math.abs(due))+'</strong>'+btn('folio','View bill',x.id)+'</article>';
     }).join('')+(!sorted.length?stateCard('No guest bills yet. Create a guest check-in first.'):'' );
    return;
   }
   const s=data.stays.find(s=>s.id===f.stay_id),g=data.guests.find(g=>g.id===s?.guest_id),r=data.rooms.find(r=>r.id===s?.room_id),t=f.totals||{},entries=data.entries.filter(e=>e.folio_id===f.id);
+  const cancelledUnissued=s?.status==='cancelled'&&!f.invoice_snapshot;
   const writable=f.status==='open'&&['owner','manager','receptionist'].includes(prop().role);
   const manager=writable&&['owner','manager'].includes(prop().role);
   const canFood=writable&&s?.status==='in_house'&&has('charge_to_room')&&restaurantAccess()&&['owner','manager'].includes(prop().role);
@@ -709,7 +710,8 @@
   const checkoutAction=canCheckout?'<div class="bh-folio-checkout">'+btn('checkout','Checkout',f.id,!enhancedCheckout&&(balance!==0||pending>0||held>0)?'disabled':'')+
    '<span>'+esc(balance>0?'To collect':balance<0?'Guest credit':'Balance')+' <strong>'+money(Math.abs(balance))+'</strong></span></div>'+
    (checkoutHint||(!enhancedCheckout&&balance>0)?'<p class="bh-checkout-hint">'+esc(checkoutHint||'Receive the outstanding payment before checkout.')+'</p>':''):'';
-  const card='<section class="bh-guest-bill-top"><div class="bh-guest-identity"><div><p class="bh-guest-bill-overline">Room '+esc(r?.number||'—')+' · Guest bill</p><h2>'+esc(g?.full_name||'Guest')+'</h2></div><span class="bh-chip '+(s?.status==='in_house'?'in_house':'')+'">'+esc(s?.status==='in_house'?'Checked in':f.status==='open'?'Open bill':'Checked out')+'</span></div><p class="bh-stay-dates">'+esc(shortDate(s?.arrival))+' – '+esc(shortDate(s?.departure))+'</p>'+checkoutAction+'</section>';
+  const actualCheckout=root.BiteHotelAccounts?.checkoutTime(s?.checked_out_at);
+  const card='<section class="bh-guest-bill-top"><div class="bh-guest-identity"><div><p class="bh-guest-bill-overline">Room '+esc(r?.number||'—')+' · Guest bill</p><h2>'+esc(g?.full_name||'Guest')+'</h2></div><span class="bh-chip '+(s?.status==='in_house'?'in_house':'')+'">'+esc(s?.status==='in_house'?'Checked in':s?.status==='cancelled'?'Cancelled':f.status==='open'?'Open bill':'Checked out')+'</span></div><p class="bh-stay-dates">'+esc(shortDate(s?.arrival))+' – '+esc(shortDate(s?.departure))+'</p>'+(actualCheckout?'<p class="bh-stay-dates" data-actual-checkout>Actual checkout '+esc(actualCheckout)+'</p>':'')+checkoutAction+'</section>';
   const summary='<section class="bh-guest-bill-summary" aria-label="Guest bill summary"><div><span>Total room + food bill</span><strong>'+money(t.charges)+'</strong></div><div><span>Received & verified</span><strong>−'+money(paid)+'</strong></div><div class="bh-guest-bill-due"><span>'+esc(balance>0?'Amount due':balance<0?'Credit / refund due':pending>0?'Receipt review pending':held>0?'Deposit review pending':'Fully paid')+'</span><strong>'+money(Math.abs(balance))+'</strong></div></section>';
   const foreignGuest=!!(g&&(g.is_oci||!['india','indian','bharat','भारत'].includes(String(g.country||'India').trim().toLowerCase())));
   const pendingReceipt=entries.find(e=>e.status==='pending'&&['payment','advance','deposit_hold'].includes(e.kind));
@@ -724,7 +726,8 @@
    (g&&has('guest_register')&&root.BiteOwnerAccess?.can('guest_entry')!==false?btn('edit-guest','Edit guest profile',g.id):'')+
    '</div><details class="bh-guest-more"><summary>More guest actions</summary><div class="bh-actions" data-guest-more></div></details>'+
    (writable&&!canFood&&s?.status==='in_house'&&!has('charge_to_room')?'<p class="bh-note">Food billing needs Hotel + Restaurant / Charge to Room enabled.</p>':'')+'</section>':
-   '<section class="bh-guest-bill-steps"><div class="bh-guest-bill-buttons">'+btn('preview','View bill',f.id)+btn('share','Share bill',f.id)+(f.invoice_snapshot?.splits||[]).map((x,i)=>btn('split-preview','Print '+x.guest.name,String(i))).join('')+'</div></section>';
+   (cancelledUnissued?'<p class="bh-note">Cancelled check-in. See the original charges and any reversal below.</p>':
+   '<section class="bh-guest-bill-steps"><div class="bh-guest-bill-buttons">'+btn('preview','View bill',f.id)+btn('share','Share bill',f.id)+(f.invoice_snapshot?.splits||[]).map((x,i)=>btn('split-preview','Print '+x.guest.name,String(i))).join('')+'</div></section>');
   const activity=entries.map(e=>{
    const amount=Number(e.amount||0)+Number(e.tax_amount||0),negative=e.status!=='pending'&&['payment','advance','discount','reversal','deposit_apply'].includes(e.kind);
    const foodItems=e.source_order_id&&(e.source_items||[]).length?'<div class="bh-guest-food-lines">'+e.source_items.map(i=>'<span>'+esc(i.quantity)+' × '+esc(i.name)+' · '+money(Number(i.quantity)*Number(i.unit_price))+'</span>').join('')+'</div>':'';
@@ -872,7 +875,9 @@
   if(!attempt){attempt={id:crypto.randomUUID(),signature};try{localStorage.setItem(key,JSON.stringify(attempt))}catch{throw Error('Safe retry storage unavailable. Action was not sent.')}}
   try{
    activeWrites++;
-   const response=action==='reserve'&&payload.checkin_deposit?
+   const response=action.startsWith('front_desk_')?
+    await ctx.sb.rpc('bite_front_desk_command',{p_property:prop().id,p_action:action.slice('front_desk_'.length),p_payload:payload,p_request:attempt.id}):
+    action==='reserve'&&payload.checkin_deposit?
     await ctx.sb.rpc('bite_booking_with_deposit',{p_property:prop().id,p_booking_kind:'single',p_payload:payload,p_request:attempt.id}):
     await ctx.sb.rpc('bite_property_command',{p_property:prop().id,p_action:action,p_payload:payload,p_request:attempt.id});
    if(response.error){if(['P0001','42501','P0002'].includes(response.error.code)||/^(22|23)/.test(response.error.code||''))localStorage.removeItem(key);throw response.error}
@@ -1011,16 +1016,53 @@
     editor(`<form class="bh-form" data-hotel-form="reservation-modify" data-stay-id="${esc(id)}"><h2>Modify reservation</h2><p>Room ${esc(data.rooms.find(r=>r.id===s.room_id)?.number||'—')} · ${esc(s.arrival)} → ${esc(s.departure)}</p><div class="bh-form-grid">${field('arrival','New arrival','date',s.arrival,'required')}${field('departure','New checkout','date',s.departure,'required')}${select('room_id','Room',option('','Choose room')+data.rooms.filter(r=>r.active&&r.housekeeping!=='blocked').map(r=>option(r.id,r.number+' · '+r.room_type,r.id===s.room_id)).join(''),'required')}</div><p class="bh-note">Review the server price and availability before changing this room reservation. The original agreed rate is retained. No new payment or refund is sent.</p>${notice()}<div class="bh-actions">${btn('close-editor','Back')}<button class="btn" type="submit">Review price & availability</button></div></form>`);
    }else if(action==='stay-options'){
     const s=data.stays.find(s=>s.id===id);if(!s)return;
-    editor(`<form class="bh-form" data-hotel-form="stay" data-stay-id="${esc(id)}"><h2>Manage stay</h2>${select('action','Action',(s.status==='in_house'?option('extend','Extend stay')+option('move','Move room'):option('cancel','Cancel reservation')+option('no_show','Mark no-show')))}${field('departure','New departure (for extension)','date',datePlus(2))}${['owner','manager'].includes(prop().role)&&s.status==='in_house'?field('nightly_rate','Extension nightly rate (₹)','number',s.nightly_rate,'min="0" step="0.01"'):''}${select('room_id','New room (for move)',option('','Choose')+data.rooms.filter(r=>r.active&&r.id!==s.room_id).map(r=>option(r.id,r.number+' · '+roomState(r))).join(''))}<p class="bh-note">Extension uses the displayed agreed rate; only a manager can authorize a new rate for added nights. Advances/deposits must be resolved before cancellation.</p>${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Review & apply</button></div></form>`);
+    const f=data.folios.find(f=>f.stay_id===id&&f.status==='open');
+    editor(`<form class="bh-form" data-hotel-form="stay data-stay-id="${esc(id)}"><h2>Manage stay</h2>${s.status==='in_house'&&f?`<div class="bh-actions">${btn('early-checkout','Guest left early',f.id)}${canCancelCheckin(s,f)?btn('cancel-checkin','Cancel mistaken check-in',s.id):''}</div>`:''}${select('action','Action',(s.status==='in_house'?option('extend','Extend stay')+option('move','Move room'):option('cancel','Cancel reservation')+option('no_show','Mark no-show')))}${field('departure','New departure (for extension)','date',datePlus(2))}${['owner','manager'].includes(prop().role)&&s.status==='in_house'?field('nightly_rate','Extension nightly rate (₹)','number',s.nightly_rate,'min="0" step="0.01"'):''}${select('room_id','New room (for move)',option('','Choose')+data.rooms.filter(r=>r.active&&r.id!==s.room_id).map(r=>option(r.id,r.number+' · '+roomState(r))).join(''))}<p class="bh-note">Extension uses the displayed agreed rate; only a manager can authorize a new rate for added nights. Advances/deposits must be resolved before cancellation.</p>${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Review & apply</button></div></form>`);
+   }else if(action==='early-checkout'){
+    const f=data.folios.find(x=>x.id===id&&x.status==='open'),stay=data.stays.find(s=>s.id===f?.stay_id);
+    if(stay?.status!=='in_house'||!has('folios'))throw Error('Open an active stay to review its departure.');
+    const scope=identity();selectedFolio=f.id;await ctx.navigate('folios');
+    if(scope!==identity()||selectedFolio!==f.id||!$('folios')?.classList.contains('active'))return;
+    editor('<section class="bh-form"><h2>Guest left early</h2><p>Review room charges and any unused-night credit, then resolve pending receipts, deposits and refunds before checkout.</p><div class="bh-actions">'+
+     (stay.policy_snapshot?.reviewed&&['owner','manager'].includes(prop().role)?'<button type="button" class="btn secondary" data-ops-action="policy-review" data-id="'+esc(f.id)+'">Review checkout policy</button>':'')+
+     (root.BiteOwnerAccess?.can('checkout')!==false?'<button type="button" class="btn" data-ha-action="checkout" data-id="'+esc(f.id)+'">Continue to checkout</button>':'')+'</div></section>');
+   }else if(action==='cancel-checkin'){
+    const stay=data.stays.find(s=>s.id===id),folio=data.folios.find(f=>f.stay_id===id);
+    if(!canCancelCheckin(stay,folio))throw Error('Review the Guest Bill and use early checkout for this stay.');
+    const room=data.rooms.find(r=>r.id===stay.room_id);
+    editor('<form class="bh-form" data-hotel-form="cancel-checkin" data-stay-id="'+esc(id)+'"><h2>Cancel mistaken check-in</h2><p>Room '+esc(room?.number||'—')+'. The register will keep the cancellation. Unpaid room charges will be reversed and the room will be marked for inspection.</p>'+
+     field('reason','Reason for cancellation','text','','required minlength="3" maxlength="250"')+notice()+
+     '<div class="bh-actions">'+btn('close-editor','Back')+'<button type="submit" class="btn">Confirm cancellation</button></div></form>');
    }else if(action==='edit-guest'){
     openGuestEditor(id);
    }
   }catch(e){showError(e)}finally{b.disabled=false}
  }
- function openGuestEditor(id){
+ function canCancelCheckin(stay,folio){
+  return stay?.status==='in_house'&&stay.booking_source!=='external_booking'&&
+   !!stay.checked_in_at&&root.BiteOwner.day(new Date(stay.checked_in_at))===today()&&folio?.status==='open'&&
+   has('folios')&&has('guest_register')&&['owner','manager'].includes(prop()?.role)&&root.BiteOwnerAccess?.can('stay_manage')!==false&&
+   !data.entries.some(entry=>entry.folio_id===folio.id&&(entry.status!=='confirmed'||entry.category!=='room'||!['charge','reversal'].includes(entry.kind)||entry.source_order_id))&&
+   !(data.refund_requests||[]).some(refund=>refund.folio_id===folio.id)&&
+   !(data.tasks||[]).some(task=>task.stay_id===stay.id&&task.kind==='room_service');
+ }
+ const guestDetailsFields=new Map([
+  ['full_name',['Guest name','text','required maxlength="120"']],
+  ['phone',['Mobile','tel','required minlength="7" maxlength="20"']],
+  ['country',['Country','text','required maxlength="60"']],
+  ['email',['Email','email','maxlength="120"']],
+  ['address',['Permanent address','text','maxlength="500"']],
+  ['id_type',['ID type','text','maxlength="40"']],
+  ['id_last4',['ID last 4','text','maxlength="4"']]
+ ]);
+ function openGuestEditor(id,stayId=''){
     if(!has('guest_register')||root.BiteOwnerAccess?.can('guest_entry')===false)throw Error('Guest entry permission is required.');
     const g=data.guests.find(g=>g.id===id);if(!g)throw Error('Guest profile is unavailable. Refresh the register.');
-    editor(`<form class="bh-form" data-hotel-form="guest" data-guest-id="${esc(id)}"><h2>Correct saved guest profile</h2><p>These details are used for future check-ins. Existing register entries and issued invoices keep the details saved with them.</p>${['full_name','phone','country','email','address','id_type','id_last4'].map(k=>field(k,k.replaceAll('_',' '),k==='email'?'email':'text',g[k]||'',(k==='id_last4'?'maxlength="4"':k==='id_type'?'maxlength="40"':k==='phone'?'maxlength="20" minlength="7"':k==='country'?'maxlength="60"':k==='address'?'maxlength="500"':'maxlength="120"')+(['full_name','phone','country'].includes(k)?' required':''))).join('')}${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Save correction</button></div></form>`);
+    const stay=stayId?data.stays.find(s=>s.id===stayId&&s.guest_id===id):null;
+    if(stayId&&!stay)throw Error('Stay is unavailable. Refresh the register.');
+    const snapshot=stay?.registration?.guest_snapshot??null,values={...g,...snapshot};
+    editor(`<form class="bh-form" data-hotel-form="${stay?'register-correction':'guest'}" data-guest-id="${esc(id)}" data-stay-id="${esc(stayId)}"><h2>${stay?'Correct this register entry':'Correct saved guest profile'}</h2><p>${stay?'The correction applies to this stay’s register only. Use Edit guest profile to correct future bookings and draft invoices.':'These details are used for future check-ins. Existing register entries with a snapshot and issued invoices keep their saved details.'}</p>${[...guestDetailsFields].map(([key,[label,type,attributes]])=>field(key,label,type,values[key]??'',attributes)).join('')}${stay?field('reason','Reason for correction','text','','required minlength="3" maxlength="250"'):''}${notice()}<div class="bh-actions">${btn('close-editor','Cancel')}<button class="btn" type="submit">Save correction</button></div></form>`);
+    if(stay)$('bhActionEditor').querySelector('form').__expectedGuestSnapshot=snapshot;
  }
  async function handleSubmit(event){
   const form=event.target.closest('[data-hotel-form]');if(!form)return;event.preventDefault();
@@ -1149,6 +1191,14 @@
     if(type==='room-privacy'){action='room_privacy';payload={...f,id:form.dataset.roomId,do_not_disturb:f.do_not_disturb==='on',cleaning_requested:f.cleaning_requested==='on'}}
     if(type==='room-status'){action='room_status';payload={...f,id:form.dataset.roomId}}
     if(type==='guest'){action='guest_save';payload={...f,id:form.dataset.guestId}}
+    if(type==='register-correction'){
+     action='front_desk_correct_guest';
+     payload={id:form.dataset.stayId,reason:f.reason.trim(),expected_snapshot:form.__expectedGuestSnapshot,
+      guest:Object.fromEntries([...guestDetailsFields.keys()].map(key=>[key,f[key].trim()]))};
+    }
+    if(type==='cancel-checkin'){
+     action='front_desk_cancel_checkin';payload={id:form.dataset.stayId,reason:f.reason.trim()};
+    }
     if(type==='entry'){action=form.dataset.action;payload={...f,folio_id:selectedFolio,...(f.amount?{amount:Number(f.amount)}:{}),...(form.dataset.entryId?{id:form.dataset.entryId}:{})}}
     if(type==='reservation-modify'){
      const before=identity(),fresh=await reload(false);if(before!==identity()||!form.isConnected)return;if(!fresh)throw Error('Booking refresh interrupted. Try again.');
@@ -1190,6 +1240,11 @@
     }
     if(!action)throw Error('Unknown action');await command(action,payload);await reload();
     const active=document.querySelector('.page.active')?.id;if(active){if(handles(active))renderPage(active);else await augmentPage(active)}
+    if(['guest','register-correction','cancel-checkin'].includes(type)&&active){
+     const status=document.createElement('p');status.className='bh-note';status.setAttribute('role','status');
+     status.textContent=type==='cancel-checkin'?'Check-in cancelled. The entry remains in the register.':'Guest correction saved.';
+     $(active)?.prepend(status);
+    }
    }
   }catch(e){
    form.inert=false;

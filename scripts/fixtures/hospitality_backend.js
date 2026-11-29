@@ -129,7 +129,7 @@
     }else if(a==='payment_confirm'){const e=db.entries.find(e=>e.id===v.id);e.status='confirmed';e.reference=v.reference;}
     else if(a==='checkout'){
      const f=db.folios.find(f=>f.id===v.folio_id),t=totals(f);if(t.balance||t.pending||t.deposit_held)return {data:null,error:{code:'P0001',message:'Settle balance, pending payments and deposit before checkout'}};
-     const s=db.stays.find(s=>s.id===f.stay_id),room=db.rooms.find(r=>r.id===s.room_id),guest=db.guests.find(g=>g.id===s.guest_id);s.status='checked_out';room.housekeeping=sessionStorage.getItem(prefKey)==='true'?'dirty':'ready';room.do_not_disturb=false;room.cleaning_requested=false;f.status='settled';f.invoice_number='SYNTHETIC-INVOICE';
+     const s=db.stays.find(s=>s.id===f.stay_id),room=db.rooms.find(r=>r.id===s.room_id),guest=db.guests.find(g=>g.id===s.guest_id);s.status='checked_out';s.checked_out_at=new Date().toISOString();room.housekeeping=sessionStorage.getItem(prefKey)==='true'?'dirty':'ready';room.do_not_disturb=false;room.cleaning_requested=false;f.status='settled';f.invoice_number='SYNTHETIC-INVOICE';
      f.invoice_snapshot={number:f.invoice_number,property:p,guest:{name:guest.full_name},stay:s,room,entries:db.entries.filter(e=>e.folio_id===f.id),totals:t,tax_profile:f.bill_tax_profile||p.tax_profile};result.id=s.id;result.folio_id=f.id;result.invoice=f.invoice_snapshot;
      if(f.payer_split)f.invoice_snapshot.splits=['first_name','second_name'].map((name,i)=>({...f.invoice_snapshot,number:f.invoice_number+'-'+i,guest:{name:f.payer_split[name]},totals:{...t,charges:t.charges*(i?100-f.payer_split.first_percent:f.payer_split.first_percent)/100}}));
     }else if(a==='room_status'){
