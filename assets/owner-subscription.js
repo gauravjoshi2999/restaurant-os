@@ -88,7 +88,7 @@
  function propertyMenu(anchor){
   const scope=owner();if(!scope)return;
   if(menu){closeMenu();return;}
-  menu=doc().createElement('div');menu.id='biteSubscriptionMenu';menu._focus=anchor;
+  menu=doc().createElement('section');menu.id='biteSubscriptionMenu';menu.setAttribute('aria-label','Property options');menu._focus=anchor;
   const options=[...(doc().getElementById('bitePropertySelect')?.options||[])].filter(o=>o.value&&o.value!==scope.property.id);
   menu.innerHTML='<button type="button" data-sub-open>Subscription &amp; usage</button>'+
    options.map(o=>'<button type="button" data-sub-property="'+esc(o.value)+'">'+esc(o.textContent)+'</button>').join('')+'<p role="status" hidden></p>';
