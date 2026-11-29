@@ -64,7 +64,7 @@
  }
  function normalizeCatalog(data){
   if(data?.version!==1||!Array.isArray(data.offers)||data.offers.length!==offerCodes.length)throw Error('Invalid plan catalog');
-  const offers=Object.fromEntries(data.offers.map(offer=>[offer.offer_code,offer]));
+  const offers=Object.fromEntries(data.offers.map(offer=>[offer.offer_code,{...offer,catalog_version:data.version,tier:offer.offer_code==='pos_recharge_500'?null:offer.offer_code.split('_')[0]}]));
   const positive=n=>Number.isSafeInteger(n)&&n>0;
   for(const code of offerCodes){
    const offer=offers[code];
@@ -286,6 +286,12 @@
    .catch(()=>{if(isCurrent()){status.textContent='Subscription sandbox is unavailable.';render();}});
   return area;
  }
+ function paidOffers(state,offers,businessType){
+  if(!state||!Array.isArray(state.available_offer_codes))return [];
+  return state.available_offer_codes.map(code=>offers?.[code]).filter(o=>o&&(o.extra_pos_bills
+   ?businessType!=='hotel'&&state.active_term?.offer?.tier==='starter'
+   :!state.next_term&&(!o.room_limit||state.active_rooms<=o.room_limit)));
+ }
  function paidCheckout(scope){
   const area=doc().createElement('section');
   area.className='bh-subscription-purchase';
@@ -335,9 +341,7 @@
     const recovered=state.pending_checkout;
     remember({...recovered,check_only:pending?.attempt_id===recovered.attempt_id&&pending?.check_only===true});
    }else if(pending?.attempt_id)remember(null);
-   options=state.available_offer_codes.map(code=>catalog.value?.[code]).filter(o=>o&&(o.extra_pos_bills
-    ?scope.property.business_type!=='hotel'&&state.active_term?.offer?.tier==='starter'
-    :!state.next_term&&(!o.room_limit||state.active_rooms<=o.room_limit)));
+   options=paidOffers(state,catalog.value,scope.property.business_type);
    picker.replaceChildren(...options.map(o=>new Option(offerName(o)+' · '+money(o.amount_paise/100)+(o.extra_pos_bills?' / '+o.extra_pos_bills+' bills':o.billing_months===12?' / year':' / month'),o.offer_code)));
    message.textContent=state.pending_other_owner?'An existing checkout needs the initiating Owner.':pending?'A previous payment is saved. Continue or check payment.':available?'Choose a plan. The displayed amount is the final payable price.':'New paid purchases are currently unavailable.';
    paintPaid();
@@ -485,7 +489,7 @@
   doc().addEventListener('keydown',e=>{if(menu&&e.key==='Escape'){const anchor=menu._focus;closeMenu();anchor.focus();}});
   root.addEventListener('resize',paintHome);
  }
- const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices};
+ const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BiteOwnerSubscription=api;
 })(typeof window!=='undefined'?window:globalThis);
