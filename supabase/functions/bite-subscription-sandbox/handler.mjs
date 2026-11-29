@@ -1,8 +1,14 @@
 const isUuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const sandboxOrders = 'https://sandbox.cashfree.com/pg/orders';
+const ownerCors = {
+ 'access-control-allow-origin': 'https://gauravjoshi2999.github.io',
+ 'access-control-allow-headers': 'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
+ 'access-control-allow-methods': 'POST, OPTIONS',
+ 'cache-control': 'no-store'
+};
 
 function reply(status, data) {
- return Response.json(data, {status, headers: {'cache-control': 'no-store'}});
+ return Response.json(data, {status, headers: ownerCors});
 }
 
 async function verifyPayment({scope, receipt, fetchProvider, headers}) {
@@ -74,6 +80,7 @@ async function verifyPayment({scope, receipt, fetchProvider, headers}) {
 
 export function createSandboxHandler({env, authenticate, prepare, receipt, subscription, pilotAllowed, fetchProvider = fetch, now = Date.now}) {
  return async function handle(request) {
+  if (request.method === 'OPTIONS') return new Response(null,{status:204,headers:ownerCors});
   if (request.method !== 'POST') return reply(405, {error: 'Use POST'});
   const sandboxMode = env('BITE_SUBSCRIPTION_SANDBOX_ENABLED');
   const isolatedMode = sandboxMode === 'true';

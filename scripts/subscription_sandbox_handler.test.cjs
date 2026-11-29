@@ -38,6 +38,19 @@ function request(overrides={}, authorization='Bearer owner-fixture') {
  });
 }
 
+test('the live Owner frontend can preflight a subscription sandbox request',async()=>{
+ const edge=await handler({env:()=>undefined});
+ const preflight=await edge(new Request('http://localhost/subscription-sandbox',{
+  method:'OPTIONS',headers:{origin:'https://gauravjoshi2999.github.io','access-control-request-method':'POST'}
+ }));
+ assert.equal(preflight.status,204);
+ assert.equal(preflight.headers.get('access-control-allow-origin'),'https://gauravjoshi2999.github.io');
+ assert.match(preflight.headers.get('access-control-allow-headers'),/authorization/);
+ const denied=await edge(request());
+ assert.equal(denied.status,503);
+ assert.equal(denied.headers.get('access-control-allow-origin'),'https://gauravjoshi2999.github.io');
+});
+
 test('sandbox authenticates owner and sends the server price with a stable provider request',async()=>{
  const calls=[];
  const edge=await handler({
