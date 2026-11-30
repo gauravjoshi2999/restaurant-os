@@ -107,7 +107,33 @@ def main():
                 page.goto(base + '/?embedded=1')
                 page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
                 routes = page.evaluate('Object.keys(window.qaOwner.app.routes)')
-                assert len(routes) == 77, routes
+                assert len(routes) == 71, routes
+                assert not set(routes) & {'market-comparison','preview-guide','function-explorer','layout-guide','empty-state','loading-state','offline-state'}
+                assert 'language-settings' in routes
+                assert page.locator('[data-act="screen-improvement"]').count() == 0
+                for retired in ['market-comparison','preview-guide','function-explorer','loading-state']:
+                    page.evaluate('async id => { await window.qaOwner.app.go(id); }', retired)
+                    assert page.evaluate('window.qaOwner.app.view') == 'more'
+                page.evaluate('async () => { await window.qaOwner.app.go("language-settings"); }')
+                assert page.locator('form[data-form="save-interface-language"]').count() == 1
+                page.locator('select[name="language"]').select_option('en')
+                page.locator('form[data-form="save-interface-language"] button[type="submit"]').click()
+                page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
+                page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
+                assert 'Today’s work' in page.locator('.home-welcome').inner_text()
+                page.evaluate('async () => { await window.qaOwner.app.go("pos"); }')
+                assert 'New bill' in page.locator('#main').inner_text()
+                assert 'Open bills' in page.locator('#main').inner_text()
+                page.evaluate('async () => { await window.qaOwner.app.go("settings"); }')
+                assert 'Business profile' in page.locator('#main').inner_text()
+                page.evaluate('async () => { await window.qaOwner.app.go("language-settings"); }')
+                page.locator('select[name="language"]').select_option('hi')
+                page.locator('form[data-form="save-interface-language"] button[type="submit"]').click()
+                page.wait_for_function('window.qaOwner.app.s.uiLanguage === "hi"')
+                page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
+                assert 'आज का काम' in page.locator('.home-welcome').inner_text()
+                page.evaluate('async () => { await window.qaOwner.app.go("settings"); }')
+                assert 'होटल की जानकारी' in page.locator('#main').inner_text()
                 host_checks = check_legacy_host_layout(page, artifacts)
                 print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:
