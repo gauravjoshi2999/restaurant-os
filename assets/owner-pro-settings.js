@@ -24,7 +24,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     A.s.settings.roomService=(p.capabilities||[]).includes('room_service');A.s.settings.tables=(p.capabilities||[]).includes('dine_in');A.s.settings.inventory=(p.capabilities||[]).includes('inventory');
     // Home/More only need property settings. Defer finance, support and plan requests
     // until a feature page is opened; no business command or mutation is deferred.
-    const quick=A.view==='home'||A.view==='more';
+    const quick=['home','more','settings','language-settings','account-settings','property-profile','business-modules','hotel-settings','billing-settings','notification-settings','integrations','data-tools'].includes(A.view);
     const jobs=[];
     function task(key,operation){jobs.push((async()=>{try{await operation();delete S.errors[key];}catch(error){A.assertCurrent(scope);S.errors[key]=error.message||'Current records उपलब्ध नहीं हैं।';}})());}
     task('preferences',async()=>{
