@@ -121,6 +121,11 @@ def main():
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
                 page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
                 assert 'Today’s work' in page.locator('.home-welcome').inner_text()
+                page.evaluate('async () => { await window.qaOwner.app.go("checkin"); }')
+                assert page.locator('label').filter(has_text='Guest name').count() > 0
+                assert 'Guest & ID' in page.locator('.h-stepper').inner_text()
+                assert page.locator('.h-doc-card input[type="file"][capture="environment"]').count() >= 2
+                assert page.locator('.h-doc-card input[type="file"][accept="image/jpeg,image/png,application/pdf"]').count() >= 2
                 page.evaluate('async () => { await window.qaOwner.app.go("pos"); }')
                 assert 'New bill' in page.locator('#main').inner_text()
                 assert 'Open bills' in page.locator('#main').inner_text()
@@ -134,6 +139,7 @@ def main():
                 assert 'आज का काम' in page.locator('.home-welcome').inner_text()
                 page.evaluate('async () => { await window.qaOwner.app.go("settings"); }')
                 assert 'होटल की जानकारी' in page.locator('#main').inner_text()
+                assert not [c for c in page.evaluate('window.qaOwner.calls') if c['name'] in ['bite_owner_subscription_catalog','bite_property_trial_usage','bite_owner_subscription_history']], 'Home must not wait for plan or billing reports'
                 host_checks = check_legacy_host_layout(page, artifacts)
                 print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:
