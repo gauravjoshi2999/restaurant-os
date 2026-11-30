@@ -124,6 +124,8 @@ def main():
                 page.evaluate('async () => { await window.qaOwner.app.go("checkin"); }')
                 assert page.locator('label').filter(has_text='Guest name').count() > 0
                 assert 'Guest & ID' in page.locator('.h-stepper').inner_text()
+                assert page.locator('.h-doc-card input[type="file"][capture="environment"]').count() >= 2
+                assert page.locator('.h-doc-card input[type="file"][accept="image/jpeg,image/png,application/pdf"]').count() >= 2
                 page.evaluate('async () => { await window.qaOwner.app.go("pos"); }')
                 assert 'New bill' in page.locator('#main').inner_text()
                 assert 'Open bills' in page.locator('#main').inner_text()
