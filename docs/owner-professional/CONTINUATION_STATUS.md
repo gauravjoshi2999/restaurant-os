@@ -1,51 +1,55 @@
 # Owner Professional continuation — 30 November 2026
 
-This is a local continuation checkpoint. It does not record a production release or a successful native Supabase integration run.
+This checkpoint records published QA work and observed release prerequisites. It does not record a production release or a successful native Supabase integration run. The PR description carries the latest commit and run results after this checkpoint.
 
-## Verified state
+## Publication and verified source state
 
-- Main remains `85c2161aa4976ab49e6282cc8f80f6188f294718`.
-- [PR #363](https://github.com/gauravjoshi2999/restaurant-os/pull/363) remains open and draft at `e40c60cd9af5e19a4c7c2366c3c69103d365f62a`.
-- [Its previous Bite QA run](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46349160354) passed all 21 jobs. That run predates the native Supabase gate prepared in this continuation.
+The user explicitly authorized the prepared QA scripts, schema/permission inventories and tracker update to the existing public [PR #363](https://github.com/gauravjoshi2999/restaurant-os/pull/363) in the current continuation. That resolved the earlier automatic approval rejection. Publication completed at `b3c29e543fa903be4bc57a4c7250f94e5a7c8e84`; the branch reference and complete tree were verified. No new app or repository was created.
+
+- Production main remains `85c2161aa4976ab49e6282cc8f80f6188f294718`.
+- PR #363 remains open and draft. Its subsequent published dependency correction is `e91bc4b1eaeeb5353ff548135fa9377cbc9a4e83`; this checkpoint adds the managed-default comparison correction described below.
 - GitHub and Supabase connectors are authenticated. No new user login was required.
-- Production Supabase is healthy. All twelve Owner Professional migrations remain unapplied; the new RPCs, journal tables and feature Storage buckets are absent.
+- All twelve Owner Professional production migrations remain unapplied. No pilot flag, provider configuration or real-money transaction has been changed.
 
-## Recovered and completed work
+## Recovered QA and actual run outcomes
 
-Seventeen previously unpushed QA files were recovered and reviewed. They add a disposable native Supabase Auth/PostgREST/Storage/Edge integration gate, the complete schema-only baseline, migration checksum guards, real synthetic HTTP checks and deployed-asset verification. They contain no copied customer/business rows, Auth accounts, Storage objects or secret values.
+Seventeen previously unpushed QA files were recovered and reviewed. They add a disposable native Supabase Auth/PostgREST/Storage/Edge integration gate, schema-only baseline, migration checksum guards, real synthetic HTTP checks and deployed-asset verification. The fixture contains no copied customer/business rows, Auth accounts, Storage objects or secret values.
 
-The prepared native workflow keeps production providers unreachable, creates synthetic users through Auth, tests actual object bytes and permission revocation, and checks guest-document retirement ordering. It must still execute successfully on GitHub Actions; this executor has no Docker runtime.
+The workflow keeps production providers unreachable, creates synthetic users through Auth, tests actual object bytes and permission revocation, and checks guest-document retirement ordering. It runs on a disposable GitHub Actions host; this executor has no Docker runtime.
 
 | Check | Observed result |
 | --- | --- |
-| Full local Node regression suite | 1,411 passed; zero failed/skipped |
-| Native-gate configuration guards | 3 passed, included in the Node total |
+| Updated full local Node regression suite | 1,413 passed; zero failed/skipped |
+| Native-gate configuration guards | 5 passed, included in the Node total |
 | Live-file attestation unit suite | 10 passed |
 | Frontend/static and Owner structure checks | Passed |
 | Public runtime build | Passed; QA/source fixtures excluded |
-| Production application function comparison | All 269 identities and definition hashes matched |
-| Complete production catalog comparison | All 21 schema-only sections matched; no drift |
+| Existing PostgreSQL suites at `e91bc4b` | All 20 jobs passed |
+| Existing static/browser suite at `f9c3ff8` | Passed; current-head evidence remains required |
+| Actual Supabase service startup and egress-denial proof | Passed in native runs |
+| Full native migration/HTTP integration | Not yet accepted; fixture corrections require a successful new run |
 
-The catalog comparison completed at **30 November 2026, 13:46 IST** against the baseline captured at 13:09 IST. It covered tables, constraints, indexes, functions, views, policies, triggers, ACLs, native helpers, buckets, migration versions and catalog configuration. It compared normalized metadata hashes and returned no business records. This is a point-in-time schema check, not an authenticated workflow test or a backup.
+The first published workflow was rejected before execution because `runner.temp` was used in job-level environment configuration. Commit `f9c3ff8436dc7a36a67b54fba872abcaeb4ef381` moved the disposable directory setup into a supported runner step.
 
-The original large preflight attempt produced no result. A smaller equivalent comparison then exposed a reserved SQL identifier: `current_catalog` cannot be used as the unquoted CTE name. The generated preflight and its generator now use `live_catalog`; the corrected comparison passed.
+[Run 46381890400](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46381890400) then passed all 21 existing jobs and failed only the new native job: the original baseline omitted `bite_private` functions referenced by application triggers. The fixture now includes their actual bodies and original permissions, and generation rejects missing trigger dependencies.
 
-## Current publication blocker
+[Run 46383157391](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46383157391) resolved that omission and exposed an attempt to rewrite managed `supabase_admin` default privileges. All captured application objects and the reviewed migration executor are `postgres`. This checkpoint replays only application-owned defaults and compares the native managed defaults exactly before installation, after installation and after all migrations. A mismatch stops the job; no role membership or managed privilege is changed. See [the native integration gate](SUPABASE_INTEGRATION_GATE.md).
 
-The user's earlier explicit authorization for this exact public repository and code/migration/QA/internal-inventory payload was recovered and verified. GitHub also confirmed the repository's identity, public visibility and the connected owner's admin/push permissions.
+## Production catalog comparison
 
-Nevertheless, automatic approval review rejected publication of the newly prepared Auth/Storage bootstrap script, stating that the current continuation message did not explicitly authorize this public code payload. No branch reference was updated and no new CI run started. Some Git blob objects were accepted before the stop; this is not a completed PR update.
+The complete application catalog comparison passed at **30 November 2026, 14:11 IST**: all **21 sections** matched, with **three schemas, 117 tables and 277 application functions**, and no additional or changed sections. The public/private catalog was captured at 13:09 IST and the missing `bite_private` dependencies at 14:01 IST; the later full comparison checked the combined source against the live database. [The metadata-only evidence](production-catalog-check-20261130.json) records hashes, counts and comparison provenance.
 
-Do not switch transport or publish the same blocked payload indirectly. Obtain explicit current-chat authorization for the prepared QA/source inventory update to the existing public PR before resuming publication.
+Coverage includes tables, constraints, indexes, functions, views, policies, triggers, ACLs, native helpers, buckets and migration versions. The application event-trigger inventory excludes native system-schema event triggers; those are a separate recovery review. The comparison returned no business records and is neither an authenticated workflow test nor a backup. It must be rerun immediately before production migration.
+
+The earlier large preflight attempt produced no result. A compact equivalent comparison exposed a reserved SQL identifier; the generator and generated preflight now use `live_catalog` instead of unquoted `current_catalog`.
 
 ## Remaining release work
 
-1. Publish the prepared update to the existing PR after the publication block is resolved; verify the complete remote tree.
-2. Pass the new native integration job and the existing regression/browser jobs on that exact source revision.
-3. Recheck schema drift immediately before migration and resolve the production recovery prerequisite.
-4. Apply and verify the complete ordered migration set, then deploy and verify the frontend revision.
-5. Activate only the agreed property and perform the authenticated pilot before broader rollout.
+1. Pass the complete native integration job and existing regression/browser jobs on the exact current revision.
+2. Resolve production recovery readiness and recheck schema drift immediately before migration.
+3. Apply and verify the complete ordered migration set, then deploy and verify the frontend revision.
+4. Record the explicit Owner Professional pilot property and authorized Owner session, then perform the authenticated pilot before broader rollout.
 
-The previous untracked `owner_pro_recovery.mjs` is a source-only compensation candidate, not a customer-data exporter. It remains excluded: review found incomplete activation refusal, constraint/column/ACL restoration and concurrent-upload coverage. It is not a backup, a complete schema restoration, or a verified recovery procedure. Production recovery remains pending.
+The previous untracked `owner_pro_recovery.mjs` is a source-only compensation candidate, not a customer-data exporter. It remains excluded because review found incomplete activation refusal, constraint/column/ACL restoration and concurrent-upload coverage. An isolated same-project snapshot/restore draft is being reviewed separately; it has not executed against production and does not replace a verified backup or restore procedure. No new recovery table or production data copy exists from this continuation.
 
-No production database writes, UI activation, provider configuration changes or real-money test occurred in this continuation.
+Publication authorization is resolved. Production recovery and pilot acceptance remain substantive release prerequisites in [RELEASE_GATES.md](RELEASE_GATES.md), not additional permission requests for the already authorized QA publication.

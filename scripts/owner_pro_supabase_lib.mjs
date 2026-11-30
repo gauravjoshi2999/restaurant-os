@@ -57,6 +57,37 @@ export async function connect(config) {
   return db;
 }
 
+export function normalizeManagedDefaultPrivileges(groups) {
+  assert.ok(Array.isArray(groups), 'Managed default ACL groups must be captured');
+  const rows = groups.flatMap(group => {
+    assert.equal(group.owner, 'supabase_admin', 'Only the known native managed owner is compared');
+    assert.ok(['r', 'S', 'f', 'T', 'n'].includes(group.kind));
+    assert.ok(group.schema === null || ['public', 'private', 'bite_private'].includes(group.schema));
+    assert.ok(Array.isArray(group.grants));
+    return group.grants.map(grant => {
+      assert.equal(typeof grant.grantee, 'string');
+      assert.equal(typeof grant.privilege, 'string');
+      assert.equal(typeof grant.grantable, 'boolean');
+      return { owner: group.owner, schema: group.schema, kind: group.kind, grantee: grant.grantee, privilege: grant.privilege, grantable: grant.grantable };
+    });
+  });
+  return rows.sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b), 'en'));
+}
+
+export async function verifyManagedDefaultPrivileges(db, expectedGroups) {
+  // Inspect only the source-captured application schema scopes. Native system
+  // defaults remain managed by Supabase and are never replayed by this fixture.
+  const actual = await db.query(`select pg_get_userbyid(d.defaclrole) as owner,n.nspname as schema,d.defaclobjtype as kind,
+    coalesce((select jsonb_agg(jsonb_build_object('grantee',case when g.grantee=0 then 'PUBLIC' else pg_get_userbyid(g.grantee) end,
+      'privilege',g.privilege_type,'grantable',g.is_grantable)) from aclexplode(d.defaclacl) g),'[]'::jsonb) as grants
+    from pg_default_acl d left join pg_namespace n on n.oid=d.defaclnamespace
+    where pg_get_userbyid(d.defaclrole)='supabase_admin'
+      and (n.nspname in ('public','private','bite_private') or d.defaclnamespace=0)`);
+  const normalized = normalizeManagedDefaultPrivileges(actual.rows);
+  assert.deepEqual(normalized, normalizeManagedDefaultPrivileges(expectedGroups), 'Native managed default ACLs differ from the captured source; leave managed roles unchanged');
+  return normalized;
+}
+
 export async function api(config, actor, route, { method = 'GET', body, headers = {} } = {}) {
   assert.ok(route.startsWith('/') && !route.startsWith('//'));
   const url = new URL(route, config.API_URL);

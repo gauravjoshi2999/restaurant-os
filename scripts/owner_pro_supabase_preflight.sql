@@ -54,5 +54,5 @@ SELECT jsonb_build_object(
  'drift_sections',(SELECT coalesce(jsonb_agg(k ORDER BY k),'[]'::jsonb) FROM jsonb_object_keys(e.catalog) k WHERE a.catalog->k IS DISTINCT FROM e.catalog->k),
  'current_migration_count',jsonb_array_length(a.catalog->'migration_versions'),
  'current_function_count',jsonb_array_length(a.catalog->'functions'),
- 'expected_fixture_sha256','aff4710058f4f6c0423a7432ed7b679b8f58c6bdbc0e56d6f3d639e1d40b01d3'
+ 'expected_fixture_sha256','d8766e58c0122f946e394529c21219cc7dbed2c592098385c15b187fe38380a3'
 ) AS preflight FROM actual a CROSS JOIN expected e;

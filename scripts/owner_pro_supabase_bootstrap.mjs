@@ -1,7 +1,7 @@
 // Installs reviewed source into native Auth/Storage, never the mocked PG fixtures.
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { root, migrations, sha256, loadLocalConfig, connect, evidence } from './owner_pro_supabase_lib.mjs';
+import { root, migrations, sha256, loadLocalConfig, connect, evidence, verifyManagedDefaultPrivileges } from './owner_pro_supabase_lib.mjs';
 
 const config = await loadLocalConfig(process.argv[2]);
 assert.equal(process.env.BITE_OWNER_PRO_EGRESS_BLOCKED, '1', 'Block and verify container egress before loading application code');
@@ -23,7 +23,11 @@ try {
   assert.ok(before.some(row => row.schema === 'storage' && row.name === 'foldername'));
   const initial = (await db.query("select (select count(*) from auth.users)::int users,(select count(*) from storage.objects)::int objects,(select count(*) from information_schema.tables where table_schema in('public','private') and table_type='BASE TABLE')::int app_tables")).rows[0];
   assert.deepEqual(initial, { users: 0, objects: 0, app_tables: 0 });
+  assert.equal(manifest.application_object_owner, 'postgres');
+  const managedDefaultsBefore = await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges);
+  await db.query("select set_config('bite.managed_defaults_verified','on',false)");
   await db.query(baseline);
+  assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during application installation');
   assert.deepEqual(await native(), before, 'Baseline must preserve the actual native Auth/Storage function implementations');
   const pristine = (await db.query("select (select count(*) from auth.users)::int users,(select count(*) from storage.objects)::int objects,(select count(*) from vault.secrets)::int secrets")).rows[0];
   assert.deepEqual(pristine, { users: 0, objects: 0, secrets: 0 }, 'No production identities, objects or provider credentials belong in this gate');
@@ -33,7 +37,8 @@ try {
   }
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
-  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, baselineSha256: sha256(baseline), migrations: source.map(({name,sha256}) => ({name,sha256})) });
+  assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: source.map(({name,sha256}) => ({name,sha256})) });
 } finally {
   await db.end();
 }

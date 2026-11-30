@@ -29,6 +29,9 @@ const forbiddenKeys = new Set(['rows','data','users','objects','secrets','jobs']
 requireThat(!Object.keys(c).some(k => forbiddenKeys.has(k)), 'Data-bearing snapshots are not accepted');
 requireThat(c.buckets.every(b => ['bite-guest-documents','bite-menu','bite-private'].includes(b.id)), 'Review unexpected bucket');
 requireThat(['public','private','bite_private'].every(name => c.schemas.some(s => s.name === name)), 'Incomplete application schema capture');
+requireThat([...c.tables, ...c.functions, ...c.sequences, ...c.views].every(object => object.owner === 'postgres'), 'Review application objects owned by a role other than postgres');
+requireThat(c.default_grants.every(group => ['postgres','supabase_admin'].includes(group.owner)), 'Review unknown default privilege owner');
+const managedDefaultPrivileges = c.default_grants.filter(group => group.owner === 'supabase_admin');
 // Trigger bodies outside public/private are real dependencies, including the
 // provider queue helpers. Retain their actual source and ACLs; never stub them.
 const extensionSchemas = new Set(c.extensions.map(e => e.schema));
@@ -52,6 +55,9 @@ const lines = [
   `DO $fixture_guard$ BEGIN
   IF current_setting('bite.disposable_test', true) IS DISTINCT FROM 'on' THEN
     RAISE EXCEPTION 'BITE source fixture requires explicit disposable-test session marker';
+  END IF;
+  IF current_setting('bite.managed_defaults_verified', true) IS DISTINCT FROM 'on' THEN
+    RAISE EXCEPTION 'Compare native managed default ACLs before installing the application fixture';
   END IF;
   IF current_database() <> 'postgres' OR current_setting('server_version_num')::int / 10000 <> 17 THEN
     RAISE EXCEPTION 'BITE source fixture requires the native Supabase PostgreSQL 17 test database';
@@ -149,7 +155,9 @@ for (const o of c.object_grants) {
   for (const g of o.grants) lines.push(`GRANT ${g.privilege} ON ${type} ${target} TO ${role(g.grantee)}${g.grantable ? ' WITH GRANT OPTION' : ''};`);
 }
 for (const g of c.column_grants) lines.push(`GRANT ${g.privilege} (${qi(g.column)}) ON TABLE ${qt(g)} TO ${role(g.grantee)}${g.grantable ? ' WITH GRANT OPTION' : ''};`);
-for (const d of c.default_grants) {
+// Every captured application object and every reviewed migration is owned/run
+// by postgres. Native supabase_admin defaults are compared, never rewritten.
+for (const d of c.default_grants.filter(group => group.owner === 'postgres')) {
   const objects = {r:'TABLES',S:'SEQUENCES',f:'FUNCTIONS',T:'TYPES',n:'SCHEMAS'}[d.kind];
   requireThat(objects, `Unsupported default ACL kind ${d.kind}`);
   const prefix = `ALTER DEFAULT PRIVILEGES FOR ROLE ${qi(d.owner)}${d.schema ? ` IN SCHEMA ${qi(d.schema)}` : ''}`;
@@ -178,6 +186,8 @@ const manifest = {
   format:1, artifact:'source-only disposable native Supabase baseline',
   source_project:'wedbgpybbgsszcmffoha', captured_at:c.captured_at,
   source_schema_captured_at:sourceSchemaCapturedAt,
+  application_object_owner:'postgres',
+  managed_default_privileges:managedDefaultPrivileges,
   sha256:hash(sql), sql_bytes:Buffer.byteLength(sql), counts,
   migration_versions:c.migration_versions, extensions:c.extensions,
   native_helpers:c.native_helpers,

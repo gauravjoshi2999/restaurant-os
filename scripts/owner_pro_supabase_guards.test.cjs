@@ -61,3 +61,30 @@ test('Native baseline retains real application trigger dependencies and private 
   assert.match(sql, /GRANT USAGE ON SCHEMA "bite_private" TO "postgres";/);
   assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION "bite_private"\.[^;]+ TO (?:PUBLIC|"anon"|"authenticated"|"service_role")/);
 });
+
+test('Managed default ACL comparison rejects a mismatch and never mutates native permissions', async () => {
+  const { verifyManagedDefaultPrivileges, normalizeManagedDefaultPrivileges } = await import('./owner_pro_supabase_lib.mjs');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/owner_pro_supabase_baseline.manifest.json')));
+  const expected = manifest.managed_default_privileges;
+  assert.equal(manifest.application_object_owner, 'postgres');
+  assert.equal(expected.length, 3);
+  const native = structuredClone(expected).reverse();
+  for (const group of native) group.grants.reverse();
+  const original = JSON.stringify(native);
+  const statements = [];
+  const readOnlyDb = { query: async sql => { statements.push(sql); assert.match(sql, /^select /i); return { rows: native }; } };
+  const before = await verifyManagedDefaultPrivileges(readOnlyDb, expected);
+  const after = await verifyManagedDefaultPrivileges(readOnlyDb, expected);
+  assert.deepEqual(after, before);
+  assert.equal(JSON.stringify(native), original);
+  assert.equal(statements.length, 2);
+  const changed = structuredClone(native);
+  changed[0].grants[0].grantable = !changed[0].grants[0].grantable;
+  await assert.rejects(verifyManagedDefaultPrivileges({ query: async () => ({ rows: changed }) }, expected), /Native managed default ACLs differ/);
+  await assert.rejects(verifyManagedDefaultPrivileges({ query: async () => ({ rows: native.slice(1) }) }, expected), /Native managed default ACLs differ/);
+  assert.throws(() => normalizeManagedDefaultPrivileges([{ ...expected[0], owner: 'unexpected_admin' }]), /known native managed owner/);
+  const sql = fs.readFileSync(path.join(root, 'scripts/fixtures/owner_pro_supabase_baseline.sql'), 'utf8');
+  assert.match(sql, /bite\.managed_defaults_verified/);
+  assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE "postgres"/);
+  assert.doesNotMatch(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin"/);
+});
