@@ -65,7 +65,7 @@ const initFilter=(key,refresh=true)=>on('r-filter-'+key,({value})=>{R.filters[ke
 
 const gridMetrics=rows=>`<div class="metrics">${rows.map(x=>A.metric(...x)).join('')}</div>`;
 
-const subnav=active=>`<div class="r-tab-bar">${[['pos','बिलिंग'],['held-bills','खुले / Held बिल'],['pos-history','रसीदें'],['restaurant-reports','बिक्री रिपोर्ट']].map(([id,label])=>A.nav(label,id,{},id===active?'primary':'secondary')).join('')}</div>`;
+const subnav=active=>`<div class="r-tab-bar">${[['pos','बिलिंग'],['held-bills','खुले बिल'],['pos-history','रसीदें'],['restaurant-reports','बिक्री रिपोर्ट']].map(([id,label])=>A.nav(label,id,{},id===active?'primary':'secondary')).join('')}</div>`;
 
 const tableName=id=>R.tables.find(x=>x.id===id)?.name||'टेबल चुनें';
 
@@ -73,7 +73,7 @@ const art=p=>p.photo?`<div class="r-item-art"><img src="${e(p.photo)}" alt="${e(
 
 const savedBills=()=>R.bills.filter(b=>b.businessDay===businessDay());
 
-route('pos','POS बिलिंग','एक ही POS से टेबल, पैकिंग और कमरे के बिल संभालें।',()=>subnav('pos')+`<div class="grid cols-2">${A.panel('नया बिल',`<div class="stack">${allowedServices().map((service,i)=>A.btn(serviceName(service)+' बिल','r-start',{channel:service},i===0?'primary':'secondary',i===0?'plus':'')).join('')}</div>`)}${A.panel('अधूरा बिल',R.draft?.lines.length?A.nav('बिल जारी रखें','new-bill',{},'primary'):A.empty('कोई आइटम नहीं','नया बिल बनाएं।'),A.nav('खुले बिल','held-bills',{},'ghost'))}</div>`+gridMetrics([['आज के बिल',savedBills().length,'सुबह 11 से अगली सुबह 11'],['खुले बिल',R.held.filter(x=>x.status==='held').length,'अभी बिक्री में शामिल नहीं'],['आज की बिक्री',mp(savedBills().reduce((n,b)=>n+b.totalPaise,0)),'भुगतान से अलग'],['उधार बिल',mp(savedBills().reduce((n,b)=>n+b.duePaise,0)),'बिल बनाते समय का उधार']])+A.panel('हाल की रसीदें',billList(R.bills.slice(0,5)),A.nav('सभी रसीदें','pos-history',{},'ghost')));
+route('pos','POS बिलिंग','एक ही POS से टेबल, पैकिंग और कमरे के बिल संभालें।',()=>subnav('pos')+`<div class="grid cols-2">${A.panel('नया बिल',`<div class="stack">${allowedServices().map((service,i)=>A.btn(serviceName(service)+' बिल','r-start',{channel:service},i===0?'primary':'secondary',i===0?'plus':'')).join('')}</div>`)}${A.panel('अधूरा बिल',R.draft?.lines.length?`<div class="row spread"><div><strong>${e(serviceName(R.draft.service))}</strong><p class="muted">${R.draft.lines.length} आइटम</p></div><strong>${mp(sums(R.draft).total)}</strong></div>${A.nav('बिल जारी रखें','new-bill',{},'primary')}`:A.empty('वर्तमान बिल में अभी कोई व्यंजन नहीं','नया बिल बनाएं या खुले बिल देखें।'),A.nav('खुले बिल','held-bills',{},'ghost'))}</div>`+gridMetrics([['आज के बिल',savedBills().length,'सुबह 11 से अगली सुबह 11'],['खुले बिल',R.held.filter(x=>x.status==='held').length,'अभी बिक्री में शामिल नहीं'],['आज के बिलों की राशि',mp(savedBills().reduce((n,b)=>n+b.totalPaise,0)),'भुगतान से अलग'],['बिलों में उधार',mp(savedBills().reduce((n,b)=>n+b.duePaise,0)),'बिल बनाते समय का उधार']])+A.panel('हाल की रसीदें',billList(R.bills.slice(0,5)),A.nav('सभी रसीदें','pos-history',{},'ghost')));
 
 function billList(rows){return `<div class="record-list">${rows.map(b=>`<div class="record"><div class="record-main"><div class="record-title">${e(b.code||b.id)} · ${e(b.guest)}</div><div class="record-meta">${A.date(b.day)} · ${e(serviceName(b.service))}</div></div><div><strong>${mp(b.totalPaise)}</strong><div>${badge(b.status)}</div></div>${A.nav('बिल खोलें','bill-detail',{id:b.id},'ghost')}</div>`).join('')||A.empty('कोई बिल नहीं','तारीख या फ़िल्टर बदलें।')}</div>`;}
 
