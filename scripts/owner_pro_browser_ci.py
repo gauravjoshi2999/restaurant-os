@@ -107,7 +107,10 @@ def main():
                 page.goto(base + '/?embedded=1')
                 page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
                 routes = page.evaluate('Object.keys(window.qaOwner.app.routes)')
-                assert len(routes) == 77, routes
+                assert len(routes) == 71, routes
+                assert not set(routes) & {'market-comparison','preview-guide','function-explorer','layout-guide','empty-state','loading-state','offline-state'}
+                assert 'language-settings' in routes
+                assert page.locator('[data-act="screen-improvement"]').count() == 0
                 host_checks = check_legacy_host_layout(page, artifacts)
                 print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:

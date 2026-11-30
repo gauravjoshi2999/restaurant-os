@@ -48,7 +48,8 @@
   function businessDay(value=new Date()){const d=new Date(value);if(!Number.isFinite(d.getTime()))throw Error('Invalid timestamp.');return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d.getTime()-11*60*60*1000));}
   function initialState(context) {
     const a=context.getAccess(),p=a.property,user=context.getUser(),today=localDay();
-    return {version:1,mode:p.business_type,role:p.role,property:{id:p.id,name:p.name||'',city:'',address:p.address||'',phone:p.phone||'',email:'',gstin:p.tax_profile?.gstin||'',pureVeg:null},
+    let uiLanguage='hi';try{if(root.localStorage.getItem('bite_owner_ui_language:'+user.id+':'+p.id)==='en')uiLanguage='en';}catch{}
+    return {version:1,uiLanguage,mode:p.business_type,role:p.role,property:{id:p.id,name:p.name||'',city:'',address:p.address||'',phone:p.phone||'',email:'',gstin:p.tax_profile?.gstin||'',pureVeg:null},
       ownerName:user.user_metadata?.full_name||user.user_metadata?.name||'Owner',
       settings:{housekeeping:false,roomService:(p.capabilities||[]).includes('room_service'),tables:(p.capabilities||[]).includes('dine_in'),inventory:(p.capabilities||[]).includes('inventory'),
         gst:!!p.tax_profile?.reviewed,roomTax:p.tax_profile?.room_rate??0,foodTax:null,businessStart:'11:00',checkoutTime:String(p.checkout_time||'11:00').slice(0,5),checkinTime:String(p.checkin_time||'12:00').slice(0,5),dayUse:false,language:'hi',invoicePrefix:'BITE',receiptFooter:'',invoiceSize:'80mm'},
@@ -110,6 +111,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       },
       async go(id,params={},options={}){
         id=legacyRoutes[id]||id;
+        if(['preview-guide','market-comparison','function-explorer','layout-guide','empty-state','loading-state','offline-state'].includes(id))id='more';
         if(!this.routes[id])return this.unavailable('यह स्क्रीन उपलब्ध नहीं है।','Current workspace refresh करके फिर खोलें।');
         if(locks.size)return this.toast('एक request की पुष्टि बाकी है। उसके बाद screen बदलें।');
         const navigation=++this._navigationSequence,scope=this.scope();
