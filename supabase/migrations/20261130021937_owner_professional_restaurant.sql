@@ -573,8 +573,11 @@ begin
  end if;
  if due>0 and cid is null then raise exception 'Select the customer who owes the remaining amount';end if;
  -- Canonical sources only: exactly one order, exact priced lines, separate receipts.
- insert into public.orders(restaurant_id,order_code,channel,amount,waived_off_amount,status,customer_name,customer_phone,restaurant_customer_id,created_by,table_id)
- values(p_restaurant_id,code,case service when 'dine-in' then 'POS - Dine-in' else 'POS - Takeaway' end,gross,discount,'Received',
+ -- The canonical delivery field distinguishes courier delivery from pickup.
+ -- POS service remains in channel/service rows; never inherit the online
+ -- 'delivery' default and accidentally require a courier handoff/OTP for POS.
+ insert into public.orders(restaurant_id,order_code,channel,delivery_type,amount,waived_off_amount,status,customer_name,customer_phone,restaurant_customer_id,created_by,table_id)
+ values(p_restaurant_id,code,case service when 'dine-in' then 'POS - Dine-in' else 'POS - Takeaway' end,'pickup',gross,discount,'Received',
  coalesce(customer.full_name,nullif(btrim(p_payload->>'guest'),''),'Walk-in'),customer.phone,cid,auth.uid(),tableid) returning id into ord;
  for ln in select value from jsonb_array_elements(q->'lines') loop
   insert into public.order_items(order_id,item_name,quantity,unit_price,menu_item_id,option_choices_snapshot,base_unit_price_snapshot,option_unit_total_snapshot,cart_line_key_snapshot,cooking_request_snapshot,base_unit_price,option_unit_total,selected_options_snapshot,variant_line_key,cooking_request)

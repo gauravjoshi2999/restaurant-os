@@ -1,6 +1,6 @@
 # Owner Professional continuation — 30 November 2026
 
-This checkpoint records published QA work and observed release prerequisites. It does not record a production release or a successful native Supabase integration run. The PR description carries the latest commit and run results after this checkpoint.
+This checkpoint records published QA work and observed release prerequisites. It does not record a production release or a successful complete native Supabase integration run. The PR description carries the latest commit and run results after this checkpoint.
 
 ## Publication and verified source state
 
@@ -34,6 +34,8 @@ The first published workflow was rejected before execution because `runner.temp`
 [Run 46381890400](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46381890400) then passed all 21 existing jobs and failed only the new native job: the original baseline omitted `bite_private` functions referenced by application triggers. The fixture now includes their actual bodies and original permissions, and generation rejects missing trigger dependencies.
 
 [Run 46383157391](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46383157391) resolved that omission and exposed an attempt to rewrite managed `supabase_admin` default privileges. All captured application objects and the reviewed migration executor are `postgres`. This checkpoint replays only application-owned defaults and compares the native managed defaults exactly before installation, after installation and after all migrations. A mismatch stops the job; no role membership or managed privilege is changed. See [the native integration gate](SUPABASE_INTEGRATION_GATE.md).
+
+Subsequent native runs passed the baseline and all twelve migrations, preserving native Auth/Storage functions and managed default privileges. After correcting a reserved SQL alias in the test, [run 46384658298](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46384658298) also passed actual login, onboarding, permissions, preferences, logo bytes, private receipts, support screenshots and menu/channel checks. It then exposed a real POS compatibility issue: a missing delivery type inherited the online `delivery` default. The current restaurant migration explicitly writes the canonical non-delivery `pickup` type for its two permitted POS services. The real PostgreSQL regression suite passed 22/22 checks, including takeaway/dine-in completion and unchanged courier delivery refusal. [The compatibility review](MIGRATION_COMPATIBILITY_REVIEW.md#native-pos-delivery-default-correction) records the corrected migration checksum and evidence; complete current-head native HTTP acceptance remains required.
 
 ## Production catalog comparison
 

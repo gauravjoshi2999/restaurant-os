@@ -165,6 +165,14 @@ try {
   const payments = (await db.query('select count(*)::int n,sum(amount)::numeric amount from public.restaurant_order_payments where order_id=$1', [first.order_id])).rows[0];
   assert.equal(payments.n, 2);
   assert.equal(Number(payments.amount), 190);
+  assert.deepEqual((await db.query('select channel,delivery_type,status from public.orders where id=$1', [first.order_id])).rows[0], { channel: 'POS - Takeaway', delivery_type: 'pickup', status: 'Completed' });
+  const dineQuote = await rpc(config, owner, 'bite_owner_pos_quote_v1', { ...quoteArgs, p_service: 'dine-in' });
+  const dineId = randomUUID();
+  const dine = await rpc(config, owner, 'bite_owner_pos_issue_v1', { ...issue, p_request_id: dineId, p_payload: { ...issue.p_payload, order_code: `QA-DINE-${dineId}`, service: 'dine-in', guest_count: 2, quote_token: dineQuote.quote_token } });
+  assert.deepEqual((await db.query('select channel,delivery_type,status from public.orders where id=$1', [dine.order_id])).rows[0], { channel: 'POS - Dine-in', delivery_type: 'pickup', status: 'Completed' });
+  assert.deepEqual((await db.query('select service_type,guest_count from public.bite_pos_bill_service where order_id=$1', [dine.order_id])).rows[0], { service_type: 'dine_in', guest_count: 2 });
+  assert.equal((await db.query('select count(*)::int n from public.restaurant_delivery_handoffs where order_id=any($1::uuid[])', [[first.order_id, dine.order_id]])).rows[0].n, 0);
+  done('Actual takeaway and dine-in POS preserve service details and complete without courier handoff or OTP');
   await deniedRpc(config, other, 'bite_owner_pos_quote_v1', quoteArgs);
   await db.query('update public.bite_property_members set active=false where property_id=$1 and user_id=$2', [property, owner.id]);
   assert.equal((await db.query('select role from public.restaurant_members where restaurant_id=$1 and user_id=$2', [restaurant, owner.id])).rows[0].role, 'owner');

@@ -5,7 +5,7 @@
   "migrations": [
     {
       "migration": "20261130021937_owner_professional_restaurant.sql",
-      "sha256": "9a708442dc4e663952cff913a4437ef4f6995c143f65a4066ae9db544700f256",
+      "sha256": "4f9fceefc15eb596e2cbe6e1831bb5c6fdc77d833fb4280a9a6d7559a92d9ce4",
       "unresolved_before_later_modules": [
         "private.owner_consume_recipe_order"
       ]

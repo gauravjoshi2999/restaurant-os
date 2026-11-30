@@ -42,6 +42,13 @@ async function main(){
  assert.equal((await admin.query('select count(*)::int n from orders where order_code=$1',[issue.order_code])).rows[0].n,1);
  assert.equal((await admin.query('select count(*)::int n from restaurant_order_payments where order_id=$1',[issued.order_id])).rows[0].n,2);
  assert.equal((await admin.query('select selected_options_snapshot->0->>\'name\' as name from order_items where order_id=$1',[issued.order_id])).rows[0].name,'Regular');
+ assert.deepEqual((await admin.query('select channel,delivery_type,status from orders where id=$1',[issued.order_id])).rows[0],{channel:'POS - Takeaway',delivery_type:'pickup',status:'Completed'});
+ const dineRequest=randomUUID(),dineIssue={...issue,order_code:'DINE-'+dineRequest,service:'dine-in',guest_count:2};
+ const dine=await rpc('bite_owner_pos_issue_v1',args(dineRequest,dineIssue));
+ assert.deepEqual((await admin.query('select channel,delivery_type,status from orders where id=$1',[dine.order_id])).rows[0],{channel:'POS - Dine-in',delivery_type:'pickup',status:'Completed'});
+ assert.deepEqual((await admin.query('select service_type,guest_count from bite_pos_bill_service where order_id=$1',[dine.order_id])).rows[0],{service_type:'dine_in',guest_count:2});
+ assert.equal((await admin.query('select count(*)::int n from restaurant_delivery_handoffs where order_id=any($1::uuid[])',[[issued.order_id,dine.order_id]])).rows[0].n,0);
+ report.push('Takeaway and dine-in explicitly use non-delivery pickup, retain exact service metadata and complete without courier handoff rows');
  report.push('Atomic exact split tender, discount, immutable selected-options snapshot and replay create one sale / two receipts');
  await expectFail(()=>rpc('bite_owner_pos_issue_v1',args(issueRequest,{...issue,guest:'Changed'})),/different details/);
  await expectFail(()=>rpc('bite_owner_pos_issue_v1',{...args(randomUUID(),{...issue,order_code:'BAD-SCOPE'}),p_property_id:ids.pid2}),/not permitted/);
@@ -66,7 +73,7 @@ async function runMore(ctx){
   await peer.query('reset role');await peer.query('set role anon');await expectFail(()=>rpc('bite_owner_pos_quote_v1',{p_restaurant_id:ids.rid,p_property_id:ids.pid,p_lines:selection,p_service:'takeaway'},peer),/permission denied/);await auth(peer,ids.staff);
   await expectFail(()=>rpc('bite_owner_menu_save_v1',args(randomUUID(),{name:'Unauthorized'}),peer),/permitted/);
   const staffIssue={...issue,order_code:'STAFF-'+randomUUID(),discount_amount:'0.00',discount_reason:'',tenders:[{method:'Cash',amount:'200.10',date:today}]};
-  const staff=await rpc('bite_owner_pos_issue_v1',args(randomUUID(),staffIssue),peer);assert.equal(staff.status,'Received');
+  const staff=await rpc('bite_owner_pos_issue_v1',args(randomUUID(),staffIssue),peer);assert.equal(staff.status,'Received');assert.equal((await admin.query('select delivery_type from orders where id=$1',[staff.order_id])).rows[0].delivery_type,'pickup');
   await expectFail(()=>rpc('bite_owner_pos_draft_v1',{...args(randomUUID(),{}),p_action:'save'},peer),/Only.*Owner/);
   report.push('Anonymous/wrong-tenant/unauthorized menu and held writes denied; permitted cashier issue retains canonical Received status');
   // Exact partial payment + real customer debt, no browser/manual duplicate debit.
