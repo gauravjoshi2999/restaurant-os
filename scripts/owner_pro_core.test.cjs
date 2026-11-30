@@ -1,0 +1,72 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),crypto=require('node:crypto').webcrypto;
+const source=fs.readFileSync(path.join(__dirname,'../assets/owner-pro-core.js'),'utf8');
+function setup(configure){
+ const nodes=new Map(),storage=new Map(),events=[];
+ const node=()=>({innerHTML:'',open:false,isConnected:true,dataset:{},classList:{add(){},remove(){},toggle(){}},addEventListener(){},setAttribute(){},querySelector(){return null;},querySelectorAll(){return [];},append(){},prepend(){},focus(){},showModal(){this.open=true;},close(){this.open=false;},replaceChildren(){}});
+ const shadow={getElementById(id){if(!nodes.has(id))nodes.set(id,node());return nodes.get(id);},addEventListener(){},querySelector(){return null;},querySelectorAll(){return [];}};
+ const access={role:'owner',isPlatformAdmin:false,restaurantId:'restaurant-a',memberships:[{restaurant_id:'restaurant-a',role:'owner'}],property:{id:'property-a',name:'Fixture',business_type:'hybrid',role:'owner',can_configure:true,capabilities:['guest_register','folios','reporting','restaurant_pos','restaurant_menu','online_food_orders','staff_management'],permissions:[],tax_profile:{incidental_rate:18}}};
+ const user={id:'user-a',user_metadata:{}};
+ const ctx={getAccess:()=>access,getUser:()=>user,sb:{rpc:async()=>({data:{ok:true},error:null})}};
+ const context={module:{exports:{}},document:{currentScript:{src:'https://example.invalid/assets/owner-pro-core.js'},createElement:node,body:node(),getElementById:()=>node()},crypto,structuredClone,TextEncoder,Uint8Array,URL,URLSearchParams,Blob,Date,Intl,Map,Set,Promise,JSON,Number,Object,String,Array,Error,setTimeout,clearTimeout,navigator:{onLine:true},localStorage:{getItem:k=>storage.get(k)||null,setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},location:{hostname:'example.invalid',hash:'',search:''},history:{pushState(){},replaceState(){}},scrollTo(){},addEventListener(){},dispatchEvent:e=>events.push(e),CustomEvent:class{constructor(type,options){this.type=type;this.detail=options.detail;}}};
+ context.window=context;vm.runInNewContext(source,context);context.BiteOwnerProfessional.init(ctx);configure?.(context);
+ const app=context.module.exports.makeApp(shadow);app.render=()=>{};app.fail=error=>{app.lastError=error;return false;};app.route('home',{module:'shell'},()=>'<div>Home</div>');app.route('next',{module:'shell'},()=>'<div>Next</div>');
+ return {app,access,user,context,ctx,storage,events,exports:context.module.exports};
+}
+test('exact paise parsing rejects ambiguous precision and unsafe integers',()=>{
+ const {minorUnits}=setup().exports;
+ for(const [input,result]of [['0',0],['1.01',101],['100.5',10050],['-0.01',-1],['999999.99',99999999]])assert.equal(minorUnits(input),result);
+ for(const bad of ['','1.001','1e2','1,000','NaN','900719925474099.91'])assert.throws(()=>minorUnits(bad));
+});
+test('property role, capability and outlet membership are independent',()=>{
+ const {app,access,user}=setup();assert.equal(app.can('pos'),true);access.memberships=[];assert.equal(app.can('pos'),false);access.memberships=[{restaurant_id:'restaurant-a',role:'staff'}];access.property.role='receptionist';access.property.permissions=['guest_entry'];assert.equal(app.can('guestEntry'),true);assert.equal(app.can('finance'),false);assert.equal(app.can('perm:folios'),false);assert.equal(app.can('settings'),false);access.property.permissions.push('folios');assert.equal(app.can('perm:folios'),true);assert.equal(app.can('finance'),false);access.isPlatformAdmin=true;assert.equal(app.can(),false);access.isPlatformAdmin=false;user.id=null;assert.equal(app.can('guestEntry'),false);
+});
+test('hotel incidental tax cannot initialize restaurant food tax',()=>{
+ const {app}=setup();assert.equal(app.s.settings.foodTax,null);
+});
+test('timestamp accounting buckets change at exactly 11AM IST',()=>{
+ const {businessDay}=setup().exports;assert.equal(businessDay('2026-11-30T05:29:59Z'),'2026-11-29');assert.equal(businessDay('2026-11-30T05:30:00Z'),'2026-11-30');assert.equal(businessDay('2026-12-01T00:30:00Z'),'2026-11-30');assert.throws(()=>businessDay('not-a-date'));
+});
+test('module cache distinguishes page context and individual record IDs',async()=>{
+ const calls=[];const {app}=setup(context=>context.BiteOwnerProfessional.register('records',()=>({load:async(scope,request)=>calls.push(request)})));
+ app.view='record';app.p={id:'one'};await app.loadModule('records');await app.loadModule('records');assert.equal(calls.length,1);
+ app.p={id:'two'};assert.equal(app.ready('records'),false);await app.loadModule('records');assert.equal(calls.length,2);assert.equal(calls[1].params.id,'two');
+ app.p={};app.view='report';await app.loadModule('records');app.view='list';await app.loadModule('records');assert.equal(calls.length,4);assert.equal(calls[3].view,'list');
+});
+test('changing permissions or account invalidates the captured request scope',()=>{
+ const {app,access,user}=setup(),scope=app.scope();assert.equal(app.current(scope),true);access.property.permissions.push('expense_entry');assert.equal(app.current(scope),false);assert.throws(()=>app.assertCurrent(scope),{code:'BITE_STALE_SCOPE'});const second=app.scope();user.id='user-b';assert.equal(app.current(second),false);
+});
+test('scope change during request fingerprinting prevents sending the mutation',async()=>{
+ const {app,context,access,storage}=setup();let release,sent=0;const pending=new Promise(resolve=>release=resolve);
+ context.crypto={randomUUID:()=>crypto.randomUUID(),subtle:{digest:async()=>{await pending;return new Uint8Array(32).buffer;}}};
+ const request=app.idempotent('sale',{amount:100},async()=>{sent++;});access.property.id='property-b';release();
+ await assert.rejects(request,{code:'BITE_STALE_SCOPE'});assert.equal(sent,0);assert.equal(storage.size,0);
+});
+test('destroyed or different mounted workspace cannot dispatch a new RPC',async()=>{
+ const {app,access,ctx}=setup();let sent=0;ctx.sb.rpc=async()=>{sent++;return {data:{ok:true}};};
+ app._mountedKey=app.scope().key;access.property.id='property-b';await assert.rejects(app.rpc('anything',{}),{code:'BITE_STALE_SCOPE'});assert.equal(sent,0);
+ app._mountedKey=app.scope().key;app._destroyed=true;await assert.rejects(app.rpc('anything',{}),{code:'BITE_STALE_SCOPE'});assert.equal(sent,0);
+});
+test('lost transport response reuses request ID; changed payload cannot create a second write',async()=>{
+ const {app,storage}=setup();const ids=[];
+ await assert.rejects(app.idempotent('cash',{amount:12501,note:'Fixture'},async id=>{ids.push(id);throw Error('Transport interrupted');}),/Transport/);
+ assert.equal(storage.size,1);
+ await assert.rejects(app.idempotent('cash',{amount:12502,note:'Fixture'},async()=>assert.fail('Changed payload sent')),/पहली request/);
+ const result=await app.idempotent('cash',{note:'Fixture',amount:12501},async id=>{ids.push(id);return {confirmed:true};});
+ assert.equal(ids[0],ids[1]);assert.equal(result.confirmed,true);assert.equal(storage.size,0);
+});
+test('definite database rejection clears retry metadata while unknown failure preserves it',async()=>{
+ const {app,storage}=setup();await assert.rejects(app.idempotent('stock',{quantity:1},async()=>{throw Object.assign(Error('Denied'),{code:'42501'});}));assert.equal(storage.size,0);await assert.rejects(app.idempotent('stock',{quantity:1},async()=>{throw Error('Lost response');}));assert.equal(storage.size,1);assert.equal(await app.recoverRequest('stock',async()=>false),false);assert.equal(storage.size,1);assert.equal(await app.recoverRequest('stock',async()=>true),true);assert.equal(storage.size,0);
+});
+test('duplicate submit is blocked until the first request is confirmed',async()=>{
+ const {app,events}=setup();let release,calls=0;const waiting=new Promise(resolve=>release=resolve);const first=app.mutate('sale',async()=>{calls++;await waiting;return {id:'server-record'};});const duplicate=await app.mutate('sale',async()=>{calls++;});assert.equal(duplicate,false);assert.equal(calls,1);release();assert.equal((await first).id,'server-record');assert.equal(app.busy,false);assert.equal(events.length,1);
+});
+test('stale property response never shows saved success in the new property',async()=>{
+ const {app,access,events}=setup();let release;const pending=app.mutate('cash',()=>new Promise(resolve=>release=resolve));access.property.id='property-b';release({id:'old-property-record'});assert.equal(await pending,false);assert.equal(events.length,0);assert.equal(app.lastError,undefined);
+});
+test('offline mutation sends nothing and server-confirmed refresh failure is not a failed write',async()=>{
+ const {app,context}=setup();context.navigator.onLine=false;let sends=0;assert.equal(await app.mutate('sale',async()=>{sends++;}),false);assert.equal(sends,0);context.navigator.onLine=true;app.reload=async()=>{throw Error('Read failed');};const result=await app.mutate('sale',async()=>({id:'saved'}),{reload:'shell'});assert.equal(result.id,'saved');assert.match(app._pageError,/server पर सेव/);
+});
+test('unknown money remains unknown, and CSV neutralizes spreadsheet formulas',()=>{
+ const {app}=setup();assert.equal(app.money(null),'—');assert.equal(app.moneyPaise(undefined),'—');assert.equal(app.moneyPaise(0),'₹0');assert.match(app.csv([['=HYPERLINK("x")','@SUM(1)',-125]]),/"'=HYPERLINK/);assert.match(app.csv([[-125]]),/"-125"/);
+});

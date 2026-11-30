@@ -1,0 +1,14 @@
+{
+  "suite": "owner-professional-legacy-cash-reopen",
+  "postgres": "17.11",
+  "status": "passed",
+  "checks_per_configuration": 47,
+  "configurations": [
+    "inventoried-live-legacy-closing",
+    "repository-cashbook-serialization"
+  ],
+  "runner": "scripts/owner_pro_legacy_cash_pg_test.cjs",
+  "migration": "supabase/migrations/20261130030647_owner_professional_legacy_cash_reopen.sql",
+  "fixture": "scripts/fixtures/owner_pro_legacy_cash_functions.sql",
+  "production_database_changed": false
+}

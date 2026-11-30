@@ -1,0 +1,779 @@
+{
+  "menu": [
+    {
+      "id": "62945a20-f893-46c9-b04b-8a2e3b332621",
+      "name": "Synthetic dish"
+    }
+  ],
+  "basis": "Final hotel invoices plus standalone POS/verified online orders, each once. Collections use canonical cashbook and hotel receipts; provider settlement evidence remains separate. Explicit accounting DATE fields retain their selected day.",
+  "sales": [],
+  "staff": [
+    {
+      "id": "cff3a680-7041-46f0-8bdf-fc5d76da076f",
+      "name": "Synthetic Staff",
+      "note": "Fixture only",
+      "role": "Chef",
+      "active": true,
+      "joined": "2026-10-01",
+      "salaryPaise": 100000,
+      "salaryPeriod": "Monthly"
+    }
+  ],
+  "stock": [
+    {
+      "id": "14c2663e-939a-4723-8e7b-67e938cee21a",
+      "min": 5,
+      "name": "Synthetic Rice",
+      "unit": "kg",
+      "active": true,
+      "category": "Pantry",
+      "quantity": 16,
+      "movements": [
+        {
+          "id": "08bb7085-bea0-4599-a15c-9be6ffadc11c",
+          "day": "2026-11-29",
+          "ref": "Recipe 82171ea8-fe79-4083-be49-3e5622982c21",
+          "kind": "recipe",
+          "quantity": -1,
+          "description": "Recipe usage 3b8a1584-65b8-4986-952e-485cdfe92d45"
+        },
+        {
+          "id": "fa1aee4e-ad97-4a14-a7cd-0e38a9e8c974",
+          "day": "2026-11-29",
+          "ref": "Recipe 2604c0cd-e7a3-4b6d-9154-756929b00b6f",
+          "kind": "recipe",
+          "quantity": -1,
+          "description": "Recipe usage dfb3b855-6adb-4753-b8c7-95707cc4cc22"
+        },
+        {
+          "id": "23791b00-88a7-44f6-9e35-2256c44331b4",
+          "day": "2026-11-30",
+          "ref": "Opening quantity",
+          "kind": "opening",
+          "quantity": 10,
+          "description": "Initial stock quantity"
+        },
+        {
+          "id": "64c8cdbd-fc98-4f50-a213-15816cc3034a",
+          "day": "2026-11-30",
+          "ref": "SYNTH-PUR-1",
+          "kind": "purchase",
+          "quantity": 4,
+          "description": "Checked four kg"
+        },
+        {
+          "id": "20022de6-539d-4e50-946a-68ebf158f748",
+          "day": "2026-11-30",
+          "ref": "SYNTH-PUR-1",
+          "kind": "purchase",
+          "quantity": 3,
+          "description": "Checked four kg"
+        },
+        {
+          "id": "4408a06d-d809-4aea-9532-962aeb64473e",
+          "day": "2026-11-30",
+          "ref": "SYNTH-PUR-1",
+          "kind": "purchase",
+          "quantity": 3,
+          "description": "Checked four kg"
+        },
+        {
+          "id": "a5b05f20-dc40-4be1-83a5-75b26576e9f0",
+          "day": "2026-11-30",
+          "ref": "4287925d-08f3-4687-b0ee-2e5444ede27c",
+          "kind": "adjustment_out",
+          "quantity": -2,
+          "description": "Physical count: Two kg count difference"
+        },
+        {
+          "id": "c798dbb2-c0b2-4589-8490-f45a281b15d1",
+          "day": "2026-11-30",
+          "ref": "60738993-6488-4e15-820a-2c0a82d6a5db",
+          "kind": "wastage",
+          "quantity": -1,
+          "description": "Damage: Bag damage confirmed"
+        },
+        {
+          "id": "77f8bf34-d132-4230-a840-cdbf482d549d",
+          "day": "2026-11-30",
+          "ref": "Recipe batch:SYNTH-BATCH-1",
+          "kind": "recipe",
+          "quantity": -1,
+          "description": "Recipe usage ea2fe584-6cc1-40e5-9db9-38e7ae5aaa8b"
+        },
+        {
+          "id": "84664855-10ab-483b-b8d8-27fb26574363",
+          "day": "2026-11-30",
+          "ref": "Purchase 0277b79a",
+          "kind": "purchase",
+          "quantity": 2,
+          "description": "Supplier: Synthetic Supplier; Item: Legacy Rice"
+        }
+      ],
+      "ratePaise": 10000,
+      "broughtForward": 0
+    }
+  ],
+  "leaves": [
+    {
+      "id": "41465dd8-d9d6-4268-94d9-713d3a66e334",
+      "to": "2026-11-30",
+      "from": "2026-11-30",
+      "type": "Other",
+      "reason": "Personal leave request",
+      "status": "Cancelled",
+      "staffId": "cff3a680-7041-46f0-8bdf-fc5d76da076f",
+      "updatedAt": "2026-11-30T03:16:05.39652+00:00",
+      "reviewNote": "Employee resumed duty"
+    }
+  ],
+  "ledger": [
+    {
+      "id": "cashbook:1a92afc7-cab9-40d7-82d6-fdb92e9bc74a",
+      "day": "2026-11-30",
+      "ref": "1a92afc7-cab9-40d7-82d6-fdb92e9bc74a",
+      "kind": "collection",
+      "method": "cash",
+      "source": "pos",
+      "direction": "in",
+      "customerId": null,
+      "amountPaise": 3000,
+      "description": "Synthetic Customer",
+      "depositApplied": false
+    },
+    {
+      "id": "cashbook:2ba1d87a-7190-4467-8491-b6770adcf951",
+      "day": "2026-11-30",
+      "ref": "2ba1d87a-7190-4467-8491-b6770adcf951",
+      "kind": "expense",
+      "method": "cash",
+      "source": "payroll",
+      "direction": "out",
+      "customerId": null,
+      "amountPaise": 60000,
+      "description": "Synthetic Staff · Salary",
+      "depositApplied": false
+    },
+    {
+      "id": "cashbook:7c9f81b1-7911-4b89-89a9-6804a4ba4370",
+      "day": "2026-11-30",
+      "ref": "fac90feb-c545-4170-94de-c964e0345a35",
+      "kind": "expense",
+      "method": "cash",
+      "source": "supplier",
+      "direction": "out",
+      "customerId": null,
+      "amountPaise": 60000,
+      "description": "Synthetic Supplier",
+      "depositApplied": false
+    },
+    {
+      "id": "cashbook:a0831b87-1f27-403e-96d0-165145306371",
+      "day": "2026-11-30",
+      "ref": "a0831b87-1f27-403e-96d0-165145306371",
+      "kind": "expense",
+      "method": "cash",
+      "source": "pos",
+      "direction": "out",
+      "customerId": null,
+      "amountPaise": 5000,
+      "description": "Synthetic service bill",
+      "depositApplied": false
+    },
+    {
+      "id": "cashbook:f692c282-3cc3-4362-ad2a-5dcb7c4a0bf9",
+      "day": "2026-11-30",
+      "ref": "f692c282-3cc3-4362-ad2a-5dcb7c4a0bf9",
+      "kind": "collection",
+      "method": "cash",
+      "source": "pos",
+      "direction": "in",
+      "customerId": null,
+      "amountPaise": 1000,
+      "description": "Synthetic Customer",
+      "depositApplied": false
+    },
+    {
+      "id": "sale:6f5dd460-f822-4f3a-a8d5-4fd87c3596f9",
+      "day": "2026-11-30",
+      "ref": "6f5dd460-f822-4f3a-a8d5-4fd87c3596f9",
+      "kind": "sale",
+      "method": null,
+      "source": "online",
+      "direction": "noncash",
+      "customerId": null,
+      "amountPaise": 90000,
+      "description": "Online food value · SYNTH-ONLINE-FOOD",
+      "depositApplied": false
+    },
+    {
+      "id": "sale:2604c0cd-e7a3-4b6d-9154-756929b00b6f",
+      "day": "2026-11-29",
+      "ref": "2604c0cd-e7a3-4b6d-9154-756929b00b6f",
+      "kind": "sale",
+      "method": null,
+      "source": "pos",
+      "direction": "noncash",
+      "customerId": null,
+      "amountPaise": 40000,
+      "description": "SYNTH-2604c0cd",
+      "depositApplied": false
+    },
+    {
+      "id": "sale:47b276ff-ddbb-4bf2-b67d-89ffaa14e1bc",
+      "day": "2026-11-29",
+      "ref": "47b276ff-ddbb-4bf2-b67d-89ffaa14e1bc",
+      "kind": "sale",
+      "method": null,
+      "source": "pos",
+      "direction": "noncash",
+      "customerId": null,
+      "amountPaise": 40000,
+      "description": "SYNTH-47b276ff",
+      "depositApplied": false
+    },
+    {
+      "id": "sale:82171ea8-fe79-4083-be49-3e5622982c21",
+      "day": "2026-11-29",
+      "ref": "82171ea8-fe79-4083-be49-3e5622982c21",
+      "kind": "sale",
+      "method": null,
+      "source": "pos",
+      "direction": "noncash",
+      "customerId": null,
+      "amountPaise": 40000,
+      "description": "SYNTH-82171ea8",
+      "depositApplied": false
+    },
+    {
+      "id": "sale:e3d61b50-1e9e-4889-a274-4269c046a7cf",
+      "day": "2026-11-29",
+      "ref": "e3d61b50-1e9e-4889-a274-4269c046a7cf",
+      "kind": "sale",
+      "method": null,
+      "source": "pos",
+      "direction": "noncash",
+      "customerId": null,
+      "amountPaise": 40000,
+      "description": "SYNTH-e3d61b50",
+      "depositApplied": false
+    }
+  ],
+  "rights": {
+    "owner": true,
+    "staff": true,
+    "finance": true,
+    "payroll": true,
+    "closeDay": true,
+    "customers": true,
+    "inventory": true,
+    "settlements": true,
+    "expenseEntry": true,
+    "financeWrite": true
+  },
+  "wastes": [
+    {
+      "id": "8847f5b3-6550-44a4-963a-9d1f7e53744a",
+      "day": "2026-11-30",
+      "note": "Bag damage confirmed",
+      "reason": "Damage",
+      "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+      "quantity": 1,
+      "costPaise": 10000
+    }
+  ],
+  "presets": [
+    {
+      "id": "9de85ce9-2d6c-4288-b60e-5bffead54b35",
+      "kind": "sales",
+      "name": "Synthetic sales filter",
+      "query": "",
+      "period": {
+        "to": "2026-11-30",
+        "from": "2026-10-01"
+      }
+    }
+  ],
+  "recipes": [
+    {
+      "id": "f62557ca-87a7-41e9-851d-72b32d794265",
+      "name": "Synthetic recipe",
+      "note": "One ingredient",
+      "menuId": "62945a20-f893-46c9-b04b-8a2e3b332621",
+      "version": 1,
+      "servings": 1,
+      "ingredients": [
+        {
+          "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+          "quantity": 0.5
+        }
+      ]
+    }
+  ],
+  "version": 1,
+  "advances": [],
+  "expenses": [
+    {
+      "id": "fde46c5e-011d-4a64-a9fb-daf971b40482",
+      "day": "2026-11-30",
+      "note": "Pay later test",
+      "title": "Synthetic service bill",
+      "history": [],
+      "receipt": null,
+      "category": "Other",
+      "payments": [
+        {
+          "id": "6bec098d-13e4-45ad-baac-e93813162c00",
+          "day": "2026-11-30",
+          "method": "cash",
+          "reference": "SYNTH-EXP-1",
+          "amountPaise": 5000
+        }
+      ],
+      "updatedAt": "2026-11-30T03:16:05.100423+00:00",
+      "workspace": "restaurant",
+      "supplierId": "247f39a2-99c9-4258-8789-29efad6f730d",
+      "amountPaise": 20000
+    }
+  ],
+  "payrolls": [
+    {
+      "id": "daa43293-1a8e-4943-a5ce-2165f3d76267",
+      "lines": [
+        {
+          "note": "Second approval fully reviewed",
+          "staffId": "cff3a680-7041-46f0-8bdf-fc5d76da076f",
+          "reviewed": true,
+          "bonusPaise": 0,
+          "earnedPaise": 100000,
+          "advancePaise": 0,
+          "deductionPaise": 0
+        }
+      ],
+      "month": "2026-10",
+      "status": "approved",
+      "payments": [
+        {
+          "id": "2ba1d87a-7190-4467-8491-b6770adcf951",
+          "day": "2026-11-30",
+          "method": "cash",
+          "staffId": "cff3a680-7041-46f0-8bdf-fc5d76da076f",
+          "reference": "SYNTH-SALARY-1",
+          "amountPaise": 60000
+        }
+      ]
+    }
+  ],
+  "customers": [
+    {
+      "id": "be43f06a-b6d7-4799-881d-b906fff257fa",
+      "name": "Synthetic Customer",
+      "note": "Opening debt fixture",
+      "status": "active",
+      "openingDay": "2026-10-01",
+      "balancePaise": 6000,
+      "openingPaise": 0
+    }
+  ],
+  "purchases": [
+    {
+      "id": "0277b79a-b24a-43e4-94c9-2605fc1fa1ab",
+      "day": "2026-11-30",
+      "note": "",
+      "lines": [
+        {
+          "id": "6aed06fc-4f7a-4153-a604-c54cc5769ccd",
+          "name": "Legacy Rice",
+          "unit": "kg",
+          "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+          "quantity": 2,
+          "received": 2,
+          "ratePaise": 10000
+        }
+      ],
+      "status": "ordered",
+      "payments": [],
+      "receives": [
+        {
+          "id": "84664855-10ab-483b-b8d8-27fb26574363",
+          "day": "2026-11-30",
+          "note": "Legacy automatic receipt retained",
+          "items": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 2
+            }
+          ]
+        }
+      ],
+      "reference": "0277b79a-b24a-43e4-94c9-2605fc1fa1ab",
+      "updatedAt": "2026-11-30T03:16:05.309998+00:00",
+      "supplierId": "247f39a2-99c9-4258-8789-29efad6f730d",
+      "totalPaise": 20000,
+      "receivingMode": "legacy"
+    },
+    {
+      "id": "fac90feb-c545-4170-94de-c964e0345a35",
+      "day": "2026-11-30",
+      "note": "Partial delivery test",
+      "lines": [
+        {
+          "id": "b0028a1d-2836-4ec0-ba31-03f38dd6b721",
+          "name": "Synthetic Rice",
+          "unit": "kg",
+          "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+          "quantity": 10,
+          "received": 10,
+          "ratePaise": 10000
+        }
+      ],
+      "status": "ordered",
+      "payments": [
+        {
+          "id": "7c9f81b1-7911-4b89-89a9-6804a4ba4370",
+          "day": "2026-11-30",
+          "method": "cash",
+          "reference": "SYNTH-CASH-1",
+          "amountPaise": 60000
+        }
+      ],
+      "receives": [
+        {
+          "id": "33faa5c1-ac5a-463a-87c9-d7195da2b254",
+          "day": "2026-11-30",
+          "note": "Checked four kg",
+          "items": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 4
+            }
+          ]
+        },
+        {
+          "id": "fa8e2bb7-3846-430f-ba90-aaba0e6ee56b",
+          "day": "2026-11-30",
+          "note": "Checked four kg",
+          "items": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 3
+            }
+          ]
+        },
+        {
+          "id": "0922f411-9440-44b5-94cd-47d46f7f3778",
+          "day": "2026-11-30",
+          "note": "Checked four kg",
+          "items": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 3
+            }
+          ]
+        }
+      ],
+      "reference": "SYNTH-PUR-1",
+      "updatedAt": "2026-11-30T03:16:04.954729+00:00",
+      "supplierId": "247f39a2-99c9-4258-8789-29efad6f730d",
+      "totalPaise": 100000,
+      "receivingMode": "deferred"
+    }
+  ],
+  "suppliers": [
+    {
+      "id": "247f39a2-99c9-4258-8789-29efad6f730d",
+      "name": "Synthetic Supplier",
+      "note": "Fixture",
+      "active": true,
+      "contact": "",
+      "category": "Pantry",
+      "openingPaise": 0
+    }
+  ],
+  "attendance": [
+    {
+      "id": "362100d8-591f-42fb-959d-4a8e15e2027b",
+      "day": "2026-11-30",
+      "note": "Corrected from shift sheet",
+      "inTime": null,
+      "status": "Absent",
+      "changes": [
+        {
+          "at": "2026-11-30T03:16:05.333019+00:00",
+          "after": "Present",
+          "before": "Not marked",
+          "reason": "Recorded shift"
+        },
+        {
+          "at": "2026-11-30T03:16:05.377047+00:00",
+          "after": "Absent",
+          "before": "Present",
+          "reason": "Corrected from shift sheet"
+        }
+      ],
+      "outTime": null,
+      "staffId": "cff3a680-7041-46f0-8bdf-fc5d76da076f",
+      "updatedAt": "2026-11-30T03:16:05.377047+00:00"
+    }
+  ],
+  "recipeUses": [
+    {
+      "id": "c64f6e95-05a3-4472-8db6-842217ee274d",
+      "day": "2026-11-30",
+      "note": "Insufficient stock. Review quantities before retry.",
+      "items": [
+        {
+          "id": "f62557ca-87a7-41e9-851d-72b32d794265",
+          "name": "Synthetic recipe",
+          "note": "One ingredient",
+          "version": 1,
+          "servings": 1,
+          "created_by": "69eb2f90-0213-4165-805e-33227ff7d5e7",
+          "updated_at": "2026-11-30T03:16:05.203642+00:00",
+          "ingredients": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 0.5
+            }
+          ],
+          "menu_item_id": "62945a20-f893-46c9-b04b-8a2e3b332621",
+          "restaurant_id": "c9cfa662-8600-45f6-b4d2-92aa9817ae3b"
+        }
+      ],
+      "needs": {
+        "14c2663e-939a-4723-8e7b-67e938cee21a": 50
+      },
+      "status": "blocked",
+      "sourceId": "batch:SYNTH-BATCH-SHORT"
+    },
+    {
+      "id": "ea2fe584-6cc1-40e5-9db9-38e7ae5aaa8b",
+      "day": "2026-11-30",
+      "note": "Ingredients consumed once for this source.",
+      "items": [
+        {
+          "id": "f62557ca-87a7-41e9-851d-72b32d794265",
+          "name": "Synthetic recipe",
+          "note": "One ingredient",
+          "version": 1,
+          "servings": 1,
+          "created_by": "69eb2f90-0213-4165-805e-33227ff7d5e7",
+          "updated_at": "2026-11-30T03:16:05.203642+00:00",
+          "ingredients": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 0.5
+            }
+          ],
+          "menu_item_id": "62945a20-f893-46c9-b04b-8a2e3b332621",
+          "restaurant_id": "c9cfa662-8600-45f6-b4d2-92aa9817ae3b"
+        }
+      ],
+      "needs": {
+        "14c2663e-939a-4723-8e7b-67e938cee21a": 1
+      },
+      "status": "applied",
+      "sourceId": "batch:SYNTH-BATCH-1"
+    },
+    {
+      "id": "27321bc0-f0a0-487c-90d4-5af28e377c24",
+      "day": "2026-11-29",
+      "note": "Inventory disabled when source posted; no automatic catch-up.",
+      "items": [
+        {
+          "version": 1,
+          "quantity": 2,
+          "recipeId": "f62557ca-87a7-41e9-851d-72b32d794265",
+          "servings": 1,
+          "menuItemId": "62945a20-f893-46c9-b04b-8a2e3b332621",
+          "ingredients": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 0.5
+            }
+          ]
+        }
+      ],
+      "needs": {
+        "14c2663e-939a-4723-8e7b-67e938cee21a": 1
+      },
+      "status": "skipped",
+      "sourceId": "e3d61b50-1e9e-4889-a274-4269c046a7cf"
+    },
+    {
+      "id": "dfb3b855-6adb-4753-b8c7-95707cc4cc22",
+      "day": "2026-11-29",
+      "note": "Ingredients consumed once for this source.",
+      "items": [
+        {
+          "version": 1,
+          "quantity": 2,
+          "recipeId": "f62557ca-87a7-41e9-851d-72b32d794265",
+          "servings": 1,
+          "menuItemId": "62945a20-f893-46c9-b04b-8a2e3b332621",
+          "ingredients": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 0.5
+            }
+          ]
+        }
+      ],
+      "needs": {
+        "14c2663e-939a-4723-8e7b-67e938cee21a": 1
+      },
+      "status": "applied",
+      "sourceId": "2604c0cd-e7a3-4b6d-9154-756929b00b6f"
+    },
+    {
+      "id": "3b8a1584-65b8-4986-952e-485cdfe92d45",
+      "day": "2026-11-29",
+      "note": "Ingredients consumed once for this source.",
+      "items": [
+        {
+          "version": 1,
+          "quantity": 2,
+          "recipeId": "f62557ca-87a7-41e9-851d-72b32d794265",
+          "servings": 1,
+          "menuItemId": "62945a20-f893-46c9-b04b-8a2e3b332621",
+          "ingredients": [
+            {
+              "stockId": "14c2663e-939a-4723-8e7b-67e938cee21a",
+              "quantity": 0.5
+            }
+          ]
+        }
+      ],
+      "needs": {
+        "14c2663e-939a-4723-8e7b-67e938cee21a": 1
+      },
+      "status": "applied",
+      "sourceId": "82171ea8-fe79-4083-be49-3e5622982c21"
+    }
+  ],
+  "settlements": [
+    {
+      "id": "3b1052ae-eeae-4c80-b8ba-4168f0fbaedc",
+      "day": "2026-11-30",
+      "note": "Provider status: draft. Owner review does not transfer funds.",
+      "status": "Matched",
+      "feePaise": 5000,
+      "netPaise": 45000,
+      "reference": "SYNTH-SET-1",
+      "grossPaise": 50000,
+      "matchedDay": "2026-11-30",
+      "receiptRefs": [
+        "3b1052ae-eeae-4c80-b8ba-4168f0fbaedc"
+      ],
+      "refundPaise": 0,
+      "mismatchNote": "",
+      "receivedPaise": 45000,
+      "providerStatus": "draft"
+    }
+  ],
+  "cashClosings": [
+    {
+      "id": "570b0147-6642-417b-8ce4-54edae144d3f",
+      "day": "2026-11-30",
+      "note": "Count and source reviewed",
+      "status": "closed",
+      "savedAt": "2026-11-30T03:16:05.734435+00:00",
+      "entryIds": [
+        "cashbook:1a92afc7-cab9-40d7-82d6-fdb92e9bc74a",
+        "cashbook:2ba1d87a-7190-4467-8491-b6770adcf951",
+        "cashbook:7c9f81b1-7911-4b89-89a9-6804a4ba4370",
+        "cashbook:a0831b87-1f27-403e-96d0-165145306371",
+        "cashbook:f692c282-3cc3-4362-ad2a-5dcb7c4a0bf9",
+        "sale:6f5dd460-f822-4f3a-a8d5-4fd87c3596f9"
+      ],
+      "countedPaise": 379000,
+      "reopenReason": null,
+      "expectedPaise": 379000,
+      "variancePaise": 0
+    },
+    {
+      "id": "577a6f81-8e9e-436d-b276-13130b3f3c1a",
+      "day": "2026-11-30",
+      "note": "Count and source reviewed",
+      "status": "reopened",
+      "savedAt": "2026-11-30T03:16:05.669602+00:00",
+      "entryIds": [
+        "cashbook:1a92afc7-cab9-40d7-82d6-fdb92e9bc74a",
+        "cashbook:2ba1d87a-7190-4467-8491-b6770adcf951",
+        "cashbook:7c9f81b1-7911-4b89-89a9-6804a4ba4370",
+        "cashbook:a0831b87-1f27-403e-96d0-165145306371",
+        "sale:6f5dd460-f822-4f3a-a8d5-4fd87c3596f9"
+      ],
+      "countedPaise": 378000,
+      "reopenReason": "Reopen to record missed receipt",
+      "expectedPaise": 378000,
+      "variancePaise": 0
+    }
+  ],
+  "cashSnapshots": {
+    "2026-11-30": {
+      "sourceHash": "6b2f7378d941db9e64cf3ac7f477817e",
+      "openingPaise": 500000,
+      "openingSource": "Owner input required"
+    }
+  },
+  "customerLedger": [
+    {
+      "id": "c4e26fa2-9cfa-4493-a96e-d0f1f0528005",
+      "day": "2026-11-30",
+      "ref": "Opening balance",
+      "debit": 10000,
+      "credit": 0,
+      "method": null,
+      "source": "manual",
+      "customerId": "be43f06a-b6d7-4799-881d-b906fff257fa",
+      "description": "Opening balance; not a new sale"
+    },
+    {
+      "id": "1a92afc7-cab9-40d7-82d6-fdb92e9bc74a",
+      "day": "2026-11-30",
+      "ref": "SYNTH-CUST-1",
+      "debit": 0,
+      "credit": 3000,
+      "method": "Cash",
+      "source": "manual",
+      "customerId": "be43f06a-b6d7-4799-881d-b906fff257fa",
+      "description": null
+    },
+    {
+      "id": "f692c282-3cc3-4362-ad2a-5dcb7c4a0bf9",
+      "day": "2026-11-30",
+      "ref": "AFTER-REOPEN",
+      "debit": 0,
+      "credit": 1000,
+      "method": "Cash",
+      "source": "manual",
+      "customerId": "be43f06a-b6d7-4799-881d-b906fff257fa",
+      "description": null
+    }
+  ],
+  "legacyCashLocks": [],
+  "depositHeldPaise": 0,
+  "supplierPayments": [
+    {
+      "id": "6bec098d-13e4-45ad-baac-e93813162c00",
+      "day": "2026-11-30",
+      "billId": "fde46c5e-011d-4a64-a9fb-daf971b40482",
+      "method": "cash",
+      "reference": "SYNTH-EXP-1",
+      "supplierId": "247f39a2-99c9-4258-8789-29efad6f730d",
+      "amountPaise": 5000
+    },
+    {
+      "id": "7c9f81b1-7911-4b89-89a9-6804a4ba4370",
+      "day": "2026-11-30",
+      "billId": "fac90feb-c545-4170-94de-c964e0345a35",
+      "method": "cash",
+      "reference": "SYNTH-CASH-1",
+      "supplierId": "247f39a2-99c9-4258-8789-29efad6f730d",
+      "amountPaise": 60000
+    }
+  ],
+  "businessDayCutoff": "11:00 Asia/Kolkata",
+  "_fixture": "SYNTHETIC ONLY: isolated PostgreSQL regression data; no real business/person records"
+}

@@ -1,0 +1,361 @@
+{
+  "module": "restaurant",
+  "referenceHtmlSha256": "52b67593964e882809486132a6d906211de18e0cb67c65385581ff017097176b",
+  "runtimeFile": "assets/owner-pro-restaurant.js",
+  "cssFile": "assets/owner-pro-restaurant.css",
+  "productionSeed": false,
+  "browserBusinessLedger": false,
+  "routes": [
+    {
+      "id": "pos",
+      "title": "काउंटर बिलिंग",
+      "subtitle": "एक ही POS से टेबल, पैकिंग और कमरे के बिल संभालें।",
+      "permission": "pos",
+      "wide": false
+    },
+    {
+      "id": "new-bill",
+      "title": "नया POS बिल",
+      "subtitle": "व्यंजन चुनें, बिल जाँचें, फिर मिले हुए भुगतान का रिकॉर्ड रखें।",
+      "permission": "pos",
+      "wide": true
+    },
+    {
+      "id": "held-bills",
+      "title": "खुले और Held बिल",
+      "subtitle": "कई अधूरे बिल सुरक्षित रखें और सही बिल वापस खोलें।",
+      "permission": "pos",
+      "wide": false
+    },
+    {
+      "id": "bill-detail",
+      "title": "बिल और रसीद",
+      "subtitle": "मूल बिल, भुगतान के हिस्से और बाद के बदलाव साथ देखें।",
+      "permission": "pos",
+      "wide": false
+    },
+    {
+      "id": "pos-history",
+      "title": "काउंटर की रसीदें",
+      "subtitle": "तारीख, भुगतान स्थिति और मेहमान के अनुसार सही बिल खोजें।",
+      "permission": "pos",
+      "wide": false
+    },
+    {
+      "id": "pos-historical",
+      "title": "पुराने काउंटर रिकॉर्ड",
+      "subtitle": "पहले के रिकॉर्ड अलग रहें; आज की बिक्री या वसूली दोबारा न बने।",
+      "permission": "pos",
+      "wide": false
+    },
+    {
+      "id": "menu",
+      "title": "मेन्यू और उपलब्धता",
+      "subtitle": "कीमत, साइज़ और सही बिक्री चैनल अलग-अलग संभालें।",
+      "permission": "menu",
+      "wide": false
+    },
+    {
+      "id": "menu-item",
+      "title": "व्यंजन की जानकारी",
+      "subtitle": "नाम से लेकर चैनल और साइज़ तक पूरा रिकॉर्ड बदलें।",
+      "permission": "menu",
+      "wide": false
+    },
+    {
+      "id": "addons",
+      "title": "अतिरिक्त चीज़ें",
+      "subtitle": "एक ही add-on कई व्यंजनों से जुड़ सकता है।",
+      "permission": "menu",
+      "wide": false
+    },
+    {
+      "id": "tables",
+      "title": "टेबल और खुले बिल",
+      "subtitle": "कौन बैठा है, कितना बिल बना है और किस टेबल पर ले जाना है।",
+      "permission": "pos",
+      "wide": false
+    },
+    {
+      "id": "orders",
+      "title": "Bite ऑनलाइन ऑर्डर",
+      "subtitle": "स्वीकार करने से लेकर तैयार होने और हैंडओवर तक साफ़ क्रम।",
+      "permission": "orders",
+      "wide": true
+    },
+    {
+      "id": "order-detail",
+      "title": "ऑर्डर का पूरा विवरण",
+      "subtitle": "तैयारी, भुगतान और हैंडओवर की जानकारी साथ रखें।",
+      "permission": "orders",
+      "wide": false
+    },
+    {
+      "id": "qr-menu",
+      "title": "ग्राहक मेन्यू प्रीव्यू",
+      "subtitle": "सार्वजनिक मेन्यू में वही आइटम दिखें जो आपने चुने हैं।",
+      "permission": null,
+      "wide": false
+    },
+    {
+      "id": "reviews",
+      "title": "ग्राहकों की राय",
+      "subtitle": "ग्राहकों की प्रतिक्रिया पढ़ें और उत्तर का ड्राफ्ट बनाएँ।",
+      "permission": "orders",
+      "wide": false
+    },
+    {
+      "id": "restaurant-reports",
+      "title": "रेस्टोरेंट बिक्री रिपोर्ट",
+      "subtitle": "बिक्री, मिले पैसे, रिफंड और कमरे में भेजी राशि अलग देखें।",
+      "permission": "finance",
+      "wide": false
+    }
+  ],
+  "referenceActionIds": [
+    "r-filter-category",
+    "r-filter-menuCategory",
+    "r-filter-menuChannel",
+    "r-filter-billStatus",
+    "r-filter-orderStatus",
+    "r-filter-orderType",
+    "r-filter-tableArea",
+    "r-filter-heldType",
+    "r-filter-archiveMonth",
+    "r-filter-reviewFilter",
+    "r-filter-reportSource",
+    "r-close",
+    "r-search",
+    "r-start",
+    "r-show-cart",
+    "r-context",
+    "r-item",
+    "r-item-total",
+    "r-qty",
+    "r-remove-line",
+    "r-discount",
+    "r-hold",
+    "r-resume",
+    "r-void-held",
+    "r-split-items",
+    "r-payment",
+    "r-payment-mode",
+    "r-tender-total",
+    "r-print",
+    "r-download-receipt",
+    "r-export-bills",
+    "r-archive-view",
+    "r-refund",
+    "r-refund-review",
+    "r-menu-category",
+    "r-menu-availability",
+    "r-variant-add",
+    "r-variant-remove",
+    "r-photo-file",
+    "r-photo-remove",
+    "r-addon-edit",
+    "r-addon-toggle",
+    "r-table-open",
+    "r-table-start",
+    "r-table-reserve",
+    "r-table-edit",
+    "r-table-move",
+    "r-order-next",
+    "r-order-cancel",
+    "r-order-create",
+    "r-order-export",
+    "r-filter-qrCategory",
+    "r-review-reply",
+    "r-report-export"
+  ],
+  "referenceFormIds": [
+    "r-context",
+    "r-item-save",
+    "r-line-remove",
+    "r-discount",
+    "r-hold",
+    "r-void-held",
+    "r-split-items",
+    "r-issue",
+    "r-bill-range",
+    "r-refund-request",
+    "r-refund-approve",
+    "r-menu-save",
+    "r-addon-save",
+    "r-table-save",
+    "r-table-move",
+    "r-order-accept",
+    "r-order-handover",
+    "r-order-cancel",
+    "r-order-create",
+    "r-review-save",
+    "r-report-range"
+  ],
+  "registeredActionIds": [
+    "r-filter-category",
+    "r-filter-menuCategory",
+    "r-filter-menuChannel",
+    "r-filter-billStatus",
+    "r-filter-orderStatus",
+    "r-filter-orderType",
+    "r-filter-tableArea",
+    "r-filter-heldType",
+    "r-filter-archiveMonth",
+    "r-filter-reviewFilter",
+    "r-filter-reportSource",
+    "r-filter-qrCategory",
+    "r-close",
+    "r-search",
+    "r-start",
+    "r-show-cart",
+    "r-context",
+    "r-item",
+    "r-item-total",
+    "r-qty",
+    "r-remove-line",
+    "r-discount",
+    "r-hold",
+    "r-resume",
+    "r-void-held",
+    "r-split-items",
+    "r-payment",
+    "r-payment-mode",
+    "r-tender-total",
+    "r-print",
+    "r-download-receipt",
+    "r-export-bills",
+    "r-archive-view",
+    "r-report-export",
+    "r-menu-category",
+    "r-menu-availability",
+    "r-variant-add",
+    "r-variant-remove",
+    "r-photo-file",
+    "r-photo-remove",
+    "r-addon-edit",
+    "r-addon-toggle",
+    "r-table-open",
+    "r-table-start",
+    "r-table-reserve",
+    "r-table-edit",
+    "r-table-move",
+    "r-refund",
+    "r-refund-review",
+    "r-confirmation-view",
+    "r-confirmation-decide",
+    "r-order-next",
+    "r-delivery-link",
+    "r-copy-handoff",
+    "r-order-cancel",
+    "r-order-create",
+    "r-order-export",
+    "r-review-reply",
+    "r-review-publish",
+    "r-order-request-status",
+    "r-order-request-type",
+    "r-order-request-refresh",
+    "r-order-request-review"
+  ],
+  "registeredFormIds": [
+    "r-context",
+    "r-item-save",
+    "r-line-remove",
+    "r-discount",
+    "r-hold",
+    "r-void-held",
+    "r-split-items",
+    "r-issue",
+    "r-bill-range",
+    "r-report-range",
+    "r-menu-save",
+    "r-addon-save",
+    "r-table-save",
+    "r-table-move",
+    "r-refund-request",
+    "r-refund-approve",
+    "r-order-accept",
+    "r-order-handover",
+    "r-order-cancel",
+    "r-order-create",
+    "r-review-save",
+    "r-order-request-respond"
+  ],
+  "missingReferenceActions": [],
+  "missingReferenceForms": [],
+  "resourceHooks": [
+    "load",
+    "clear",
+    "notices"
+  ],
+  "newRpcNames": [
+    "bite_owner_restaurant_contract_v1",
+    "bite_owner_pos_quote_v1",
+    "bite_owner_pos_issue_v1",
+    "bite_owner_room_issue_v1",
+    "bite_owner_pos_draft_v1",
+    "bite_owner_menu_save_v1",
+    "bite_owner_addon_save_v1",
+    "bite_owner_table_v1",
+    "bite_owner_refund_v1",
+    "bite_owner_order_action_v1",
+    "bite_owner_order_signals_v1",
+    "bite_owner_review_draft_v1",
+    "bite_public_menu_v1"
+  ],
+  "existingRpcNames": [
+    "bite_room_charge_targets",
+    "bite_property_command:room_pos",
+    "bite_review_order_confirmation",
+    "create_delivery_handoff",
+    "respond_restaurant_review",
+    "respond_customer_order_request"
+  ],
+  "migrations": [
+    "20261130021937_owner_professional_restaurant.sql",
+    "20261130024641_owner_professional_weekday_hours.sql"
+  ],
+  "explicitBoundaries": [
+    "Online status, handoff, confirmation and public-review mutation retain restaurant Owner authority",
+    "Online payments/refunds remain trusted provider workflows; no caller-set successful status",
+    "Hotel-only capability semantics unchanged",
+    "No KOT/KDS, COD online, fake Swiggy/Zomato/rider integration",
+    "New POS uses canonical menu prices; no invented restaurant GST",
+    "Historical records remain reference-only and excluded from new sales",
+    "Public QR is menu-only",
+    "Operational paid signal does not expose financial columns",
+    "Customer cancellation decisions are restaurant Owner-only, including rejection; complaint responses permit Owner/Manager through the existing guarded RPC"
+  ],
+  "existingCustomerOrderRequestFlow": {
+    "table": "restaurant_customer_order_requests",
+    "sourceContract": "supabase/20261108071820_bite_owner_only_cancellation_decisions.sql",
+    "routes": [
+      "orders",
+      "order-detail"
+    ],
+    "reads": "Authenticated restaurant scope, paginated; source orders outside current dates are loaded by exact IDs.",
+    "actions": {
+      "cancel_request": {
+        "owner": [
+          "Approved",
+          "Rejected"
+        ]
+      },
+      "complaint": {
+        "owner": [
+          "Resolved",
+          "Rejected"
+        ],
+        "manager": [
+          "Resolved",
+          "Rejected"
+        ]
+      }
+    },
+    "response": "Trimmed 3–500 characters, existing boolean RPC; no optimistic success, no client refund completion.",
+    "filters": [
+      "pending/history/all",
+      "cancel_request/complaint/all"
+    ],
+    "notices": "Pure projection of loaded scoped Pending requests; deep link selects exact request."
+  }
+}

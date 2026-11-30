@@ -1,0 +1,83 @@
+{
+  "reference": "/workspace/scratch/1fafe57b61b7/deliverables/bite-owner-interactive-preview.html",
+  "sha256": "52b67593964e882809486132a6d906211de18e0cb67c65385581ff017097176b",
+  "bytes": 557858,
+  "source_rebuild_exact": true,
+  "source_files": [
+    {
+      "file": "src/core.js",
+      "sha256": "c94092e41a4ef4d44c0fce5899ece2f6122584ba925bddcb9cc91649b3427ce3",
+      "bytes": 21527
+    },
+    {
+      "file": "src/hotel.js",
+      "sha256": "ce48888955013be52a1a79da2e6f94d8196aef46b29249360c21c6e8bd536ee1",
+      "bytes": 148118
+    },
+    {
+      "file": "src/restaurant.js",
+      "sha256": "281a4c579afa677812f7683afb5c3c4396b218e66fbd4df014bc4afd34807770",
+      "bytes": 104812
+    },
+    {
+      "file": "src/operations.js",
+      "sha256": "98a529e82c3efdeee8d5829941550b012f028b3d21ac8736e81061df860bc3a3",
+      "bytes": 118402
+    },
+    {
+      "file": "src/benchmarks.js",
+      "sha256": "ce26a100bed3f17d3ea79f5a8f2b40f8c66a679286b82a10691392a393fd5bf1",
+      "bytes": 25968
+    },
+    {
+      "file": "src/shell.js",
+      "sha256": "3a9a7f9e9f511a978059fc597f733681307a2d295cc8925a364553bff4f0d31d",
+      "bytes": 73428
+    },
+    {
+      "file": "src/styles.css",
+      "sha256": "da924d66097ee7344c0c810b8824522d08774e01aea5520741a5cc0d2ead407d",
+      "bytes": 27881
+    },
+    {
+      "file": "src/hotel.css",
+      "sha256": "4bc3bde5a5d9defc5cee71b86a0fdb54f3367f9584f5ac329ac72f3183ced024",
+      "bytes": 20540
+    },
+    {
+      "file": "src/restaurant.css",
+      "sha256": "850a96931367bd9bb334b5d8b13f552f585eb87a5ddbc043f3b897d6f66ee4bd",
+      "bytes": 12845
+    },
+    {
+      "file": "src/operations.css",
+      "sha256": "5b2fa164eb0310a8859c5a6924666b5bd7778443a3330148969f5a95cf52c0f0",
+      "bytes": 3493
+    },
+    {
+      "file": "src/index.html",
+      "sha256": "ec03e5268dd09134af9a63ac0cafd0f1408b80138c004f03cd2ca7d5d600609a",
+      "bytes": 855
+    }
+  ],
+  "counts": {
+    "routes": 77,
+    "actions": 247,
+    "forms": 91,
+    "static_control_call_sites": 405,
+    "field_builder_call_sites": 364,
+    "dialog_factory_call_sites": 146,
+    "tab_filter_builder_call_sites": 51,
+    "css_media_blocks": 19,
+    "captured_markup_states": 126
+  },
+  "scope": "Read-only static extraction and isolated offline VM; no browser, no server, no production data access, no source edits.",
+  "count_definitions": {
+    "actions": "Unique registered data-act/data-change/data-input handler keys; parameterized controls are separate call sites/instances.",
+    "forms": "Unique delegated data-form handlers.",
+    "dialogs": "Static dialog/confirmation factory invocation sites, including wrappers. Logical dialog states and resulting controls are mapped separately; not a claim of browser click coverage."
+  },
+  "render_errors": [],
+  "app_issues": [],
+  "production_mapping_status": "partial hotel mapping follows; other modules owned by parent/peer agents"
+}

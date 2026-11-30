@@ -1,0 +1,8 @@
+{
+  "name": "bite-owner-professional-supabase-qa",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Disposable native Supabase integration gate; never use production credentials",
+  "type": "module",
+  "dependencies": {"pg": "8.23.1"}
+}

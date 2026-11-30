@@ -1,0 +1,237 @@
+// Real HTTP sessions and bytes on an isolated Supabase stack. No browser JWT
+// shims, no direct auth.users inserts, no synthetic storage.objects metadata.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { loadLocalConfig, connect, api, rpc, deniedRpc, expectOK, evidence, sha256 } from './owner_pro_supabase_lib.mjs';
+
+const config = await loadLocalConfig(process.argv[2]);
+assert.equal(process.env.BITE_OWNER_PRO_EGRESS_BLOCKED, '1');
+const db = await connect(config);
+const checks = [];
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aL1cAAAAASUVORK5CYII=', 'base64');
+const done = name => { checks.push(name); console.log(`PASS: ${name}`); };
+const getRows = async (actor, path) => expectOK(await api(config, actor, `/rest/v1/${path}`), path);
+const propertyCommand = (actor, property, action, payload, request = randomUUID()) => rpc(config, actor, 'bite_property_command', { p_property: property, p_action: action, p_payload: payload, p_request: request });
+const preferences = (actor, property) => rpc(config, actor, 'bite_owner_professional_preferences', { p_property: property });
+const savePreferences = (actor, property, changes, expected, request = randomUUID()) => rpc(config, actor, 'bite_save_owner_professional_preferences', { p_property: property, p_changes: changes, p_expected: expected, p_request: request });
+const objectRoute = (bucket, path, mode = '') => `/storage/v1/object/${mode ? `${mode}/` : ''}${bucket}/${path.split('/').map(encodeURIComponent).join('/')}`;
+const upload = (actor, bucket, path, bytes = png) => api(config, actor, objectRoute(bucket, path), { method: 'POST', headers: { 'content-type': 'image/png', 'cache-control': '0', 'x-upsert': 'false' }, body: bytes });
+const download = (actor, bucket, path, mode = 'authenticated') => api(config, actor, objectRoute(bucket, path, mode));
+const expectDeniedFile = (result, label) => {
+  assert.ok([400, 401, 403, 404].includes(result.status), `${label} must deny file access; got ${result.status}`);
+  assert.notEqual(sha256(result.bytes), sha256(png), `${label} exposed private file bytes`);
+};
+
+async function account(label) {
+  const email = `owner-pro-${label}-${randomUUID()}@example.invalid`;
+  const password = `${randomUUID()}aA9!`;
+  const created = expectOK(await api(config, { token: config.SERVICE_ROLE_KEY }, '/auth/v1/admin/users', {
+    method: 'POST', body: { email, password, email_confirm: true, user_metadata: { full_name: `Synthetic ${label}` } },
+  }), 'Native Auth user creation');
+  assert.ok(created.id);
+  // This row must have been produced by the actual application auth.users trigger.
+  const profile = (await db.query('select full_name from public.profiles where id=$1', [created.id])).rows;
+  assert.deepEqual(profile, [{ full_name: `Synthetic ${label}` }]);
+  const login = expectOK(await api(config, null, '/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } }), 'Native password sign-in');
+  assert.equal(login.user.id, created.id);
+  assert.ok(login.access_token);
+  const actor = { id: created.id, token: login.access_token, email };
+  const verified = expectOK(await api(config, actor, '/auth/v1/user'), 'Native Auth session verification');
+  assert.equal(verified.id, created.id);
+  return actor;
+}
+
+try {
+  // NOTIFY schema reload is asynchronous; only retry its documented missing-RPC
+  // transient. Any actual function or permission error is not retried here.
+  for (let attempt = 0; ; attempt++) {
+    const ready = await api(config, null, '/rest/v1/rpc/bite_owner_professional_preferences', { method: 'POST', body: { p_property: randomUUID() } });
+    if (ready.data?.code !== 'PGRST202') break;
+    assert.ok(attempt < 20, 'PostgREST did not load the reviewed functions');
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  const owner = await account('owner');
+  const other = await account('other-owner');
+  const reception = await account('receptionist');
+  const cashier = await account('cashier');
+  const admin = await account('platform-admin');
+  await db.query('insert into public.platform_admins(user_id) values($1)', [admin.id]);
+  done('Five real Auth accounts, password sessions, user verification and actual signup profile trigger');
+
+  const property = await rpc(config, owner, 'bite_create_property', { p_name: 'Synthetic Owner Professional Hotel', p_type: 'hybrid', p_request: randomUUID() });
+  const otherProperty = await rpc(config, other, 'bite_create_property', { p_name: 'Synthetic Other Property', p_type: 'hotel', p_request: randomUUID() });
+  assert.notEqual(property, otherProperty);
+  const application = await propertyCommand(owner, property, 'outlet_application', { name: 'Synthetic Owner Professional Restaurant', city: 'Synthetic City', address: 'Synthetic address for disposable QA', phone: '9000000000', contact_person: 'Synthetic Owner' });
+  const restaurant = application.id;
+  assert.ok(restaurant);
+  // The real onboarding flow needs a menu item before the approved outlet can
+  // be attached to its property. Use the existing Owner Data API write path.
+  expectOK(await api(config, owner, '/rest/v1/menu_items', { method: 'POST', body: { restaurant_id: restaurant, name: 'Synthetic Onboarding Item', price: 50, is_available: true, dietary_type: 'veg', is_vegetarian: true } }), 'Owner onboarding menu entry');
+  let restaurantRow = (await getRows(admin, `restaurants?id=eq.${restaurant}&select=id,updated_at,onboarding_status,status,is_published`))[0];
+  await deniedRpc(config, owner, 'bite_super_admin_review_v1', { p_restaurant_id: restaurant, p_action: 'approve', p_note: '', p_expected_updated_at: restaurantRow.updated_at });
+  await rpc(config, admin, 'bite_super_admin_review_v1', { p_restaurant_id: restaurant, p_action: 'approve', p_note: 'Synthetic isolated review', p_expected_updated_at: restaurantRow.updated_at });
+  const mapped = (await db.query('select property_id from public.bite_property_outlets where restaurant_id=$1', [restaurant])).rows;
+  assert.deepEqual(mapped, [{ property_id: property }]);
+  restaurantRow = (await getRows(admin, `restaurants?id=eq.${restaurant}&select=id,updated_at,onboarding_status,status,is_published`))[0];
+  assert.equal(restaurantRow.onboarding_status, 'approved');
+  assert.equal(restaurantRow.is_published, false);
+  await propertyCommand(owner, property, 'member', { email: reception.email, role: 'receptionist', active: true });
+  await propertyCommand(owner, property, 'member', { email: cashier.email, role: 'cashier', active: true });
+  assert.equal((await db.query('select role from public.restaurant_members where restaurant_id=$1 and user_id=$2', [restaurant, cashier.id])).rows[0].role, 'staff');
+  assert.deepEqual(await getRows(other, `bite_properties?id=eq.${property}&select=id`), []);
+  done('Canonical property/application/Admin approval/outlet attachment and staff grants with cross-property RLS');
+
+  const initialPreferences = await preferences(owner, property);
+  assert.equal(initialPreferences.workspace, 'legacy');
+  assert.equal(initialPreferences.revision, 0);
+  const preferenceRequest = randomUUID();
+  const changed = { sound: false, pureVeg: true, receiptFooter: 'Synthetic persisted footer' };
+  assert.equal((await savePreferences(owner, property, changed, 0, preferenceRequest)).revision, 1);
+  assert.equal((await savePreferences(owner, property, changed, 0, preferenceRequest)).replayed, true);
+  const persisted = await preferences(owner, property);
+  assert.equal(persisted.preferences.receiptFooter, changed.receiptFooter);
+  await deniedRpc(config, owner, 'bite_save_owner_professional_preferences', { p_property: property, p_changes: { sound: true }, p_expected: 0, p_request: randomUUID() }, ['40001']);
+  await deniedRpc(config, owner, 'bite_save_owner_professional_preferences', { p_property: property, p_changes: { sound: true }, p_expected: 0, p_request: preferenceRequest }, ['P0001']);
+  for (const actor of [other, cashier, admin]) await deniedRpc(config, actor, 'bite_save_owner_professional_preferences', { p_property: property, p_changes: { sound: true }, p_expected: 1, p_request: randomUUID() });
+  const flagWrite = await api(config, owner, `/rest/v1/bite_property_ui_preferences?property_id=eq.${property}`, { method: 'PATCH', body: { owner_workspace: 'professional' } });
+  assert.equal(flagWrite.data?.code, '42501');
+  assert.equal((await preferences(owner, property)).workspace, 'legacy');
+  done('Preference persistence, exact replay, changed-payload rejection, stale revision and protected rollout flag');
+
+  const logoPath = `${property}/${randomUUID()}.png`;
+  expectOK(await upload(owner, 'bite-property-logos', logoPath), 'Actual public logo upload');
+  const logo = await download(null, 'bite-property-logos', logoPath, 'public');
+  assert.ok(logo.ok);
+  assert.deepEqual(logo.bytes, png);
+  await savePreferences(owner, property, { logoPath }, 1);
+  assert.equal((await preferences(owner, property)).preferences.logoPath, logoPath);
+  expectDeniedFile(await upload(other, 'bite-property-logos', `${property}/${randomUUID()}.png`), 'Cross-property branding write');
+  done('Real branding object bytes, public retrieval and property-scoped upload policy');
+
+  const receiptPath = `${property}/${owner.id}/${randomUUID()}.png`;
+  expectOK(await upload(owner, 'bite-owner-receipts', receiptPath), 'Actual private expense receipt upload');
+  assert.deepEqual((await download(owner, 'bite-owner-receipts', receiptPath)).bytes, png);
+  expectDeniedFile(await download(other, 'bite-owner-receipts', receiptPath), 'Other owner private expense receipt');
+  expectDeniedFile(await download(null, 'bite-owner-receipts', receiptPath, 'public'), 'Public expense receipt');
+  const today = (await db.query("select (now() at time zone 'Asia/Kolkata')::date::text as business_date")).rows[0].business_date;
+  const expense = await rpc(config, owner, 'owner_operations_command', { p_property: property, p_restaurant: restaurant, p_action: 'expense_save', p_request: randomUUID(), p_payload: { title: 'Synthetic retained receipt', category: 'Other', workspace: 'hotel', day: today, amount: '25.00', initialMethod: 'unpaid', note: 'Synthetic isolated expense', receiptPath, receiptName: 'synthetic.png', receiptType: 'image/png' } });
+  assert.equal((await db.query('select path from private.owner_expense_attachments where expense_id=$1', [expense.id])).rows[0].path, receiptPath);
+  done('Real private expense bytes, canonical receipt attachment and cross-property/public denial');
+
+  const ticket = await rpc(config, owner, 'bite_create_owner_support_ticket', { p_property: property, p_restaurant: restaurant, p_category: 'Technical', p_subject: 'Synthetic support screenshot', p_message: 'Synthetic issue used only for the isolated gate', p_request: randomUUID() });
+  const attachmentId = randomUUID();
+  const supportPath = `${ticket.id}/${attachmentId}.png`;
+  expectOK(await upload(owner, 'bite-support-screenshots', supportPath), 'Actual private support screenshot upload');
+  const attachArgs = { p_ticket: ticket.id, p_object_path: supportPath, p_filename: 'synthetic.png', p_mime_type: 'image/png', p_size: png.length, p_request: attachmentId };
+  assert.equal((await rpc(config, owner, 'bite_attach_owner_support_screenshot', attachArgs)).replayed, false);
+  assert.equal((await rpc(config, owner, 'bite_attach_owner_support_screenshot', attachArgs)).replayed, true);
+  await deniedRpc(config, other, 'bite_attach_owner_support_screenshot', attachArgs);
+  assert.deepEqual((await download(owner, 'bite-support-screenshots', supportPath)).bytes, png);
+  assert.deepEqual((await download(admin, 'bite-support-screenshots', supportPath)).bytes, png);
+  expectDeniedFile(await download(other, 'bite-support-screenshots', supportPath), 'Other owner support screenshot');
+  expectDeniedFile(await download(cashier, 'bite-support-screenshots', supportPath), 'Cashier support screenshot');
+  expectDeniedFile(await download(null, 'bite-support-screenshots', supportPath, 'public'), 'Public support screenshot');
+  done('Real support screenshot metadata, replay and Owner/Admin-only private byte access');
+
+  const menuArgs = payload => ({ p_restaurant_id: restaurant, p_property_id: property, p_request_id: randomUUID(), p_payload: payload });
+  const menuPayload = { name: 'Synthetic paneer', category_name: 'Synthetic mains', dietary_type: 'veg', available: true, channels: { pos: true, online: true, qr: true, room: true }, variants: [{ id: randomUUID(), name: 'Regular', price: '100.05' }, { id: randomUUID(), name: 'Family', price: '200.05' }], addon_ids: [] };
+  const menuRequest = menuArgs(menuPayload);
+  const menu = await rpc(config, owner, 'bite_owner_menu_save_v1', menuRequest);
+  assert.deepEqual(await rpc(config, owner, 'bite_owner_menu_save_v1', menuRequest), menu);
+  const item = (await getRows(owner, `menu_items?id=eq.${menu.id}&select=id,owner_variant_group_id`))[0];
+  const variants = await getRows(owner, `menu_option_choices?option_group_id=eq.${item.owner_variant_group_id}&select=id,name,price_delta&order=price_delta`);
+  assert.equal(variants.length, 2);
+  const tea = await rpc(config, owner, 'bite_owner_menu_save_v1', menuArgs({ ...menuPayload, name: 'Synthetic room tea', channels: { pos: true, online: false, qr: false, room: true }, variants: [{ id: randomUUID(), name: 'Cup', price: '20.00' }] }));
+  restaurantRow = (await getRows(admin, `restaurants?id=eq.${restaurant}&select=updated_at`))[0];
+  await rpc(config, admin, 'bite_super_admin_review_v1', { p_restaurant_id: restaurant, p_action: 'publish', p_note: 'Synthetic local publication', p_expected_updated_at: restaurantRow.updated_at });
+  const publicMenu = await rpc(config, null, 'bite_public_menu_v1', { p_restaurant_id: restaurant, p_channel: 'qr' });
+  assert.ok(JSON.stringify(publicMenu).includes(menu.id));
+  assert.ok(!JSON.stringify(publicMenu).includes(tea.id));
+  await deniedRpc(config, cashier, 'bite_owner_menu_save_v1', menuArgs(menuPayload));
+  await deniedRpc(config, other, 'bite_owner_menu_save_v1', menuArgs(menuPayload));
+  done('Actual menu/variant creation and replay, private POS/room channel separation and denied staff writes');
+
+  const lines = [{ menu_item_id: menu.id, quantity: 2, option_choice_ids: [variants[0].id], note: 'Synthetic note' }];
+  const quoteArgs = { p_restaurant_id: restaurant, p_property_id: property, p_lines: lines, p_service: 'takeaway' };
+  const quote = await rpc(config, owner, 'bite_owner_pos_quote_v1', quoteArgs);
+  assert.equal(Number(quote.food_subtotal), 200.10);
+  const issueId = randomUUID();
+  const issue = { p_restaurant_id: restaurant, p_property_id: property, p_request_id: issueId, p_payload: { order_code: `QA-${issueId}`, service: 'takeaway', guest: 'Synthetic customer', lines, quote_token: quote.quote_token, discount_amount: '10.10', discount_reason: 'Synthetic owner-reviewed discount', tenders: [{ method: 'Cash', amount: '90.00', date: today }, { method: 'UPI', amount: '100.00', date: today, reference: 'synthetic-no-provider' }] } };
+  const [first, retry] = await Promise.all([rpc(config, owner, 'bite_owner_pos_issue_v1', issue), rpc(config, owner, 'bite_owner_pos_issue_v1', issue)]);
+  assert.deepEqual(first, retry);
+  assert.equal(Number(first.total), 190);
+  assert.equal(Number(first.paid), 190);
+  assert.equal((await db.query('select count(*)::int n from public.orders where order_code=$1', [issue.p_payload.order_code])).rows[0].n, 1);
+  const payments = (await db.query('select count(*)::int n,sum(amount)::numeric amount from public.restaurant_order_payments where order_id=$1', [first.order_id])).rows[0];
+  assert.equal(payments.n, 2);
+  assert.equal(Number(payments.amount), 190);
+  assert.deepEqual((await db.query('select channel,delivery_type,status from public.orders where id=$1', [first.order_id])).rows[0], { channel: 'POS - Takeaway', delivery_type: 'pickup', status: 'Completed' });
+  const dineQuote = await rpc(config, owner, 'bite_owner_pos_quote_v1', { ...quoteArgs, p_service: 'dine-in' });
+  const dineId = randomUUID();
+  const dine = await rpc(config, owner, 'bite_owner_pos_issue_v1', { ...issue, p_request_id: dineId, p_payload: { ...issue.p_payload, order_code: `QA-DINE-${dineId}`, service: 'dine-in', guest_count: 2, quote_token: dineQuote.quote_token } });
+  assert.deepEqual((await db.query('select channel,delivery_type,status from public.orders where id=$1', [dine.order_id])).rows[0], { channel: 'POS - Dine-in', delivery_type: 'pickup', status: 'Completed' });
+  assert.deepEqual((await db.query('select service_type,guest_count from public.bite_pos_bill_service where order_id=$1', [dine.order_id])).rows[0], { service_type: 'dine_in', guest_count: 2 });
+  assert.equal((await db.query('select count(*)::int n from public.restaurant_delivery_handoffs where order_id=any($1::uuid[])', [[first.order_id, dine.order_id]])).rows[0].n, 0);
+  done('Actual takeaway and dine-in POS preserve service details and complete without courier handoff or OTP');
+  await deniedRpc(config, other, 'bite_owner_pos_quote_v1', quoteArgs);
+  await db.query('update public.bite_property_members set active=false where property_id=$1 and user_id=$2', [property, owner.id]);
+  assert.equal((await db.query('select role from public.restaurant_members where restaurant_id=$1 and user_id=$2', [restaurant, owner.id])).rows[0].role, 'owner');
+  await deniedRpc(config, owner, 'bite_owner_pos_quote_v1', quoteArgs);
+  await deniedRpc(config, owner, 'bite_owner_professional_preferences', { p_property: property });
+  await db.query('update public.bite_property_members set active=true where property_id=$1 and user_id=$2', [property, owner.id]);
+  done('Concurrent actual REST POS retry produces one sale/two exact tenders; current property revocation overrides outlet ownership');
+
+  const guest = await propertyCommand(owner, property, 'guest_save', { full_name: 'Synthetic masked-copy guest', phone: '9000000001' });
+  const documentId = randomUUID();
+  const documentArgs = { p_property: property, p_guest: guest.id, p_document: documentId };
+  const beginArgs = { ...documentArgs, p_action: 'begin', p_details: { kind: 'masked_id', mime_type: 'image/png', byte_size: png.length, redacted_confirmed: true } };
+  const begun = await rpc(config, owner, 'bite_guest_document_command', beginArgs);
+  assert.deepEqual(await rpc(config, owner, 'bite_guest_document_command', beginArgs), begun);
+  await deniedRpc(config, owner, 'bite_guest_document_command', { ...documentArgs, p_action: 'finish' }, ['22023']);
+  expectOK(await upload(owner, 'bite-guest-documents', begun.object_path), 'Actual private guest-document upload');
+  await rpc(config, owner, 'bite_guest_document_command', { ...documentArgs, p_action: 'finish' });
+  await rpc(config, owner, 'bite_guest_document_command', { ...documentArgs, p_action: 'finish' });
+  const metadata = (await db.query('select owner_id,metadata from storage.objects where bucket_id=$1 and name=$2', ['bite-guest-documents', begun.object_path])).rows[0];
+  assert.equal(metadata.owner_id, owner.id);
+  assert.equal(Number(metadata.metadata.size), png.length);
+  const copy = async actor => api(config, actor, '/functions/v1/guest-document-copy', { method: 'POST', body: documentArgs });
+  const ownerCopy = await copy(owner);
+  assert.equal(ownerCopy.status, 200);
+  assert.deepEqual(ownerCopy.bytes, png);
+  assert.match(ownerCopy.headers.get('cache-control'), /private/);
+  assert.match(ownerCopy.headers.get('cache-control'), /no-store/);
+  assert.equal(ownerCopy.headers.get('content-type'), 'application/octet-stream');
+  assert.equal((await db.query("select count(*)::int n from public.bite_property_audit where entity_id=$1 and action='guest_document_complete'", [documentId])).rows[0].n, 1);
+  done('Real private guest upload, native Storage metadata, idempotent completion and unchanged Edge byte download with no-store');
+
+  expectDeniedFile(await download(owner, 'bite-guest-documents', begun.object_path), 'Direct authenticated guest file URL');
+  expectDeniedFile(await download(null, 'bite-guest-documents', begun.object_path, 'public'), 'Public guest file URL');
+  expectDeniedFile(await api(config, owner, `/storage/v1/object/sign/bite-guest-documents/${begun.object_path}`, { method: 'POST', body: { expiresIn: 60 } }), 'Guest signed URL');
+  for (const actor of [other, cashier, admin]) assert.equal((await copy(actor)).status, 403);
+  assert.equal((await copy(null)).status, 401);
+  assert.deepEqual((await copy(reception)).bytes, png);
+  const sameReceptionToken = reception.token;
+  await propertyCommand(owner, property, 'member', { email: reception.email, role: 'receptionist', active: false });
+  assert.equal(reception.token, sameReceptionToken);
+  assert.equal((await copy(reception)).status, 403);
+  await deniedRpc(config, reception, 'bite_guest_document_list', { p_property: property, p_guest: guest.id });
+  done('Guest direct/public/signed URL denial and same-JWT receptionist revocation enforced by real Edge/Auth/RLS');
+
+  await deniedRpc(config, owner, 'bite_guest_document_command', { ...documentArgs, p_action: 'forget' }, ['22023']);
+  expectOK(await api(config, owner, '/storage/v1/object/bite-guest-documents', { method: 'DELETE', body: { prefixes: [begun.object_path] } }), 'Actual guest byte deletion');
+  assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='bite-guest-documents' and name=$1", [begun.object_path])).rows[0].n, 0);
+  await rpc(config, owner, 'bite_guest_document_command', { ...documentArgs, p_action: 'forget' });
+  await rpc(config, owner, 'bite_guest_document_command', { ...documentArgs, p_action: 'forget' });
+  assert.deepEqual(await rpc(config, owner, 'bite_guest_document_list', { p_property: property, p_guest: guest.id }), []);
+  assert.equal((await copy(owner)).status, 404);
+  assert.equal((await db.query("select count(*)::int n from public.bite_property_audit where entity_id=$1 and action='guest_document_delete'", [documentId])).rows[0].n, 1);
+  done('Actual object deletion must precede idempotent guest metadata retirement and private-copy denial');
+
+  assert.equal((await db.query('select count(*)::int n from vault.secrets')).rows[0].n, 0);
+  await evidence('smoke', { status: 'passed', scope: 'disposable native Supabase; synthetic records and PNG only; no provider calls', checks, checksPassed: checks.length, fixtureBytesSha256: sha256(png), realAuth: true, realStorage: true, realEdgeRuntime: true });
+} catch (error) {
+  await evidence('smoke', { status: 'failed', completedChecks: checks, error: error.message });
+  throw error;
+} finally {
+  await db.end();
+}

@@ -1,0 +1,71 @@
+{
+  "status": "static_catalog_reference_review_complete",
+  "baseline": "read-only live metadata snapshot, no business records",
+  "note": "Guarded forward references are supplied by the later operations migration. Legacy reopen, delivery-zone commands and the server-owned restaurant revision have separate actual-chain PostgreSQL evidence. Metadata match and local tests are not production readiness.",
+  "migrations": [
+    {
+      "migration": "20261130021937_owner_professional_restaurant.sql",
+      "sha256": "4f9fceefc15eb596e2cbe6e1831bb5c6fdc77d833fb4280a9a6d7559a92d9ce4",
+      "unresolved_before_later_modules": [
+        "private.owner_consume_recipe_order"
+      ]
+    },
+    {
+      "migration": "20261130021943_owner_professional_preferences.sql",
+      "sha256": "a71e9940caabe443b9f701eff10f1f92cfb942be5379db99b0947868f51bd03d",
+      "unresolved_before_later_modules": []
+    },
+    {
+      "migration": "20261130021956_owner_professional_hotel_workflows.sql",
+      "sha256": "f69f2470a7644f959a9e9a8d77b019e7eaf691de7fa1f68c6fafc14d4114715a",
+      "unresolved_before_later_modules": [
+        "private.owner_ops_assert_open_day"
+      ]
+    },
+    {
+      "migration": "20261130022055_owner_professional_operations.sql",
+      "sha256": "800e8886786b272b06b0d98473eff4fdf614582d4be2931a82d3ac80f34eb89f",
+      "unresolved_before_later_modules": []
+    },
+    {
+      "migration": "20261130022549_owner_professional_support_threads.sql",
+      "sha256": "7cc4c7f5a1d853d13c4e20ea1548c9492187fb1497b13e624b9e2add500d52f1",
+      "unresolved_before_later_modules": []
+    },
+    {
+      "migration": "20261130023008_owner_professional_subscription_history.sql",
+      "sha256": "1778681fcaa8107d3742eb1f360fe4c901f6eabacc879d0eec658bfa468b21d4",
+      "unresolved_before_later_modules": []
+    },
+    {
+      "migration": "20261130023147_owner_professional_brand_assets.sql",
+      "sha256": "016d1229e85951957c01adbc9fdd69bec5dba97c5b83c5c8b76cbf79a0e50237",
+      "unresolved_before_later_modules": []
+    },
+    {
+      "migration": "20261130024559_owner_professional_support_attachments.sql",
+      "sha256": "180ee18167d9dc032e8aaf0d68e643a218f91d469dfd5e2de2ad4f45ba366b8d",
+      "unresolved_before_later_modules": []
+    },
+    {
+      "migration": "20261130024641_owner_professional_weekday_hours.sql",
+      "sha256": "2c8629d92d67c04715ec6abb077577b152cffc334315c124fd03896dae3a6195",
+      "unresolved_before_later_modules": []
+    },
+    {
+      "migration": "20261130030647_owner_professional_legacy_cash_reopen.sql",
+      "unresolved_before_later_modules": [],
+      "sha256": "15b0249fc9dd54fbac7b3c681eb3272c2b4b7734fa645020732767e5e441a222"
+    },
+    {
+      "migration": "20261130031435_owner_professional_delivery_zone_commands.sql",
+      "unresolved_before_later_modules": [],
+      "sha256": "3b2dbe21519ea266bc6b23057f87113b16060754ed888aca0fcede8b2172ffe4"
+    },
+    {
+      "migration": "20261130031921_owner_professional_restaurant_revision.sql",
+      "unresolved_before_later_modules": [],
+      "sha256": "d7f97e6e60965c77f77c304aacff74a675df5062c7f29fd5c30028f895157b0d"
+    }
+  ]
+}

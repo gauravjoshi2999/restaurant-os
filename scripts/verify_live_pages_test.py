@@ -84,6 +84,19 @@ class ReleaseAttestationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "customer.html"):
             verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch)
 
+    def test_rejects_a_stale_professional_module_even_with_fresh_html_and_marker(self):
+        assets = tuple(path for path in PUBLIC_FILES if path.startswith("assets/owner-pro"))
+        self.assertTrue(assets)
+        for asset in assets:
+            with self.subTest(asset=asset):
+                original = self.contents[asset]
+                try:
+                    self.contents[asset] = b"previous professional module from CDN"
+                    with self.assertRaisesRegex(ValueError, "Live Pages file differs"):
+                        verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch)
+                finally:
+                    self.contents[asset] = original
+
     def test_rejects_wrong_build_marker_even_when_live_matches_build(self):
         (self.dist / "index.html").write_text('<meta name="bite-deploy-sha" content="__BITE_BUILD_SHA__">')
         self.contents["index.html"] = (self.dist / "index.html").read_bytes()

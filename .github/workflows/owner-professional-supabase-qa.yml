@@ -1,0 +1,92 @@
+name: Owner Professional native Supabase QA
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-auth-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BITE_OWNER_PRO_DISPOSABLE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure the disposable runner directory
+        run: printf 'BITE_STACK_DIR=%s/bite-owner-pro-ci\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Install locked local-only test dependency
+        run: npm ci --prefix scripts/fixtures/owner-pro-supabase --ignore-scripts --no-audit --no-fund
+      - name: Check disposable target and reviewed migration guards
+        run: node --test scripts/owner_pro_supabase_guards.test.cjs
+      - name: Prepare an empty native Supabase stack and the unchanged private-copy function
+        run: |
+          set -euo pipefail
+          mkdir -p "$BITE_STACK_DIR"
+          supabase --workdir "$BITE_STACK_DIR" init
+          python - <<'PY'
+          import os, pathlib, re
+          path = pathlib.Path(os.environ['BITE_STACK_DIR']) / 'supabase/config.toml'
+          source = path.read_text()
+          source = re.sub(r'^project_id = .*$', 'project_id = "bite-owner-pro-ci"', source, flags=re.M)
+          source = source.replace('# auto_expose_new_tables = true', 'auto_expose_new_tables = false')
+          source = source.replace('[db.seed]\n# If enabled, seeds the database after migrations during a db reset.\nenabled = true', '[db.seed]\n# No copied or default seed data.\nenabled = false')
+          source += '\n[functions.guest-document-copy]\nverify_jwt = false\n'
+          path.write_text(source)
+          PY
+          mkdir -p "$BITE_STACK_DIR/supabase/functions/guest-document-copy"
+          cp supabase/functions/guest-document-copy/index.ts "$BITE_STACK_DIR/supabase/functions/guest-document-copy/index.ts"
+          cmp supabase/functions/guest-document-copy/index.ts "$BITE_STACK_DIR/supabase/functions/guest-document-copy/index.ts"
+          supabase --workdir "$BITE_STACK_DIR" start -x realtime,imgproxy,postgres-meta,studio,logflare,vector,supavisor >"$RUNNER_TEMP/owner-pro-stack.log" 2>&1
+          supabase --workdir "$BITE_STACK_DIR" status -o json >"$RUNNER_TEMP/owner-pro-local-credentials.json"
+          chmod 600 "$RUNNER_TEMP/owner-pro-local-credentials.json"
+          supabase --workdir "$BITE_STACK_DIR" functions serve --no-verify-jwt >"$RUNNER_TEMP/owner-pro-edge.log" 2>&1 &
+          echo $! >"$RUNNER_TEMP/owner-pro-edge.pid"
+          # Warm only the unchanged import graph before forbidding container egress.
+          # No application schema, identities, provider secrets or jobs exist yet.
+          python - <<'PY'
+          import json, time, urllib.request, urllib.error
+          for attempt in range(40):
+              try:
+                  request = urllib.request.Request('http://127.0.0.1:54321/functions/v1/guest-document-copy', data=b'{}', headers={'Content-Type':'application/json'})
+                  urllib.request.urlopen(request, timeout=2)
+              except urllib.error.HTTPError as error:
+                  if error.code == 401 and json.loads(error.read()).get('message') == 'Sign in to download this copy.':
+                      break
+              except (OSError, ValueError):
+                  pass
+              time.sleep(1)
+          else:
+              raise SystemExit('Private-copy Edge function did not initialize')
+          PY
+      - name: Block and prove container internet egress is denied
+        run: bash scripts/owner_pro_supabase_network.sh
+      - name: Apply the complete catalog baseline and exact twelve reviewed migrations
+        env:
+          BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+        run: node scripts/owner_pro_supabase_bootstrap.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
+      - name: Exercise actual Auth, PostgREST, Storage bytes and private-copy Edge execution
+        env:
+          BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+        run: node scripts/owner_pro_supabase_smoke.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
+      - name: Preserve synthetic integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner-professional-native-supabase-${{ github.sha }}
+          path: artifacts/owner-professional-supabase/*.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop and discard the isolated services
+        if: always()
+        run: |
+          if [ -f "$RUNNER_TEMP/owner-pro-edge.pid" ]; then kill "$(cat "$RUNNER_TEMP/owner-pro-edge.pid")" 2>/dev/null || true; fi
+          supabase --workdir "$BITE_STACK_DIR" stop --no-backup
+          rm -f "$RUNNER_TEMP/owner-pro-local-credentials.json"

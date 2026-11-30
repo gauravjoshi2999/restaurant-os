@@ -1,0 +1,8860 @@
+[
+  {
+    "id": "hotel.js:call:11311",
+    "callee": "field",
+    "args": [
+      {
+        "expression": "label"
+      },
+      {
+        "literal": "q"
+      },
+      {
+        "expression": "value"
+      },
+      {
+        "expression": "{type:'search',placeholder:label,input:action,args}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 45,
+    "column": 56,
+    "end_line": 45,
+    "start_offset": 11311,
+    "end_offset": 11385,
+    "function_id": "hotel.js:fn:11255"
+  },
+  {
+    "id": "hotel.js:call:18081",
+    "callee": "searchField",
+    "args": [
+      {
+        "literal": "कमरा / मेहमान खोजें"
+      },
+      {
+        "expression": "H.filters.query"
+      },
+      {
+        "literal": "h-board-search"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 61,
+    "column": 1045,
+    "end_line": 61,
+    "start_offset": 18081,
+    "end_offset": 18148,
+    "function_id": "hotel.js:fn:17036"
+  },
+  {
+    "id": "hotel.js:call:18151",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "मंज़िल"
+      },
+      {
+        "literal": "floor"
+      },
+      {
+        "expression": "H.filters.floor"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'all',label:'सभी मंज़िलें'},...Array.from(new Set(H.rooms.map(r=>r.floor))).map(x=>({value:x,label:'मंज़िल '+x}))],change:'h-board-floor'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 61,
+    "column": 1115,
+    "end_line": 61,
+    "start_offset": 18151,
+    "end_offset": 18360,
+    "function_id": "hotel.js:fn:17036"
+  },
+  {
+    "id": "hotel.js:call:18363",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "किस दिन का view"
+      },
+      {
+        "literal": "date"
+      },
+      {
+        "expression": "H.filters.date"
+      },
+      {
+        "expression": "{type:'date',change:'h-board-date'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 61,
+    "column": 1327,
+    "end_line": 61,
+    "start_offset": 18363,
+    "end_offset": 18445,
+    "function_id": "hotel.js:fn:17036"
+  },
+  {
+    "id": "hotel.js:call:33433",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "मेहमान का नाम"
+      },
+      {
+        "literal": "guestName"
+      },
+      {
+        "expression": "d.guestName"
+      },
+      {
+        "expression": "{required:true,placeholder:'पूरा नाम'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 81,
+    "column": 175,
+    "end_line": 81,
+    "start_offset": 33433,
+    "end_offset": 33518,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:33521",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "मोबाइल · वैकल्पिक"
+      },
+      {
+        "literal": "phone"
+      },
+      {
+        "expression": "d.phone"
+      },
+      {
+        "expression": "{type:'tel',placeholder:'मोबाइल नंबर'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 81,
+    "column": 263,
+    "end_line": 81,
+    "start_offset": 33521,
+    "end_offset": 33602,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:33605",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "शहर"
+      },
+      {
+        "literal": "city"
+      },
+      {
+        "expression": "d.city"
+      },
+      {
+        "expression": "{placeholder:'शहर'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 81,
+    "column": 347,
+    "end_line": 81,
+    "start_offset": 33605,
+    "end_offset": 33651,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:33654",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "पहचान का प्रकार"
+      },
+      {
+        "literal": "idType"
+      },
+      {
+        "expression": "d.idType"
+      },
+      {
+        "expression": "{type:'select',options:['अन्य पहचान','Passport','Driving licence','Voter ID','Aadhaar']}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 81,
+    "column": 396,
+    "end_line": 81,
+    "start_offset": 33654,
+    "end_offset": 33785,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:34573",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "ठहराव"
+      },
+      {
+        "literal": "stayType"
+      },
+      {
+        "expression": "d.dayUse?'dayuse':'overnight'"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'overnight',label:'एक या अधिक रात'},{value:'dayuse',label:'Day-use · उसी दिन चेकआउट'}],change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 257,
+    "end_line": 82,
+    "start_offset": 34573,
+    "end_offset": 34771,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:34774",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "स्रोत"
+      },
+      {
+        "literal": "source"
+      },
+      {
+        "expression": "d.source"
+      },
+      {
+        "expression": "{type:'select',options:['Walk-in','Direct / फोन','Repeat guest','Group'],change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 458,
+    "end_line": 82,
+    "start_offset": 34774,
+    "end_offset": 34904,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:34907",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "चेक-इन तारीख"
+      },
+      {
+        "literal": "arrival"
+      },
+      {
+        "expression": "d.arrival"
+      },
+      {
+        "expression": "{type:'date',required:true,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 591,
+    "end_line": 82,
+    "start_offset": 34907,
+    "end_offset": 35000,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:35003",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "चेकआउट तारीख"
+      },
+      {
+        "literal": "departure"
+      },
+      {
+        "expression": "d.departure"
+      },
+      {
+        "expression": "{type:'date',required:true,min:d.arrival,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 687,
+    "end_line": 82,
+    "start_offset": 35003,
+    "end_offset": 35114,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:35117",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "आगमन समय"
+      },
+      {
+        "literal": "arrivalTime"
+      },
+      {
+        "expression": "d.arrivalTime"
+      },
+      {
+        "expression": "{type:'time',required:true,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 801,
+    "end_line": 82,
+    "start_offset": 35117,
+    "end_offset": 35214,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:35217",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "प्रस्थान समय"
+      },
+      {
+        "literal": "departureTime"
+      },
+      {
+        "expression": "d.departureTime"
+      },
+      {
+        "expression": "{type:'time',required:true,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 901,
+    "end_line": 82,
+    "start_offset": 35217,
+    "end_offset": 35322,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:36656",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "इस कमरे का मेहमान"
+      },
+      {
+        "expression": "'name_'+id"
+      },
+      {
+        "expression": "a.name"
+      },
+      {
+        "expression": "{required:true,readonly:!d.group,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 2340,
+    "end_line": 82,
+    "start_offset": 36656,
+    "end_offset": 36758,
+    "function_id": "hotel.js:fn:36435"
+  },
+  {
+    "id": "hotel.js:call:36761",
+    "callee": "field",
+    "args": [
+      {
+        "expression": "d.dayUse?'Day-use rent ₹':'एक रात का rent ₹'"
+      },
+      {
+        "expression": "'rate_'+id"
+      },
+      {
+        "expression": "a.rate"
+      },
+      {
+        "expression": "{type:'number',min:1,step:'0.01',required:true,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 2445,
+    "end_line": 82,
+    "start_offset": 36761,
+    "end_offset": 36902,
+    "function_id": "hotel.js:fn:36435"
+  },
+  {
+    "id": "hotel.js:call:36905",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "वयस्क"
+      },
+      {
+        "expression": "'adults_'+id"
+      },
+      {
+        "expression": "a.adults"
+      },
+      {
+        "expression": "{type:'number',min:1,max:room(id)?.capacity||10,required:true,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 2589,
+    "end_line": 82,
+    "start_offset": 36905,
+    "end_offset": 37028,
+    "function_id": "hotel.js:fn:36435"
+  },
+  {
+    "id": "hotel.js:call:37031",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बच्चे"
+      },
+      {
+        "expression": "'children_'+id"
+      },
+      {
+        "expression": "a.children"
+      },
+      {
+        "expression": "{type:'number',min:0,max:10,change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 2715,
+    "end_line": 82,
+    "start_offset": 37031,
+    "end_offset": 37124,
+    "function_id": "hotel.js:fn:36435"
+  },
+  {
+    "id": "hotel.js:call:37257",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "किराए का advance ₹"
+      },
+      {
+        "literal": "advance"
+      },
+      {
+        "expression": "d.advance"
+      },
+      {
+        "expression": "{type:'number',min:0,step:'0.01',change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 2941,
+    "end_line": 82,
+    "start_offset": 37257,
+    "end_offset": 37362,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:37365",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "वापस होने वाला security ₹"
+      },
+      {
+        "literal": "security"
+      },
+      {
+        "expression": "d.security"
+      },
+      {
+        "expression": "{type:'number',min:0,step:'0.01',change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 3049,
+    "end_line": 82,
+    "start_offset": 37365,
+    "end_offset": 37479,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:37482",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "रकम किस तरह मिली"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "expression": "d.method"
+      },
+      {
+        "expression": "{type:'select',options:methodOptions(),change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 3166,
+    "end_line": 82,
+    "start_offset": 37482,
+    "end_offset": 37589,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:37592",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "ठहराव का नोट"
+      },
+      {
+        "literal": "notes"
+      },
+      {
+        "expression": "d.notes"
+      },
+      {
+        "expression": "{placeholder:'मेहमान की विशेष ज़रूरत',change:'h-draft-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 82,
+    "column": 3276,
+    "end_line": 82,
+    "start_offset": 37592,
+    "end_offset": 37692,
+    "function_id": "hotel.js:fn:32990"
+  },
+  {
+    "id": "hotel.js:call:40624",
+    "callee": "searchField",
+    "args": [
+      {
+        "literal": "मेहमान, बुकिंग या कमरा"
+      },
+      {
+        "expression": "H.filters.resQuery"
+      },
+      {
+        "literal": "h-filter-input"
+      },
+      {
+        "expression": "{key:'resQuery'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 89,
+    "column": 461,
+    "end_line": 89,
+    "start_offset": 40624,
+    "end_offset": 40714,
+    "function_id": "hotel.js:fn:40163"
+  },
+  {
+    "id": "hotel.js:call:40717",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "इस तारीख से"
+      },
+      {
+        "literal": "from"
+      },
+      {
+        "expression": "H.filters.resFrom"
+      },
+      {
+        "expression": "{type:'date',change:'h-filter-change',args:{key:'resFrom'}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 89,
+    "column": 554,
+    "end_line": 89,
+    "start_offset": 40717,
+    "end_offset": 40822,
+    "function_id": "hotel.js:fn:40163"
+  },
+  {
+    "id": "hotel.js:call:40825",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "इस तारीख तक"
+      },
+      {
+        "literal": "to"
+      },
+      {
+        "expression": "H.filters.resTo"
+      },
+      {
+        "expression": "{type:'date',change:'h-filter-change',args:{key:'resTo'}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 89,
+    "column": 662,
+    "end_line": 89,
+    "start_offset": 40825,
+    "end_offset": 40924,
+    "function_id": "hotel.js:fn:40163"
+  },
+  {
+    "id": "hotel.js:call:44534",
+    "callee": "searchField",
+    "args": [
+      {
+        "literal": "मेहमान, शहर या कमरा खोजें"
+      },
+      {
+        "expression": "H.filters.registerQuery"
+      },
+      {
+        "literal": "h-filter-input"
+      },
+      {
+        "expression": "{key:'registerQuery'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 92,
+    "column": 154,
+    "end_line": 92,
+    "start_offset": 44534,
+    "end_offset": 44637,
+    "function_id": "hotel.js:fn:44380"
+  },
+  {
+    "id": "hotel.js:call:44640",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Stay date से"
+      },
+      {
+        "literal": "from"
+      },
+      {
+        "expression": "H.filters.registerFrom"
+      },
+      {
+        "expression": "{type:'date',change:'h-filter-change',args:{key:'registerFrom'}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 92,
+    "column": 260,
+    "end_line": 92,
+    "start_offset": 44640,
+    "end_offset": 44756,
+    "function_id": "hotel.js:fn:44380"
+  },
+  {
+    "id": "hotel.js:call:44759",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Stay date तक"
+      },
+      {
+        "literal": "to"
+      },
+      {
+        "expression": "H.filters.registerTo"
+      },
+      {
+        "expression": "{type:'date',change:'h-filter-change',args:{key:'registerTo'}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 92,
+    "column": 379,
+    "end_line": 92,
+    "start_offset": 44759,
+    "end_offset": 44869,
+    "function_id": "hotel.js:fn:44380"
+  },
+  {
+    "id": "hotel.js:call:52358",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "भुगतान का तरीका"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "expression": "c.method"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'cash',label:'Cash'},{value:'upi',label:'UPI'},{value:'card',label:'Card'},{value:'split',label:'Cash + UPI'},{value:'credit',label:'अभी पूरा Guest Khata'}],change:'h-checkout-method'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 97,
+    "column": 1629,
+    "end_line": 97,
+    "start_offset": 52358,
+    "end_offset": 52616,
+    "function_id": "hotel.js:fn:50729"
+  },
+  {
+    "id": "hotel.js:call:52657",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Cash मिला ₹"
+      },
+      {
+        "literal": "cash"
+      },
+      {
+        "expression": "c.cash"
+      },
+      {
+        "expression": "{type:'number',min:0,step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 97,
+    "column": 1928,
+    "end_line": 97,
+    "start_offset": 52657,
+    "end_offset": 52739,
+    "function_id": "hotel.js:fn:50729"
+  },
+  {
+    "id": "hotel.js:call:52782",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "UPI मिला ₹"
+      },
+      {
+        "literal": "upi"
+      },
+      {
+        "expression": "c.upi"
+      },
+      {
+        "expression": "{type:'number',min:0,step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 97,
+    "column": 2053,
+    "end_line": 97,
+    "start_offset": 52782,
+    "end_offset": 52861,
+    "function_id": "hotel.js:fn:50729"
+  },
+  {
+    "id": "hotel.js:call:52885",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Card मिला ₹"
+      },
+      {
+        "literal": "card"
+      },
+      {
+        "expression": "c.card"
+      },
+      {
+        "expression": "{type:'number',min:0,step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 97,
+    "column": 2156,
+    "end_line": 97,
+    "start_offset": 52885,
+    "end_offset": 52967,
+    "function_id": "hotel.js:fn:50729"
+  },
+  {
+    "id": "hotel.js:call:52973",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "रसीद संदर्भ · वैकल्पिक"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "expression": "c.reference||''"
+      },
+      {
+        "expression": "{placeholder:'Receipt / UPI reference'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 97,
+    "column": 2244,
+    "end_line": 97,
+    "start_offset": 52973,
+    "end_offset": 53072,
+    "function_id": "hotel.js:fn:50729"
+  },
+  {
+    "id": "hotel.js:call:53084",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Security वापसी का तरीका"
+      },
+      {
+        "literal": "returnMethod"
+      },
+      {
+        "expression": "c.returnMethod||'cash'"
+      },
+      {
+        "expression": "{type:'select',options:methodOptions()}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 97,
+    "column": 2355,
+    "end_line": 97,
+    "start_offset": 53084,
+    "end_offset": 53194,
+    "function_id": "hotel.js:fn:50729"
+  },
+  {
+    "id": "hotel.js:call:73557",
+    "callee": "searchField",
+    "args": [
+      {
+        "literal": "नाम या शहर खोजें"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "literal": "h-repeat-search"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 152,
+    "column": 127,
+    "end_line": 152,
+    "start_offset": 73557,
+    "end_offset": 73609,
+    "function_id": "hotel.js:fn:73452"
+  },
+  {
+    "id": "hotel.js:call:74907",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "कमरा नंबर"
+      },
+      {
+        "literal": "roomId"
+      },
+      {
+        "expression": "r.id||''"
+      },
+      {
+        "expression": "{required:true,readonly:!!id,placeholder:'जैसे 204'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 158,
+    "column": 140,
+    "end_line": 158,
+    "start_offset": 74907,
+    "end_offset": 74996,
+    "function_id": "hotel.js:fn:74786"
+  },
+  {
+    "id": "hotel.js:call:74999",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "प्रकार"
+      },
+      {
+        "literal": "type"
+      },
+      {
+        "expression": "r.type||'Standard'"
+      },
+      {
+        "expression": "{type:'select',options:['Standard','Deluxe','Family','Suite']}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 158,
+    "column": 232,
+    "end_line": 158,
+    "start_offset": 74999,
+    "end_offset": 75103,
+    "function_id": "hotel.js:fn:74786"
+  },
+  {
+    "id": "hotel.js:call:75106",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "मंज़िल"
+      },
+      {
+        "literal": "floor"
+      },
+      {
+        "expression": "r.floor||'1'"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 158,
+    "column": 339,
+    "end_line": 158,
+    "start_offset": 75106,
+    "end_offset": 75158,
+    "function_id": "hotel.js:fn:74786"
+  },
+  {
+    "id": "hotel.js:call:75161",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "अधिकतम लोग"
+      },
+      {
+        "literal": "capacity"
+      },
+      {
+        "expression": "r.capacity||2"
+      },
+      {
+        "expression": "{type:'number',min:1,max:12,required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 158,
+    "column": 394,
+    "end_line": 158,
+    "start_offset": 75161,
+    "end_offset": 75248,
+    "function_id": "hotel.js:fn:74786"
+  },
+  {
+    "id": "hotel.js:call:75251",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बेस किराया ₹"
+      },
+      {
+        "literal": "rate"
+      },
+      {
+        "expression": "rupees(r.rate||180000)"
+      },
+      {
+        "expression": "{type:'number',min:1,step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 158,
+    "column": 484,
+    "end_line": 158,
+    "start_offset": 75251,
+    "end_offset": 75350,
+    "function_id": "hotel.js:fn:74786"
+  },
+  {
+    "id": "hotel.js:call:75353",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "कमरे का नोट"
+      },
+      {
+        "literal": "notes"
+      },
+      {
+        "expression": "r.notes||''"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 158,
+    "column": 586,
+    "end_line": 158,
+    "start_offset": 75353,
+    "end_offset": 75393,
+    "function_id": "hotel.js:fn:74786"
+  },
+  {
+    "id": "hotel.js:call:76046",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "अगली शिफ्ट के लिए नोट"
+      },
+      {
+        "literal": "notes"
+      },
+      {
+        "expression": "room(id).notes||''"
+      },
+      {
+        "expression": "{type:'textarea',rows:4}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 160,
+    "column": 70,
+    "end_line": 160,
+    "start_offset": 76046,
+    "end_offset": 76128,
+    "function_id": "hotel.js:fn:75995"
+  },
+  {
+    "id": "hotel.js:call:76570",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "स्थिति"
+      },
+      {
+        "literal": "condition"
+      },
+      {
+        "expression": "r.condition"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'ready',label:'चेक-इन के लिए तैयार'},...(hk()?[{value:'dirty',label:'तैयारी / सफाई बाकी'}]:[]),{value:'blocked',label:'रखरखाव के लिए बंद'}]}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 162,
+    "column": 318,
+    "end_line": 162,
+    "start_offset": 76570,
+    "end_offset": 76781,
+    "function_id": "hotel.js:fn:76273"
+  },
+  {
+    "id": "hotel.js:call:76782",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बदलाव का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "expression": "r.notes||''"
+      },
+      {
+        "expression": "{required:true,placeholder:'जाँच, maintenance या तैयारी का कारण'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 162,
+    "column": 530,
+    "end_line": 162,
+    "start_offset": 76782,
+    "end_offset": 76891,
+    "function_id": "hotel.js:fn:76273"
+  },
+  {
+    "id": "hotel.js:call:77635",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 164,
+    "column": 437,
+    "end_line": 164,
+    "start_offset": 77635,
+    "end_offset": 77676,
+    "function_id": "hotel.js:fn:77219"
+  },
+  {
+    "id": "hotel.js:call:78282",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "मेहमान का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "g.name||''"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 174,
+    "end_line": 168,
+    "start_offset": 78282,
+    "end_offset": 78338,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78341",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "फोन · वैकल्पिक"
+      },
+      {
+        "literal": "phone"
+      },
+      {
+        "expression": "g.phone||''"
+      },
+      {
+        "expression": "{type:'tel'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 233,
+    "end_line": 168,
+    "start_offset": 78341,
+    "end_offset": 78397,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78400",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "शहर"
+      },
+      {
+        "literal": "city"
+      },
+      {
+        "expression": "g.city||''"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 292,
+    "end_line": 168,
+    "start_offset": 78400,
+    "end_offset": 78430,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78433",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "कमरा"
+      },
+      {
+        "literal": "roomId"
+      },
+      {
+        "expression": "s?.roomId||opts.roomId||'103'"
+      },
+      {
+        "expression": "{type:'select',options:H.rooms.filter(r=>r.condition!=='blocked').map(r=>({value:r.id,label:r.id+' · '+r.type+' · '+m(r.rate)}))}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 325,
+    "end_line": 168,
+    "start_offset": 78433,
+    "end_offset": 78615,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78618",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "आगमन"
+      },
+      {
+        "literal": "arrival"
+      },
+      {
+        "expression": "s?.arrival||day"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 510,
+    "end_line": 168,
+    "start_offset": 78618,
+    "end_offset": 78685,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78688",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "प्रस्थान"
+      },
+      {
+        "literal": "departure"
+      },
+      {
+        "expression": "s?.departure||addDays(day,1)"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 580,
+    "end_line": 168,
+    "start_offset": 78688,
+    "end_offset": 78774,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78777",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "आगमन समय"
+      },
+      {
+        "literal": "arrivalTime"
+      },
+      {
+        "expression": "s?.arrivalTime||'14:00'"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 669,
+    "end_line": 168,
+    "start_offset": 78777,
+    "end_offset": 78860,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78863",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "प्रस्थान समय"
+      },
+      {
+        "literal": "departureTime"
+      },
+      {
+        "expression": "s?.departureTime||'11:00'"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 755,
+    "end_line": 168,
+    "start_offset": 78863,
+    "end_offset": 78954,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:78957",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "तय rent ₹ / रात या day-use"
+      },
+      {
+        "literal": "rate"
+      },
+      {
+        "expression": "rupees(s?.rate||room(opts.roomId)?.rate||180000)"
+      },
+      {
+        "expression": "{type:'number',min:1,step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 849,
+    "end_line": 168,
+    "start_offset": 78957,
+    "end_offset": 79096,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:79099",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "वयस्क"
+      },
+      {
+        "literal": "adults"
+      },
+      {
+        "expression": "s?.adults||2"
+      },
+      {
+        "expression": "{type:'number',min:1,max:12,required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 991,
+    "end_line": 168,
+    "start_offset": 79099,
+    "end_offset": 79178,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:79181",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बच्चे"
+      },
+      {
+        "literal": "children"
+      },
+      {
+        "expression": "s?.children||0"
+      },
+      {
+        "expression": "{type:'number',min:0,max:12}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 1073,
+    "end_line": 168,
+    "start_offset": 79181,
+    "end_offset": 79250,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:79253",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "स्रोत"
+      },
+      {
+        "literal": "source"
+      },
+      {
+        "expression": "s?.source||'Direct / फोन'"
+      },
+      {
+        "expression": "{type:'select',options:['Direct / फोन','Walk-in','Repeat guest','Group']}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 1145,
+    "end_line": 168,
+    "start_offset": 79253,
+    "end_offset": 79376,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:79401",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Advance जमा ₹"
+      },
+      {
+        "literal": "advance"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{type:'number',min:0,step:'0.01'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 1293,
+    "end_line": 168,
+    "start_offset": 79401,
+    "end_offset": 79469,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:79497",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Advance का तरीका"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "literal": "cash"
+      },
+      {
+        "expression": "{type:'select',options:methodOptions()}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 1389,
+    "end_line": 168,
+    "start_offset": 79497,
+    "end_offset": 79578,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:79584",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "notes"
+      },
+      {
+        "expression": "s?.notes||''"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 1476,
+    "end_line": 168,
+    "start_offset": 79584,
+    "end_offset": 79617,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:79623",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बदलाव का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 1515,
+    "end_line": 168,
+    "start_offset": 79623,
+    "end_offset": 79673,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:82116",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'textarea',rows:3,required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 171,
+    "column": 207,
+    "end_line": 171,
+    "start_offset": 82116,
+    "end_offset": 82180,
+    "function_id": "hotel.js:fn:81925"
+  },
+  {
+    "id": "hotel.js:call:82207",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Advance से रखना ₹"
+      },
+      {
+        "literal": "retain"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{type:'number',min:0,max:rupees(held(s)),step:'0.01',hint:'अलग जमा '+m(held(s))}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 171,
+    "column": 298,
+    "end_line": 171,
+    "start_offset": 82207,
+    "end_offset": 82325,
+    "function_id": "hotel.js:fn:81925"
+  },
+  {
+    "id": "hotel.js:call:82328",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "वापसी का तरीका"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "literal": "cash"
+      },
+      {
+        "expression": "{type:'select',options:methodOptions()}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 171,
+    "column": 419,
+    "end_line": 171,
+    "start_offset": 82328,
+    "end_offset": 82407,
+    "function_id": "hotel.js:fn:81925"
+  },
+  {
+    "id": "hotel.js:call:84449",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "आगमन"
+      },
+      {
+        "literal": "arrival"
+      },
+      {
+        "expression": "s.arrival"
+      },
+      {
+        "expression": "{type:'date',required:true,max:day}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 177,
+    "column": 148,
+    "end_line": 177,
+    "start_offset": 84449,
+    "end_offset": 84518,
+    "function_id": "hotel.js:fn:84316"
+  },
+  {
+    "id": "hotel.js:call:84521",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "प्रस्थान"
+      },
+      {
+        "literal": "departure"
+      },
+      {
+        "expression": "s.departure"
+      },
+      {
+        "expression": "{type:'date',required:true,min:s.arrival}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 177,
+    "column": 220,
+    "end_line": 177,
+    "start_offset": 84521,
+    "end_offset": 84604,
+    "function_id": "hotel.js:fn:84316"
+  },
+  {
+    "id": "hotel.js:call:84607",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "आगमन समय"
+      },
+      {
+        "literal": "arrivalTime"
+      },
+      {
+        "expression": "s.arrivalTime"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 177,
+    "column": 306,
+    "end_line": 177,
+    "start_offset": 84607,
+    "end_offset": 84680,
+    "function_id": "hotel.js:fn:84316"
+  },
+  {
+    "id": "hotel.js:call:84683",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "प्रस्थान समय"
+      },
+      {
+        "literal": "departureTime"
+      },
+      {
+        "expression": "s.departureTime"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 177,
+    "column": 382,
+    "end_line": 177,
+    "start_offset": 84683,
+    "end_offset": 84764,
+    "function_id": "hotel.js:fn:84316"
+  },
+  {
+    "id": "hotel.js:call:84767",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "तय rent ₹ / रात या day-use"
+      },
+      {
+        "literal": "rate"
+      },
+      {
+        "expression": "rupees(s.rate)"
+      },
+      {
+        "expression": "{type:'number',min:1,step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 177,
+    "column": 466,
+    "end_line": 177,
+    "start_offset": 84767,
+    "end_offset": 84872,
+    "function_id": "hotel.js:fn:84316"
+  },
+  {
+    "id": "hotel.js:call:84875",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बदलाव का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,placeholder:'अधिक रात, जल्दी departure, agreed rate…'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 177,
+    "column": 574,
+    "end_line": 177,
+    "start_offset": 84875,
+    "end_offset": 84979,
+    "function_id": "hotel.js:fn:84316"
+  },
+  {
+    "id": "hotel.js:call:87341",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नया कमरा"
+      },
+      {
+        "literal": "roomId"
+      },
+      {
+        "expression": "available[0].id"
+      },
+      {
+        "expression": "{type:'select',options:available.map(r=>({value:r.id,label:r.id+' · '+r.type+' · '+m(r.rate)}))}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 179,
+    "column": 648,
+    "end_line": 179,
+    "start_offset": 87341,
+    "end_offset": 87480,
+    "function_id": "hotel.js:fn:86707"
+  },
+  {
+    "id": "hotel.js:call:87483",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "किराया नियम"
+      },
+      {
+        "literal": "rateChoice"
+      },
+      {
+        "literal": "keep"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'keep',label:'पुराना agreed rent रखें'},{value:'new',label:'नए कमरे का बेस rent'},{value:'custom',label:'नीचे का agreed rent'}]}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 179,
+    "column": 790,
+    "end_line": 179,
+    "start_offset": 87483,
+    "end_offset": 87683,
+    "function_id": "hotel.js:fn:86707"
+  },
+  {
+    "id": "hotel.js:call:87686",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Custom rent ₹"
+      },
+      {
+        "literal": "rate"
+      },
+      {
+        "expression": "rupees(s.rate)"
+      },
+      {
+        "expression": "{type:'number',min:1,step:'0.01'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 179,
+    "column": 993,
+    "end_line": 179,
+    "start_offset": 87686,
+    "end_offset": 87764,
+    "function_id": "hotel.js:fn:86707"
+  },
+  {
+    "id": "hotel.js:call:87767",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बदलाव का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 179,
+    "column": 1074,
+    "end_line": 179,
+    "start_offset": 87767,
+    "end_offset": 87817,
+    "function_id": "hotel.js:fn:86707"
+  },
+  {
+    "id": "hotel.js:call:89617",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "विवरण"
+      },
+      {
+        "literal": "label"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,placeholder:'Extra bed, laundry…'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 181,
+    "column": 142,
+    "end_line": 181,
+    "start_offset": 89617,
+    "end_offset": 89692,
+    "function_id": "hotel.js:fn:89490"
+  },
+  {
+    "id": "hotel.js:call:89695",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "राशि ₹"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'number',min:'0.01',step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 181,
+    "column": 220,
+    "end_line": 181,
+    "start_offset": 89695,
+    "end_offset": 89775,
+    "function_id": "hotel.js:fn:89490"
+  },
+  {
+    "id": "hotel.js:call:89778",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "किसके folio में"
+      },
+      {
+        "literal": "payer"
+      },
+      {
+        "literal": "main"
+      },
+      {
+        "expression": "{type:'select',options:s.payers.map(p=>({value:p.id,label:p.name}))}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 181,
+    "column": 303,
+    "end_line": 181,
+    "start_offset": 89778,
+    "end_offset": 89886,
+    "function_id": "hotel.js:fn:89490"
+  },
+  {
+    "id": "hotel.js:call:89889",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नोट / कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 181,
+    "column": 414,
+    "end_line": 181,
+    "start_offset": 89889,
+    "end_offset": 89936,
+    "function_id": "hotel.js:fn:89490"
+  },
+  {
+    "id": "hotel.js:call:91499",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नई राशि ₹"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "rupees(x.amountPaise)"
+      },
+      {
+        "expression": "{type:'number',min:'0.01',step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 184,
+    "column": 133,
+    "end_line": 184,
+    "start_offset": 91499,
+    "end_offset": 91601,
+    "function_id": "hotel.js:fn:91387"
+  },
+  {
+    "id": "hotel.js:call:91602",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "सुधार का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 184,
+    "column": 236,
+    "end_line": 184,
+    "start_offset": 91602,
+    "end_offset": 91652,
+    "function_id": "hotel.js:fn:91387"
+  },
+  {
+    "id": "hotel.js:call:92278",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Void करने का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 186,
+    "column": 202,
+    "end_line": 186,
+    "start_offset": 92278,
+    "end_offset": 92332,
+    "function_id": "hotel.js:fn:92097"
+  },
+  {
+    "id": "hotel.js:call:93388",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "रकम ₹"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "rupees(due(s,payer))"
+      },
+      {
+        "expression": "{type:'number',min:'0.01',max:rupees(due(s)),step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 188,
+    "column": 552,
+    "end_line": 188,
+    "start_offset": 93388,
+    "end_offset": 93504,
+    "function_id": "hotel.js:fn:92853"
+  },
+  {
+    "id": "hotel.js:call:93507",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "तरीका"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "literal": "cash"
+      },
+      {
+        "expression": "{type:'select',options:methodOptions()}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 188,
+    "column": 671,
+    "end_line": 188,
+    "start_offset": 93507,
+    "end_offset": 93577,
+    "function_id": "hotel.js:fn:92853"
+  },
+  {
+    "id": "hotel.js:call:93580",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "Folio"
+      },
+      {
+        "literal": "payer"
+      },
+      {
+        "expression": "payer==='all'?'main':payer"
+      },
+      {
+        "expression": "{type:'select',options:s.payers.map(z=>({value:z.id,label:z.name}))}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 188,
+    "column": 744,
+    "end_line": 188,
+    "start_offset": 93580,
+    "end_offset": 93698,
+    "function_id": "hotel.js:fn:92853"
+  },
+  {
+    "id": "hotel.js:call:93701",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "रसीद संदर्भ · वैकल्पिक"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 188,
+    "column": 865,
+    "end_line": 188,
+    "start_offset": 93701,
+    "end_offset": 93747,
+    "function_id": "hotel.js:fn:92853"
+  },
+  {
+    "id": "hotel.js:call:96295",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "वापस की राशि ₹"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "rupees(Math.min(p.amountPaise,receiptBalance(s)))"
+      },
+      {
+        "expression": "{type:'number',min:'0.01',max:rupees(p.amountPaise),step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 193,
+    "column": 237,
+    "end_line": 193,
+    "start_offset": 96295,
+    "end_offset": 96456,
+    "function_id": "hotel.js:fn:96074"
+  },
+  {
+    "id": "hotel.js:call:96457",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "वापसी का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 193,
+    "column": 399,
+    "end_line": 193,
+    "start_offset": 96457,
+    "end_offset": 96507,
+    "function_id": "hotel.js:fn:96074"
+  },
+  {
+    "id": "hotel.js:call:97665",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "कार्रवाई"
+      },
+      {
+        "literal": "operation"
+      },
+      {
+        "literal": "in"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'in',label:booking?'Advance जमा मिला':'Security जमा मिला'},...(s.status!=='reserved'?[{value:'apply',label:'बिल में लगाएँ'}]:[]),{value:'return',label:'मेहमान को लौटाएँ'}]}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 195,
+    "column": 440,
+    "end_line": 195,
+    "start_offset": 97665,
+    "end_offset": 97903,
+    "function_id": "hotel.js:fn:97242"
+  },
+  {
+    "id": "hotel.js:call:97906",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "राशि ₹"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'number',min:'0.01',step:'0.01',required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 195,
+    "column": 681,
+    "end_line": 195,
+    "start_offset": 97906,
+    "end_offset": 97986,
+    "function_id": "hotel.js:fn:97242"
+  },
+  {
+    "id": "hotel.js:call:97989",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "तरीका"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "literal": "cash"
+      },
+      {
+        "expression": "{type:'select',options:methodOptions()}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 195,
+    "column": 764,
+    "end_line": 195,
+    "start_offset": 97989,
+    "end_offset": 98059,
+    "function_id": "hotel.js:fn:97242"
+  },
+  {
+    "id": "hotel.js:call:98062",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नोट / कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 195,
+    "column": 837,
+    "end_line": 195,
+    "start_offset": 98062,
+    "end_offset": 98109,
+    "function_id": "hotel.js:fn:97242"
+  },
+  {
+    "id": "hotel.js:call:99226",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नए payer का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,placeholder:'Guest B / Company / दूसरा मेहमान'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 197,
+    "column": 220,
+    "end_line": 197,
+    "start_offset": 99226,
+    "end_offset": 99323,
+    "function_id": "hotel.js:fn:99021"
+  },
+  {
+    "id": "hotel.js:call:105083",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "g.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 207,
+    "column": 118,
+    "end_line": 207,
+    "start_offset": 105083,
+    "end_offset": 105125,
+    "function_id": "hotel.js:fn:104985"
+  },
+  {
+    "id": "hotel.js:call:105128",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "मोबाइल"
+      },
+      {
+        "literal": "phone"
+      },
+      {
+        "expression": "g.phone||''"
+      },
+      {
+        "expression": "{type:'tel'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 207,
+    "column": 163,
+    "end_line": 207,
+    "start_offset": 105128,
+    "end_offset": 105176,
+    "function_id": "hotel.js:fn:104985"
+  },
+  {
+    "id": "hotel.js:call:105179",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "शहर"
+      },
+      {
+        "literal": "city"
+      },
+      {
+        "expression": "g.city||''"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 207,
+    "column": 214,
+    "end_line": 207,
+    "start_offset": 105179,
+    "end_offset": 105209,
+    "function_id": "hotel.js:fn:104985"
+  },
+  {
+    "id": "hotel.js:call:105212",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "पहचान का प्रकार"
+      },
+      {
+        "literal": "idType"
+      },
+      {
+        "expression": "g.idType||'अन्य पहचान'"
+      },
+      {
+        "expression": "{type:'select',options:['अन्य पहचान','Passport','Driving licence','Voter ID','Aadhaar']}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 207,
+    "column": 247,
+    "end_line": 207,
+    "start_offset": 105212,
+    "end_offset": 105357,
+    "function_id": "hotel.js:fn:104985"
+  },
+  {
+    "id": "hotel.js:call:105366",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "बदलाव का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 207,
+    "column": 401,
+    "end_line": 207,
+    "start_offset": 105366,
+    "end_offset": 105416,
+    "function_id": "hotel.js:fn:104985"
+  },
+  {
+    "id": "hotel.js:call:105698",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "notes"
+      },
+      {
+        "expression": "guest(id).notes||''"
+      },
+      {
+        "expression": "{type:'textarea',rows:5,hint:'केवल काम की जानकारी लिखें।'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 209,
+    "column": 74,
+    "end_line": 209,
+    "start_offset": 105698,
+    "end_offset": 105797,
+    "function_id": "hotel.js:fn:105644"
+  },
+  {
+    "id": "hotel.js:call:110514",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "कमरा"
+      },
+      {
+        "literal": "roomId"
+      },
+      {
+        "expression": "t.roomId||H.rooms[0]?.id"
+      },
+      {
+        "expression": "{type:'select',options:H.rooms.map(r=>({value:r.id,label:'कमरा '+r.id}))}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 222,
+    "column": 160,
+    "end_line": 222,
+    "start_offset": 110514,
+    "end_offset": 110635,
+    "function_id": "hotel.js:fn:110371"
+  },
+  {
+    "id": "hotel.js:call:110638",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "काम"
+      },
+      {
+        "literal": "title"
+      },
+      {
+        "expression": "t.title||'कमरा तैयार करें'"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 222,
+    "column": 284,
+    "end_line": 222,
+    "start_offset": 110638,
+    "end_offset": 110701,
+    "function_id": "hotel.js:fn:110371"
+  },
+  {
+    "id": "hotel.js:call:110704",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "ज़िम्मेदारी"
+      },
+      {
+        "literal": "assigned"
+      },
+      {
+        "expression": "t.assigned||'Housekeeping team'"
+      },
+      {
+        "expression": "{type:'select',options:['Housekeeping team','Team A','Team B','Maintenance team']}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 222,
+    "column": 350,
+    "end_line": 222,
+    "start_offset": 110704,
+    "end_offset": 110850,
+    "function_id": "hotel.js:fn:110371"
+  },
+  {
+    "id": "hotel.js:call:110853",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "प्राथमिकता"
+      },
+      {
+        "literal": "priority"
+      },
+      {
+        "expression": "t.priority||'सामान्य'"
+      },
+      {
+        "expression": "{type:'select',options:['सामान्य','जल्दी · arrival पास है','तत्काल']}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 222,
+    "column": 499,
+    "end_line": 222,
+    "start_offset": 110853,
+    "end_offset": 110975,
+    "function_id": "hotel.js:fn:110371"
+  },
+  {
+    "id": "hotel.js:call:110984",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "काम का नोट"
+      },
+      {
+        "literal": "notes"
+      },
+      {
+        "expression": "t.notes||''"
+      },
+      {
+        "expression": "{type:'textarea',rows:3}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 222,
+    "column": 630,
+    "end_line": 222,
+    "start_offset": 110984,
+    "end_offset": 111048,
+    "function_id": "hotel.js:fn:110371"
+  },
+  {
+    "id": "hotel.js:call:114825",
+    "callee": "field",
+    "args": [
+      {
+        "literal": "समय बदलकर देखें"
+      },
+      {
+        "literal": "previewTime"
+      },
+      {
+        "expression": "H.clock"
+      },
+      {
+        "expression": "{type:'time',change:'h-clock-change'}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 232,
+    "column": 181,
+    "end_line": 232,
+    "start_offset": 114825,
+    "end_offset": 114909,
+    "function_id": "hotel.js:fn:114666"
+  },
+  {
+    "id": "restaurant.js:call:16142",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "posSearch"
+      },
+      {
+        "literal": "व्यंजन का नाम या कोड खोजें"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 77,
+    "column": 578,
+    "end_line": 77,
+    "start_offset": 16142,
+    "end_offset": 16190,
+    "function_id": "restaurant.js:fn:14876"
+  },
+  {
+    "id": "restaurant.js:call:19115",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "सेवा"
+      },
+      {
+        "literal": "service"
+      },
+      {
+        "expression": "d.service"
+      },
+      {
+        "expression": "{type:'select',options:allowedServices().map(value=>({value,label:serviceName(value)}))}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 80,
+    "column": 119,
+    "end_line": 80,
+    "start_offset": 19115,
+    "end_offset": 19239,
+    "function_id": "restaurant.js:fn:19011"
+  },
+  {
+    "id": "restaurant.js:call:19242",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "मेहमान / बिल का नाम"
+      },
+      {
+        "literal": "guest"
+      },
+      {
+        "expression": "d.guest"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 80,
+    "column": 246,
+    "end_line": 80,
+    "start_offset": 19242,
+    "end_offset": 19304,
+    "function_id": "restaurant.js:fn:19011"
+  },
+  {
+    "id": "restaurant.js:call:19307",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "टेबल"
+      },
+      {
+        "literal": "tableId"
+      },
+      {
+        "expression": "d.tableId"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'',label:'टेबल चुनें'},...R.tables.map(t=>({value:t.id,label:t.name}))]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 80,
+    "column": 311,
+    "end_line": 80,
+    "start_offset": 19307,
+    "end_offset": 19446,
+    "function_id": "restaurant.js:fn:19011"
+  },
+  {
+    "id": "restaurant.js:call:19449",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "ठहरे हुए मेहमान का कमरा"
+      },
+      {
+        "literal": "roomId"
+      },
+      {
+        "expression": "d.roomId"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'',label:'कमरा चुनें'},...roomOptions().map(r=>({value:r.id,label:r.label+' · '+r.guestName}))]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 80,
+    "column": 453,
+    "end_line": 80,
+    "start_offset": 19449,
+    "end_offset": 19629,
+    "function_id": "restaurant.js:fn:19011"
+  },
+  {
+    "id": "restaurant.js:call:19652",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "बिल का नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "d.note"
+      },
+      {
+        "expression": "{type:'textarea',rows:2}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 80,
+    "column": 656,
+    "end_line": 80,
+    "start_offset": 19652,
+    "end_offset": 19712,
+    "function_id": "restaurant.js:fn:19011"
+  },
+  {
+    "id": "restaurant.js:call:20605",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "साइज़ / सर्विंग"
+      },
+      {
+        "literal": "variant"
+      },
+      {
+        "expression": "old?.variantId||p.variants[0].id"
+      },
+      {
+        "expression": "{type:'select',options:p.variants.map(v=>({value:v.id,label:v.name+' · '+mp(v.pricePaise)})),change:'r-item-total'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 82,
+    "column": 333,
+    "end_line": 82,
+    "start_offset": 20605,
+    "end_offset": 20790,
+    "function_id": "restaurant.js:fn:20272"
+  },
+  {
+    "id": "restaurant.js:call:20793",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "मात्रा"
+      },
+      {
+        "literal": "qty"
+      },
+      {
+        "expression": "old?.qty||1"
+      },
+      {
+        "expression": "{type:'number',min:1,max:99,step:1,required:true,input:'r-item-total'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 82,
+    "column": 521,
+    "end_line": 82,
+    "start_offset": 20793,
+    "end_offset": 20899,
+    "function_id": "restaurant.js:fn:20272"
+  },
+  {
+    "id": "restaurant.js:call:21433",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "खाने के लिए नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "old?.note||''"
+      },
+      {
+        "expression": "{placeholder:'जैसे कम मसाला',input:'r-item-total'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 82,
+    "column": 1161,
+    "end_line": 82,
+    "start_offset": 21433,
+    "end_offset": 21531,
+    "function_id": "restaurant.js:fn:20272"
+  },
+  {
+    "id": "restaurant.js:call:23869",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": "गलती से जोड़ा"
+      },
+      {
+        "expression": "{type:'select',options:['गलती से जोड़ा','मेहमान ने बदला','व्यंजन उपलब्ध नहीं','अन्य'],required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 87,
+    "column": 223,
+    "end_line": 87,
+    "start_offset": 23869,
+    "end_offset": 24010,
+    "function_id": "restaurant.js:fn:23646"
+  },
+  {
+    "id": "restaurant.js:call:24433",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "छूट (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "moneyInput(d.discountPaise)"
+      },
+      {
+        "expression": "{type:'number',min:0,max:subtotal(d)/100,step:.01,required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 89,
+    "column": 119,
+    "end_line": 89,
+    "start_offset": 24433,
+    "end_offset": 24553,
+    "function_id": "restaurant.js:fn:24330"
+  },
+  {
+    "id": "restaurant.js:call:24554",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "छूट का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "expression": "d.discountReason||''"
+      },
+      {
+        "expression": "{required:true,placeholder:'जैसे मालिक की स्वीकृत छूट'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 89,
+    "column": 240,
+    "end_line": 89,
+    "start_offset": 24554,
+    "end_offset": 24662,
+    "function_id": "restaurant.js:fn:24330"
+  },
+  {
+    "id": "restaurant.js:call:25466",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "बिल पहचानने का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "draft().service==='dine-in'?tableName(draft().tableId)+' · '+draft().guest:draft().guest"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 92,
+    "column": 73,
+    "end_line": 92,
+    "start_offset": 25466,
+    "end_offset": 25607,
+    "function_id": "restaurant.js:fn:25405"
+  },
+  {
+    "id": "restaurant.js:call:25939",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "heldSearch"
+      },
+      {
+        "literal": "नाम, टेबल या बिल खोजें"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 94,
+    "column": 139,
+    "end_line": 94,
+    "start_offset": 25939,
+    "end_offset": 25984,
+    "function_id": "restaurant.js:fn:25890"
+  },
+  {
+    "id": "restaurant.js:call:27253",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 96,
+    "column": 105,
+    "end_line": 96,
+    "start_offset": 27253,
+    "end_offset": 27296,
+    "function_id": "restaurant.js:fn:27165"
+  },
+  {
+    "id": "restaurant.js:call:27798",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "दूसरे बिल का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "d.guest+' · भाग 2'"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 97,
+    "column": 199,
+    "end_line": 97,
+    "start_offset": 27798,
+    "end_offset": 27867,
+    "function_id": "restaurant.js:fn:27618"
+  },
+  {
+    "id": "restaurant.js:call:28031",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "दूसरे बिल में"
+      },
+      {
+        "expression": "'qty_'+l.id"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{type:'number',min:0,max:l.qty,step:1}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 97,
+    "column": 432,
+    "end_line": 97,
+    "start_offset": 28031,
+    "end_offset": 28108,
+    "function_id": "restaurant.js:fn:27880"
+  },
+  {
+    "id": "restaurant.js:call:29295",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "ग्राहक का खाता"
+      },
+      {
+        "literal": "customerId"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'select',required:true,options:[{value:'',label:'ग्राहक चुनें'},...A.s.customers.filter(c=>c.status!=='inactive').map(c=>({value:c.id,label:c.name}))]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 100,
+    "column": 24,
+    "end_line": 100,
+    "start_offset": 29295,
+    "end_offset": 29494,
+    "function_id": "restaurant.js:fn:29291"
+  },
+  {
+    "id": "restaurant.js:call:29574",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "ठहरे हुए मेहमान का कमरा"
+      },
+      {
+        "literal": "roomId"
+      },
+      {
+        "expression": "d.roomId"
+      },
+      {
+        "expression": "{type:'select',required:true,options:[{value:'',label:'कमरा चुनें'},...roomOptions().map(r=>({value:r.id,label:r.label+' · '+r.guestName}))]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 101,
+    "column": 78,
+    "end_line": 101,
+    "start_offset": 29574,
+    "end_offset": 29768,
+    "function_id": "restaurant.js:fn:29496"
+  },
+  {
+    "id": "restaurant.js:call:30070",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "Cash (₹)"
+      },
+      {
+        "literal": "cash"
+      },
+      {
+        "expression": "moneyInput(Math.floor(s.total/200)*100)"
+      },
+      {
+        "expression": "{type:'number',min:0,max:s.total/100,step:.01,input:'r-tender-total'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 101,
+    "column": 574,
+    "end_line": 101,
+    "start_offset": 30070,
+    "end_offset": 30206,
+    "function_id": "restaurant.js:fn:29496"
+  },
+  {
+    "id": "restaurant.js:call:30209",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "UPI (₹)"
+      },
+      {
+        "literal": "upi"
+      },
+      {
+        "expression": "moneyInput(s.total-Math.floor(s.total/200)*100)"
+      },
+      {
+        "expression": "{type:'number',min:0,max:s.total/100,step:.01,input:'r-tender-total'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 101,
+    "column": 713,
+    "end_line": 101,
+    "start_offset": 30209,
+    "end_offset": 30351,
+    "function_id": "restaurant.js:fn:29496"
+  },
+  {
+    "id": "restaurant.js:call:30354",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "Card (₹)"
+      },
+      {
+        "literal": "card"
+      },
+      {
+        "literal": "0"
+      },
+      {
+        "expression": "{type:'number',min:0,max:s.total/100,step:.01,input:'r-tender-total'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 101,
+    "column": 858,
+    "end_line": 101,
+    "start_offset": 30354,
+    "end_offset": 30454,
+    "function_id": "restaurant.js:fn:29496"
+  },
+  {
+    "id": "restaurant.js:call:30457",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "बाकी राशि का ग्राहक"
+      },
+      {
+        "literal": "customerId"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'select',options:[{value:'',label:'कोई बकाया नहीं'},...A.s.customers.map(c=>({value:c.id,label:c.name}))]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 101,
+    "column": 961,
+    "end_line": 101,
+    "start_offset": 30457,
+    "end_offset": 30616,
+    "function_id": "restaurant.js:fn:29496"
+  },
+  {
+    "id": "restaurant.js:call:30625",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "UPI / Card का नमूना रेफ़रेंस"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": "DEMO-SPLIT"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 101,
+    "column": 1129,
+    "end_line": 101,
+    "start_offset": 30625,
+    "end_offset": 30705,
+    "function_id": "restaurant.js:fn:29496"
+  },
+  {
+    "id": "restaurant.js:call:30811",
+    "callee": "A.field",
+    "args": [
+      {
+        "expression": "mode==='cash'?'ग्राहक से मिले नकद (₹)':'भुगतान का नमूना रेफ़रेंस'"
+      },
+      {
+        "expression": "mode==='cash'?'received':'reference'"
+      },
+      {
+        "expression": "mode==='cash'?moneyInput(s.total):'DEMO-'+mode.toUpperCase()"
+      },
+      {
+        "expression": "mode==='cash'?{type:'number',min:s.total/100,step:.01,required:true,input:'r-tender-total'}:{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 101,
+    "column": 1315,
+    "end_line": 101,
+    "start_offset": 30811,
+    "end_offset": 31091,
+    "function_id": "restaurant.js:fn:29496"
+  },
+  {
+    "id": "restaurant.js:call:32456",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कैसे दर्ज करें"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "expression": "R.paymentMode"
+      },
+      {
+        "expression": "{type:'select',options:choices,change:'r-payment-mode'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 102,
+    "column": 1227,
+    "end_line": 102,
+    "start_offset": 32456,
+    "end_offset": 32560,
+    "function_id": "restaurant.js:fn:31229"
+  },
+  {
+    "id": "restaurant.js:call:32625",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "यह नमूना रिकॉर्ड है; कोई असली भुगतान नहीं होगा।"
+      },
+      {
+        "literal": "demo"
+      },
+      {
+        "literal": "yes"
+      },
+      {
+        "literal": false
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 102,
+    "column": 1396,
+    "end_line": 102,
+    "start_offset": 32625,
+    "end_offset": 32702,
+    "function_id": "restaurant.js:fn:31229"
+  },
+  {
+    "id": "restaurant.js:call:41826",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "से"
+      },
+      {
+        "literal": "from"
+      },
+      {
+        "expression": "R.filters.billFrom||day"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 112,
+    "column": 206,
+    "end_line": 112,
+    "start_offset": 41826,
+    "end_offset": 41898,
+    "function_id": "restaurant.js:fn:41717"
+  },
+  {
+    "id": "restaurant.js:call:41901",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "तक"
+      },
+      {
+        "literal": "to"
+      },
+      {
+        "expression": "R.filters.billTo||day"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 112,
+    "column": 281,
+    "end_line": 112,
+    "start_offset": 41901,
+    "end_offset": 41969,
+    "function_id": "restaurant.js:fn:41717"
+  },
+  {
+    "id": "restaurant.js:call:42345",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "billSearch"
+      },
+      {
+        "literal": "बिल, मेहमान या टेबल खोजें"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 112,
+    "column": 725,
+    "end_line": 112,
+    "start_offset": 42345,
+    "end_offset": 42393,
+    "function_id": "restaurant.js:fn:41717"
+  },
+  {
+    "id": "restaurant.js:call:43177",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "archiveSearch"
+      },
+      {
+        "literal": "पुराना बिल या नाम खोजें"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 115,
+    "column": 239,
+    "end_line": 115,
+    "start_offset": 43177,
+    "end_offset": 43226,
+    "function_id": "restaurant.js:fn:43049"
+  },
+  {
+    "id": "restaurant.js:call:45110",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "अनुरोध की राशि (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "moneyInput(remaining)"
+      },
+      {
+        "expression": "{type:'number',min:.01,max:remaining/100,step:.01,required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 119,
+    "column": 484,
+    "end_line": 119,
+    "start_offset": 45110,
+    "end_offset": 45235,
+    "function_id": "restaurant.js:fn:44640"
+  },
+  {
+    "id": "restaurant.js:call:45238",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,placeholder:'गलत बिल / सेवा की समस्या'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 119,
+    "column": 612,
+    "end_line": 119,
+    "start_offset": 45238,
+    "end_offset": 45320,
+    "function_id": "restaurant.js:fn:44640"
+  },
+  {
+    "id": "restaurant.js:call:46004",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "निर्णय"
+      },
+      {
+        "literal": "decision"
+      },
+      {
+        "literal": "approve"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'approve',label:'नमूना रिफंड मंज़ूर करें'},{value:'reject',label:'अनुरोध नामंज़ूर करें'}]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 121,
+    "column": 258,
+    "end_line": 121,
+    "start_offset": 46004,
+    "end_offset": 46164,
+    "function_id": "restaurant.js:fn:45767"
+  },
+  {
+    "id": "restaurant.js:call:46167",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "निर्णय का नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 121,
+    "column": 421,
+    "end_line": 121,
+    "start_offset": 46167,
+    "end_offset": 46217,
+    "function_id": "restaurant.js:fn:45767"
+  },
+  {
+    "id": "restaurant.js:call:46220",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "मैंने मूल बिल और राशि जाँच ली है। कोई असली पैसा नहीं भेजा जाएगा।"
+      },
+      {
+        "literal": "confirm"
+      },
+      {
+        "literal": "yes"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 121,
+    "column": 474,
+    "end_line": 121,
+    "start_offset": 46220,
+    "end_offset": 46311,
+    "function_id": "restaurant.js:fn:45767"
+  },
+  {
+    "id": "restaurant.js:call:49741",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "menuSearch"
+      },
+      {
+        "literal": "नाम या आइटम कोड खोजें"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 132,
+    "column": 431,
+    "end_line": 132,
+    "start_offset": 49741,
+    "end_offset": 49785,
+    "function_id": "restaurant.js:fn:48906"
+  },
+  {
+    "id": "restaurant.js:call:49877",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कैटेगरी"
+      },
+      {
+        "literal": "menuCategory"
+      },
+      {
+        "expression": "category"
+      },
+      {
+        "expression": "{type:'select',options:cats.map(c=>({value:c,label:c==='all'?'सभी कैटेगरी':c})),change:'r-menu-category'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 132,
+    "column": 567,
+    "end_line": 132,
+    "start_offset": 49877,
+    "end_offset": 50025,
+    "function_id": "restaurant.js:fn:48906"
+  },
+  {
+    "id": "restaurant.js:call:51867",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "साइज़ / सर्विंग"
+      },
+      {
+        "expression": "'vn_'+v.id"
+      },
+      {
+        "expression": "v.name"
+      },
+      {
+        "expression": "{required:true,placeholder:'Regular / Family'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 138,
+    "column": 102,
+    "end_line": 138,
+    "start_offset": 51867,
+    "end_offset": 51958,
+    "function_id": "restaurant.js:fn:51765"
+  },
+  {
+    "id": "restaurant.js:call:51961",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कीमत (₹)"
+      },
+      {
+        "expression": "'vp_'+v.id"
+      },
+      {
+        "expression": "moneyInput(v.pricePaise)"
+      },
+      {
+        "expression": "{type:'number',min:0.01,max:99999,step:.01,required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 138,
+    "column": 196,
+    "end_line": 138,
+    "start_offset": 51961,
+    "end_offset": 52074,
+    "function_id": "restaurant.js:fn:51765"
+  },
+  {
+    "id": "restaurant.js:call:52538",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "व्यंजन का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "p.name"
+      },
+      {
+        "expression": "{required:true,maxlength:80}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 410,
+    "end_line": 139,
+    "start_offset": 52538,
+    "end_offset": 52605,
+    "function_id": "restaurant.js:fn:52217"
+  },
+  {
+    "id": "restaurant.js:call:52608",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "आइटम कोड"
+      },
+      {
+        "literal": "code"
+      },
+      {
+        "expression": "p.code"
+      },
+      {
+        "expression": "{required:true,maxlength:12,placeholder:'P01'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 480,
+    "end_line": 139,
+    "start_offset": 52608,
+    "end_offset": 52688,
+    "function_id": "restaurant.js:fn:52217"
+  },
+  {
+    "id": "restaurant.js:call:52691",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कैटेगरी"
+      },
+      {
+        "literal": "category"
+      },
+      {
+        "expression": "p.category"
+      },
+      {
+        "expression": "{required:true,placeholder:'Main course / Room essentials'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 563,
+    "end_line": 139,
+    "start_offset": 52691,
+    "end_offset": 52791,
+    "function_id": "restaurant.js:fn:52217"
+  },
+  {
+    "id": "restaurant.js:call:52794",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "छोटा विवरण"
+      },
+      {
+        "literal": "description"
+      },
+      {
+        "expression": "p.description"
+      },
+      {
+        "expression": "{type:'textarea',rows:3,maxlength:240}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 666,
+    "end_line": 139,
+    "start_offset": 52794,
+    "end_offset": 52882,
+    "function_id": "restaurant.js:fn:52217"
+  },
+  {
+    "id": "restaurant.js:call:52891",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "अभी उपलब्ध है"
+      },
+      {
+        "literal": "available"
+      },
+      {
+        "literal": "yes"
+      },
+      {
+        "expression": "p.available"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 763,
+    "end_line": 139,
+    "start_offset": 52891,
+    "end_offset": 52945,
+    "function_id": "restaurant.js:fn:52217"
+  },
+  {
+    "id": "restaurant.js:call:52948",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "पसंदीदा सूची में रखें"
+      },
+      {
+        "literal": "favourite"
+      },
+      {
+        "literal": "yes"
+      },
+      {
+        "expression": "p.favourite"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 820,
+    "end_line": 139,
+    "start_offset": 52948,
+    "end_offset": 53010,
+    "function_id": "restaurant.js:fn:52217"
+  },
+  {
+    "id": "restaurant.js:call:53315",
+    "callee": "checked",
+    "args": [
+      {
+        "expression": "a.name+' · '+mp(a.pricePaise)+(a.available?'':' · अभी बंद')"
+      },
+      {
+        "literal": "addonIds"
+      },
+      {
+        "expression": "a.id"
+      },
+      {
+        "expression": "p.addonIds.includes(a.id)"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 1187,
+    "end_line": 139,
+    "start_offset": 53315,
+    "end_offset": 53425,
+    "function_id": "restaurant.js:fn:53312"
+  },
+  {
+    "id": "restaurant.js:call:53589",
+    "callee": "checked",
+    "args": [
+      {
+        "expression": "label"
+      },
+      {
+        "expression": "'channel_'+id"
+      },
+      {
+        "literal": "yes"
+      },
+      {
+        "expression": "p.channels[id]"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 1461,
+    "end_line": 139,
+    "start_offset": 53589,
+    "end_offset": 53638,
+    "function_id": "restaurant.js:fn:53575"
+  },
+  {
+    "id": "restaurant.js:call:53943",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "इस डिवाइस से तस्वीर चुनें"
+      },
+      {
+        "literal": "photo"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'file',accept:'image/jpeg,image/png,image/webp',change:'r-photo-file',hint:'JPEG, PNG या WebP · अधिकतम 1.5 MB · केवल इस प्रीव्यू में'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 139,
+    "column": 1815,
+    "end_line": 139,
+    "start_offset": 53943,
+    "end_offset": 54131,
+    "function_id": "restaurant.js:fn:52217"
+  },
+  {
+    "id": "restaurant.js:call:57979",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "a.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 146,
+    "column": 203,
+    "end_line": 146,
+    "start_offset": 57979,
+    "end_offset": 58023,
+    "function_id": "restaurant.js:fn:57794"
+  },
+  {
+    "id": "restaurant.js:call:58024",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "अतिरिक्त कीमत (₹)"
+      },
+      {
+        "literal": "price"
+      },
+      {
+        "expression": "moneyInput(a.pricePaise)"
+      },
+      {
+        "expression": "{type:'number',min:0,max:9999,step:.01,required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 146,
+    "column": 248,
+    "end_line": 146,
+    "start_offset": 58024,
+    "end_offset": 58139,
+    "function_id": "restaurant.js:fn:57794"
+  },
+  {
+    "id": "restaurant.js:call:58140",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "अभी उपलब्ध है"
+      },
+      {
+        "literal": "available"
+      },
+      {
+        "literal": "yes"
+      },
+      {
+        "expression": "a.available"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 146,
+    "column": 364,
+    "end_line": 146,
+    "start_offset": 58140,
+    "end_offset": 58194,
+    "function_id": "restaurant.js:fn:57794"
+  },
+  {
+    "id": "restaurant.js:call:61814",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "टेबल का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "t.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 158,
+    "column": 195,
+    "end_line": 158,
+    "start_offset": 61814,
+    "end_offset": 61866,
+    "function_id": "restaurant.js:fn:61637"
+  },
+  {
+    "id": "restaurant.js:call:61867",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "सीट"
+      },
+      {
+        "literal": "seats"
+      },
+      {
+        "expression": "t.seats"
+      },
+      {
+        "expression": "{type:'number',min:1,max:30,step:1,required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 158,
+    "column": 248,
+    "end_line": 158,
+    "start_offset": 61867,
+    "end_offset": 61947,
+    "function_id": "restaurant.js:fn:61637"
+  },
+  {
+    "id": "restaurant.js:call:61948",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "जगह / क्षेत्र"
+      },
+      {
+        "literal": "area"
+      },
+      {
+        "expression": "t.area"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 158,
+    "column": 329,
+    "end_line": 158,
+    "start_offset": 61948,
+    "end_offset": 62002,
+    "function_id": "restaurant.js:fn:61637"
+  },
+  {
+    "id": "restaurant.js:call:62646",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कौन सा बिल"
+      },
+      {
+        "literal": "billId"
+      },
+      {
+        "expression": "source[0].id"
+      },
+      {
+        "expression": "{type:'select',options:source.map(b=>({value:b.id,label:b.name+' · '+mp(sums(b).total)})),required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 160,
+    "column": 173,
+    "end_line": 160,
+    "start_offset": 62646,
+    "end_offset": 62794,
+    "function_id": "restaurant.js:fn:62491"
+  },
+  {
+    "id": "restaurant.js:call:62795",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "किस टेबल पर"
+      },
+      {
+        "literal": "to"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'select',options:[{value:'',label:'टेबल चुनें'},...R.tables.filter(t=>t.id!==id).map(t=>({value:t.id,label:t.name+(tableHeld(t.id).length?' · पहले से खुला बिल':' · खाली')}))],required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 160,
+    "column": 322,
+    "end_line": 160,
+    "start_offset": 62795,
+    "end_offset": 63021,
+    "function_id": "restaurant.js:fn:62491"
+  },
+  {
+    "id": "restaurant.js:call:63022",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "दूसरी टेबल पर बिल होने पर"
+      },
+      {
+        "literal": "mode"
+      },
+      {
+        "literal": "move"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'move',label:'बिल अलग रखें, टेबल बदलें'},{value:'merge',label:'उस टेबल के पहले खुले बिल में मिलाएँ'}]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 160,
+    "column": 549,
+    "end_line": 160,
+    "start_offset": 63022,
+    "end_offset": 63206,
+    "function_id": "restaurant.js:fn:62491"
+  },
+  {
+    "id": "restaurant.js:call:63207",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "बदलाव का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": "मेहमान दूसरी टेबल पर गए"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 160,
+    "column": 734,
+    "end_line": 160,
+    "start_offset": 63207,
+    "end_offset": 63282,
+    "function_id": "restaurant.js:fn:62491"
+  },
+  {
+    "id": "restaurant.js:call:66336",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "orderSearch"
+      },
+      {
+        "literal": "ऑर्डर ID या मेहमान खोजें"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 170,
+    "column": 150,
+    "end_line": 170,
+    "start_offset": 66336,
+    "end_offset": 66384,
+    "function_id": "restaurant.js:fn:65922"
+  },
+  {
+    "id": "restaurant.js:call:70549",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "तैयार होने का अनुमान (मिनट)"
+      },
+      {
+        "literal": "eta"
+      },
+      {
+        "literal": 20
+      },
+      {
+        "expression": "{type:'number',min:5,max:120,step:5,required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 222,
+    "end_line": 173,
+    "start_offset": 70549,
+    "end_offset": 70647,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:70650",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "तैयारी का नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "o.note"
+      },
+      {
+        "expression": "{type:'textarea',rows:2}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 323,
+    "end_line": 173,
+    "start_offset": 70650,
+    "end_offset": 70713,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:71423",
+    "callee": "A.field",
+    "args": [
+      {
+        "expression": "o.type==='Pickup'?'लेने वाले का नाम':'डिलीवरी ले जाने वाले का नाम'"
+      },
+      {
+        "literal": "receiver"
+      },
+      {
+        "expression": "o.type==='Pickup'?o.guest:'Demo delivery person'"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 1096,
+    "end_line": 173,
+    "start_offset": 71423,
+    "end_offset": 71574,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:71575",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "नमूना हैंडओवर कोड"
+      },
+      {
+        "literal": "code"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,pattern:'1234',hint:'प्रीव्यू के लिए 1234 लिखें। कोई OTP नहीं भेजा जाता।'}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 1248,
+    "end_line": 173,
+    "start_offset": 71575,
+    "end_offset": 71703,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:71704",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "सही ऑर्डर, आइटम और प्राप्त करने वाला जाँच लिया है।"
+      },
+      {
+        "literal": "confirm"
+      },
+      {
+        "literal": "yes"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 1377,
+    "end_line": 173,
+    "start_offset": 71704,
+    "end_offset": 71781,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:72873",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'select',required:true,options:[{value:'',label:'कारण चुनें'},'आइटम उपलब्ध नहीं','ग्राहक का अनुरोध','तैयारी संभव नहीं','दो बार आया ऑर्डर']}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 176,
+    "column": 259,
+    "end_line": 176,
+    "start_offset": 72873,
+    "end_offset": 73046,
+    "function_id": "restaurant.js:fn:72634"
+  },
+  {
+    "id": "restaurant.js:call:73047",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "अंदरूनी नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'textarea',rows:2}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 176,
+    "column": 433,
+    "end_line": 176,
+    "start_offset": 73047,
+    "end_offset": 73104,
+    "function_id": "restaurant.js:fn:72634"
+  },
+  {
+    "id": "restaurant.js:call:73105",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "बाकी भुगतान का रिफंड अनुरोध भी बनाएँ"
+      },
+      {
+        "literal": "refund"
+      },
+      {
+        "literal": "yes"
+      },
+      {
+        "literal": true
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 176,
+    "column": 491,
+    "end_line": 176,
+    "start_offset": 73105,
+    "end_offset": 73172,
+    "function_id": "restaurant.js:fn:72634"
+  },
+  {
+    "id": "restaurant.js:call:73948",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "मेहमान का नाम"
+      },
+      {
+        "literal": "guest"
+      },
+      {
+        "literal": "Demo Guest"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 178,
+    "column": 158,
+    "end_line": 178,
+    "start_offset": 73948,
+    "end_offset": 74009,
+    "function_id": "restaurant.js:fn:73810"
+  },
+  {
+    "id": "restaurant.js:call:74010",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "कैसे मिलेगा"
+      },
+      {
+        "literal": "type"
+      },
+      {
+        "literal": "Pickup"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'Pickup',label:'Pickup · खुद लेने आएँगे'},{value:'Delivery',label:'Delivery · स्थानीय डिलीवरी'}]}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 178,
+    "column": 220,
+    "end_line": 178,
+    "start_offset": 74010,
+    "end_offset": 74177,
+    "function_id": "restaurant.js:fn:73810"
+  },
+  {
+    "id": "restaurant.js:call:74178",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "व्यंजन"
+      },
+      {
+        "literal": "menuId"
+      },
+      {
+        "expression": "items[0]?.id||''"
+      },
+      {
+        "expression": "{type:'select',required:true,options:items.map(p=>({value:p.id,label:p.name+' · '+mp(p.variants[0].pricePaise)}))}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 178,
+    "column": 388,
+    "end_line": 178,
+    "start_offset": 74178,
+    "end_offset": 74336,
+    "function_id": "restaurant.js:fn:73810"
+  },
+  {
+    "id": "restaurant.js:call:74337",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "मात्रा"
+      },
+      {
+        "literal": "qty"
+      },
+      {
+        "literal": 1
+      },
+      {
+        "expression": "{type:'number',min:1,max:20,step:1,required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 178,
+    "column": 547,
+    "end_line": 178,
+    "start_offset": 74337,
+    "end_offset": 74412,
+    "function_id": "restaurant.js:fn:73810"
+  },
+  {
+    "id": "restaurant.js:call:74413",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "ऑर्डर का नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'textarea',rows:2}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 178,
+    "column": 623,
+    "end_line": 178,
+    "start_offset": 74413,
+    "end_offset": 74471,
+    "function_id": "restaurant.js:fn:73810"
+  },
+  {
+    "id": "restaurant.js:call:74472",
+    "callee": "checked",
+    "args": [
+      {
+        "literal": "ऑनलाइन भुगतान मिला हुआ नमूना रिकॉर्ड बनाएँ; कोई असली लेनदेन नहीं होगा।"
+      },
+      {
+        "literal": "confirm"
+      },
+      {
+        "literal": "yes"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 178,
+    "column": 682,
+    "end_line": 178,
+    "start_offset": 74472,
+    "end_offset": 74569,
+    "function_id": "restaurant.js:fn:73810"
+  },
+  {
+    "id": "restaurant.js:call:76632",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "qrSearch"
+      },
+      {
+        "literal": "व्यंजन खोजें"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 184,
+    "column": 693,
+    "end_line": 184,
+    "start_offset": 76632,
+    "end_offset": 76665,
+    "function_id": "restaurant.js:fn:76036"
+  },
+  {
+    "id": "restaurant.js:call:78848",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "उत्तर का ड्राफ्ट"
+      },
+      {
+        "literal": "reply"
+      },
+      {
+        "expression": "r.reply"
+      },
+      {
+        "expression": "{type:'textarea',rows:5,required:true,maxlength:700}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 186,
+    "column": 184,
+    "end_line": 186,
+    "start_offset": 78848,
+    "end_offset": 78944,
+    "function_id": "restaurant.js:fn:78684"
+  },
+  {
+    "id": "restaurant.js:call:80689",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "से"
+      },
+      {
+        "literal": "from"
+      },
+      {
+        "expression": "d.from"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 192,
+    "column": 686,
+    "end_line": 192,
+    "start_offset": 80689,
+    "end_offset": 80744,
+    "function_id": "restaurant.js:fn:80118"
+  },
+  {
+    "id": "restaurant.js:call:80747",
+    "callee": "A.field",
+    "args": [
+      {
+        "literal": "तक"
+      },
+      {
+        "literal": "to"
+      },
+      {
+        "expression": "d.to"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 192,
+    "column": 744,
+    "end_line": 192,
+    "start_offset": 80747,
+    "end_offset": 80798,
+    "function_id": "restaurant.js:fn:80118"
+  },
+  {
+    "id": "operations.js:call:7349",
+    "callee": "F",
+    "args": [
+      {
+        "expression": "label"
+      },
+      {
+        "expression": "name"
+      },
+      {
+        "expression": "value/100"
+      },
+      {
+        "expression": "{type:'number',min:0,step:.01,required:true,...extra}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 42,
+    "column": 50,
+    "end_line": 42,
+    "start_offset": 7349,
+    "end_offset": 7426,
+    "function_id": "operations.js:fn:7318"
+  },
+  {
+    "id": "operations.js:call:7467",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "भुगतान का तरीका"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "expression": "selected"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'cash',label:'Cash · नकद'},{value:'upi',label:'UPI'},{value:'bank',label:'Bank transfer'},{value:'card',label:'Card'}]}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 43,
+    "column": 39,
+    "end_line": 43,
+    "start_offset": 7467,
+    "end_offset": 7656,
+    "function_id": "operations.js:fn:7448"
+  },
+  {
+    "id": "operations.js:call:12131",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "शुरू"
+      },
+      {
+        "literal": "from"
+      },
+      {
+        "expression": "period().from"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 71,
+    "column": 89,
+    "end_line": 71,
+    "start_offset": 12131,
+    "end_offset": 12189,
+    "function_id": "operations.js:fn:12061"
+  },
+  {
+    "id": "operations.js:call:12190",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "अंत"
+      },
+      {
+        "literal": "to"
+      },
+      {
+        "expression": "period().to"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 71,
+    "column": 148,
+    "end_line": 71,
+    "start_offset": 12190,
+    "end_offset": 12243,
+    "function_id": "operations.js:fn:12061"
+  },
+  {
+    "id": "operations.js:call:14377",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "daily"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 79,
+    "column": 711,
+    "end_line": 79,
+    "start_offset": 14377,
+    "end_offset": 14392,
+    "function_id": "operations.js:fn:13422"
+  },
+  {
+    "id": "operations.js:call:15375",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "expenses"
+      },
+      {
+        "literal": "खर्च / category खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 83,
+    "column": 365,
+    "end_line": 83,
+    "start_offset": 15375,
+    "end_offset": 15417,
+    "function_id": "operations.js:fn:14733"
+  },
+  {
+    "id": "operations.js:call:16313",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "खर्च का नाम"
+      },
+      {
+        "literal": "title"
+      },
+      {
+        "expression": "x.title"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 275,
+    "end_line": 85,
+    "start_offset": 16313,
+    "end_offset": 16361,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:16362",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "कुल बिल (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "x.amountPaise"
+      },
+      {
+        "expression": "{min:.01}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 324,
+    "end_line": 85,
+    "start_offset": 16362,
+    "end_offset": 16420,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:16421",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "बिल की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "x.day"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 383,
+    "end_line": 85,
+    "start_offset": 16421,
+    "end_offset": 16478,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:16479",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Category"
+      },
+      {
+        "literal": "category"
+      },
+      {
+        "expression": "x.category"
+      },
+      {
+        "expression": "{type:'select',options:['Kitchen','Utilities','Housekeeping','Repairs','Travel','Other']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 441,
+    "end_line": 85,
+    "start_offset": 16479,
+    "end_offset": 16604,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:16605",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Workspace"
+      },
+      {
+        "literal": "workspace"
+      },
+      {
+        "expression": "x.workspace"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'hotel',label:'Hotel'},{value:'restaurant',label:'Restaurant'},{value:'shared',label:'Shared'}]}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 567,
+    "end_line": 85,
+    "start_offset": 16605,
+    "end_offset": 16771,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:16772",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "सप्लायर (वैकल्पिक)"
+      },
+      {
+        "literal": "supplierId"
+      },
+      {
+        "expression": "x.supplierId"
+      },
+      {
+        "expression": "{type:'select',disabled:!!x.payments?.length,options:[{value:'',label:'कोई नहीं'},...options(O.suppliers)]}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 734,
+    "end_line": 85,
+    "start_offset": 16772,
+    "end_offset": 16929,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:16930",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "x.note"
+      },
+      {
+        "expression": "{type:'textarea',rows:2}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 892,
+    "end_line": 85,
+    "start_offset": 16930,
+    "end_offset": 16977,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:16985",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Payment status"
+      },
+      {
+        "literal": "initialMethod"
+      },
+      {
+        "literal": "unpaid"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'unpaid',label:'Pay later · अभी बाकी'},{value:'cash',label:'Paid now · Cash'},{value:'upi',label:'Paid now · UPI'},{value:'bank',label:'Paid now · Bank'}]}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 947,
+    "end_line": 85,
+    "start_offset": 16985,
+    "end_offset": 17216,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:17221",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "रसीद की तस्वीर"
+      },
+      {
+        "literal": "receipt"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'file',accept:'image/png,image/jpeg,image/webp',hint:'इसी ब्राउज़र में सेव; अधिकतम 2 MB.'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 1183,
+    "end_line": 85,
+    "start_offset": 17221,
+    "end_offset": 17350,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:21366",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "दी गई रकम (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "expenseDue(x)"
+      },
+      {
+        "expression": "{min:.01,max:expenseDue(x)/100}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 90,
+    "column": 246,
+    "end_line": 90,
+    "start_offset": 21366,
+    "end_offset": 21448,
+    "function_id": "operations.js:fn:21144"
+  },
+  {
+    "id": "operations.js:call:21449",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "भुगतान की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 90,
+    "column": 329,
+    "end_line": 90,
+    "start_offset": 21449,
+    "end_offset": 21507,
+    "function_id": "operations.js:fn:21144"
+  },
+  {
+    "id": "operations.js:call:21508",
+    "callee": "methodField",
+    "args": [],
+    "file": "src/operations.js",
+    "line": 90,
+    "column": 388,
+    "end_line": 90,
+    "start_offset": 21508,
+    "end_offset": 21521,
+    "function_id": "operations.js:fn:21144"
+  },
+  {
+    "id": "operations.js:call:21522",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "रेफ़रेंस / नोट"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,placeholder:'Cash voucher या bank reference'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 90,
+    "column": 402,
+    "end_line": 90,
+    "start_offset": 21522,
+    "end_offset": 21617,
+    "function_id": "operations.js:fn:21144"
+  },
+  {
+    "id": "operations.js:call:24458",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "khata"
+      },
+      {
+        "literal": "ग्राहक खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 98,
+    "column": 713,
+    "end_line": 98,
+    "start_offset": 24458,
+    "end_offset": 24488,
+    "function_id": "operations.js:fn:23892"
+  },
+  {
+    "id": "operations.js:call:26378",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "ग्राहक का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "x.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 100,
+    "column": 188,
+    "end_line": 100,
+    "start_offset": 26378,
+    "end_offset": 26426,
+    "function_id": "operations.js:fn:26216"
+  },
+  {
+    "id": "operations.js:call:26427",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "x.note"
+      },
+      {
+        "expression": "{type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 100,
+    "column": 237,
+    "end_line": 100,
+    "start_offset": 26427,
+    "end_offset": 26467,
+    "function_id": "operations.js:fn:26216"
+  },
+  {
+    "id": "operations.js:call:26473",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "शुरुआती बाकी (₹)"
+      },
+      {
+        "literal": "opening"
+      },
+      {
+        "literal": 0
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 100,
+    "column": 283,
+    "end_line": 100,
+    "start_offset": 26473,
+    "end_offset": 26515,
+    "function_id": "operations.js:fn:26216"
+  },
+  {
+    "id": "operations.js:call:26516",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "शुरुआती तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 100,
+    "column": 326,
+    "end_line": 100,
+    "start_offset": 26516,
+    "end_offset": 26572,
+    "function_id": "operations.js:fn:26216"
+  },
+  {
+    "id": "operations.js:call:27176",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "बाकी रकम (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{min:.01}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 102,
+    "column": 138,
+    "end_line": 102,
+    "start_offset": 27176,
+    "end_offset": 27223,
+    "function_id": "operations.js:fn:27063"
+  },
+  {
+    "id": "operations.js:call:27224",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Entry date"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 102,
+    "column": 186,
+    "end_line": 102,
+    "start_offset": 27224,
+    "end_offset": 27277,
+    "function_id": "operations.js:fn:27063"
+  },
+  {
+    "id": "operations.js:call:27278",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "मूल बिल / opening reference"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 102,
+    "column": 240,
+    "end_line": 102,
+    "start_offset": 27278,
+    "end_offset": 27341,
+    "function_id": "operations.js:fn:27063"
+  },
+  {
+    "id": "operations.js:call:27342",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 102,
+    "column": 304,
+    "end_line": 102,
+    "start_offset": 27342,
+    "end_offset": 27377,
+    "function_id": "operations.js:fn:27063"
+  },
+  {
+    "id": "operations.js:call:28430",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "मिली रकम (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "balance"
+      },
+      {
+        "expression": "{min:.01,max:balance/100}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 105,
+    "column": 424,
+    "end_line": 105,
+    "start_offset": 28430,
+    "end_offset": 28499,
+    "function_id": "operations.js:fn:28035"
+  },
+  {
+    "id": "operations.js:call:28500",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "रकम मिलने की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 105,
+    "column": 494,
+    "end_line": 105,
+    "start_offset": 28500,
+    "end_offset": 28561,
+    "function_id": "operations.js:fn:28035"
+  },
+  {
+    "id": "operations.js:call:28562",
+    "callee": "methodField",
+    "args": [],
+    "file": "src/operations.js",
+    "line": 105,
+    "column": 556,
+    "end_line": 105,
+    "start_offset": 28562,
+    "end_offset": 28575,
+    "function_id": "operations.js:fn:28035"
+  },
+  {
+    "id": "operations.js:call:28576",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "रेफ़रेंस"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 105,
+    "column": 570,
+    "end_line": 105,
+    "start_offset": 28576,
+    "end_offset": 28620,
+    "function_id": "operations.js:fn:28035"
+  },
+  {
+    "id": "operations.js:call:28621",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "किस बाकी के लिए"
+      },
+      {
+        "literal": "dueSourceId"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'select',options:[{value:'',label:'सामान्य / POS credit'},...dues.map(d=>({value:d.sourceId,label:`${d.ref} · ${M(manualRemaining(d))}`}))]}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 105,
+    "column": 615,
+    "end_line": 105,
+    "start_offset": 28621,
+    "end_offset": 28805,
+    "function_id": "operations.js:fn:28035"
+  },
+  {
+    "id": "operations.js:call:32101",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारोबार की तारीख"
+      },
+      {
+        "literal": "cashDay"
+      },
+      {
+        "expression": "day"
+      },
+      {
+        "expression": "{type:'date',change:'op-cash-day'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 115,
+    "column": 375,
+    "end_line": 115,
+    "start_offset": 32101,
+    "end_offset": 32171,
+    "function_id": "operations.js:fn:31909"
+  },
+  {
+    "id": "operations.js:call:34437",
+    "callee": "F",
+    "args": [
+      {
+        "expression": "`₹${n} के नोट / सिक्के`"
+      },
+      {
+        "expression": "'n'+n"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{type:'number',min:0,step:1,input:'op-cash-live'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 117,
+    "column": 342,
+    "end_line": 117,
+    "start_offset": 34437,
+    "end_offset": 34521,
+    "function_id": "operations.js:fn:34434"
+  },
+  {
+    "id": "operations.js:call:34610",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "या कुल गिनी हुई रकम (₹)"
+      },
+      {
+        "literal": "counted"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'number',min:0,step:.01,hint:'इसे भरेंगे तो कुल रकम इस्तेमाल होगी।'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 117,
+    "column": 515,
+    "end_line": 117,
+    "start_offset": 34610,
+    "end_offset": 34726,
+    "function_id": "operations.js:fn:34118"
+  },
+  {
+    "id": "operations.js:call:34727",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "अंतर / closing note"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'textarea',rows:2}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 117,
+    "column": 632,
+    "end_line": 117,
+    "start_offset": 34727,
+    "end_offset": 34786,
+    "function_id": "operations.js:fn:34118"
+  },
+  {
+    "id": "operations.js:call:35703",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "मैंने गिनती और अंतर जाँच लिया है"
+      },
+      {
+        "literal": "reviewed"
+      },
+      {
+        "literal": false
+      },
+      {
+        "expression": "{type:'checkbox',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 119,
+    "column": 616,
+    "end_line": 119,
+    "start_offset": 35703,
+    "end_offset": 35789,
+    "function_id": "operations.js:fn:35113"
+  },
+  {
+    "id": "operations.js:call:37057",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 122,
+    "column": 107,
+    "end_line": 122,
+    "start_offset": 37057,
+    "end_offset": 37110,
+    "function_id": "operations.js:fn:36974"
+  },
+  {
+    "id": "operations.js:call:39365",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "मिलान की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 126,
+    "column": 511,
+    "end_line": 126,
+    "start_offset": 39365,
+    "end_offset": 39422,
+    "function_id": "operations.js:fn:38884"
+  },
+  {
+    "id": "operations.js:call:39423",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Sample bank reference"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 126,
+    "column": 569,
+    "end_line": 126,
+    "start_offset": 39423,
+    "end_offset": 39480,
+    "function_id": "operations.js:fn:38884"
+  },
+  {
+    "id": "operations.js:call:39481",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "मिली net रकम (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "x.receivedPaise??(x.grossPaise-x.feePaise-x.refundPaise)"
+      },
+      {
+        "expression": "{min:0}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 126,
+    "column": 627,
+    "end_line": 126,
+    "start_offset": 39481,
+    "end_offset": 39585,
+    "function_id": "operations.js:fn:38884"
+  },
+  {
+    "id": "operations.js:call:39586",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "रकम अलग हो तो जाँच का कारण"
+      },
+      {
+        "literal": "mismatchNote"
+      },
+      {
+        "expression": "x.mismatchNote||''"
+      },
+      {
+        "expression": "{type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 126,
+    "column": 732,
+    "end_line": 126,
+    "start_offset": 39586,
+    "end_offset": 39669,
+    "function_id": "operations.js:fn:38884"
+  },
+  {
+    "id": "operations.js:call:41137",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "suppliers"
+      },
+      {
+        "literal": "सप्लायर खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 130,
+    "column": 641,
+    "end_line": 130,
+    "start_offset": 41137,
+    "end_offset": 41172,
+    "function_id": "operations.js:fn:40653"
+  },
+  {
+    "id": "operations.js:call:41814",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "x.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 131,
+    "column": 201,
+    "end_line": 131,
+    "start_offset": 41814,
+    "end_offset": 41852,
+    "function_id": "operations.js:fn:41639"
+  },
+  {
+    "id": "operations.js:call:41853",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Category"
+      },
+      {
+        "literal": "category"
+      },
+      {
+        "expression": "x.category"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 131,
+    "column": 240,
+    "end_line": 131,
+    "start_offset": 41853,
+    "end_offset": 41904,
+    "function_id": "operations.js:fn:41639"
+  },
+  {
+    "id": "operations.js:call:41905",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Contact note"
+      },
+      {
+        "literal": "contact"
+      },
+      {
+        "expression": "x.contact"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 131,
+    "column": 292,
+    "end_line": 131,
+    "start_offset": 41905,
+    "end_offset": 41942,
+    "function_id": "operations.js:fn:41639"
+  },
+  {
+    "id": "operations.js:call:41943",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "x.note"
+      },
+      {
+        "expression": "{type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 131,
+    "column": 330,
+    "end_line": 131,
+    "start_offset": 41943,
+    "end_offset": 41983,
+    "function_id": "operations.js:fn:41639"
+  },
+  {
+    "id": "operations.js:call:41989",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "पुराना opening due (₹)"
+      },
+      {
+        "literal": "opening"
+      },
+      {
+        "literal": 0
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 131,
+    "column": 376,
+    "end_line": 131,
+    "start_offset": 41989,
+    "end_offset": 42037,
+    "function_id": "operations.js:fn:41639"
+  },
+  {
+    "id": "operations.js:call:44312",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "किस बिल के लिए"
+      },
+      {
+        "literal": "billId"
+      },
+      {
+        "expression": "billId||opts[0].value"
+      },
+      {
+        "expression": "{type:'select',options:opts}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 135,
+    "column": 614,
+    "end_line": 135,
+    "start_offset": 44312,
+    "end_offset": 44391,
+    "function_id": "operations.js:fn:43723"
+  },
+  {
+    "id": "operations.js:call:44392",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "दी गई रकम (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{min:.01}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 135,
+    "column": 694,
+    "end_line": 135,
+    "start_offset": 44392,
+    "end_offset": 44440,
+    "function_id": "operations.js:fn:43723"
+  },
+  {
+    "id": "operations.js:call:44441",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "भुगतान की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 135,
+    "column": 743,
+    "end_line": 135,
+    "start_offset": 44441,
+    "end_offset": 44499,
+    "function_id": "operations.js:fn:43723"
+  },
+  {
+    "id": "operations.js:call:44500",
+    "callee": "methodField",
+    "args": [],
+    "file": "src/operations.js",
+    "line": 135,
+    "column": 802,
+    "end_line": 135,
+    "start_offset": 44500,
+    "end_offset": 44513,
+    "function_id": "operations.js:fn:43723"
+  },
+  {
+    "id": "operations.js:call:44514",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Payment reference"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 135,
+    "column": 816,
+    "end_line": 135,
+    "start_offset": 44514,
+    "end_offset": 44567,
+    "function_id": "operations.js:fn:43723"
+  },
+  {
+    "id": "operations.js:call:46947",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "purchases"
+      },
+      {
+        "literal": "बिल / सप्लायर खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 138,
+    "column": 830,
+    "end_line": 138,
+    "start_offset": 46947,
+    "end_offset": 46988,
+    "function_id": "operations.js:fn:46290"
+  },
+  {
+    "id": "operations.js:call:48590",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "सप्लायर"
+      },
+      {
+        "literal": "supplierId"
+      },
+      {
+        "expression": "x.supplierId"
+      },
+      {
+        "expression": "{type:'select',options:options(O.suppliers.filter(s=>s.active))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 141,
+    "column": 145,
+    "end_line": 141,
+    "start_offset": 48590,
+    "end_offset": 48693,
+    "function_id": "operations.js:fn:48447"
+  },
+  {
+    "id": "operations.js:call:48694",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "बिल / order reference"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "expression": "x.reference"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 141,
+    "column": 249,
+    "end_line": 141,
+    "start_offset": 48694,
+    "end_offset": 48760,
+    "function_id": "operations.js:fn:48447"
+  },
+  {
+    "id": "operations.js:call:48761",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "खरीद की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "x.day"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 141,
+    "column": 316,
+    "end_line": 141,
+    "start_offset": 48761,
+    "end_offset": 48819,
+    "function_id": "operations.js:fn:48447"
+  },
+  {
+    "id": "operations.js:call:48820",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "x.note"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 141,
+    "column": 375,
+    "end_line": 141,
+    "start_offset": 48820,
+    "end_offset": 48842,
+    "function_id": "operations.js:fn:48447"
+  },
+  {
+    "id": "operations.js:call:52591",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "प्राप्ति की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 148,
+    "column": 166,
+    "end_line": 148,
+    "start_offset": 52591,
+    "end_offset": 52651,
+    "function_id": "operations.js:fn:52454"
+  },
+  {
+    "id": "operations.js:call:52671",
+    "callee": "F",
+    "args": [
+      {
+        "expression": "`${stock(l.stockId).name} · ${qty(l.quantity-l.received)} ${stock(l.stockId).unit} बाकी`"
+      },
+      {
+        "expression": "'qty-'+i"
+      },
+      {
+        "expression": "qty(l.quantity-l.received)"
+      },
+      {
+        "expression": "{type:'number',min:0,max:qty(l.quantity-l.received),step:.001,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 148,
+    "column": 246,
+    "end_line": 148,
+    "start_offset": 52671,
+    "end_offset": 52875,
+    "function_id": "operations.js:fn:52664"
+  },
+  {
+    "id": "operations.js:call:52886",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Delivery note / जाँच"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,placeholder:'मात्रा और quality जाँच ली'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 148,
+    "column": 461,
+    "end_line": 148,
+    "start_offset": 52886,
+    "end_offset": 52977,
+    "function_id": "operations.js:fn:52454"
+  },
+  {
+    "id": "operations.js:call:54041",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "रद्द करने का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 150,
+    "column": 102,
+    "end_line": 150,
+    "start_offset": 54041,
+    "end_offset": 54107,
+    "function_id": "operations.js:fn:53967"
+  },
+  {
+    "id": "operations.js:call:55087",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "inventory"
+      },
+      {
+        "literal": "आइटम / category खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 153,
+    "column": 667,
+    "end_line": 153,
+    "start_offset": 55087,
+    "end_offset": 55130,
+    "function_id": "operations.js:fn:54583"
+  },
+  {
+    "id": "operations.js:call:57023",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "आइटम का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "x.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 155,
+    "column": 192,
+    "end_line": 155,
+    "start_offset": 57023,
+    "end_offset": 57069,
+    "function_id": "operations.js:fn:56854"
+  },
+  {
+    "id": "operations.js:call:57070",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Category"
+      },
+      {
+        "literal": "category"
+      },
+      {
+        "expression": "x.category"
+      },
+      {
+        "expression": "{type:'select',options:['Pantry','Dairy','Fresh produce','Housekeeping','Other']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 155,
+    "column": 239,
+    "end_line": 155,
+    "start_offset": 57070,
+    "end_offset": 57187,
+    "function_id": "operations.js:fn:56854"
+  },
+  {
+    "id": "operations.js:call:57188",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Base unit"
+      },
+      {
+        "literal": "unit"
+      },
+      {
+        "expression": "x.unit"
+      },
+      {
+        "expression": "{type:'select',disabled:!!id,options:['kg','L','pcs']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 155,
+    "column": 357,
+    "end_line": 155,
+    "start_offset": 57188,
+    "end_offset": 57271,
+    "function_id": "operations.js:fn:56854"
+  },
+  {
+    "id": "operations.js:call:57272",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Reorder level"
+      },
+      {
+        "literal": "min"
+      },
+      {
+        "expression": "x.min"
+      },
+      {
+        "expression": "{type:'number',min:0,step:.001,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 155,
+    "column": 441,
+    "end_line": 155,
+    "start_offset": 57272,
+    "end_offset": 57348,
+    "function_id": "operations.js:fn:56854"
+  },
+  {
+    "id": "operations.js:call:57349",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "Unit cost (₹)"
+      },
+      {
+        "literal": "rate"
+      },
+      {
+        "expression": "x.ratePaise"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 155,
+    "column": 518,
+    "end_line": 155,
+    "start_offset": 57349,
+    "end_offset": 57395,
+    "function_id": "operations.js:fn:56854"
+  },
+  {
+    "id": "operations.js:call:57401",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Opening quantity"
+      },
+      {
+        "literal": "opening"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{type:'number',min:0,step:.001,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 155,
+    "column": 570,
+    "end_line": 155,
+    "start_offset": 57401,
+    "end_offset": 57480,
+    "function_id": "operations.js:fn:56854"
+  },
+  {
+    "id": "operations.js:call:58332",
+    "callee": "F",
+    "args": [
+      {
+        "expression": "`गिनी गई मात्रा (${x.unit})`"
+      },
+      {
+        "literal": "count"
+      },
+      {
+        "expression": "stockQty(x)"
+      },
+      {
+        "expression": "{type:'number',min:0,step:.001,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 157,
+    "column": 196,
+    "end_line": 157,
+    "start_offset": 58332,
+    "end_offset": 58429,
+    "function_id": "operations.js:fn:58160"
+  },
+  {
+    "id": "operations.js:call:58430",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 157,
+    "column": 294,
+    "end_line": 157,
+    "start_offset": 58430,
+    "end_offset": 58478,
+    "function_id": "operations.js:fn:58160"
+  },
+  {
+    "id": "operations.js:call:58479",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": "Physical count"
+      },
+      {
+        "expression": "{type:'select',options:noteReasons}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 157,
+    "column": 343,
+    "end_line": 157,
+    "start_offset": 58479,
+    "end_offset": 58550,
+    "function_id": "operations.js:fn:58160"
+  },
+  {
+    "id": "operations.js:call:58551",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "जाँच का नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 157,
+    "column": 415,
+    "end_line": 157,
+    "start_offset": 58551,
+    "end_offset": 58593,
+    "function_id": "operations.js:fn:58160"
+  },
+  {
+    "id": "operations.js:call:63168",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Dish name"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "r.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 168,
+    "column": 212,
+    "end_line": 168,
+    "start_offset": 63168,
+    "end_offset": 63212,
+    "function_id": "operations.js:fn:62980"
+  },
+  {
+    "id": "operations.js:call:63213",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Menu item ID"
+      },
+      {
+        "literal": "menuId"
+      },
+      {
+        "expression": "r.menuId"
+      },
+      {
+        "expression": "{required:true,hint:'POS mapping: d-paneer, d-pulao, d-chai'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 168,
+    "column": 257,
+    "end_line": 168,
+    "start_offset": 63213,
+    "end_offset": 63311,
+    "function_id": "operations.js:fn:62980"
+  },
+  {
+    "id": "operations.js:call:63312",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कितने serving के लिए"
+      },
+      {
+        "literal": "servings"
+      },
+      {
+        "expression": "r.servings"
+      },
+      {
+        "expression": "{type:'number',min:1,step:1,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 168,
+    "column": 356,
+    "end_line": 168,
+    "start_offset": 63312,
+    "end_offset": 63402,
+    "function_id": "operations.js:fn:62980"
+  },
+  {
+    "id": "operations.js:call:63403",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नोट / scope"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "r.note"
+      },
+      {
+        "expression": "{type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 168,
+    "column": 447,
+    "end_line": 168,
+    "start_offset": 63403,
+    "end_offset": 63451,
+    "function_id": "operations.js:fn:62980"
+  },
+  {
+    "id": "operations.js:call:63545",
+    "callee": "F",
+    "args": [
+      {
+        "expression": "`${s.name} (${s.unit})`"
+      },
+      {
+        "expression": "'ingredient-'+s.id"
+      },
+      {
+        "expression": "r.ingredients.find(i=>i.stockId===s.id)?.quantity||0"
+      },
+      {
+        "expression": "{type:'number',min:0,step:.001,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 168,
+    "column": 589,
+    "end_line": 168,
+    "start_offset": 63545,
+    "end_offset": 63689,
+    "function_id": "operations.js:fn:63542"
+  },
+  {
+    "id": "operations.js:call:64482",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कितने portion बनाए"
+      },
+      {
+        "literal": "portions"
+      },
+      {
+        "literal": 1
+      },
+      {
+        "expression": "{type:'number',min:1,step:1,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 170,
+    "column": 153,
+    "end_line": 170,
+    "start_offset": 64482,
+    "end_offset": 64561,
+    "function_id": "operations.js:fn:64352"
+  },
+  {
+    "id": "operations.js:call:64562",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Batch / उपयोग reference"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "expression": "A.uid('BATCH')"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 170,
+    "column": 233,
+    "end_line": 170,
+    "start_offset": 64562,
+    "end_offset": 64633,
+    "function_id": "operations.js:fn:64352"
+  },
+  {
+    "id": "operations.js:call:67291",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "wastage"
+      },
+      {
+        "literal": "आइटम / कारण खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 175,
+    "column": 481,
+    "end_line": 175,
+    "start_offset": 67291,
+    "end_offset": 67328,
+    "function_id": "operations.js:fn:66962"
+  },
+  {
+    "id": "operations.js:call:67784",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "स्टॉक आइटम"
+      },
+      {
+        "literal": "stockId"
+      },
+      {
+        "expression": "id||O.stock[0].id"
+      },
+      {
+        "expression": "{type:'select',options:options(O.stock)}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 176,
+    "column": 98,
+    "end_line": 176,
+    "start_offset": 67784,
+    "end_offset": 67868,
+    "function_id": "operations.js:fn:67708"
+  },
+  {
+    "id": "operations.js:call:67869",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "मात्रा (आइटम की base unit)"
+      },
+      {
+        "literal": "quantity"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'number',min:.001,step:.001,required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 176,
+    "column": 183,
+    "end_line": 176,
+    "start_offset": 67869,
+    "end_offset": 67963,
+    "function_id": "operations.js:fn:67708"
+  },
+  {
+    "id": "operations.js:call:67964",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 176,
+    "column": 278,
+    "end_line": 176,
+    "start_offset": 67964,
+    "end_offset": 68012,
+    "function_id": "operations.js:fn:67708"
+  },
+  {
+    "id": "operations.js:call:68013",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": "Spoilage"
+      },
+      {
+        "expression": "{type:'select',options:['Spoilage','Damage','Preparation loss','Other']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 176,
+    "column": 327,
+    "end_line": 176,
+    "start_offset": 68013,
+    "end_offset": 68115,
+    "function_id": "operations.js:fn:67708"
+  },
+  {
+    "id": "operations.js:call:68116",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 176,
+    "column": 430,
+    "end_line": 176,
+    "start_offset": 68116,
+    "end_offset": 68166,
+    "function_id": "operations.js:fn:67708"
+  },
+  {
+    "id": "operations.js:call:70571",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "staff"
+      },
+      {
+        "literal": "नाम / भूमिका खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 186,
+    "column": 679,
+    "end_line": 186,
+    "start_offset": 70571,
+    "end_offset": 70607,
+    "function_id": "operations.js:fn:70045"
+  },
+  {
+    "id": "operations.js:call:72665",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "x.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 188,
+    "column": 193,
+    "end_line": 188,
+    "start_offset": 72665,
+    "end_offset": 72703,
+    "function_id": "operations.js:fn:72495"
+  },
+  {
+    "id": "operations.js:call:72704",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Job role"
+      },
+      {
+        "literal": "role"
+      },
+      {
+        "expression": "x.role"
+      },
+      {
+        "expression": "{type:'select',options:['Front desk','Chef','Service','Housekeeping','Manager','Other']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 188,
+    "column": 232,
+    "end_line": 188,
+    "start_offset": 72704,
+    "end_offset": 72820,
+    "function_id": "operations.js:fn:72495"
+  },
+  {
+    "id": "operations.js:call:72821",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Joining date"
+      },
+      {
+        "literal": "joined"
+      },
+      {
+        "expression": "x.joined"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 188,
+    "column": 349,
+    "end_line": 188,
+    "start_offset": 72821,
+    "end_offset": 72884,
+    "function_id": "operations.js:fn:72495"
+  },
+  {
+    "id": "operations.js:call:72885",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "Monthly salary input (₹)"
+      },
+      {
+        "literal": "salary"
+      },
+      {
+        "expression": "x.salaryPaise"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 188,
+    "column": 413,
+    "end_line": 188,
+    "start_offset": 72885,
+    "end_offset": 72946,
+    "function_id": "operations.js:fn:72495"
+  },
+  {
+    "id": "operations.js:call:72947",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "नोट"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "x.note"
+      },
+      {
+        "expression": "{type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 188,
+    "column": 475,
+    "end_line": 188,
+    "start_offset": 72947,
+    "end_offset": 72987,
+    "function_id": "operations.js:fn:72495"
+  },
+  {
+    "id": "operations.js:call:73662",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 190,
+    "column": 220,
+    "end_line": 190,
+    "start_offset": 73662,
+    "end_offset": 73715,
+    "function_id": "operations.js:fn:73467"
+  },
+  {
+    "id": "operations.js:call:74044",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "दिया Advance (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "literal": 0
+      },
+      {
+        "expression": "{min:.01}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 192,
+    "column": 130,
+    "end_line": 192,
+    "start_offset": 74044,
+    "end_offset": 74095,
+    "function_id": "operations.js:fn:73934"
+  },
+  {
+    "id": "operations.js:call:74096",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "किस वेतन माह से समायोजन"
+      },
+      {
+        "literal": "month"
+      },
+      {
+        "expression": "DAY.slice(0,7)"
+      },
+      {
+        "expression": "{type:'month',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 192,
+    "column": 182,
+    "end_line": 192,
+    "start_offset": 74096,
+    "end_offset": 74176,
+    "function_id": "operations.js:fn:73934"
+  },
+  {
+    "id": "operations.js:call:74177",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "असल भुगतान की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 192,
+    "column": 263,
+    "end_line": 192,
+    "start_offset": 74177,
+    "end_offset": 74239,
+    "function_id": "operations.js:fn:73934"
+  },
+  {
+    "id": "operations.js:call:74240",
+    "callee": "methodField",
+    "args": [],
+    "file": "src/operations.js",
+    "line": 192,
+    "column": 326,
+    "end_line": 192,
+    "start_offset": 74240,
+    "end_offset": 74253,
+    "function_id": "operations.js:fn:73934"
+  },
+  {
+    "id": "operations.js:call:74254",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Payment reference"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 192,
+    "column": 340,
+    "end_line": 192,
+    "start_offset": 74254,
+    "end_offset": 74307,
+    "function_id": "operations.js:fn:73934"
+  },
+  {
+    "id": "operations.js:call:75594",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "हाजिरी की तारीख"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "day"
+      },
+      {
+        "expression": "{type:'date',change:'op-attendance-day'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 194,
+    "column": 331,
+    "end_line": 194,
+    "start_offset": 75594,
+    "end_offset": 75665,
+    "function_id": "operations.js:fn:75422"
+  },
+  {
+    "id": "operations.js:call:75668",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "attendance"
+      },
+      {
+        "literal": "कर्मचारी खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 194,
+    "column": 405,
+    "end_line": 194,
+    "start_offset": 75668,
+    "end_offset": 75705,
+    "function_id": "operations.js:fn:75422"
+  },
+  {
+    "id": "operations.js:call:76820",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "स्थिति"
+      },
+      {
+        "literal": "status"
+      },
+      {
+        "expression": "a?.status||'Present'"
+      },
+      {
+        "expression": "{type:'select',options:['Present','Absent','Half-day','Holiday']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 196,
+    "column": 333,
+    "end_line": 196,
+    "start_offset": 76820,
+    "end_offset": 76927,
+    "function_id": "operations.js:fn:76510"
+  },
+  {
+    "id": "operations.js:call:76928",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "In time"
+      },
+      {
+        "literal": "inTime"
+      },
+      {
+        "expression": "a?.inTime||''"
+      },
+      {
+        "expression": "{type:'time'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 196,
+    "column": 441,
+    "end_line": 196,
+    "start_offset": 76928,
+    "end_offset": 76977,
+    "function_id": "operations.js:fn:76510"
+  },
+  {
+    "id": "operations.js:call:76978",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Out time"
+      },
+      {
+        "literal": "outTime"
+      },
+      {
+        "expression": "a?.outTime||''"
+      },
+      {
+        "expression": "{type:'time'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 196,
+    "column": 491,
+    "end_line": 196,
+    "start_offset": 76978,
+    "end_offset": 77030,
+    "function_id": "operations.js:fn:76510"
+  },
+  {
+    "id": "operations.js:call:77031",
+    "callee": "F",
+    "args": [
+      {
+        "expression": "a?'सुधार का कारण':'नोट'"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:!!a,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 196,
+    "column": 544,
+    "end_line": 196,
+    "start_offset": 77031,
+    "end_offset": 77098,
+    "function_id": "operations.js:fn:76510"
+  },
+  {
+    "id": "operations.js:call:78831",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "leave"
+      },
+      {
+        "literal": "कर्मचारी / कारण खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 198,
+    "column": 619,
+    "end_line": 198,
+    "start_offset": 78831,
+    "end_offset": 78870,
+    "function_id": "operations.js:fn:78376"
+  },
+  {
+    "id": "operations.js:call:79368",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कर्मचारी"
+      },
+      {
+        "literal": "staffId"
+      },
+      {
+        "expression": "O.staff.find(s=>s.active)?.id"
+      },
+      {
+        "expression": "{type:'select',options:options(O.staff.filter(s=>s.active))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 199,
+    "column": 88,
+    "end_line": 199,
+    "start_offset": 79368,
+    "end_offset": 79482,
+    "function_id": "operations.js:fn:79302"
+  },
+  {
+    "id": "operations.js:call:79483",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "प्रकार"
+      },
+      {
+        "literal": "type"
+      },
+      {
+        "literal": "Paid"
+      },
+      {
+        "expression": "{type:'select',options:['Paid','Unpaid']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 199,
+    "column": 203,
+    "end_line": 199,
+    "start_offset": 79483,
+    "end_offset": 79550,
+    "function_id": "operations.js:fn:79302"
+  },
+  {
+    "id": "operations.js:call:79551",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "पहली तारीख"
+      },
+      {
+        "literal": "from"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 199,
+    "column": 271,
+    "end_line": 199,
+    "start_offset": 79551,
+    "end_offset": 79605,
+    "function_id": "operations.js:fn:79302"
+  },
+  {
+    "id": "operations.js:call:79606",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "अंतिम तारीख"
+      },
+      {
+        "literal": "to"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 199,
+    "column": 326,
+    "end_line": 199,
+    "start_offset": 79606,
+    "end_offset": 79659,
+    "function_id": "operations.js:fn:79302"
+  },
+  {
+    "id": "operations.js:call:79660",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 199,
+    "column": 380,
+    "end_line": 199,
+    "start_offset": 79660,
+    "end_offset": 79713,
+    "function_id": "operations.js:fn:79302"
+  },
+  {
+    "id": "operations.js:call:81020",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "निर्णय"
+      },
+      {
+        "literal": "decision"
+      },
+      {
+        "literal": "Approved"
+      },
+      {
+        "expression": "{type:'select',options:['Approved','Declined']}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 202,
+    "column": 694,
+    "end_line": 202,
+    "start_offset": 81020,
+    "end_offset": 81101,
+    "function_id": "operations.js:fn:80351"
+  },
+  {
+    "id": "operations.js:call:81102",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Review note"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 202,
+    "column": 776,
+    "end_line": 202,
+    "start_offset": 81102,
+    "end_offset": 81160,
+    "function_id": "operations.js:fn:80351"
+  },
+  {
+    "id": "operations.js:call:81231",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "वापस लेने का कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 202,
+    "column": 905,
+    "end_line": 202,
+    "start_offset": 81231,
+    "end_offset": 81297,
+    "function_id": "operations.js:fn:80351"
+  },
+  {
+    "id": "operations.js:call:82542",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "वेतन का माह"
+      },
+      {
+        "literal": "month"
+      },
+      {
+        "expression": "O.selectedMonth"
+      },
+      {
+        "expression": "{type:'month',change:'op-payroll-month'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 207,
+    "column": 249,
+    "end_line": 207,
+    "start_offset": 82542,
+    "end_offset": 82623,
+    "function_id": "operations.js:fn:82475"
+  },
+  {
+    "id": "operations.js:call:85703",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "Earned salary (₹)"
+      },
+      {
+        "literal": "earned"
+      },
+      {
+        "expression": "l.earnedPaise"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 210,
+    "column": 468,
+    "end_line": 210,
+    "start_offset": 85703,
+    "end_offset": 85757,
+    "function_id": "operations.js:fn:85260"
+  },
+  {
+    "id": "operations.js:call:85758",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "Bonus (₹)"
+      },
+      {
+        "literal": "bonus"
+      },
+      {
+        "expression": "l.bonusPaise"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 210,
+    "column": 523,
+    "end_line": 210,
+    "start_offset": 85758,
+    "end_offset": 85802,
+    "function_id": "operations.js:fn:85260"
+  },
+  {
+    "id": "operations.js:call:85803",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "Reviewed deduction (₹)"
+      },
+      {
+        "literal": "deduction"
+      },
+      {
+        "expression": "l.deductionPaise"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 210,
+    "column": 568,
+    "end_line": 210,
+    "start_offset": 85803,
+    "end_offset": 85868,
+    "function_id": "operations.js:fn:85260"
+  },
+  {
+    "id": "operations.js:call:85869",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "समायोजित Advance"
+      },
+      {
+        "literal": "advance"
+      },
+      {
+        "expression": "M(l.advancePaise)"
+      },
+      {
+        "expression": "{readonly:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 210,
+    "column": 634,
+    "end_line": 210,
+    "start_offset": 85869,
+    "end_offset": 85934,
+    "function_id": "operations.js:fn:85260"
+  },
+  {
+    "id": "operations.js:call:85935",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Calculation / deduction का कारण"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "expression": "l.note"
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 210,
+    "column": 700,
+    "end_line": 210,
+    "start_offset": 85935,
+    "end_offset": 86017,
+    "function_id": "operations.js:fn:85260"
+  },
+  {
+    "id": "operations.js:call:87106",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "मैंने कमाई, हाजिरी, deductions और advances जाँच लिए हैं"
+      },
+      {
+        "literal": "confirmed"
+      },
+      {
+        "literal": false
+      },
+      {
+        "expression": "{type:'checkbox',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 212,
+    "column": 486,
+    "end_line": 212,
+    "start_offset": 87106,
+    "end_offset": 87216,
+    "function_id": "operations.js:fn:86648"
+  },
+  {
+    "id": "operations.js:call:87739",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कारण"
+      },
+      {
+        "literal": "reason"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true,type:'textarea'}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 214,
+    "column": 182,
+    "end_line": 214,
+    "start_offset": 87739,
+    "end_offset": 87792,
+    "function_id": "operations.js:fn:87584"
+  },
+  {
+    "id": "operations.js:call:88418",
+    "callee": "moneyField",
+    "args": [
+      {
+        "literal": "दी गई रकम (₹)"
+      },
+      {
+        "literal": "amount"
+      },
+      {
+        "expression": "due"
+      },
+      {
+        "expression": "{min:.01,max:due/100}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 216,
+    "column": 294,
+    "end_line": 216,
+    "start_offset": 88418,
+    "end_offset": 88480,
+    "function_id": "operations.js:fn:88147"
+  },
+  {
+    "id": "operations.js:call:88481",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "वास्तविक payment date"
+      },
+      {
+        "literal": "day"
+      },
+      {
+        "expression": "DAY"
+      },
+      {
+        "expression": "{type:'date',required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 216,
+    "column": 357,
+    "end_line": 216,
+    "start_offset": 88481,
+    "end_offset": 88545,
+    "function_id": "operations.js:fn:88147"
+  },
+  {
+    "id": "operations.js:call:88546",
+    "callee": "methodField",
+    "args": [],
+    "file": "src/operations.js",
+    "line": 216,
+    "column": 422,
+    "end_line": 216,
+    "start_offset": 88546,
+    "end_offset": 88559,
+    "function_id": "operations.js:fn:88147"
+  },
+  {
+    "id": "operations.js:call:88560",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Payment reference"
+      },
+      {
+        "literal": "reference"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 216,
+    "column": 436,
+    "end_line": 216,
+    "start_offset": 88560,
+    "end_offset": 88613,
+    "function_id": "operations.js:fn:88147"
+  },
+  {
+    "id": "operations.js:call:93236",
+    "callee": "search",
+    "args": [
+      {
+        "literal": "reports"
+      },
+      {
+        "literal": "स्रोत / reference खोजें"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 224,
+    "column": 2144,
+    "end_line": 224,
+    "start_offset": 93236,
+    "end_offset": 93279,
+    "function_id": "operations.js:fn:91258"
+  },
+  {
+    "id": "operations.js:call:93769",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Filter का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 225,
+    "column": 104,
+    "end_line": 225,
+    "start_offset": 93769,
+    "end_offset": 93813,
+    "function_id": "operations.js:fn:93691"
+  },
+  {
+    "id": "shell.js:call:118",
+    "callee": "A.field",
+    "args": [
+      {
+        "expression": "...x"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 3,
+    "column": 90,
+    "end_line": 3,
+    "start_offset": 118,
+    "end_offset": 131,
+    "function_id": "shell.js:fn:110"
+  },
+  {
+    "id": "shell.js:call:8192",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "कुछ खोजें"
+      },
+      {
+        "literal": "moreSearch"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{placeholder:'जैसे stock, staff, invoice...',input:'more-search'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 30,
+    "column": 123,
+    "end_line": 30,
+    "start_offset": 8192,
+    "end_offset": 8288,
+    "function_id": "shell.js:fn:8164"
+  },
+  {
+    "id": "shell.js:call:9195",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Search"
+      },
+      {
+        "literal": "globalSearch"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{placeholder:'Check-in, cashbook, staff...',input:'search-results'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 33,
+    "column": 108,
+    "end_line": 33,
+    "start_offset": 9195,
+    "end_offset": 9292,
+    "function_id": "shell.js:fn:9108"
+  },
+  {
+    "id": "shell.js:call:10523",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "किस role का preview देखें?"
+      },
+      {
+        "literal": "role"
+      },
+      {
+        "expression": "A.s.role"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'owner',label:'Owner — पूरा access'},{value:'reception',label:'Reception — entry only'},{value:'accountant',label:'Accountant — finance'}],change:'role-change'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 36,
+    "column": 432,
+    "end_line": 36,
+    "start_offset": 10523,
+    "end_offset": 10762,
+    "function_id": "shell.js:fn:10112"
+  },
+  {
+    "id": "shell.js:call:12382",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "प्रॉपर्टी का नाम"
+      },
+      {
+        "literal": "name"
+      },
+      {
+        "expression": "A.s.property.name"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 40,
+    "column": 198,
+    "end_line": 40,
+    "start_offset": 12382,
+    "end_offset": 12444,
+    "function_id": "shell.js:fn:12299"
+  },
+  {
+    "id": "shell.js:call:12445",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "शहर"
+      },
+      {
+        "literal": "city"
+      },
+      {
+        "expression": "A.s.property.city"
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 40,
+    "column": 261,
+    "end_line": 40,
+    "start_offset": 12445,
+    "end_offset": 12494,
+    "function_id": "shell.js:fn:12299"
+  },
+  {
+    "id": "shell.js:call:12495",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "पूरा address"
+      },
+      {
+        "literal": "address"
+      },
+      {
+        "expression": "A.s.property.address"
+      },
+      {
+        "expression": "{type:'textarea'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 40,
+    "column": 311,
+    "end_line": 40,
+    "start_offset": 12495,
+    "end_offset": 12561,
+    "function_id": "shell.js:fn:12299"
+  },
+  {
+    "id": "shell.js:call:12562",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Contact number"
+      },
+      {
+        "literal": "phone"
+      },
+      {
+        "expression": "A.s.property.phone"
+      },
+      {
+        "expression": "{type:'tel',placeholder:'10 digit mobile'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 40,
+    "column": 378,
+    "end_line": 40,
+    "start_offset": 12562,
+    "end_offset": 12651,
+    "function_id": "shell.js:fn:12299"
+  },
+  {
+    "id": "shell.js:call:12652",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Email"
+      },
+      {
+        "literal": "email"
+      },
+      {
+        "expression": "A.s.property.email"
+      },
+      {
+        "expression": "{type:'email'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 40,
+    "column": 468,
+    "end_line": 40,
+    "start_offset": 12652,
+    "end_offset": 12704,
+    "function_id": "shell.js:fn:12299"
+  },
+  {
+    "id": "shell.js:call:12705",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Logo चुनें"
+      },
+      {
+        "literal": "logo"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'file',accept:'image/*',change:'logo-preview'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 40,
+    "column": 521,
+    "end_line": 40,
+    "start_offset": 12705,
+    "end_offset": 12783,
+    "function_id": "shell.js:fn:12299"
+  },
+  {
+    "id": "shell.js:call:12950",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Pure vegetarian property"
+      },
+      {
+        "literal": "pureVeg"
+      },
+      {
+        "expression": "A.s.property.pureVeg"
+      },
+      {
+        "expression": "{type:'checkbox',hint:'Menu की हर dish की dietary setting भी सही रखें।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 40,
+    "column": 766,
+    "end_line": 40,
+    "start_offset": 12950,
+    "end_offset": 13083,
+    "function_id": "shell.js:fn:12299"
+  },
+  {
+    "id": "shell.js:call:14637",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Housekeeping"
+      },
+      {
+        "literal": "housekeeping"
+      },
+      {
+        "expression": "A.s.settings.housekeeping"
+      },
+      {
+        "expression": "{type:'checkbox',hint:'OFF करने पर Cleaning state और queue छिपेगी।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 43,
+    "column": 725,
+    "end_line": 43,
+    "start_offset": 14637,
+    "end_offset": 14764,
+    "function_id": "shell.js:fn:14043"
+  },
+  {
+    "id": "shell.js:call:14765",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Room service"
+      },
+      {
+        "literal": "roomService"
+      },
+      {
+        "expression": "A.s.settings.roomService"
+      },
+      {
+        "expression": "{type:'checkbox',hint:'Hotel-only mode में भी कमरे पर POS bill जोड़ें।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 43,
+    "column": 853,
+    "end_line": 43,
+    "start_offset": 14765,
+    "end_offset": 14894,
+    "function_id": "shell.js:fn:14043"
+  },
+  {
+    "id": "shell.js:call:14895",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Table service"
+      },
+      {
+        "literal": "tables"
+      },
+      {
+        "expression": "A.s.settings.tables"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 43,
+    "column": 983,
+    "end_line": 43,
+    "start_offset": 14895,
+    "end_offset": 14960,
+    "function_id": "shell.js:fn:14043"
+  },
+  {
+    "id": "shell.js:call:14961",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Inventory"
+      },
+      {
+        "literal": "inventory"
+      },
+      {
+        "expression": "A.s.settings.inventory"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 43,
+    "column": 1049,
+    "end_line": 43,
+    "start_offset": 14961,
+    "end_offset": 15028,
+    "function_id": "shell.js:fn:14043"
+  },
+  {
+    "id": "shell.js:call:15729",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "खुलने का समय"
+      },
+      {
+        "literal": "open"
+      },
+      {
+        "expression": "A.s.hours.open"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 46,
+    "column": 234,
+    "end_line": 46,
+    "start_offset": 15729,
+    "end_offset": 15796,
+    "function_id": "shell.js:fn:15624"
+  },
+  {
+    "id": "shell.js:call:15797",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "बंद होने का समय"
+      },
+      {
+        "literal": "close"
+      },
+      {
+        "expression": "A.s.hours.close"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 46,
+    "column": 302,
+    "end_line": 46,
+    "start_offset": 15797,
+    "end_offset": 15869,
+    "function_id": "shell.js:fn:15624"
+  },
+  {
+    "id": "shell.js:call:16099",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Bite online orders चालू"
+      },
+      {
+        "literal": "online"
+      },
+      {
+        "expression": "A.s.hours.online"
+      },
+      {
+        "expression": "{type:'checkbox',hint:'Pause करने पर नई online requests रोकने का preview।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 46,
+    "column": 604,
+    "end_line": 46,
+    "start_offset": 16099,
+    "end_offset": 16229,
+    "function_id": "shell.js:fn:15624"
+  },
+  {
+    "id": "shell.js:call:17253",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "PIN code"
+      },
+      {
+        "literal": "pin"
+      },
+      {
+        "expression": "z.pin"
+      },
+      {
+        "expression": "{required:true,pattern:'[0-9]{6}',inputmode:'numeric'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 48,
+    "column": 195,
+    "end_line": 48,
+    "start_offset": 17253,
+    "end_offset": 17333,
+    "function_id": "shell.js:fn:17075"
+  },
+  {
+    "id": "shell.js:call:17334",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Delivery fee"
+      },
+      {
+        "literal": "fee"
+      },
+      {
+        "expression": "z.fee"
+      },
+      {
+        "expression": "{type:'number',min:0,required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 48,
+    "column": 276,
+    "end_line": 48,
+    "start_offset": 17334,
+    "end_offset": 17399,
+    "function_id": "shell.js:fn:17075"
+  },
+  {
+    "id": "shell.js:call:17400",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Minimum order"
+      },
+      {
+        "literal": "min"
+      },
+      {
+        "expression": "z.min"
+      },
+      {
+        "expression": "{type:'number',min:0,required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 48,
+    "column": 342,
+    "end_line": 48,
+    "start_offset": 17400,
+    "end_offset": 17466,
+    "function_id": "shell.js:fn:17075"
+  },
+  {
+    "id": "shell.js:call:18346",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Standard check-in"
+      },
+      {
+        "literal": "checkinTime"
+      },
+      {
+        "expression": "A.s.settings.checkinTime"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 51,
+    "column": 196,
+    "end_line": 51,
+    "start_offset": 18346,
+    "end_offset": 18435,
+    "function_id": "shell.js:fn:18254"
+  },
+  {
+    "id": "shell.js:call:18436",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Standard checkout"
+      },
+      {
+        "literal": "checkoutTime"
+      },
+      {
+        "expression": "A.s.settings.checkoutTime"
+      },
+      {
+        "expression": "{type:'time',required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 51,
+    "column": 286,
+    "end_line": 51,
+    "start_offset": 18436,
+    "end_offset": 18527,
+    "function_id": "shell.js:fn:18254"
+  },
+  {
+    "id": "shell.js:call:18528",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Business day शुरू"
+      },
+      {
+        "literal": "businessStart"
+      },
+      {
+        "expression": "A.s.settings.businessStart"
+      },
+      {
+        "expression": "{type:'time',required:true,hint:'रिपोर्ट में दिन की सीमा इसी policy से बनती है।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 51,
+    "column": 378,
+    "end_line": 51,
+    "start_offset": 18528,
+    "end_offset": 18675,
+    "function_id": "shell.js:fn:18254"
+  },
+  {
+    "id": "shell.js:call:18676",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Day-use booking की अनुमति"
+      },
+      {
+        "literal": "dayUse"
+      },
+      {
+        "expression": "A.s.settings.dayUse!==false"
+      },
+      {
+        "expression": "{type:'checkbox',hint:'आने और जाने की एक तारीख, अलग समय।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 51,
+    "column": 526,
+    "end_line": 51,
+    "start_offset": 18676,
+    "end_offset": 18802,
+    "function_id": "shell.js:fn:18254"
+  },
+  {
+    "id": "shell.js:call:18803",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Checkout के बाद housekeeping"
+      },
+      {
+        "literal": "housekeeping"
+      },
+      {
+        "expression": "A.s.settings.housekeeping"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 51,
+    "column": 653,
+    "end_line": 51,
+    "start_offset": 18803,
+    "end_offset": 18895,
+    "function_id": "shell.js:fn:18254"
+  },
+  {
+    "id": "shell.js:call:19650",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Invoice prefix"
+      },
+      {
+        "literal": "invoicePrefix"
+      },
+      {
+        "expression": "A.s.settings.invoicePrefix"
+      },
+      {
+        "expression": "{required:true,pattern:'[A-Za-z0-9-]{1,12}'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 53,
+    "column": 226,
+    "end_line": 53,
+    "start_offset": 19650,
+    "end_offset": 19757,
+    "function_id": "shell.js:fn:19543"
+  },
+  {
+    "id": "shell.js:call:19758",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "GSTIN"
+      },
+      {
+        "literal": "gstin"
+      },
+      {
+        "expression": "A.s.property.gstin"
+      },
+      {
+        "expression": "{placeholder:'अगर लागू हो'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 53,
+    "column": 334,
+    "end_line": 53,
+    "start_offset": 19758,
+    "end_offset": 19823,
+    "function_id": "shell.js:fn:19543"
+  },
+  {
+    "id": "shell.js:call:19824",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "GST applicable"
+      },
+      {
+        "literal": "gst"
+      },
+      {
+        "expression": "A.s.settings.gst"
+      },
+      {
+        "expression": "{type:'checkbox',hint:'अपने कारोबार पर लागू rate भरें; यह tax सलाह नहीं है।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 53,
+    "column": 400,
+    "end_line": 53,
+    "start_offset": 19824,
+    "end_offset": 19944,
+    "function_id": "shell.js:fn:19543"
+  },
+  {
+    "id": "shell.js:call:19945",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Room tax %"
+      },
+      {
+        "literal": "roomTax"
+      },
+      {
+        "expression": "A.s.settings.roomTax"
+      },
+      {
+        "expression": "{type:'number',min:0,max:100,step:0.01}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 53,
+    "column": 521,
+    "end_line": 53,
+    "start_offset": 19945,
+    "end_offset": 20031,
+    "function_id": "shell.js:fn:19543"
+  },
+  {
+    "id": "shell.js:call:20032",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Food tax %"
+      },
+      {
+        "literal": "foodTax"
+      },
+      {
+        "expression": "A.s.settings.foodTax"
+      },
+      {
+        "expression": "{type:'number',min:0,max:100,step:0.01}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 53,
+    "column": 608,
+    "end_line": 53,
+    "start_offset": 20032,
+    "end_offset": 20118,
+    "function_id": "shell.js:fn:19543"
+  },
+  {
+    "id": "shell.js:call:20119",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Receipt format"
+      },
+      {
+        "literal": "invoiceSize"
+      },
+      {
+        "expression": "A.s.settings.invoiceSize"
+      },
+      {
+        "expression": "{type:'select',options:['80mm','A4']}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 53,
+    "column": 695,
+    "end_line": 53,
+    "start_offset": 20119,
+    "end_offset": 20215,
+    "function_id": "shell.js:fn:19543"
+  },
+  {
+    "id": "shell.js:call:20216",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Receipt footer"
+      },
+      {
+        "literal": "receiptFooter"
+      },
+      {
+        "expression": "A.s.settings.receiptFooter"
+      },
+      {
+        "expression": "{type:'textarea'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 53,
+    "column": 792,
+    "end_line": 53,
+    "start_offset": 20216,
+    "end_offset": 20296,
+    "function_id": "shell.js:fn:19543"
+  },
+  {
+    "id": "shell.js:call:23615",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "All notifications"
+      },
+      {
+        "literal": "notifications"
+      },
+      {
+        "expression": "A.s.settings.notifications"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 59,
+    "column": 168,
+    "end_line": 59,
+    "start_offset": 23615,
+    "end_offset": 23698,
+    "function_id": "shell.js:fn:23542"
+  },
+  {
+    "id": "shell.js:call:23699",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "New order sound"
+      },
+      {
+        "literal": "sound"
+      },
+      {
+        "expression": "A.s.settings.sound"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 59,
+    "column": 252,
+    "end_line": 59,
+    "start_offset": 23699,
+    "end_offset": 23764,
+    "function_id": "shell.js:fn:23542"
+  },
+  {
+    "id": "shell.js:call:23765",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Bite order alerts"
+      },
+      {
+        "literal": "orderAlerts"
+      },
+      {
+        "expression": "A.s.settings.orderAlerts"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 59,
+    "column": 318,
+    "end_line": 59,
+    "start_offset": 23765,
+    "end_offset": 23844,
+    "function_id": "shell.js:fn:23542"
+  },
+  {
+    "id": "shell.js:call:23845",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Guest arrival / checkout"
+      },
+      {
+        "literal": "guestAlerts"
+      },
+      {
+        "expression": "A.s.settings.guestAlerts"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 59,
+    "column": 398,
+    "end_line": 59,
+    "start_offset": 23845,
+    "end_offset": 23931,
+    "function_id": "shell.js:fn:23542"
+  },
+  {
+    "id": "shell.js:call:23932",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Payments and pending receipts"
+      },
+      {
+        "literal": "paymentAlerts"
+      },
+      {
+        "expression": "A.s.settings.paymentAlerts"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 59,
+    "column": 485,
+    "end_line": 59,
+    "start_offset": 23932,
+    "end_offset": 24027,
+    "function_id": "shell.js:fn:23542"
+  },
+  {
+    "id": "shell.js:call:24028",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Low-stock alerts"
+      },
+      {
+        "literal": "lowStock"
+      },
+      {
+        "expression": "A.s.settings.lowStock"
+      },
+      {
+        "expression": "{type:'checkbox'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 59,
+    "column": 581,
+    "end_line": 59,
+    "start_offset": 24028,
+    "end_offset": 24100,
+    "function_id": "shell.js:fn:23542"
+  },
+  {
+    "id": "shell.js:call:25901",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Interface guidance"
+      },
+      {
+        "literal": "language"
+      },
+      {
+        "expression": "A.s.settings.language"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'hi',label:'हिंदी + familiar English labels'}]}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 64,
+    "column": 411,
+    "end_line": 64,
+    "start_offset": 25901,
+    "end_offset": 26036,
+    "function_id": "shell.js:fn:25609"
+  },
+  {
+    "id": "shell.js:call:27249",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "किस चीज़ में बदलाव?"
+      },
+      {
+        "literal": "type"
+      },
+      {
+        "literal": "Business name"
+      },
+      {
+        "expression": "{type:'select',options:['Business name','Bank account verification','Business verification details']}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 66,
+    "column": 96,
+    "end_line": 66,
+    "start_offset": 27249,
+    "end_offset": 27398,
+    "function_id": "shell.js:fn:27172"
+  },
+  {
+    "id": "shell.js:call:27399",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "बदलाव का कारण"
+      },
+      {
+        "literal": "note"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'textarea',required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 66,
+    "column": 246,
+    "end_line": 66,
+    "start_offset": 27399,
+    "end_offset": 27459,
+    "function_id": "shell.js:fn:27172"
+  },
+  {
+    "id": "shell.js:call:34215",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Payment method"
+      },
+      {
+        "literal": "method"
+      },
+      {
+        "literal": "UPI"
+      },
+      {
+        "expression": "{type:'select',options:['UPI','Card','Net banking']}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 81,
+    "column": 653,
+    "end_line": 81,
+    "start_offset": 34215,
+    "end_offset": 34302,
+    "function_id": "shell.js:fn:33582"
+  },
+  {
+    "id": "shell.js:call:34303",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Demo outcome"
+      },
+      {
+        "literal": "outcome"
+      },
+      {
+        "literal": "success"
+      },
+      {
+        "expression": "{type:'select',options:[{value:'success',label:'Success — plan + receipt दिखाएँ'},{value:'pending',label:'Pending — status/retry दिखाएँ'},{value:'failed',label:'Failed — safe retry दिखाएँ'}]}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 81,
+    "column": 741,
+    "end_line": 81,
+    "start_offset": 34303,
+    "end_offset": 34532,
+    "function_id": "shell.js:fn:33582"
+  },
+  {
+    "id": "shell.js:call:41076",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Review note"
+      },
+      {
+        "literal": "connectionNote"
+      },
+      {
+        "expression": "A.s.connectionPreviews[id]?.note||''"
+      },
+      {
+        "expression": "{type:'textarea',placeholder:'जो configuration चाहिए, उसका note...'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 91,
+    "column": 350,
+    "end_line": 91,
+    "start_offset": 41076,
+    "end_offset": 41215,
+    "function_id": "shell.js:fn:40749"
+  },
+  {
+    "id": "shell.js:call:42852",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Module"
+      },
+      {
+        "literal": "module"
+      },
+      {
+        "literal": "Hotel"
+      },
+      {
+        "expression": "{type:'select',options:['Hotel','POS','Orders','Accounts','Stock','Staff','Subscription','Other']}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 94,
+    "column": 121,
+    "end_line": 94,
+    "start_offset": 42852,
+    "end_offset": 42979,
+    "function_id": "shell.js:fn:42749"
+  },
+  {
+    "id": "shell.js:call:42980",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Priority"
+      },
+      {
+        "literal": "priority"
+      },
+      {
+        "literal": "Normal"
+      },
+      {
+        "expression": "{type:'select',options:['Normal','Work blocked']}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 94,
+    "column": 249,
+    "end_line": 94,
+    "start_offset": 42980,
+    "end_offset": 43063,
+    "function_id": "shell.js:fn:42749"
+  },
+  {
+    "id": "shell.js:call:43064",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Subject"
+      },
+      {
+        "literal": "subject"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 94,
+    "column": 333,
+    "end_line": 94,
+    "start_offset": 43064,
+    "end_offset": 43105,
+    "function_id": "shell.js:fn:42749"
+  },
+  {
+    "id": "shell.js:call:43106",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "क्या हुआ?"
+      },
+      {
+        "literal": "description"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'textarea',required:true,hint:'क्या दबाया, क्या दिखा और क्या होना चाहिए था।'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 94,
+    "column": 375,
+    "end_line": 94,
+    "start_offset": 43106,
+    "end_offset": 43221,
+    "function_id": "shell.js:fn:42749"
+  },
+  {
+    "id": "shell.js:call:43222",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Screenshot (optional)"
+      },
+      {
+        "literal": "attachment"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'file',accept:'image/*'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 94,
+    "column": 491,
+    "end_line": 94,
+    "start_offset": 43222,
+    "end_offset": 43295,
+    "function_id": "shell.js:fn:42749"
+  },
+  {
+    "id": "shell.js:call:44389",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Update जोड़ें"
+      },
+      {
+        "literal": "reply"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'textarea',required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 96,
+    "column": 624,
+    "end_line": 96,
+    "start_offset": 44389,
+    "end_offset": 44450,
+    "function_id": "shell.js:fn:43784"
+  },
+  {
+    "id": "shell.js:call:46493",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "इस preview का JSON backup चुनें"
+      },
+      {
+        "literal": "backup"
+      },
+      {
+        "literal": ""
+      },
+      {
+        "expression": "{type:'file',accept:'.json,application/json',required:true}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 102,
+    "column": 407,
+    "end_line": 102,
+    "start_offset": 46493,
+    "end_offset": 46601,
+    "function_id": "shell.js:fn:46205"
+  },
+  {
+    "id": "shell.js:call:54424",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Function खोजें"
+      },
+      {
+        "literal": "compSearch"
+      },
+      {
+        "expression": "compQuery"
+      },
+      {
+        "expression": "{placeholder:'जैसे folio, salary, payment...',input:'comparison-search'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 124,
+    "column": 843,
+    "end_line": 124,
+    "start_offset": 54424,
+    "end_offset": 54539,
+    "function_id": "shell.js:fn:53730"
+  },
+  {
+    "id": "shell.js:call:56862",
+    "callee": "F",
+    "args": [
+      {
+        "literal": "Screen या काम खोजें"
+      },
+      {
+        "literal": "explorerSearch"
+      },
+      {
+        "expression": "explorerSearch"
+      },
+      {
+        "expression": "{placeholder:'नाम या keyword...',input:'explorer-search'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 129,
+    "column": 149,
+    "end_line": 129,
+    "start_offset": 56862,
+    "end_offset": 56976,
+    "function_id": "shell.js:fn:56834"
+  }
+]

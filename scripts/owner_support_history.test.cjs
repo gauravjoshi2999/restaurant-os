@@ -21,3 +21,13 @@ test('history UI uses text content and ignores stale results',()=>{
  assert.match(js,/history\.open&&sequence===historyVersion/);
  assert.doesNotMatch(js,/\.innerHTML\s*=/);
 });
+const threadClient=results=>({from(table){const result=results[table]||{data:[]};const q={select(){return q;},eq(){return q;},order(){return q;},async limit(){return result;}};return q;}});
+test('support thread includes actual scoped owner replies and private attachments',async()=>{
+ const message={id:'message',ticket_id:'t1',message:'Owner details'},attachment={id:'attachment',ticket_id:'t1',object_path:'t1/private.png'};
+ const result=await api.readThread(threadClient({owner_support_ticket_events:{data:[]},owner_support_messages:{data:[message],count:101},owner_support_attachments:{data:[attachment],count:1}}),'t1');
+ assert.deepEqual(result.messages,[message]);assert.deepEqual(result.attachments,[attachment]);assert.equal(result.messageCount,101);assert.deepEqual(result.warnings,[]);
+});
+test('support thread rejects mixed-ticket or unverified replies and reports only missing schema fallback',async()=>{
+ for(const result of [{data:[{ticket_id:'t2'}]},{error:{code:'42501'}}])await assert.rejects(()=>api.readThread(threadClient({owner_support_messages:result}),'t1'),/could not be verified/);
+ const result=await api.readThread(threadClient({owner_support_messages:{error:{code:'42P01'}},owner_support_attachments:{error:{code:'PGRST205'}}}),'t1');assert.deepEqual(result.messages,[]);assert.deepEqual(result.attachments,[]);assert.equal(result.warnings.length,2);
+});
