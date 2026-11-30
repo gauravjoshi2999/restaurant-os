@@ -12,6 +12,15 @@ test('Owner language pack maps familiar labels without changing identifiers or c
  assert.equal(locale.translate('₹510','en'),'₹510');
  assert.equal(locale.translate(null,'en'),null);
 });
+test('translates accessible control descriptions without touching user-entered values',()=>{
+ const attrs={'aria-label':'रद्द करें',title:'सेव करें'};
+ const control={type:'text',value:'Guest booking #42',getAttribute(k){return Object.hasOwn(attrs,k)?attrs[k]:null;},setAttribute(k,v){attrs[k]=v;}};
+ const root={querySelectorAll(selector){return selector.startsWith('button[aria-label]')?[control]:[];}};
+ locale.apply(root,'en');
+ assert.equal(attrs['aria-label'],'Cancel');
+ assert.equal(attrs.title,'Save');
+ assert.equal(control.value,'Guest booking #42');
+});
 test('translates safe UI text and never updates input values or order names',()=>{
  const amount={nodeType:3,nodeValue:'₹510'},caption={nodeType:3,nodeValue:'रद्द करें'},button={childNodes:[caption],querySelectorAll(){return []},closest(){return null}};
  const root={querySelectorAll(selector){if(selector.startsWith('h1'))return [button];return [];}};
