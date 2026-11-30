@@ -1,7 +1,8 @@
 /* Only the authenticated, property-enabled Owner pilot changes presentation. */
 #mainApp[data-owner-professional="true"]{display:block!important;min-height:100dvh;width:100%;padding:0!important;margin:0!important;background:#f4f6f8}
 #mainApp[data-owner-professional="true"]>:not(#biteOwnerProfessional){display:none!important}
-#biteOwnerProfessional{display:block;min-width:0;width:100%;margin:0;padding:0}
+/* The legacy Owner grid can stay active; the Professional surface owns both tracks. */
+#biteOwnerProfessional{display:block;grid-column:1/-1;min-width:0;width:100%;margin:0;padding:0}
 body.bite-owner-professional{margin:0;padding:0!important;background:#f4f6f8}
 body.bite-owner-professional>.owner-mobile-nav,body.bite-owner-professional>#biteMobileNav,body.bite-owner-professional>#biteOwnerMobileNav,body.bite-owner-professional>#biteOwnerBottomNav{display:none!important}
 #biteProPrint{display:none}

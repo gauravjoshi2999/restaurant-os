@@ -21,6 +21,67 @@ WIDTHS = [320, 360, 390, 430, 768, 820, 1024, 1280, 1440, 1600]
 CAPTURE_ROUTES = {'home', 'hotel', 'hotel-folio', 'hotel-invoice', 'hotel-group', 'guest-id', 'checkin', 'new-bill', 'orders', 'daily-book', 'purchases', 'inventory', 'payroll', 'settings', 'subscription'}
 REFERENCE_SHA = '52b67593964e882809486132a6d906211de18e0cb67c65385581ff017097176b'
 
+def check_legacy_host_layout(page, artifacts):
+    """Verify actual outer-grid bounds, hiding and restoration on synthetic data."""
+    page.wait_for_function('''() => [...document.getElementById('biteOwnerProfessional').shadowRoot.querySelectorAll('link[rel="stylesheet"]')].every(link=>link.sheet)''')
+    checks = []
+    for width in [1348, 320, 390, 760, 768, 1600]:
+        page.set_viewport_size({'width': width, 'height': 1000})
+        for route in ['home', 'hotel', 'pos']:
+            page.evaluate('async id => { await window.qaOwner.app.go(id); }', route)
+            result = page.evaluate('''() => {
+                const parent=document.getElementById('mainApp'),host=document.getElementById('biteOwnerProfessional');
+                const p=parent.getBoundingClientRect(),h=host.getBoundingClientRect(),app=host.shadowRoot.getElementById('app'),a=app.getBoundingClientRect();
+                return {parentDisplay:getComputedStyle(parent).display,gridColumns:getComputedStyle(parent).gridTemplateColumns,
+                    viewportWidth:document.documentElement.clientWidth,parentWidth:p.width,hostWidth:h.width,appWidth:a.width,
+                    parentLeft:p.left,hostLeft:h.left,appLeft:a.left,
+                    hostOverflow:host.scrollWidth>host.clientWidth+1,bodyOverflow:document.documentElement.scrollWidth>innerWidth+1,
+                    legacyHidden:[...parent.querySelectorAll('[data-qa-legacy]')].every(el=>getComputedStyle(el).display==='none')};
+            }''')
+            checks.append({'width': width, 'route': route, **result})
+            assert abs(result['parentWidth']-result['viewportWidth']) <= 1, checks[-1]
+            assert abs(result['hostWidth']-result['parentWidth']) <= 1, checks[-1]
+            assert abs(result['appWidth']-result['hostWidth']) <= 1, checks[-1]
+            assert abs(result['hostLeft']-result['parentLeft']) <= 1, checks[-1]
+            assert abs(result['appLeft']-result['hostLeft']) <= 1, checks[-1]
+            assert result['legacyHidden'] and not result['hostOverflow'] and not result['bodyOverflow'], checks[-1]
+            if width in [390, 1348] and route == 'home':
+                page.screenshot(path=str(artifacts / f'legacy-wrapper-{width}-home.png'), full_page=True)
+    for width in [390, 1348]:
+        page.set_viewport_size({'width': width, 'height': 1000})
+        for hidden_style in ['display:none', 'display: none']:
+            result = page.evaluate('''style => {
+                const main=document.getElementById('mainApp'),before=main.getAttribute('style');main.setAttribute('style',style);
+                const hidden=getComputedStyle(main).display==='none'&&document.getElementById('biteOwnerProfessional').getBoundingClientRect().width===0;
+                if(before===null)main.removeAttribute('style');else main.setAttribute('style',before);return {hidden};
+            }''', hidden_style)
+            assert result['hidden'], (width, hidden_style, result)
+            checks.append({'width': width, 'guard': hidden_style, **result})
+        result = page.evaluate('''() => {
+            document.body.classList.add('bite-session-check');
+            const hidden=getComputedStyle(document.getElementById('mainApp')).display==='none'&&document.getElementById('biteOwnerProfessional').getBoundingClientRect().width===0;
+            document.body.classList.remove('bite-session-check');return {hidden};
+        }''')
+        assert result['hidden'], (width, 'session guard', result)
+        checks.append({'width': width, 'guard': 'session check', **result})
+        result = page.evaluate('''() => {
+            window.BiteOwnerProfessional.clear();const main=document.getElementById('mainApp');
+            return {hostRemoved:!document.getElementById('biteOwnerProfessional'),flagRemoved:!main.hasAttribute('data-owner-professional'),
+                classRemoved:!document.body.classList.contains('bite-owner-professional'),parentDisplay:getComputedStyle(main).display,
+                gridColumns:getComputedStyle(main).gridTemplateColumns,legacyMainVisible:getComputedStyle(main.querySelector('.main')).display!=='none'};
+        }''')
+        assert result['hostRemoved'] and result['flagRemoved'] and result['classRemoved'] and result['legacyMainVisible'], result
+        assert result['parentDisplay'] == ('block' if width <= 760 else 'grid'), result
+        if width > 760:
+            assert result['gridColumns'].split()[0] == '252px', result
+        checks.append({'width': width, 'guard': 'clear restores legacy', **result})
+        page.evaluate('''async () => {
+            await window.BiteOwnerProfessional.sync();window.qaOwner.app=window.BiteOwnerProfessional.getApp();
+            await window.qaOwner.app.go('home');
+        }''')
+        page.wait_for_function('window.qaOwner.app.ready("shell")')
+    return checks
+
 def main():
     if os.environ.get('CI') != 'true':
         raise SystemExit('CI only. Use sites-preview and CUA for local browser verification.')
@@ -47,6 +108,8 @@ def main():
                 page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
                 routes = page.evaluate('Object.keys(window.qaOwner.app.routes)')
                 assert len(routes) == 77, routes
+                host_checks = check_legacy_host_layout(page, artifacts)
+                print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:
                     page.set_viewport_size({'width': width, 'height': 1000})
                     for route in routes:
@@ -99,7 +162,7 @@ def main():
                 ref.screenshot(path=str(artifacts / 'reference-390-home.png'), full_page=True)
                 browser.close()
             failed = [row for row in checks if row['route'] != row['expectedRoute'] or row['issues'] or row['loadError'] or row['overflow'] or row['bodyOverflow'] or row['missingActions'] or row['missingForms'] or row.get('missingContent')]
-            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'runtime_errors': errors, 'failures': failed, 'checks': checks}
+            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'legacy_host_checks': host_checks, 'runtime_errors': errors, 'failures': failed, 'checks': checks}
             (artifacts / 'browser-evidence.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
             assert not errors, errors
             assert not failed, json.dumps(failed, ensure_ascii=False, indent=2)
