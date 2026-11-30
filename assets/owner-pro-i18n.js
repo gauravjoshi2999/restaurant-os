@@ -11,6 +11,15 @@ function apply(rootEl,language='hi'){
   for(const part of scan)for(const node of part.childNodes||[]){if(node.nodeType!==3)continue;node.nodeValue=translate(node.nodeValue,language);}
  }
  for(const input of rootEl.querySelectorAll('input[placeholder],textarea[placeholder]')){if(input.type==='hidden')continue;input.placeholder=translate(input.placeholder,language);}
+ // Accessibility labels are presentation strings, not input values or business records.
+ // Only translate exact dictionary matches; leave dynamic descriptions untouched.
+ for(const el of rootEl.querySelectorAll('button[aria-label],input[aria-label],textarea[aria-label],select[aria-label],button[title],input[title],textarea[title],select[title]')){
+  if(el.type==='hidden')continue;
+  for(const attribute of ['aria-label','title']){
+   const original=el.getAttribute(attribute);
+   if(original!==null)el.setAttribute(attribute,translate(original,language));
+  }
+ }
 }
 const api={translate,apply,count:Object.keys(dictionary).length};root.BiteOwnerLocale=api;
 if(typeof module!=='undefined'&&module.exports)module.exports=api;
