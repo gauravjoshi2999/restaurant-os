@@ -2,6 +2,7 @@
 from pathlib import Path
 import argparse
 import json
+import re
 import shutil
 
 parser = argparse.ArgumentParser()
@@ -15,8 +16,13 @@ destination.mkdir(parents=True, exist_ok=True)
 (destination / '.openai/hosting.json').write_text(json.dumps({'static': {'directory': 'public'}}))
 public = destination / 'public'
 public.mkdir(exist_ok=True)
-for name in ['index.html', 'fixture.js']:
-    shutil.copy2(root / 'qa/browser' / name, public / name)
+owner = (root / 'index.html').read_text(encoding='utf-8')
+boot_guard = re.search(r'<style id="bite-auth-boot-guard">.*?</style>', owner, re.S)
+assert boot_guard, 'Use the actual Owner boot visibility guard in the wrapper fixture.'
+fixture = (root / 'qa/browser/index.html').read_text(encoding='utf-8')
+assert fixture.count('<!-- QA_OWNER_BOOT_GUARD -->') == 1
+(public / 'index.html').write_text(fixture.replace('<!-- QA_OWNER_BOOT_GUARD -->', boot_guard.group()), encoding='utf-8')
+shutil.copy2(root / 'qa/browser/fixture.js', public / 'fixture.js')
 shutil.copytree(root / 'assets', public / 'assets', dirs_exist_ok=True)
 (public / 'fixtures').mkdir(exist_ok=True)
 for name in ['hotel', 'restaurant', 'operations']:
