@@ -8,6 +8,9 @@ on:
 permissions:
   contents: read
 jobs:
+  owner-professional-native-supabase-qa:
+    uses: ./.github/workflows/owner-professional-supabase-qa.yml
+
   menu-dietary-postgres-qa:
     runs-on: ubuntu-latest
     timeout-minutes: 5

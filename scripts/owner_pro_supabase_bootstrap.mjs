@@ -1,0 +1,39 @@
+// Installs reviewed source into native Auth/Storage, never the mocked PG fixtures.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { root, migrations, sha256, loadLocalConfig, connect, evidence } from './owner_pro_supabase_lib.mjs';
+
+const config = await loadLocalConfig(process.argv[2]);
+assert.equal(process.env.BITE_OWNER_PRO_EGRESS_BLOCKED, '1', 'Block and verify container egress before loading application code');
+const reviewed = JSON.parse(await readFile(`${root}docs/owner-professional/migration-reference-review.json`, 'utf8'));
+assert.deepEqual(reviewed.migrations.map(item => item.migration), migrations, 'Only the reviewed ordered migration set is permitted');
+const source = await Promise.all(migrations.map(async (name, index) => {
+  const sql = await readFile(`${root}supabase/migrations/${name}`, 'utf8');
+  assert.equal(sha256(sql), reviewed.migrations[index].sha256, `Reviewed migration changed: ${name}`);
+  return { name, sql, sha256: sha256(sql) };
+}));
+const baseline = await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.sql`, 'utf8');
+const manifest = JSON.parse(await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.manifest.json`, 'utf8'));
+assert.equal(sha256(baseline), manifest.sha256, 'Source baseline checksum mismatch');
+const db = await connect(config);
+const native = async () => (await db.query(`select n.nspname schema, p.proname name, pg_get_function_identity_arguments(p.oid) args, md5(pg_get_functiondef(p.oid)) hash from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('auth','storage') and p.prokind='f' order by n.nspname,p.proname,args`)).rows;
+try {
+  const before = await native();
+  assert.ok(before.some(row => row.schema === 'auth' && row.name === 'uid'));
+  assert.ok(before.some(row => row.schema === 'storage' && row.name === 'foldername'));
+  const initial = (await db.query("select (select count(*) from auth.users)::int users,(select count(*) from storage.objects)::int objects,(select count(*) from information_schema.tables where table_schema in('public','private') and table_type='BASE TABLE')::int app_tables")).rows[0];
+  assert.deepEqual(initial, { users: 0, objects: 0, app_tables: 0 });
+  await db.query(baseline);
+  assert.deepEqual(await native(), before, 'Baseline must preserve the actual native Auth/Storage function implementations');
+  const pristine = (await db.query("select (select count(*) from auth.users)::int users,(select count(*) from storage.objects)::int objects,(select count(*) from vault.secrets)::int secrets")).rows[0];
+  assert.deepEqual(pristine, { users: 0, objects: 0, secrets: 0 }, 'No production identities, objects or provider credentials belong in this gate');
+  for (const migration of source) {
+    await db.query(migration.sql);
+    console.log(`Applied reviewed migration: ${migration.name}`);
+  }
+  await db.query("notify pgrst, 'reload schema'");
+  assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, baselineSha256: sha256(baseline), migrations: source.map(({name,sha256}) => ({name,sha256})) });
+} finally {
+  await db.end();
+}
