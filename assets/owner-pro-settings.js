@@ -22,6 +22,9 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     const p=property();A.s.mode=p.business_type;A.s.role=p.role;A.s.property.id=p.id;A.s.property.name=p.name;A.s.property.address=p.address||'';A.s.property.phone=p.phone||'';
     A.s.settings.checkinTime=String(p.checkin_time||'12:00').slice(0,5);A.s.settings.checkoutTime=String(p.checkout_time||'11:00').slice(0,5);
     A.s.settings.roomService=(p.capabilities||[]).includes('room_service');A.s.settings.tables=(p.capabilities||[]).includes('dine_in');A.s.settings.inventory=(p.capabilities||[]).includes('inventory');
+    // Home/More only need property settings. Defer finance, support and plan requests
+    // until a feature page is opened; no business command or mutation is deferred.
+    const quick=A.view==='home'||A.view==='more';
     const jobs=[];
     function task(key,operation){jobs.push((async()=>{try{await operation();delete S.errors[key];}catch(error){A.assertCurrent(scope);S.errors[key]=error.message||'Current records उपलब्ध नहीं हैं।';}})());}
     task('preferences',async()=>{
@@ -37,7 +40,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       A.s.hours={open:String(r.opening_time||'').slice(0,5),close:String(r.closing_time||'').slice(0,5),days:(r.owner_open_weekdays||[1,2,3,4,5,6,7]).map(n=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][n-1]),online:r.is_temporarily_closed!==true};
       await A.recoverRequest('restaurant-cover',async id=>r.cover_image_path===scope.restaurantId+'/covers/'+id+'.webp');
     });
-    if(scope.restaurantId)task('delivery-zones',async()=>{
+    if(scope.restaurantId&&!quick)task('delivery-zones',async()=>{
       const zones=await query(A.ctx.sb.from('restaurant_delivery_zones').select('id,restaurant_id,name,delivery_fee,minimum_order_amount,is_active,updated_at').eq('restaurant_id',scope.restaurantId).order('name'),scope);
       const pins=await query(A.ctx.sb.from('restaurant_delivery_zone_pincodes').select('zone_id,restaurant_id,postal_code').eq('restaurant_id',scope.restaurantId),scope);
       const projected=zones.map(z=>({...z,postal_codes:pins.filter(p=>p.zone_id===z.id).map(p=>p.postal_code).sort()}));
@@ -45,7 +48,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       S.zones=projected;
       A.s.serviceZones=S.zones.map(z=>({id:z.id,pin:z.postal_codes.join(', '),fee:z.delivery_fee,min:z.minimum_order_amount,active:z.is_active}));
     });
-    if(A.can('settings')){
+    if(A.can('settings')&&!quick){
       task('members',async()=>{const data=await A.rpc('bite_hotel_workspace',{p_property:p.id});S.members=data?.members||[];});
       task('subscription',async()=>{
         const [catalog,usage]=await Promise.all([A.rpc('bite_owner_subscription_catalog',{p_property:p.id}),A.rpc('bite_property_trial_usage',{p_property:p.id})]);
@@ -369,7 +372,12 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     const r=A.routes[A.view]||A.routes.home,active=reference.activeNav(),unread=A.s.settings.notifications===false?0:A.s.inbox.filter(x=>!x.read).length;
     let body='';
     if(!A.allowed(A.view))body='<section class="locked"><div class="icon">'+A.icon('lock')+'</div><h2>इस screen की permission नहीं है</h2><p class="muted">आपके account का role और property access server से तय होता है।</p><div class="actions" style="justify-content:center">'+nav('Home खोलें','home',{},'primary')+'</div></section>';
-    else if(!A.ready(r.module)&&!A._errors[r.module])body='<div class="pro-loading" role="status">'+E(T('जानकारी लोड हो रही है…','Loading your records…'))+'</div><div class="state-skeleton big"></div><div class="state-skeleton"></div>';
+    else if(!A.ready(r.module)&&!A._errors[r.module]){
+      // These two pages contain only actions and may be shown while the
+      // authenticated property preferences finish loading.
+      if(A.view==='home'||A.view==='more')body=r.render(A.p);
+      else body='<div class="pro-loading" role="status">'+E(T('जानकारी लोड हो रही है…','Loading your records…'))+'</div><div class="state-skeleton big"></div><div class="state-skeleton"></div>';
+    }
     else if(A._errors[r.module])body=A.empty(T('जानकारी नहीं मिली','Unable to load records'),A._errors[r.module],btn('फिर कोशिश करें','pro-retry',{},'primary','refresh'));
     else try{body=r.render(A.p);}catch(error){A.issues.push(A.view+': '+error.message);body=A.empty('Screen load नहीं हुई',error.message,btn('फिर कोशिश करें','pro-retry',{},'primary','refresh'));}
     if(A._pageError&&!A._errors[r.module])body=A.note(A._pageError,'warning')+btn('Refresh','pro-retry',{},'secondary','refresh')+body;
