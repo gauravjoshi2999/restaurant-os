@@ -113,7 +113,7 @@ try {
   assert.deepEqual((await download(owner, 'bite-owner-receipts', receiptPath)).bytes, png);
   expectDeniedFile(await download(other, 'bite-owner-receipts', receiptPath), 'Other owner private expense receipt');
   expectDeniedFile(await download(null, 'bite-owner-receipts', receiptPath, 'public'), 'Public expense receipt');
-  const today = (await db.query("select (now() at time zone 'Asia/Kolkata')::date::text day")).rows[0].day;
+  const today = (await db.query("select (now() at time zone 'Asia/Kolkata')::date::text as business_date")).rows[0].business_date;
   const expense = await rpc(config, owner, 'owner_operations_command', { p_property: property, p_restaurant: restaurant, p_action: 'expense_save', p_request: randomUUID(), p_payload: { title: 'Synthetic retained receipt', category: 'Other', workspace: 'hotel', day: today, amount: '25.00', initialMethod: 'unpaid', note: 'Synthetic isolated expense', receiptPath, receiptName: 'synthetic.png', receiptType: 'image/png' } });
   assert.equal((await db.query('select path from private.owner_expense_attachments where expense_id=$1', [expense.id])).rows[0].path, receiptPath);
   done('Real private expense bytes, canonical receipt attachment and cross-property/public denial');
