@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 30 November 2026 — Language accessibility release candidate
+
+[PR #369](https://github.com/gauravjoshi2999/restaurant-os/pull/369) **merged** to main as `36686233b29b82f5a0c9a73f3574159ba30bb942`. [Exact-head QA run 46465596227](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46465596227) completed **success, 22/22 jobs**, including native Auth/Storage, PostgreSQL and static suites. The patch translates exact-match `aria-label` and `title` presentation strings on interactive Owner controls, preserving typed field values and business identifiers; a dedicated regression test was added.
+
+**Deployment not yet verified:** the GitHub connector's pull-request workflow lookup does not expose Pages publish results for this merge. A public GET from the execution environment failed at DNS resolution. Do not claim the merged commit is publicly deployed until GitHub Pages run and the live `bite-deploy-version.json` marker are independently verified. No production schema, payment, provider or pilot settings were changed by this PR.
+
 ## 30 November 2026 — Owner follow-up after merged UI cleanup (verified GitHub PR metadata)
 
 The previous continuation header above is historical: Owner Professional [#363](https://github.com/gauravjoshi2999/restaurant-os/pull/363) **merged 30 Nov 10:17 UTC**, and the UI follow-ups [#366](https://github.com/gauravjoshi2999/restaurant-os/pull/366), [#365](https://github.com/gauravjoshi2999/restaurant-os/pull/365), [#367](https://github.com/gauravjoshi2999/restaurant-os/pull/367), and [#368](https://github.com/gauravjoshi2999/restaurant-os/pull/368) all **merged by 13:29 UTC** on 30 November. GitHub reports #368 merge SHA `47399b2895ff5fadf90a1264707390efd44c6360`. Merge status alone is **not** proof of GitHub Pages deployment, production schema compatibility or pilot activation.
