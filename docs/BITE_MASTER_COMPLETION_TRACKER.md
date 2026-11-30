@@ -1,5 +1,15 @@
 # Bite master completion tracker
 
+## 30 November 2026 — Owner follow-up after merged UI cleanup (verified GitHub PR metadata)
+
+The previous continuation header above is historical: Owner Professional [#363](https://github.com/gauravjoshi2999/restaurant-os/pull/363) **merged 30 Nov 10:17 UTC**, and the UI follow-ups [#366](https://github.com/gauravjoshi2999/restaurant-os/pull/366), [#365](https://github.com/gauravjoshi2999/restaurant-os/pull/365), [#367](https://github.com/gauravjoshi2999/restaurant-os/pull/367), and [#368](https://github.com/gauravjoshi2999/restaurant-os/pull/368) all **merged by 13:29 UTC** on 30 November. GitHub reports #368 merge SHA `47399b2895ff5fadf90a1264707390efd44c6360`. Merge status alone is **not** proof of GitHub Pages deployment, production schema compatibility or pilot activation.
+
+- Delivered in merged UI source: retired comparison/design-review routes; less cluttered Home/More/POS actions; device-scoped Hindi/English selection; 334 common presentation labels and faster initial Home/More/Settings rendering. The translation is **partial**, not full coverage of rare forms, reports and payment states.
+- NEXT engineering batch: audit untranslated signed-in Hotel check-in/checkout, guest ID capture and correction, POS/room-service, Daily Book and Settings labels on 320–430 px Android-sized screens; verify language persistence, inner-dialog Back and error states without modifying money, role or business semantics. Fix regressions via reviewed PR and exact-head CI.
+- NEXT production gate: re-verify the current production schema, all 12 Owner Professional migrations and recovery/restore readiness under [RELEASE_GATES.md](owner-professional/RELEASE_GATES.md). No new migration application or pilot flag change is claimed here. Release only after recovery evidence and an explicitly identified single-property pilot, plus successful deployed SHA and authenticated acceptance.
+- Paid subscription, Cashfree provider-backed checkout/refund and real Android notification checks retain their separate provider/device authorization gates. Preserve production customer/guest records, RLS, original prices and payment history.
+
+
 ## 30 November continuation — Owner Professional
 
 [PR #363](https://github.com/gauravjoshi2999/restaurant-os/pull/363) remains draft; production main remains `85c2161`. The user explicitly authorized the prepared public QA/source update in this continuation, resolving the earlier automatic approval block. The recovered files were published and their complete remote tree verified. The updated full local Node suite passed 1,413 tests; live-file attestation passed 10 tests; static checks/build passed. At 14:11 IST, all 21 production application catalog sections matched, including three schemas, 117 tables and 277 functions. All twelve Owner Professional production migrations remain unapplied.
