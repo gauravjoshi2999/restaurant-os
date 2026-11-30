@@ -1,5 +1,6 @@
 -- BITE Owner Professional: complete source-only pre-rollout fixture.
 -- Source snapshot: 2026-11-30T07:39:26.454586+00:00; PostgreSQL 17.11.
+-- Supplemental source-only schema capture: bite_private at 2026-11-30T08:31:40.010844+00:00.
 -- APPLY ONLY to an empty disposable native Supabase test stack.
 -- Contains no business/Auth rows, Storage object bytes, Vault values or cron jobs.
 -- This file is not a production backup or a production migration.
@@ -11,7 +12,7 @@ DO $fixture_guard$ BEGIN
   IF current_database() <> 'postgres' OR current_setting('server_version_num')::int / 10000 <> 17 THEN
     RAISE EXCEPTION 'BITE source fixture requires the native Supabase PostgreSQL 17 test database';
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname IN ('public','private') AND t.relkind IN ('r','p') AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=t.oid AND d.deptype='e')) THEN
+  IF EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname IN ('public','private','bite_private') AND t.relkind IN ('r','p') AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=t.oid AND d.deptype='e')) THEN
     RAISE EXCEPTION 'BITE source fixture refuses a nonempty application schema';
   END IF;
   IF to_regprocedure('auth.uid()') IS NULL OR to_regprocedure('auth.jwt()') IS NULL OR to_regprocedure('storage.foldername(text)') IS NULL THEN
@@ -23,7 +24,8 @@ DO $fixture_guard$ BEGIN
 END $fixture_guard$;
 SET LOCAL check_function_bodies = off;
 SET LOCAL search_path = public, extensions, pg_catalog;
-CREATE SCHEMA IF NOT EXISTS private;
+CREATE SCHEMA IF NOT EXISTS "bite_private";
+CREATE SCHEMA IF NOT EXISTS "private";
 CREATE SCHEMA IF NOT EXISTS extensions;
 CREATE SCHEMA IF NOT EXISTS vault;
 CREATE EXTENSION IF NOT EXISTS "pg_cron" WITH SCHEMA "pg_catalog";
@@ -1541,6 +1543,222 @@ CREATE TABLE "public"."restaurants" (
   "scheduled_horizon_days" integer NOT NULL
 );
 ALTER TABLE "public"."restaurants" OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.dispatch_auto_refund_queue()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare secret_value text;ts bigint;sig text;
+begin
+ -- Do nothing unless a trusted rollout explicitly enables auto-refunds.
+ if not exists(select 1 from public.bite_operations_config
+               where id=true and auto_refunds_enabled=true) then return;end if;
+ if not exists(select 1 from public.bite_refund_jobs
+               where auto_authorized_at is not null
+                 and status in ('approved','processing','submitted')) then return;end if;
+ select decrypted_secret into secret_value
+  from vault.decrypted_secrets where name='bite_auto_refund_dispatch_key';
+ if secret_value is null or length(secret_value)<>64 then
+   raise warning 'Bite auto refund dispatch skipped: vault key missing';
+   return;
+ end if;
+ ts:=extract(epoch from clock_timestamp())::bigint;
+ sig:=encode(extensions.hmac(ts::text||':drain',secret_value,'sha256'),'hex');
+ perform net.http_post(
+  url:='https://wedbgpybbgsszcmffoha.supabase.co/functions/v1/bite-auto-refund',
+  headers:=jsonb_build_object(
+   'Content-Type','application/json',
+   'x-bite-auto-refund-ts',ts::text,
+   'x-bite-auto-refund-signature',sig),
+  body:='{"action":"drain"}'::jsonb,
+  timeout_milliseconds:=90000);
+exception when others then
+ -- A scheduler issue must not affect paid-order creation/fulfilment.
+ raise warning 'Bite auto refund dispatch unavailable: %',SQLSTATE;
+end $function$;
+ALTER FUNCTION "bite_private"."dispatch_auto_refund_queue"() OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.dispatch_owner_push_queue()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare secret_value text;
+begin
+ -- Recover abandoned claims, so a transient Edge Function crash does not lose orders.
+ update public.bite_owner_push_events
+ set delivery_status=case when attempts<5 then 'retry' else 'failed' end,
+     last_error='Push claim timed out'
+ where delivery_status='processing'
+   and last_attempt_at<now()-interval '3 minutes';
+ if not exists(select 1 from public.bite_owner_push_events
+               where delivery_status in ('queued','retry')) then return; end if;
+ select decrypted_secret into secret_value
+ from vault.decrypted_secrets
+ where name='bite_owner_dispatch_secret';
+ if secret_value is null or length(secret_value)<>64 then
+   raise warning 'Bite owner push skipped: private dispatch secret missing';
+   return;
+ end if;
+ perform net.http_post(
+   url:='https://wedbgpybbgsszcmffoha.supabase.co/functions/v1/bite-owner-push-dispatch',
+   headers:=jsonb_build_object(
+     'Content-Type','application/json',
+     'x-bite-push-secret',secret_value
+   ),
+   body:='{}'::jsonb,
+   timeout_milliseconds:=25000
+ );
+exception when others then
+ -- Never make paid-order submission fail solely because a notification is unavailable.
+ raise warning 'Bite owner push enqueue HTTP unavailable: %',SQLSTATE;
+end;
+$function$;
+ALTER FUNCTION "bite_private"."dispatch_owner_push_queue"() OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.dispatch_push_after_insert()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ perform bite_private.dispatch_owner_push_queue();
+ return new;
+end;
+$function$;
+ALTER FUNCTION "bite_private"."dispatch_push_after_insert"() OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.dispatch_refund_status_reconciliation()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare secret_value text;ts bigint;sig text;
+begin
+ if not exists(
+  select 1 from public.bite_refund_jobs
+  where status in ('pending_approval','approved','processing','submitted','failed','rejected')
+    and provider_refund_id is not null
+    and created_at > clock_timestamp() - interval '90 days'
+ ) then return; end if;
+ select decrypted_secret into secret_value
+ from vault.decrypted_secrets where name='bite_auto_refund_dispatch_key';
+ if secret_value is null or length(secret_value)<>64 then
+  raise warning 'Bite refund status reconciliation skipped: scheduler signer missing';
+  return;
+ end if;
+ ts:=extract(epoch from clock_timestamp())::bigint;
+ sig:=encode(extensions.hmac(ts::text||':drain',secret_value,'sha256'),'hex');
+ perform net.http_post(
+  url:='https://wedbgpybbgsszcmffoha.supabase.co/functions/v1/bite-auto-refund',
+  headers:=jsonb_build_object(
+   'Content-Type','application/json',
+   'x-bite-auto-refund-ts',ts::text,
+   'x-bite-auto-refund-signature',sig),
+  body:='{"action":"drain","mode":"reconcile"}'::jsonb,
+  timeout_milliseconds:=90000);
+exception when others then
+ -- Provider errors cannot alter the paid-order/refund ledger or block orders.
+ raise warning 'Bite read-only refund status reconciliation unavailable: %',SQLSTATE;
+end $function$;
+ALTER FUNCTION "bite_private"."dispatch_refund_status_reconciliation"() OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.enqueue_owner_approval_push()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+ IF NEW.state <> 'pending' OR NEW.expires_at <= now() THEN RETURN NEW; END IF;
+ IF NOT EXISTS (
+  SELECT 1 FROM public.bite_live_checkout_intents i
+   WHERE i.id=NEW.intent_id AND i.customer_id=NEW.customer_id
+     AND i.restaurant_id=NEW.restaurant_id AND i.confirmation_required
+     AND i.status='awaiting_payment' AND i.provider_order_id IS NULL
+     AND i.provider_attempted_at IS NULL
+ ) THEN RETURN NEW; END IF;
+ INSERT INTO public.bite_owner_approval_push_events(intent_id,restaurant_id)
+ VALUES(NEW.intent_id,NEW.restaurant_id)
+ ON CONFLICT (intent_id) DO NOTHING;
+ BEGIN
+  PERFORM bite_private.kick_owner_push_dispatch('pending_orders');
+ EXCEPTION WHEN OTHERS THEN
+  RAISE WARNING 'Bite owner confirmation push dispatch could not be queued';
+ END;
+ RETURN NEW;
+END $function$;
+ALTER FUNCTION "bite_private"."enqueue_owner_approval_push"() OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.enqueue_owner_push_on_order()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+ if NEW.status='Received'
+    and lower(coalesce(NEW.channel,''))='own platform'
+    and coalesce(NEW.is_demo,false)=false then
+  insert into public.bite_owner_push_events(order_id,restaurant_id)
+  values (NEW.id, NEW.restaurant_id)
+  on conflict (order_id) do nothing;
+ end if;
+ return NEW;
+end
+$function$;
+ALTER FUNCTION "bite_private"."enqueue_owner_push_on_order"() OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.kick_owner_push_dispatch(p_kind text DEFAULT 'pending_orders'::text)
+ RETURNS bigint
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+DECLARE
+  push_secret text;
+  result_id bigint;
+  request_body jsonb;
+BEGIN
+  SELECT s.decrypted_secret INTO push_secret
+  FROM vault.decrypted_secrets s
+  WHERE s.name='bite_owner_push_dispatch_v1'
+  LIMIT 1;
+  IF push_secret IS NULL OR char_length(push_secret)<>64 THEN
+    RAISE EXCEPTION 'Bite dispatch Vault credential unavailable';
+  END IF;
+  IF p_kind NOT IN ('pending_orders','partner_push_test') THEN
+    RAISE EXCEPTION 'Unrecognized Bite push request type';
+  END IF;
+  request_body:=CASE WHEN p_kind='partner_push_test'
+    THEN '{"kind":"partner_push_test"}'::jsonb ELSE '{}'::jsonb END;
+  SELECT net.http_post(
+    url:='https://wedbgpybbgsszcmffoha.supabase.co/functions/v1/bite-owner-push-dispatch',
+    body:=request_body,
+    headers:=jsonb_build_object('Content-Type','application/json',
+                               'x-bite-push-secret',push_secret),
+    timeout_milliseconds:=15000
+  ) INTO result_id;
+  RETURN result_id;
+END;
+$function$;
+ALTER FUNCTION "bite_private"."kick_owner_push_dispatch"(p_kind text) OWNER TO "postgres";
+CREATE OR REPLACE FUNCTION bite_private.on_owner_push_queue_insert()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+BEGIN
+  BEGIN
+    PERFORM bite_private.kick_owner_push_dispatch('pending_orders');
+  EXCEPTION WHEN OTHERS THEN
+    -- Never fail customer order creation because push delivery is unavailable;
+    -- the cron retry job will pick up the queued event.
+    RAISE WARNING 'Bite owner push request could not be queued';
+  END;
+  RETURN NEW;
+END;
+$function$;
+ALTER FUNCTION "bite_private"."on_owner_push_queue_insert"() OWNER TO "postgres";
 CREATE OR REPLACE FUNCTION private.append_owner_support_event()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -12257,8 +12475,25 @@ ALTER TABLE "public"."restaurant_tables" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."restaurant_tables" NO FORCE ROW LEVEL SECURITY;
 ALTER TABLE "public"."restaurants" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "public"."restaurants" NO FORCE ROW LEVEL SECURITY;
+ALTER SCHEMA "bite_private" OWNER TO "postgres";
 ALTER SCHEMA "private" OWNER TO "postgres";
 ALTER SCHEMA "public" OWNER TO "pg_database_owner";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."dispatch_auto_refund_queue"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."dispatch_auto_refund_queue"() TO "postgres";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."dispatch_owner_push_queue"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."dispatch_owner_push_queue"() TO "postgres";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."dispatch_push_after_insert"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."dispatch_push_after_insert"() TO "postgres";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."dispatch_refund_status_reconciliation"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."dispatch_refund_status_reconciliation"() TO "postgres";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."enqueue_owner_approval_push"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."enqueue_owner_approval_push"() TO "postgres";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."enqueue_owner_push_on_order"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."enqueue_owner_push_on_order"() TO "postgres";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."kick_owner_push_dispatch"(p_kind text) FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."kick_owner_push_dispatch"(p_kind text) TO "postgres";
+REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"."on_owner_push_queue_insert"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT EXECUTE ON FUNCTION "bite_private"."on_owner_push_queue_insert"() TO "postgres";
 REVOKE ALL PRIVILEGES ON FUNCTION "private"."append_owner_support_event"() FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
 GRANT EXECUTE ON FUNCTION "private"."append_owner_support_event"() TO "postgres";
 REVOKE ALL PRIVILEGES ON FUNCTION "private"."bite_apply_bill_tax"(p_property uuid, p_folio uuid, p_mode text) FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
@@ -13199,6 +13434,9 @@ REVOKE ALL PRIVILEGES ON FUNCTION "public"."void_unpaid_pos_order"(p_order_id uu
 GRANT EXECUTE ON FUNCTION "public"."void_unpaid_pos_order"(p_order_id uuid, p_reason text) TO "postgres";
 GRANT EXECUTE ON FUNCTION "public"."void_unpaid_pos_order"(p_order_id uuid, p_reason text) TO "authenticated";
 GRANT EXECUTE ON FUNCTION "public"."void_unpaid_pos_order"(p_order_id uuid, p_reason text) TO "service_role";
+REVOKE ALL PRIVILEGES ON SCHEMA "bite_private" FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
+GRANT CREATE ON SCHEMA "bite_private" TO "postgres";
+GRANT USAGE ON SCHEMA "bite_private" TO "postgres";
 REVOKE ALL PRIVILEGES ON SCHEMA "private" FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";
 GRANT CREATE ON SCHEMA "private" TO "postgres";
 GRANT USAGE ON SCHEMA "private" TO "postgres";

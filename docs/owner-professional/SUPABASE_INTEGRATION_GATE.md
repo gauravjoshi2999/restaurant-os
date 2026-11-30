@@ -16,6 +16,10 @@ Both Node entry points reject non-CI execution, a missing disposable marker, any
 
 `scripts/fixtures/owner_pro_supabase_baseline.sql` reconstructs the complete source-only live application catalog, including the actual signup profile trigger and current policies, functions, grants and constraints. Its manifest records the source timestamp, hash and inventories. It is a test fixture, **not a production backup or production migration**.
 
+The catalog includes `public`, `private` and `bite_private`. The latter contains eight real notification/refund queue helpers used directly or transitively by the captured triggers. Their bodies, schema permissions and function permissions are retained unchanged; they are not stubbed or removed. All eight remain executable only by their captured owner. Vault secret values and scheduled jobs remain absent, and container egress must be blocked before loading any of this source. The manifest records per-schema capture times when an earlier source snapshot is supplemented by a later metadata-only read.
+
+The first native run at `f9c3ff8436dc7a36a67b54fba872abcaeb4ef381` ([run 46381890400](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46381890400)) started actual services and verified blocked egress, then correctly failed because the original catalog omitted the `bite_private` trigger dependencies. The generator now rejects a missing application schema or uncaptured trigger body before writing a baseline. This correction requires a new successful native run; the failed run is not integration acceptance.
+
 The bootstrap checks the baseline SHA-256 and each of the twelve reviewed migration checksums against `migration-reference-review.json`. It applies only that exact ordered set. It does not run `supabase db push` against the repository's incomplete historical baseline. Native `auth` and `storage` function definitions must remain identical before and after application schema installation. Existing mocked PostgreSQL fixtures are not used by this job.
 
 ## Actual service checks

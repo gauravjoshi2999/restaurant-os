@@ -3,23 +3,28 @@
   "artifact": "source-only disposable native Supabase baseline",
   "source_project": "wedbgpybbgsszcmffoha",
   "captured_at": "2026-11-30T07:39:26.454586+00:00",
-  "sha256": "154169716e440cd10787cd6127afebb38c7d1a68c4566fe3566cdab7c3853f49",
-  "sql_bytes": 1351119,
+  "source_schema_captured_at": {
+    "bite_private": "2026-11-30T08:31:40.010844+00:00",
+    "private": "2026-11-30T07:39:26.454586+00:00",
+    "public": "2026-11-30T07:39:26.454586+00:00"
+  },
+  "sha256": "aff4710058f4f6c0423a7432ed7b679b8f58c6bdbc0e56d6f3d639e1d40b01d3",
+  "sql_bytes": 1362041,
   "counts": {
     "types": 0,
     "views": 5,
     "tables": 117,
     "buckets": 3,
     "indexes": 349,
-    "schemas": 2,
+    "schemas": 3,
     "policies": 228,
     "triggers": 144,
-    "functions": 269,
+    "functions": 277,
     "sequences": 2,
     "extensions": 7,
     "constraints": 774,
     "column_grants": 7,
-    "object_grants": 395,
+    "object_grants": 404,
     "default_grants": 6,
     "event_triggers": 0,
     "native_helpers": 7,
@@ -741,8 +746,48 @@
     "sequence current positions",
     "provider credentials"
   ],
-  "catalog_digest": "7ccf01069792f949cb59e672a53be9e40195ee047859956db86fd13173bd9a3f",
+  "catalog_digest": "2fb0e4f4b9605ac3c871be82eb556b22d626b30731f498a0da1f6512daeae5ab",
   "application_function_hashes": [
+    {
+      "identity": "bite_private.dispatch_auto_refund_queue()",
+      "sha256": "8c955a81f8cec5e6ba4a2ac160bcf3edd5bafb091bb81c6f906913addc498a71",
+      "md5": "50910ca3f2cfd51cc7c6bd267d2008e2"
+    },
+    {
+      "identity": "bite_private.dispatch_owner_push_queue()",
+      "sha256": "a8d8e350e36150390dea975b404ecb197239286d3f2afcaaf937f5e7141646b2",
+      "md5": "2512b0e4754399e8ce9483666dd2342e"
+    },
+    {
+      "identity": "bite_private.dispatch_push_after_insert()",
+      "sha256": "39d4fb756e074ffc05598eca43b39f63ae7ca34598ee5e2e055036760450e2ba",
+      "md5": "0eb3f3d6baf170dfd27f1b0e385c5b72"
+    },
+    {
+      "identity": "bite_private.dispatch_refund_status_reconciliation()",
+      "sha256": "a7988156143f0088e3f38008f7f0cd0e623b72469b38ec08440c20408cee967e",
+      "md5": "4eff4c565204411733a008e0682b60fa"
+    },
+    {
+      "identity": "bite_private.enqueue_owner_approval_push()",
+      "sha256": "12bc4a84a449191ea95f86fde615f32b41794e5f280e8458f92882e1e2a03e0c",
+      "md5": "1dfd835a7dbd0764149c9d01d97df1a2"
+    },
+    {
+      "identity": "bite_private.enqueue_owner_push_on_order()",
+      "sha256": "a56333e13637e1670950764c707863db3756a06bcb4d54ac4a2c9d156266516a",
+      "md5": "1ed638259abffd2f8ea022b9aef9c930"
+    },
+    {
+      "identity": "bite_private.kick_owner_push_dispatch(text)",
+      "sha256": "a5a1a48e86717298c541d9b921ac25e3bf9e9898c5ecd9f263832baa9efb059e",
+      "md5": "50cdbc61fc41c6f47192ce4442d569b4"
+    },
+    {
+      "identity": "bite_private.on_owner_push_queue_insert()",
+      "sha256": "632bd8a16a9f126619c00db1579fa9456e1cdcc3612fb448156429044e02ecc1",
+      "md5": "d810b7d64f972344942e4e8371a1bc6a"
+    },
     {
       "identity": "private.append_owner_support_event()",
       "sha256": "0835cfd6164c220e1b6a4a6aeff9e996f699c077fa7936b7ed9502f032a50db2",

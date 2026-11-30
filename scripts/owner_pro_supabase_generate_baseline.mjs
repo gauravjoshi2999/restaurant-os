@@ -28,10 +28,23 @@ requireThat(c.sequences.every(s => ['start','increment','min','max','cache'].eve
 const forbiddenKeys = new Set(['rows','data','users','objects','secrets','jobs']);
 requireThat(!Object.keys(c).some(k => forbiddenKeys.has(k)), 'Data-bearing snapshots are not accepted');
 requireThat(c.buckets.every(b => ['bite-guest-documents','bite-menu','bite-private'].includes(b.id)), 'Review unexpected bucket');
+requireThat(['public','private','bite_private'].every(name => c.schemas.some(s => s.name === name)), 'Incomplete application schema capture');
+// Trigger bodies outside public/private are real dependencies, including the
+// provider queue helpers. Retain their actual source and ACLs; never stub them.
+const extensionSchemas = new Set(c.extensions.map(e => e.schema));
+for (const trigger of c.triggers) {
+  const target = trigger.definition.match(/EXECUTE (?:FUNCTION|PROCEDURE)\s+((?:"[^"]+"|[a-z_][a-z0-9_]*)(?:\.(?:"[^"]+"|[a-z_][a-z0-9_]*))?)\s*\(/i)?.[1];
+  requireThat(target, `Unrecognized trigger target: ${trigger.name}`);
+  const parts = target.replaceAll('"', '').split('.');
+  const [schema, name] = parts.length === 1 ? ['public', parts[0]] : parts;
+  requireThat(c.functions.some(f => f.schema === schema && f.name === name && f.arguments === '') || extensionSchemas.has(schema), `Missing captured trigger function: ${schema}.${name}()`);
+}
+const sourceSchemaCapturedAt = c.source_schema_captured_at || Object.fromEntries(c.schemas.map(s => [s.name, c.captured_at]));
 
 const lines = [
   '-- BITE Owner Professional: complete source-only pre-rollout fixture.',
   `-- Source snapshot: ${c.captured_at}; PostgreSQL ${c.server_version}.`,
+  ...Object.entries(sourceSchemaCapturedAt).filter(([,captured]) => captured !== c.captured_at).map(([schema,captured]) => `-- Supplemental source-only schema capture: ${schema} at ${captured}.`),
   '-- APPLY ONLY to an empty disposable native Supabase test stack.',
   '-- Contains no business/Auth rows, Storage object bytes, Vault values or cron jobs.',
   '-- This file is not a production backup or a production migration.',
@@ -43,7 +56,7 @@ const lines = [
   IF current_database() <> 'postgres' OR current_setting('server_version_num')::int / 10000 <> 17 THEN
     RAISE EXCEPTION 'BITE source fixture requires the native Supabase PostgreSQL 17 test database';
   END IF;
-  IF EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname IN ('public','private') AND t.relkind IN ('r','p') AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=t.oid AND d.deptype='e')) THEN
+  IF EXISTS (SELECT 1 FROM pg_class t JOIN pg_namespace n ON n.oid=t.relnamespace WHERE n.nspname IN ('public','private','bite_private') AND t.relkind IN ('r','p') AND NOT EXISTS(SELECT 1 FROM pg_depend d WHERE d.classid='pg_class'::regclass AND d.objid=t.oid AND d.deptype='e')) THEN
     RAISE EXCEPTION 'BITE source fixture refuses a nonempty application schema';
   END IF;
   IF to_regprocedure('auth.uid()') IS NULL OR to_regprocedure('auth.jwt()') IS NULL OR to_regprocedure('storage.foldername(text)') IS NULL THEN
@@ -55,7 +68,7 @@ const lines = [
 END $fixture_guard$;`,
   'SET LOCAL check_function_bodies = off;',
   'SET LOCAL search_path = public, extensions, pg_catalog;',
-  'CREATE SCHEMA IF NOT EXISTS private;',
+  ...c.schemas.filter(s => s.name !== 'public').map(s => `CREATE SCHEMA IF NOT EXISTS ${qi(s.name)};`),
   'CREATE SCHEMA IF NOT EXISTS extensions;',
   'CREATE SCHEMA IF NOT EXISTS vault;',
 ];
@@ -160,9 +173,11 @@ const normalize = value => {
 };
 const normalized = normalize(c);
 delete normalized.captured_at;
+delete normalized.source_schema_captured_at;
 const manifest = {
   format:1, artifact:'source-only disposable native Supabase baseline',
   source_project:'wedbgpybbgsszcmffoha', captured_at:c.captured_at,
+  source_schema_captured_at:sourceSchemaCapturedAt,
   sha256:hash(sql), sql_bytes:Buffer.byteLength(sql), counts,
   migration_versions:c.migration_versions, extensions:c.extensions,
   native_helpers:c.native_helpers,

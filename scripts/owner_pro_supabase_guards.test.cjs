@@ -41,3 +41,23 @@ test('Bite QA includes native Supabase as a required job with no conditional byp
   assert.match(gate, /uses: \.\/\.github\/workflows\/owner-professional-supabase-qa\.yml/);
   assert.doesNotMatch(gate, /continue-on-error|if:/);
 });
+
+test('Native baseline retains real application trigger dependencies and private ACLs', () => {
+  const sql = fs.readFileSync(path.join(root, 'scripts/fixtures/owner_pro_supabase_baseline.sql'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'scripts/fixtures/owner_pro_supabase_baseline.manifest.json')));
+  assert.equal(createHash('sha256').update(sql).digest('hex'), manifest.sha256);
+  assert.match(sql, /CREATE SCHEMA IF NOT EXISTS "bite_private";/);
+  const normalize = value => value.replaceAll('"', '').includes('.') ? value.replaceAll('"', '') : `public.${value.replaceAll('"', '')}`;
+  const declared = new Set([...sql.matchAll(/CREATE OR REPLACE FUNCTION\s+((?:"[^"]+"|[a-z_][a-z0-9_]*)(?:\.(?:"[^"]+"|[a-z_][a-z0-9_]*))?)\s*\(/gi)].map(match => normalize(match[1])));
+  const targets = [...sql.matchAll(/^CREATE TRIGGER[^\n]+EXECUTE FUNCTION\s+((?:"[^"]+"|[a-z_][a-z0-9_]*)(?:\.(?:"[^"]+"|[a-z_][a-z0-9_]*))?)\s*\(/gmi)].map(match => normalize(match[1]));
+  assert.equal(targets.length, manifest.counts.triggers);
+  for (const target of targets) assert.ok(declared.has(target), `Missing actual trigger body: ${target}`);
+  const providerHelpers = manifest.application_function_hashes.filter(row => row.identity.startsWith('bite_private.'));
+  assert.equal(providerHelpers.length, 8);
+  for (const helper of providerHelpers) {
+    const name = helper.identity.match(/^bite_private\.([a-z_]+)\(/)[1];
+    assert.match(sql, new RegExp(`REVOKE ALL PRIVILEGES ON FUNCTION "bite_private"\\."${name}"\\([^;]+FROM PUBLIC, "anon", "authenticated", "service_role", "postgres", "pg_database_owner";`));
+  }
+  assert.match(sql, /GRANT USAGE ON SCHEMA "bite_private" TO "postgres";/);
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON FUNCTION "bite_private"\.[^;]+ TO (?:PUBLIC|"anon"|"authenticated"|"service_role")/);
+});
