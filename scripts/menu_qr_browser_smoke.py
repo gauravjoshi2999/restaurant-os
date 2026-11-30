@@ -15,11 +15,32 @@ Thread(target=server.serve_forever,daemon=True).start()
 RID="262aaba7-f48b-4fa5-9ff6-b334ededca84"
 SUPABASE_MOCK=r"""
 window.__qrTestWrites=[];
+window.__qrPublicMenuReads=[];
 window.__qrMenuPrice=180;
+const qrCategories=[{id:'cat-veg',name:'Main Course',sort_order:1},{id:'cat-breakfast',name:'Breakfast',sort_order:2}];
+function qrMenuItems(restaurantId){
+ return (restaurantId==='262aaba7-f48b-4fa5-9ff6-b334ededca84'
+   ?[{id:'dish-1',name:'Paneer Butter Masala',description:'Fresh paneer',
+      price:window.__qrMenuPrice,image_url:null,is_vegetarian:true,category_id:'cat-veg'},
+     {id:'dish-2',name:'Veg Sandwich',description:'Fresh vegetables',price:120,
+      image_url:null,is_vegetarian:true,category_id:'cat-breakfast'}]
+   :[{id:'dish-1',name:'Paneer Butter Masala',description:'Fresh paneer',price:180,
+       image_url:null,is_vegetarian:true,category_id:'cat-veg'},
+     {id:'dish-3',name:'Chicken Curry',description:'Spiced',price:250,
+       image_url:null,is_vegetarian:false,category_id:'cat-veg'}])
+  .map((item,index)=>({...item,dietary_type:item.is_vegetarian?'veg':'nonveg',is_available:true,is_kids_choice:false,sort_order:index}));
+}
 window.supabase={
  createClient:()=>({
-  rpc: async name=>{
+  rpc: async (name,args)=>{
    if(name==='bite_storefront')return {data:{restaurants:[{id:'262aaba7-f48b-4fa5-9ff6-b334ededca84',cover_image_path:null},{id:'11111111-1111-4111-8111-111111111111',cover_image_path:null}]},error:null};
+   if(name==='bite_public_menu_v1'){
+    if(!args||Object.keys(args).sort().join(',')!=='p_channel,p_restaurant_id'||args.p_channel!=='qr'||
+       !['262aaba7-f48b-4fa5-9ff6-b334ededca84','11111111-1111-4111-8111-111111111111'].includes(args.p_restaurant_id))
+      throw Error('Unexpected public QR menu request '+JSON.stringify(args));
+    window.__qrPublicMenuReads.push({...args});
+    return {data:{categories:qrCategories,items:qrMenuItems(args.p_restaurant_id)},error:null};
+   }
    if(name!=='list_public_restaurants')throw Error('Unexpected RPC '+name);
    return {data:[
      {id:'262aaba7-f48b-4fa5-9ff6-b334ededca84',
@@ -38,16 +59,7 @@ window.supabase={
       eq:(field,value)=>{if(field==='restaurant_id')q.restaurantId=value;return q},
       order:()=>q,limit:()=>q,
       then:(resolve,reject)=>Promise.resolve({data:table==='menu_categories'
-       ?[{id:'cat-veg',name:'Main Course',sort_order:1},{id:'cat-breakfast',name:'Breakfast',sort_order:2}]
-       :q.restaurantId==='262aaba7-f48b-4fa5-9ff6-b334ededca84'
-         ?[{id:'dish-1',name:'Paneer Butter Masala',description:'Fresh paneer',
-            price:window.__qrMenuPrice,image_url:null,is_vegetarian:true,category_id:'cat-veg'},
-           {id:'dish-2',name:'Veg Sandwich',description:'Fresh vegetables',price:120,
-            image_url:null,is_vegetarian:true,category_id:'cat-breakfast'}]
-         :[{id:'dish-1',name:'Paneer Butter Masala',description:'Fresh paneer',price:180,
-             image_url:null,is_vegetarian:true,category_id:'cat-veg'},
-           {id:'dish-3',name:'Chicken Curry',description:'Spiced',price:250,
-             image_url:null,is_vegetarian:false,category_id:'cat-veg'}],
+       ?qrCategories:qrMenuItems(q.restaurantId),
        error:null}).then(resolve,reject)
     };return q;
   }
@@ -67,6 +79,7 @@ try:
      content_type='application/javascript',body=SUPABASE_MOCK))
    page.goto(f'http://127.0.0.1:4189/menu-qr.html?restaurant={RID}',wait_until='load')
    page.wait_for_function("document.getElementById('restaurantName').textContent==='Hotel Maharani Palace'",timeout=8000)
+   check(page.evaluate("window.__qrPublicMenuReads.length>0&&window.__qrPublicMenuReads.every(r=>r.p_restaurant_id==='"+RID+"'&&r.p_channel==='qr')"),f'QR uses the scoped public menu RPC at {width}px')
    check(page.locator('.item').count()==2,f'Pure Veg menu shows two available items at {width}px')
    check(page.locator('.hero-photo img').is_visible() and 'assets/food/meal-1100.jpg' in page.locator('#restaurantCoverImage').get_attribute('src'),f'QR hero matches customer cover at {width}px')
    check(page.locator('.brand img').get_attribute('src')=='assets/bite-selected-wordmark.webp',f'New Bite logo in header at {width}px')
@@ -92,10 +105,12 @@ try:
      f'Breakfast tap displays matching dish cards in the viewport at {width}px')
    page.locator('#categories [data-category="all"]').click()
    check('₹180' in page.locator('#menu').inner_text(),f'Original menu price appears at {width}px')
+   menu_reads_before=page.evaluate('window.__qrPublicMenuReads.length')
    page.evaluate("window.__qrMenuPrice=240")
    page.locator('#refreshMenuBtn').click()
    page.wait_for_function("document.getElementById('menu').textContent.includes('₹240')",timeout=8000)
    check('₹240' in page.locator('#menu').inner_text(),f'Price updates using SAME QR link at {width}px')
+   check(page.evaluate('window.__qrPublicMenuReads.length')>menu_reads_before,f'Refresh fetches a new public menu snapshot at {width}px')
    check(page.locator('#refreshMenuBtn').is_enabled(),f'Refresh rate action resets at {width}px')
    check(page.evaluate('document.documentElement.scrollWidth<=document.documentElement.clientWidth+1'),
          f'QR menu no horizontal overflow at {width}px')

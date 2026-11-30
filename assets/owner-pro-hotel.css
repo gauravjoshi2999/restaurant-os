@@ -11,3 +11,10 @@
 @media(max-width:600px){.h-document-row{align-items:stretch;flex-direction:column;gap:12px;padding:14px}.h-document-row .actions{width:100%}.h-document-row .actions>.btn{flex:1}.h-document-row strong{font-size:14px}}
 .h-doc-card{position:relative;border:1px solid var(--line,#dfe6db);border-radius:14px;padding:15px;min-width:0;display:grid;gap:12px}.h-doc-head{display:flex;justify-content:space-between;gap:8px;align-items:center}.h-doc-head strong{font-size:14px}.h-doc-card .btn{max-width:100%;position:relative}.h-doc-card img{border-radius:8px;background:#f5f7f2}.h-invoice-line{grid-template-columns:minmax(0,1fr) 80px 110px}.h-invoice-brand>div{min-width:0}.h-invoice-brand strong{overflow-wrap:anywhere}.h-detail-cells>div{min-width:0}.h-record .record-meta{overflow-wrap:anywhere}.h-doc-placeholder{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--muted,#72806b)}
 @media(max-width:600px){.h-doc-card{padding:10px}.h-doc-head{align-items:flex-start;flex-direction:column}.h-doc-card .btn{padding:9px;font-size:12px}.h-doc-head strong{font-size:13px}}
+
+/* Initials stay inside their circle; the adjacent full name may wrap. */
+.h-avatar{overflow:hidden;white-space:nowrap;line-height:1}
+.h-stay-identity,.h-room-guest{min-width:0;max-width:100%}
+.h-stay-identity>div,.h-room-guest>div{min-width:0;overflow-wrap:anywhere}
+.h-stay-identity{flex:1}
+.h-stay-identity>div{flex:1}

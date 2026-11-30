@@ -103,7 +103,7 @@ def main():
             (artifacts / 'browser-evidence.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
             assert not errors, errors
             assert not failed, json.dumps(failed, ensure_ascii=False, indent=2)
-            print(f'PASS Owner Professional: {len(checks)} route renders at 10 widths; dialogs, handlers, no horizontal page overflow.')
+            print(f'PASS Owner Professional: {report["route_renders"]} route renders at 10 widths; {report["inner_dialog_checks"]} inner-dialog checks; registered handlers; no horizontal page overflow.')
         finally:
             server.shutdown()
             server.server_close()
