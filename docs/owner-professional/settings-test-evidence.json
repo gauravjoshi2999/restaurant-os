@@ -1,0 +1,40 @@
+{
+  "status": "passed",
+  "postgres": "17.11",
+  "migrations": [
+    "20261130021943_owner_professional_preferences.sql",
+    "20261130022549_owner_professional_support_threads.sql",
+    "20261130023008_owner_professional_subscription_history.sql",
+    "20261130023147_owner_professional_brand_assets.sql",
+    "20261130024559_owner_professional_support_attachments.sql"
+  ],
+  "scope": "isolated synthetic fixtures only",
+  "checks": [
+    "canonical prerequisite chain",
+    "owner scoped preferences",
+    "cross-tenant denial",
+    "cashier write denial",
+    "preference replay/mismatch/stale CAS",
+    "legacy housekeeping upsert",
+    "pilot field direct write denied",
+    "logo prefix/RLS",
+    "support null action",
+    "owner reply/resolve/reopen",
+    "support exact replay",
+    "stale ticket",
+    "admin status/response regression",
+    "provider-neutral verified history",
+    "service-only payment recorder",
+    "hotel-only ticket create/replay",
+    "private screenshots confirmed metadata",
+    "attachment replay/mismatch/size check",
+    "screenshot owner/admin read only",
+    "no public screenshot access",
+    "missing logo object rejected",
+    "malformed logo key denied",
+    "preference revocation race",
+    "hotel-only profile city/contactEmail persisted",
+    "profile trim/types/limits/basic email syntax",
+    "profile exact replay and cross-scope denial"
+  ]
+}

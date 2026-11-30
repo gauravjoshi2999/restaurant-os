@@ -1,0 +1,1053 @@
+{
+  "module": "operations",
+  "routes": [
+    "daily-book",
+    "expenses",
+    "khata",
+    "customer-ledger",
+    "cashbook",
+    "settlements",
+    "suppliers",
+    "purchases",
+    "inventory",
+    "stock-ledger",
+    "recipes",
+    "wastage",
+    "staff",
+    "staff-profile",
+    "attendance",
+    "leave",
+    "payroll",
+    "reports",
+    "expense-entry"
+  ],
+  "actions": 66,
+  "forms": 35,
+  "records": [
+    {
+      "kind": "action",
+      "id": "op-filter-expenses",
+      "route": "expenses",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-suppliers",
+      "route": "suppliers",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-purchases",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-inventory",
+      "route": "reports",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-staff",
+      "route": "staff",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-leave",
+      "route": "leave",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-settlements",
+      "route": "settlements",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-reports",
+      "route": "reports",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-wastage",
+      "route": "reports",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-khata",
+      "route": "reports",
+      "reference_source": "operations.js:fn:9571",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-close",
+      "route": "reports",
+      "reference_source": "operations.js:fn:11668",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-search",
+      "route": "reports",
+      "reference_source": "operations.js:fn:11703",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-quick-period",
+      "route": "reports",
+      "reference_source": "operations.js:fn:11919",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-period",
+      "route": "reports",
+      "reference_source": "operations.js:fn:12061",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-ledger-detail",
+      "route": "daily-book",
+      "reference_source": "operations.js:fn:12472",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-ledger-export",
+      "route": "daily-book",
+      "reference_source": "operations.js:fn:12980",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-expense-edit",
+      "route": "expenses",
+      "reference_source": "operations.js:fn:17532",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-expense-detail",
+      "route": "expenses",
+      "reference_source": "operations.js:fn:21092",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-expense-pay",
+      "route": "expenses",
+      "reference_source": "operations.js:fn:21144",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-edit",
+      "route": "customer-ledger",
+      "reference_source": "operations.js:fn:26216",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-due",
+      "route": "customer-ledger",
+      "reference_source": "operations.js:fn:27063",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-collect",
+      "route": "customer-ledger",
+      "reference_source": "operations.js:fn:28035",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-export",
+      "route": "customer-ledger",
+      "reference_source": "operations.js:fn:29972",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-day",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:34042",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-count",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:34118",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-live",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:34850",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-view",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:36512",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-reopen",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:36974",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-settlement-detail",
+      "route": "settlements",
+      "reference_source": "operations.js:fn:38884",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-edit",
+      "route": "suppliers",
+      "reference_source": "operations.js:fn:41639",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-detail",
+      "route": "suppliers",
+      "reference_source": "operations.js:fn:43669",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-pay",
+      "route": "suppliers",
+      "reference_source": "operations.js:fn:43723",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-export",
+      "route": "suppliers",
+      "reference_source": "operations.js:fn:45715",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-edit",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:49787",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-add-line",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:49846",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-remove-line",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:50032",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-detail",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:52396",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-receive",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:52454",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-cancel",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:53967",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-stock-edit",
+      "route": "inventory",
+      "reference_source": "operations.js:fn:56854",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-stock-count",
+      "route": "inventory",
+      "reference_source": "operations.js:fn:58160",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-stock-export",
+      "route": "inventory",
+      "reference_source": "operations.js:fn:59546",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-detail",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:62929",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-edit",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:62980",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-use",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:64352",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-use-detail",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:65836",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-retry",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:66282",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:recipe_retry",
+      "confirmed_write": true
+    },
+    {
+      "kind": "action",
+      "id": "op-waste-add",
+      "route": "wastage",
+      "reference_source": "operations.js:fn:67708",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-waste-detail",
+      "route": "wastage",
+      "reference_source": "operations.js:fn:69137",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-staff-edit",
+      "route": "staff",
+      "reference_source": "operations.js:fn:72495",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-staff-status",
+      "route": "staff",
+      "reference_source": "operations.js:fn:73467",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-advance",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:73934",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-attendance-day",
+      "route": "attendance",
+      "reference_source": "operations.js:fn:76428",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-attendance",
+      "route": "attendance",
+      "reference_source": "operations.js:fn:76510",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-leave-add",
+      "route": "leave",
+      "reference_source": "operations.js:fn:79302",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-leave-detail",
+      "route": "leave",
+      "reference_source": "operations.js:fn:80351",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-month",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:84494",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-prepare",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:84581",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:payroll_prepare",
+      "confirmed_write": true
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-line",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:85260",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-approve",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:86648",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-recall",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:87584",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-salary-pay",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:88147",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-export",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:89486",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-report-preset",
+      "route": "reports",
+      "reference_source": "operations.js:fn:93691",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-report-preset-load",
+      "route": "reports",
+      "reference_source": "operations.js:fn:94133",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "action",
+      "id": "op-export",
+      "route": "reports",
+      "reference_source": "operations.js:fn:94308",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "form",
+      "id": "op-period-save",
+      "route": "reports",
+      "reference_source": "operations.js:fn:12294",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "form",
+      "id": "op-expense-save",
+      "route": "expenses",
+      "reference_source": "operations.js:fn:17587",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:expense_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-expense-payment",
+      "route": "expenses",
+      "reference_source": "operations.js:fn:21693",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:expense_payment",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-customer-save",
+      "route": "khata",
+      "reference_source": "operations.js:fn:26657",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:customer_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-customer-due-save",
+      "route": "khata",
+      "reference_source": "operations.js:fn:27526",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:customer_due",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-customer-payment",
+      "route": "customer-ledger",
+      "reference_source": "operations.js:fn:28879",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:customer_receipt",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-cash-review",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:35113",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "form",
+      "id": "op-cash-save",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:35905",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:cash_close",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-cash-reopen-save",
+      "route": "cashbook",
+      "reference_source": "operations.js:fn:37167",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:cash_reopen or legacy_cash_reopen",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-settlement-save",
+      "route": "settlements",
+      "reference_source": "operations.js:fn:39737",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:settlement_review",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-supplier-save",
+      "route": "suppliers",
+      "reference_source": "operations.js:fn:42123",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:supplier_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-supplier-payment",
+      "route": "suppliers",
+      "reference_source": "operations.js:fn:44716",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:supplier_payment",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-purchase-save",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:50145",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:purchase_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-purchase-received",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:53060",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:purchase_receive",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-purchase-cancelled",
+      "route": "purchases",
+      "reference_source": "operations.js:fn:54163",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:purchase_cancel",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-stock-save",
+      "route": "inventory",
+      "reference_source": "operations.js:fn:57720",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:stock_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-stock-count-review",
+      "route": "inventory",
+      "reference_source": "operations.js:fn:58675",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "form",
+      "id": "op-stock-count-save",
+      "route": "inventory",
+      "reference_source": "operations.js:fn:59092",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:stock_count",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-recipe-save",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:63778",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:recipe_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-recipe-use-review",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:64787",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "form",
+      "id": "op-recipe-use-save",
+      "route": "recipes",
+      "reference_source": "operations.js:fn:65376",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:recipe_use",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-waste-review",
+      "route": "wastage",
+      "reference_source": "operations.js:fn:68238",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_workspace / verified read projection / local view draft",
+      "confirmed_write": false
+    },
+    {
+      "kind": "form",
+      "id": "op-waste-save",
+      "route": "wastage",
+      "reference_source": "operations.js:fn:68680",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:stock_waste",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-staff-save",
+      "route": "staff",
+      "reference_source": "operations.js:fn:73136",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:staff_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-staff-status-save",
+      "route": "staff-profile",
+      "reference_source": "operations.js:fn:73778",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:staff_status",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-advance-save",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:74518",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:staff_advance",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-attendance-save",
+      "route": "attendance",
+      "reference_source": "operations.js:fn:77349",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:attendance_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-leave-save",
+      "route": "leave",
+      "reference_source": "operations.js:fn:79910",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:leave_save",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-leave-review",
+      "route": "leave",
+      "reference_source": "operations.js:fn:81358",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:leave_review",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-leave-cancel",
+      "route": "leave",
+      "reference_source": "operations.js:fn:81925",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:leave_cancel",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-payroll-line-save",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:86106",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:payroll_line",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-payroll-approved",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:87294",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:payroll_approve",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-payroll-recalled",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:87868",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:payroll_recall",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-salary-payment",
+      "route": "payroll",
+      "reference_source": "operations.js:fn:88771",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:salary_payment",
+      "confirmed_write": true
+    },
+    {
+      "kind": "form",
+      "id": "op-report-preset-save",
+      "route": "reports",
+      "reference_source": "operations.js:fn:93932",
+      "status": "implemented",
+      "source": "assets/owner-pro-operations.js",
+      "backend": "owner_operations_command:report_preset",
+      "confirmed_write": true
+    }
+  ],
+  "runtime": "authenticated property scope; explicit outlet membership and server permissions; no sample/local business persistence",
+  "tests": [
+    "scripts/owner_pro_operations_pg_test.cjs",
+    "scripts/owner_pro_operations_ui_test.cjs"
+  ],
+  "known_limits": [
+    "Legacy closing reopen is implemented by 20261130030647_owner_professional_legacy_cash_reopen.sql. Owner reviews all source locks; immutable release metadata and versioned reclose retain originals. The reviewed sourceHash, legacyReopenId and expectedClosingVersion prevent stale close reviews. See the two-configuration 47-check legacy cash suite.",
+    "Stock estimated value uses the recorded Owner unit cost input, not FIFO/weighted-average statutory valuation.",
+    "Payroll is owner-reviewed earnings/deductions; no statutory tax or payroll-transfer claim.",
+    "Customer Khata is the canonical restaurant ledger; hotel guest credit opens guest-bills {filter:credit} and remains a folio source.",
+    "Accounting and customer history reject oversized 25000-record reads instead of truncating totals; enterprise pagination is a follow-up.",
+    "Receipt byte/MIME limits are enforced by Supabase Storage configuration; SQL regression tests metadata/path/RLS, not the running Storage HTTP service.",
+    "Online sale metric is canonical restaurant food value before separately recorded provider refunds; it excludes delivery/tax/tips. POS net-sales adjustments retain canonical original-order attribution; actual refunds use their accounting date."
+  ],
+  "notifications": "Pure loaded, authorized low-stock facts via resource.notices(); stable item IDs, no extra read, write or push."
+}

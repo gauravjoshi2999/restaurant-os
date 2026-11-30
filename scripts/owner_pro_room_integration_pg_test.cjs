@@ -1,0 +1,104 @@
+/* Isolated combined integration: actual hotel command, POS engine and recipe source.
+ * Synthetic empty DB only. Existing scoped hospitality functions are never stubbed.
+ * Broad prerequisite table shapes come from checked-in sanitized metadata fixtures.
+ */
+'use strict';
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+if(!process.env.BITE_QA_PG_MODULE&&process.env.BITE_ALLOW_DISPOSABLE_PG!=='1')throw Error('Explicit disposable PostgreSQL opt-in required.');
+const {Client}=require(process.env.BITE_QA_PG_MODULE||'pg');
+const config={host:process.env.PGHOST||'127.0.0.1',port:Number(process.env.PGPORT||5432),user:process.env.PGUSER||'postgres',password:process.env.PGPASSWORD};
+if(!['127.0.0.1','localhost','::1'].includes(config.host))throw Error('Only disposable loopback PostgreSQL is permitted.');
+const ROOT=path.resolve(__dirname,'..'),DB='bite_pro_room_integration_test',owner='11111111-1111-4111-8111-111111111111',other='22222222-2222-4222-8222-222222222222',rid='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+if(!/^bite_pro_[a-z0-9_]+_test$/.test(DB))throw Error('Invalid disposable database name.');
+const read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');let c;const results=[];
+async function q(sql,args=[]){return(await c.query(sql,args)).rows;}
+async function rpc(name,args){return(await q(`select public.${name}(${args.map((_,i)=>'$'+(i+1)).join(',')}) result`,args.map(v=>Array.isArray(v)?JSON.stringify(v):v)))[0].result;}
+async function sign(id=owner){await c.query('reset role');await q("select set_config('request.jwt.claim.sub',$1,false)",[id]);await c.query('set role authenticated');}
+async function admin(sql,args=[]){await c.query('reset role');try{return await q(sql,args);}finally{await c.query('set role authenticated');}}
+async function rejected(label,operation,pattern){await c.query('savepoint rejected');let error;try{await operation();}catch(e){error=e;}await c.query('rollback to savepoint rejected');await c.query('release savepoint rejected');assert(error,label+' must reject');if(pattern)assert.match(error.message,pattern);pass(label);}
+function pass(label){results.push(label);console.log('PASS '+label);}
+async function file(f){try{let sql=read(f).replace(/^\\.*$/gm,'').replace(/create role (authenticated|anon) nologin;/gi,(_,r)=>`do $$begin if not exists(select 1 from pg_roles where rolname='${r}') then create role ${r} nologin;end if;end$$;`);await c.query(sql);}catch(e){throw Error(f+': '+e.message+' '+(e.where||''));}}
+async function augment(){
+ const metadata=read('scripts/owner_pro_operations_pg_fixture.sql');
+ // Keep the existing canonical hospitality/auth functions. Add only missing table
+ // columns needed by the full restaurant/operations contracts. Baseline seed rows
+ // predate metadata columns, so newly added columns are nullable in this fixture.
+ for(const m of metadata.matchAll(/^create table public\.([a-z_]+)\(\n([\s\S]*?)\n\);/gm)){
+  const table=m[1],exists=(await q('select to_regclass($1) r',['public.'+table]))[0].r;
+  if(!exists){await c.query(m[0]);continue;}
+  const columns=new Set((await q("select column_name from information_schema.columns where table_schema='public' and table_name=$1",[table])).map(x=>x.column_name));
+  for(const line of m[2].split('\n')){const col=line.trim().replace(/,$/,''),name=col.match(/^"([^"]+)"/)?.[1];if(!name)continue;
+   if(!columns.has(name))await c.query(`alter table public.${table} add column `+col.replace(/\s+not null/ig,''));
+   else if(/\sdefault\s/i.test(col))await c.query(`alter table public.${table} alter column "${name}" set default `+col.split(/\sdefault\s/i)[1].replace(/\snot null$/i,''));
+  }
+ }
+ for(const line of metadata.split('\n').filter(s=>/^alter table public\..+ add constraint /.test(s))){const m=line.match(/^alter table public\.([a-z_]+) add constraint ([a-z_0-9]+) /),has=(await q('select 1 from pg_constraint where conrelid=$1::regclass and conname=$2',['public.'+m[1],m[2]])).length;if(has||['menu_items_restaurant_id_id_unique','order_items_v3_priced_snapshot_consistent'].includes(m[2]))continue;if(line.includes('PRIMARY KEY')&&(await q("select 1 from pg_constraint where conrelid=$1::regclass and contype='p'",['public.'+m[1]])).length)continue;await c.query(line);}
+ // Restore the actual generated subtotal (information_schema.column_default does not include generated expressions).
+ await c.query('alter table public.order_items drop column line_total;alter table public.order_items add column line_total numeric(14,2) generated always as(round(quantity*unit_price,2)) stored');
+ // Production table shapes absent from the hotel-only fixture.
+ await c.query(`
+ create table if not exists public.restaurant_tables(id uuid primary key default gen_random_uuid(),restaurant_id uuid,table_name text,area text,seats integer,is_active boolean default true,notes text,sort_order integer default 0,created_by uuid,created_at timestamptz default now(),updated_at timestamptz default now(),unique(restaurant_id,table_name),unique(id,restaurant_id));
+ alter table public.restaurant_pos_drafts add column if not exists created_at timestamptz default now(),add column if not exists updated_at timestamptz default now();
+ create table if not exists public.restaurant_pos_visit_details(order_id uuid primary key references public.orders,restaurant_id uuid,visit_type text,guest_count integer,recorded_by uuid,created_at timestamptz default now());
+ create table if not exists public.restaurant_reviews(id uuid primary key default gen_random_uuid(),restaurant_id uuid,order_id uuid,customer_id uuid,rating smallint,review text,response text,status text default 'Published');
+ create table if not exists public.restaurant_delivery_handoffs(id uuid primary key default gen_random_uuid(),order_id uuid,restaurant_id uuid,is_active boolean,verified_at timestamptz,expires_at timestamptz);
+ create table if not exists public.platform_settings(id integer primary key,default_commission_rate numeric default 10);
+ create or replace function auth.jwt()returns jsonb language sql stable as $$select jsonb_build_object('sub',auth.uid(),'role',current_setting('role'))$$;
+ create or replace function public.is_restaurant_public(p_restaurant uuid)returns boolean language sql stable security definer set search_path='' as $$select exists(select 1 from public.restaurants where id=p_restaurant and is_published and status='Active')$$;
+ `);
+ // Read-only inventoried public functions and views. Preserve all private auth,
+ // permissions, hospitality write and room-posted POS guards from the real chain.
+ for(const m of metadata.matchAll(/CREATE OR REPLACE FUNCTION public\.([a-z_]+)[\s\S]*?AS \$function\$[\s\S]*?\$function\$;?/g)){if(m[1]==='has_restaurant_role')continue;await c.query(m[0]);}
+ for(const m of metadata.matchAll(/create view public\.([a-z_]+)[\s\S]*?;/g)){await c.query(`drop view if exists public.${m[1]} cascade`);await c.query(m[0]);}
+ await c.query('create trigger combined_stock_nonnegative before insert on public.restaurant_stock_movements for each row execute function public.guard_restaurant_stock_movement()');
+ await c.query('grant select,insert,update,delete on all tables in schema public to authenticated;grant usage on schema public,private,auth to authenticated');
+}
+async function main(){
+ const a=new Client({...config,database:'postgres'});await a.connect();await a.query(`drop database if exists ${DB} with(force)`);await a.query(`create database ${DB}`);await a.end();c=new Client({...config,database:DB});await c.connect();await c.query("set timezone='Asia/Kolkata'");
+ await c.query("do $$begin if not exists(select 1 from pg_roles where rolname='service_role')then create role service_role nologin;end if;end$$");
+ const yaml=read('.github/workflows/qa.yml'),part=yaml.slice(yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/universal_owner_pg_fixture.sql'),yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/owner_front_desk_pg_test.sql'));
+ for(const f of [...part.matchAll(/psql -v ON_ERROR_STOP=1 -f (\S+)/g)].map(x=>x[1]).filter(x=>!x.includes('_test.sql')))await file(f);
+ await augment();
+ for(const f of ['scripts/fixtures/owner_pro_room_live_functions.sql','supabase/migrations/20261113135056_bite_priced_options_foundation_guarded.sql','scripts/fixtures/owner_pro_restaurant_legacy_guards.sql','supabase/migrations/20261113142518_bite_v3_option_snapshot_immutable_guard.sql','supabase/migrations/20261130021937_owner_professional_restaurant.sql','supabase/hotel_historical_receipt_dates.sql','supabase/hotel_historical_overlap_guard.sql','supabase/migrations/20261130021956_owner_professional_hotel_workflows.sql','supabase/migrations/20261130022055_owner_professional_operations.sql'])await file(f);
+ pass('actual hospitality, actual POS engine, restaurant and operations migrations compile together');
+ await c.query('begin');await sign();
+ const p=(await q('select p.* from public.bite_properties p join public.bite_property_outlets o on o.property_id=p.id where o.restaurant_id=$1',[rid]))[0];assert(p,'canonical outlet backfill must exist');const pid=p.id;
+ await rpc('bite_property_command',[pid,'config',{name:p.name,business_type:'hybrid',address:p.address,phone:p.phone,capabilities:['hotel_rooms','reservations','guest_register','folios','hotel_incidentals','housekeeping','room_service','charge_to_room','restaurant_pos','restaurant_menu','dine_in','takeaway','online_food_orders','inventory','staff_management','expenses','reporting'],tax_profile:p.tax_profile},randomUUID()]);
+ const room=(await rpc('bite_property_command',[pid,'room_save',{number:'701',room_type:'Synthetic integration room',floor:'7',nightly_rate:1000,adults:2,children:1},randomUUID()])).id;
+ const guest=(await rpc('bite_property_command',[pid,'guest_save',{full_name:'Synthetic integration guest',phone:'7777777771',address:'Synthetic address',country:'India'},randomUUID()])).id;
+ const day=(await q("select (now() at time zone 'Asia/Kolkata')::date::text as business_day"))[0].business_day,front=randomUUID(),back=randomUUID();
+ for(const id of [front,back])await admin("insert into bite_guest_documents(id,property_id,guest_id,kind,mime_type,byte_size,object_path,status,created_by,completed_at)values($1,$2,$3,'masked_id','image/png',20,$4,'ready',$5,now())",[id,pid,guest,pid+'/'+guest+'/'+id+'.png',owner]);
+ const registration={flow_version:3,male:1,female:0,children:0,arrived_from:'Synthetic origin',next_destination:'Synthetic destination',transport:'Other',id_front:front,id_back:back,guest_snapshot:{full_name:'Synthetic integration guest',phone:'7777777771',country:'India',address:'Synthetic address',email:'',id_type:'Masked ID',id_last4:'1234'},additional_ids:[]};
+ const spec={mode:'checkin',arrival:day,departure:day,arrival_time:'00:01',departure_time:'23:59',rooms:[{room_id:room,nightly_rate:1000,adults:1,children:0}]},hq=await rpc('bite_owner_pro_hotel_quote',[pid,spec]);
+ const booking=await rpc('bite_owner_pro_hotel_command',[pid,'book',{quote:spec,quote_hash:hq.hash,guest_id:guest,registration},randomUUID()]),stay=booking.stays[0];
+ const menu=await rpc('bite_owner_menu_save_v1',[rid,pid,randomUUID(),{id:null,name:'Synthetic Chai',category_name:'Room drinks',dietary_type:'veg',available:true,code:'T01',favourite:false,channels:{pos:false,online:false,qr:false,room:true},variants:[{id:randomUUID(),name:'Cup',price:'20.05'},{id:randomUUID(),name:'Pot',price:'50.05'}],addon_ids:[]}]);
+ const cup=(await q('select c.id from menu_option_choices c join menu_items m on m.owner_variant_group_id=c.option_group_id where m.id=$1 order by c.price_delta limit 1',[menu.id]))[0].id;
+ const ops=(action,payload)=>rpc('owner_operations_command',[pid,rid,action,payload,randomUUID()]);
+ const stock=await ops('stock_save',{name:'Synthetic tea leaf',category:'Pantry',unit:'kg',min:'1',rate:'100',opening:'10',day});
+ await ops('recipe_save',{name:'Synthetic Chai recipe',menuId:menu.id,servings:1,ingredients:[{stockId:stock.id,quantity:0.1}]});
+ const lines=[{menu_item_id:menu.id,quantity:2,option_choice_ids:[cup],note:'Less sugar'}],pq=await rpc('bite_owner_pos_quote_v1',[rid,pid,lines,'room-service']);assert.equal(Number(pq.food_subtotal),40.10);
+ const payload={folio_id:stay.folio_id,service:'room-service',lines,quote_token:pq.quote_token,discount_amount:'0.00',discount_reason:'',note:'Synthetic room service'},request=randomUUID();
+ const issue=()=>rpc('bite_owner_room_issue_v1',[rid,pid,request,payload]);const issued=await issue();assert(issued.order_id);assert.equal(Number(issued.total),40.10);
+ let entries=await q('select * from bite_folio_entries where source_order_id=$1',[issued.order_id]);assert.equal(entries.length,1);assert.equal(entries[0].folio_id,stay.folio_id);assert.equal(entries[0].category,'food');assert.equal(Number(entries[0].amount),40.10);
+ assert.equal((await q('select count(*)::int n from restaurant_order_payments where order_id=$1',[issued.order_id]))[0].n,0);
+ assert.equal((await q('select count(*)::int n from restaurant_customer_ledger_entries where restaurant_id=$1',[rid]))[0].n,0);
+ assert.equal((await q('select count(*)::int n from order_financials where order_id=$1',[issued.order_id]))[0].n,1);
+ assert.equal((await q('select count(*)::int n from bite_service_tasks where order_id=$1',[issued.order_id]))[0].n,1);
+ const snapshot=(await q('select * from bite_owner_room_pos_snapshots where order_id=$1',[issued.order_id]))[0];assert.equal(snapshot.quote.lines[0].menu_item_id,menu.id);assert.equal(snapshot.quote.lines[0].options[0].name,'Cup');
+ pass('one real POS order produces one canonical food charge, one immutable options snapshot, one task, no separate receipt/Khata');
+ const used=(await admin('select * from private.owner_recipe_uses where order_id=$1',[issued.order_id]))[0];assert.equal(used.status,'applied');assert.equal(Number(used.needs[stock.id]),0.2);
+ const movement=(await q('select * from restaurant_stock_movements where owner_recipe_use_id=$1',[used.id]));assert.equal(movement.length,1);assert.equal(Number(movement[0].quantity),0.2);
+ assert.deepEqual(await issue(),issued);assert.equal((await admin('select count(*)::int n from private.owner_recipe_uses where order_id=$1',[issued.order_id]))[0].n,1);assert.equal((await q('select count(*)::int n from restaurant_stock_movements where owner_recipe_use_id=$1',[used.id]))[0].n,1);
+ pass('same room issue replay consumes recipe ingredients exactly once from the immutable menu identity');
+ await rejected('changed payload replay rejected',()=>rpc('bite_owner_room_issue_v1',[rid,pid,request,{...payload,note:'Changed'}]),/different/);
+ const otherProperty=(await admin('select property_id from bite_property_outlets where restaurant_id<>$1 limit 1',[rid]))[0].property_id;
+ await rejected('wrong property room posting rejected',()=>rpc('bite_owner_room_issue_v1',[rid,otherProperty,randomUUID(),payload]),/permitted|access/);
+ await rejected('posted order items remain immutable',()=>q('update order_items set unit_price=1 where order_id=$1',[issued.order_id]),/room|folio|immutable|snapshot/i);
+ await rejected('room options snapshot remains immutable',()=>q("update bite_owner_room_pos_snapshots set quote='{}' where order_id=$1",[issued.order_id]),/immutable|permission/i);
+ await c.query('savepoint closed_stay');await admin("update bite_stays set status='checked_out' where id=$1",[stay.id]);await rejected('closed stay cannot receive room food',()=>rpc('bite_owner_room_issue_v1',[rid,pid,randomUUID(),payload]),/occupied|room|guest/i);await c.query('rollback to closed_stay');await c.query('release closed_stay');
+ const before=(await q('select count(*)::int n from orders'))[0].n;await admin("create function private.combined_force_recipe_failure()returns trigger language plpgsql as $$begin raise exception 'Synthetic recipe failure';end$$;create trigger combined_recipe_failure before insert on private.owner_recipe_uses for each row execute function private.combined_force_recipe_failure()");
+ await rejected('recipe failure rolls back order, folio and immutable snapshot together',()=>rpc('bite_owner_room_issue_v1',[rid,pid,randomUUID(),payload]),/Synthetic recipe failure/);
+ assert.equal((await q('select count(*)::int n from orders'))[0].n,before);assert.equal((await q('select count(*)::int n from bite_folio_entries where source_order_id is not null'))[0].n,1);assert.equal((await q('select count(*)::int n from bite_owner_room_pos_snapshots'))[0].n,1);
+ await c.query('rollback');console.log(JSON.stringify({suite:'owner-professional-real-room-integration',checks:results.length,status:'passed',results}));
+}
+main().catch(e=>{console.error(e.stack,e.where||'');process.exitCode=1;}).finally(async()=>{if(c)await c.end();});

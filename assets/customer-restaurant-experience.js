@@ -16,6 +16,10 @@
    .formatToParts(new Date(instant));
   const clock=Object.fromEntries(parts.map(p=>[p.type,p.value]));
   const now=Number(clock.hour)*60+Number(clock.minute);
+  const local=new Date(Number(instant)+330*60*1000);
+  if(open>close&&now<close)local.setUTCDate(local.getUTCDate()-1);
+  const days=restaurant.owner_open_weekdays,weekday=local.getUTCDay()||7;
+  if(days!==undefined&&(!Array.isArray(days)||!days.every(d=>Number.isInteger(d)&&d>=1&&d<=7)||!days.includes(weekday)))return null;
   if(open<close)return now>=open&&now<close?close-now:null;
   if(now>=open)return 1440-now+close;
   if(now<close)return close-now;

@@ -1,0 +1,2566 @@
+[
+  {
+    "id": "hotel.js:call:8555",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'कमरा अभी उपलब्ध नहीं है',body:A.note(message||immediateRoomError(id,draft(),draft().bookingId),'warning'),footer:current?b('चालू ठहराव खोलें','h-open-stay',{id:current.id},'primary'):b('कमरे देखें','navigate',{id:'hotel',p:{}},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 30,
+    "column": 61,
+    "end_line": 30,
+    "start_offset": 8555,
+    "end_offset": 8810,
+    "function_id": "hotel.js:fn:8494"
+  },
+  {
+    "id": "hotel.js:call:61676",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title,wide,body:`<form data-form=\"${name}\">${Object.entries(hidden).map(([k,v])=>`<input type=\"hidden\" name=\"${e(k)}\" value=\"${e(v)}\">`).join('')}<div class=\"stack\">${body}</div><div class=\"form-actions\">${b('वापस','close-modal',{},'secondary')}<button type=\"submit\" class=\"btn primary\">${label}</button></div></form>`}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 105,
+    "column": 72,
+    "end_line": 105,
+    "start_offset": 61676,
+    "end_offset": 62005,
+    "function_id": "hotel.js:fn:61604"
+  },
+  {
+    "id": "hotel.js:call:62063",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'इस role में वित्तीय अनुमति नहीं है',body:A.note('इस preview में reception कमरे और मेहमान सँभाल सकता है। Bill, भुगतान और security के लिए owner या अनुमति वाला accountant role चुनें।','warning'),footer:b('ठीक है','close-modal',{},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 106,
+    "column": 55,
+    "end_line": 106,
+    "start_offset": 62063,
+    "end_offset": 62318,
+    "function_id": "hotel.js:fn:62008"
+  },
+  {
+    "id": "hotel.js:call:62395",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'इस role में Hotel entry की अनुमति नहीं है',body:A.note('कमरे, मेहमान और reservation बदलने के लिए Guest entry permission चाहिए। Owner role या अनुमति वाले role से फिर खोलें।','warning'),footer:b('ठीक है','close-modal',{},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 107,
+    "column": 61,
+    "end_line": 107,
+    "start_offset": 62395,
+    "end_offset": 62642,
+    "function_id": "hotel.js:fn:62334"
+  },
+  {
+    "id": "hotel.js:call:62918",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{...options,onConfirm:()=>{if(!permitted(permissions))return false;return onConfirm?.();}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 110,
+    "column": 107,
+    "end_line": 110,
+    "start_offset": 62918,
+    "end_offset": 63019,
+    "function_id": "hotel.js:fn:62811"
+  },
+  {
+    "id": "hotel.js:call:73520",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'पहले आए मेहमान',body:searchField('नाम या शहर खोजें','','h-repeat-search')+`<div id=\"h-repeat-results\">${repeatRows('')}</div>`}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 152,
+    "column": 90,
+    "end_line": 152,
+    "start_offset": 73520,
+    "end_offset": 73664,
+    "function_id": "hotel.js:fn:73452"
+  },
+  {
+    "id": "hotel.js:call:74816",
+    "callee": "modalForm",
+    "args": [
+      {
+        "expression": "id?'कमरा '+id+' बदलें':'नया कमरा जोड़ें'"
+      },
+      {
+        "literal": "h-room-save"
+      },
+      {
+        "expression": "`<div class=\"form-grid\">${field('कमरा नंबर','roomId',r.id||'',{required:true,readonly:!!id,placeholder:'जैसे 204'})}${field('प्रकार','type',r.type||'Standard',{type:'select',options:['Standard','Deluxe','Family','Suite']})}${field('मंज़िल','floor',r.floor||'1',{required:true})}${field('अधिकतम लोग','capacity',r.capacity||2,{type:'number',min:1,max:12,required:true})}${field('बेस किराया ₹','rate',rupees(r.rate||180000),{type:'number',min:1,step:'0.01',required:true})}${field('कमरे का नोट','notes',r.notes||'')}</div>${A.note('बेस किराया बदलने से चल रहे ठहराव का agreed rent नहीं बदलेगा। उस बदलाव के लिए ठहराव का किराया edit करें।')}`"
+      },
+      {
+        "expression": "{original:id||''}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 158,
+    "column": 49,
+    "end_line": 158,
+    "start_offset": 74816,
+    "end_offset": 75536,
+    "function_id": "hotel.js:fn:74786"
+  },
+  {
+    "id": "hotel.js:call:76003",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "कमरे का नोट"
+      },
+      {
+        "literal": "h-room-note-save"
+      },
+      {
+        "expression": "field('अगली शिफ्ट के लिए नोट','notes',room(id).notes||'',{type:'textarea',rows:4})"
+      },
+      {
+        "expression": "{id}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 160,
+    "column": 27,
+    "end_line": 160,
+    "start_offset": 76003,
+    "end_offset": 76134,
+    "function_id": "hotel.js:fn:75995"
+  },
+  {
+    "id": "hotel.js:call:76320",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'कमरे में मेहमान हैं',body:A.note('पहले चेकआउट या room move करें। Occupied कमरे को सीधे खाली नहीं किया जाता।'),footer:b('ठहराव खोलें','h-open-stay',{id:active(id).id},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 162,
+    "column": 68,
+    "end_line": 162,
+    "start_offset": 76320,
+    "end_offset": 76514,
+    "function_id": "hotel.js:fn:76273"
+  },
+  {
+    "id": "hotel.js:call:76515",
+    "callee": "modalForm",
+    "args": [
+      {
+        "expression": "'कमरा '+id+' की स्थिति'"
+      },
+      {
+        "literal": "h-room-status-save"
+      },
+      {
+        "expression": "field('स्थिति','condition',r.condition,{type:'select',options:[{value:'ready',label:'चेक-इन के लिए तैयार'},...(hk()?[{value:'dirty',label:'तैयारी / सफाई बाकी'}]:[]),{value:'blocked',label:'रखरखाव के लिए बंद'}]})+field('बदलाव का कारण','reason',r.notes||'',{required:true,placeholder:'जाँच, maintenance या तैयारी का कारण'})"
+      },
+      {
+        "expression": "{id}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 162,
+    "column": 263,
+    "end_line": 162,
+    "start_offset": 76515,
+    "end_offset": 76897,
+    "function_id": "hotel.js:fn:76273"
+  },
+  {
+    "id": "hotel.js:call:77312",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'कमरा अभी जुड़ा हुआ है',body:A.note('इस कमरे में चालू ठहराव या आने वाली बुकिंग है। पहले उसका room assignment बदलें।'),footer:b('कमरा खोलें','h-open-room',{id},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 164,
+    "column": 114,
+    "end_line": 164,
+    "start_offset": 77312,
+    "end_offset": 77498,
+    "function_id": "hotel.js:fn:77219"
+  },
+  {
+    "id": "hotel.js:call:77499",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "नमूना कमरा हटाएँ"
+      },
+      {
+        "literal": "h-room-delete-confirm"
+      },
+      {
+        "expression": "A.note('कमरा '+id+' हटेगा। पुराने stay records और invoices बने रहेंगे।','warning')+field('कारण','reason','',{required:true})"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "जाँचकर हटाएँ"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 164,
+    "column": 301,
+    "end_line": 164,
+    "start_offset": 77499,
+    "end_offset": 77697,
+    "function_id": "hotel.js:fn:77219"
+  },
+  {
+    "id": "hotel.js:call:77736",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'कमरा '+v.id+' हटाएँ?',body:`<p>${e(v.reason)}</p>`,danger:true,label:'हाँ, डेमो से हटाएँ',onConfirm:()=>{H.rooms=H.rooms.filter(x=>x.id!==v.id);A.log('कमरा हटाया','कमरा '+v.id+' · '+v.reason);save(false);A.go('hotel');}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 165,
+    "column": 34,
+    "end_line": 165,
+    "start_offset": 77736,
+    "end_offset": 77978,
+    "function_id": "hotel.js:fn:77733"
+  },
+  {
+    "id": "hotel.js:call:78199",
+    "callee": "modalForm",
+    "args": [
+      {
+        "expression": "id?'बुकिंग बदलें':'नई बुकिंग'"
+      },
+      {
+        "literal": "h-booking-save"
+      },
+      {
+        "expression": "`<div class=\"form-grid\">${field('मेहमान का नाम','name',g.name||'',{required:true})}${field('फोन · वैकल्पिक','phone',g.phone||'',{type:'tel'})}${field('शहर','city',g.city||'')}${field('कमरा','roomId',s?.roomId||opts.roomId||'103',{type:'select',options:H.rooms.filter(r=>r.condition!=='blocked').map(r=>({value:r.id,label:r.id+' · '+r.type+' · '+m(r.rate)}))})}${field('आगमन','arrival',s?.arrival||day,{type:'date',required:true})}${field('प्रस्थान','departure',s?.departure||addDays(day,1),{type:'date',required:true})}${field('आगमन समय','arrivalTime',s?.arrivalTime||'14:00',{type:'time',required:true})}${field('प्रस्थान समय','departureTime',s?.departureTime||'11:00',{type:'time',required:true})}${field('तय rent ₹ / रात या day-use','rate',rupees(s?.rate||room(opts.roomId)?.rate||180000),{type:'number',min:1,step:'0.01',required:true})}${field('वयस्क','adults',s?.adults||2,{type:'number',min:1,max:12,required:true})}${field('बच्चे','children',s?.children||0,{type:'number',min:0,max:12})}${field('स्रोत','source',s?.source||'Direct / फोन',{type:'select',options:['Direct / फोन','Walk-in','Repeat guest','Group']})}${!id&&A.can('finance')?field('Advance जमा ₹','advance',0,{type:'number',min:0,step:'0.01'}):''}${!id&&A.can('finance')?field('Advance का तरीका','method','cash',{type:'select',options:methodOptions()}):''}${field('नोट','notes',s?.notes||'')}${id?field('बदलाव का कारण','reason','',{required:true}):''}</div>${A.note('एक ही तारीख चुनने पर Day-use बनेगा। Save से पहले room overlap और समय की जाँच होगी।')}`"
+      },
+      {
+        "expression": "{id,guestId:s?.guestId||opts.guestId||''}"
+      },
+      {
+        "expression": "id?'जाँचकर बदलाव':'उपलब्धता जाँचें'"
+      },
+      {
+        "literal": true
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 168,
+    "column": 91,
+    "end_line": 168,
+    "start_offset": 78199,
+    "end_offset": 79863,
+    "function_id": "hotel.js:fn:78108"
+  },
+  {
+    "id": "hotel.js:call:80585",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:v.id?'बुकिंग का बदलाव सहेजें?':'कमरा उपलब्ध है · बुकिंग करें?',body:`<div class=\"h-review-block\">${reviewRow('मेहमान',e(v.name))}${reviewRow('कमरा',e(v.roomId))}${reviewRow('ठहराव',A.date(v.arrival)+' → '+A.date(v.departure))}${reviewRow('अनुमानित rent',m(rent))}${reviewRow(v.id?'कारण':'Advance अलग जमा',v.id?e(v.reason):m(paise(v.advance)))}</div>`,label:'बुकिंग सहेजें',onConfirm:()=>{if(v.id&&stay(v.id)?.status!=='reserved')return A.toast('बुकिंग की स्थिति बदल गई है। उसे फिर खोलें।');if(!canAssign(v.roomId,data,v.id))return A.toast('इन तारीखों में कमरा अब उपलब्ध नहीं है। फिर से जाँचें।');let g=guest(v.guestId);if(!g){g={id:A.uid('G'),notes:'',demo:true};H.guests.push(g);}Object.assign(g,{name:v.name.trim(),phone:v.phone,city:v.city});let s=stay(v.id);if(!s){s={id:A.uid('RES'),status:'reserved',guestId:g.id,payers:[{id:'main',name:g.name}],charges:[],payments:[],deposits:[],activity:[],assignments:[]};H.stays.push(s);}Object.assign(s,{...data,roomId:v.roomId,rate:paise(v.rate),adults:Number(v.adults),children:Number(v.children),source:v.source,notes:v.notes});if(!v.id&&A.can('finance'))depositIn(s,paise(v.advance),v.method);noteActivity(s,v.id?'बुकिंग बदली':'बुकिंग पक्की',v.id?v.reason:'कमरा '+s.roomId+' · '+A.date(s.arrival));save(false);A.go('reservation-detail',{id:s.id});}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 170,
+    "column": 628,
+    "end_line": 170,
+    "start_offset": 80585,
+    "end_offset": 81904,
+    "function_id": "hotel.js:fn:79981"
+  },
+  {
+    "id": "hotel.js:call:81958",
+    "callee": "modalForm",
+    "args": [
+      {
+        "expression": "status==='noshow'?'मेहमान नहीं आए':'बुकिंग रद्द करें'"
+      },
+      {
+        "literal": "h-cancel-save"
+      },
+      {
+        "expression": "A.note('मूल booking record रहेगा। खाली inventory उपलब्ध हो जाएगी।','warning')+field('कारण','reason','',{type:'textarea',rows:3,required:true})+`<div class=\"form-grid\">${field('Advance से रखना ₹','retain',0,{type:'number',min:0,max:rupees(held(s)),step:'0.01',hint:'अलग जमा '+m(held(s))})}${field('वापसी का तरीका','method','cash',{type:'select',options:methodOptions()})}</div>`"
+      },
+      {
+        "expression": "{id,status}"
+      },
+      {
+        "literal": "जाँचकर आगे बढ़ें"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 171,
+    "column": 49,
+    "end_line": 171,
+    "start_offset": 81958,
+    "end_offset": 82447,
+    "function_id": "hotel.js:fn:81925"
+  },
+  {
+    "id": "hotel.js:call:82582",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:v.status==='noshow'?'No-show दर्ज करें?':'बुकिंग रद्द करें?',body:`<div class=\"h-review-block\">${reviewRow('मेहमान',e(gName(s.guestId)))}${reviewRow('कारण',e(v.reason))}${reviewRow('Cancellation fee',m(retain))}${reviewRow('वापस करना',m(held(s)-retain))}</div>`,danger:true,label:'पुष्टि करें',onConfirm:()=>{if(retain){const tx={id:A.uid('HCANCEL'),kind:'extra',label:'Cancellation / no-show fee',amountPaise:retain,payerId:'main',day};s.charges.push(tx);postCharge(s,tx);depositApply(s,retain);}depositReturn(s,held(s),v.method,'Booking advance return');s.status=v.status;s.cancelReason=v.reason;noteActivity(s,v.status==='noshow'?'No-show दर्ज':'बुकिंग रद्द',v.reason);save(false);A.go('reservation-detail',{id:s.id});}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 172,
+    "column": 130,
+    "end_line": 172,
+    "start_offset": 82582,
+    "end_offset": 83326,
+    "function_id": "hotel.js:fn:82475"
+  },
+  {
+    "id": "hotel.js:call:83382",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'बुकिंग का सारांश',body:`<div class=\"h-review-block\">${reviewRow('मेहमान',e(gName(s.guestId)))}${reviewRow('कमरा',e(s.roomId))}${reviewRow('तारीख',A.date(s.arrival)+' → '+A.date(s.departure))}${reviewRow('Rent',m(s.rate))}${reviewRow('Advance जमा',m(held(s)))}${reviewRow('स्थिति',stateLabel(s.status))}</div>`,footer:b('कॉपी करें','h-booking-copy',{id},'primary')+b('डाउनलोड','h-booking-download',{id},'secondary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 173,
+    "column": 51,
+    "end_line": 173,
+    "start_offset": 83382,
+    "end_offset": 83814,
+    "function_id": "hotel.js:fn:83356"
+  },
+  {
+    "id": "hotel.js:call:84367",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "तारीख और agreed rent बदलें"
+      },
+      {
+        "literal": "h-amend-review"
+      },
+      {
+        "expression": "`<div class=\"form-grid\">${field('आगमन','arrival',s.arrival,{type:'date',required:true,max:day})}${field('प्रस्थान','departure',s.departure,{type:'date',required:true,min:s.arrival})}${field('आगमन समय','arrivalTime',s.arrivalTime,{type:'time',required:true})}${field('प्रस्थान समय','departureTime',s.departureTime,{type:'time',required:true})}${field('तय rent ₹ / रात या day-use','rate',rupees(s.rate),{type:'number',min:1,step:'0.01',required:true})}${field('बदलाव का कारण','reason','',{required:true,placeholder:'अधिक रात, जल्दी departure, agreed rate…'})}</div>${A.note('पहले की receipts नहीं बदलेंगी। Rent में अंतर अलग audit adjustment बनेगा; पैसे अपने आप वापस नहीं होंगे।')}`"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "पुराना / नया देखें"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 177,
+    "column": 66,
+    "end_line": 177,
+    "start_offset": 84367,
+    "end_offset": 85129,
+    "function_id": "hotel.js:fn:84316"
+  },
+  {
+    "id": "hotel.js:call:85596",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'ठहराव का बदलाव जाँचें',body:`<div class=\"h-compare\"><div><h4>पहले</h4><p>${A.date(s.arrival)} → ${A.date(s.departure)}<br>${m(s.rate)} agreed rent<br><strong>${m(tx?.amountPaise||0)} room total</strong></p></div><div><h4>बदलने के बाद</h4><p>${A.date(v.arrival)} → ${A.date(v.departure)}<br>${m(paise(v.rate))} agreed rent<br><strong>${m(rent)} room total</strong></p></div></div><p class=\"small\">कारण: ${e(v.reason)}</p>${A.note('कमरे के charge में '+m(rent-(tx?.amountPaise||0))+' का adjustment।')}`,label:'बदलाव सहेजें',onConfirm:()=>{Object.assign(s,data,{rate:paise(v.rate)});reviseCharge(s,tx,rent,v.reason);tx.label='कमरा '+s.roomId+' · '+(data.dayUse?'Day-use':nights(s.arrival,s.departure)+' रात');const tax=s.charges.find(x=>x.kind==='tax'&&!x.void);if(tax)reviseCharge(s,tax,Math.round(rent*(Number(A.s.settings.roomTax)||0)/100),'Tax recalculation · '+v.reason);const assignment=s.assignments.at(-1);if(assignment)assignment.to=s.departure;noteActivity(s,'ठहराव / किराया बदला',v.reason+' · नया room total '+m(rent));save(false);A.go('hotel-stay',{id:s.id});}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 178,
+    "column": 462,
+    "end_line": 178,
+    "start_offset": 85596,
+    "end_offset": 86688,
+    "function_id": "hotel.js:fn:85158"
+  },
+  {
+    "id": "hotel.js:call:86974",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Room move के लिए कमरा नहीं है',body:A.note('पहले किसी कमरे को उपलब्ध करें या तारीख / मौजूदा booking की जाँच करें।'),footer:nav('कमरे','hotel')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 179,
+    "column": 281,
+    "end_line": 179,
+    "start_offset": 86974,
+    "end_offset": 87134,
+    "function_id": "hotel.js:fn:86707"
+  },
+  {
+    "id": "hotel.js:call:87135",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "कमरा बदलें"
+      },
+      {
+        "literal": "h-move-review"
+      },
+      {
+        "expression": "`<div class=\"h-review-block\">${reviewRow('अभी',e(s.roomId)+' · '+e(gName(s.guestId)))}${reviewRow('बाकी departure',A.date(s.departure))}</div><div class=\"form-grid\">${field('नया कमरा','roomId',available[0].id,{type:'select',options:available.map(r=>({value:r.id,label:r.id+' · '+r.type+' · '+m(r.rate)}))})}${field('किराया नियम','rateChoice','keep',{type:'select',options:[{value:'keep',label:'पुराना agreed rent रखें'},{value:'new',label:'नए कमरे का बेस rent'},{value:'custom',label:'नीचे का agreed rent'}]})}${field('Custom rent ₹','rate',rupees(s.rate),{type:'number',min:1,step:'0.01'})}${field('बदलाव का कारण','reason','',{required:true})}</div>${A.note('पहले बिताई रातें पुराने कमरे के साथ रहेंगी। केवल बाकी अवधि के rent का अंतर जोड़ा जाएगा।')}`"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "Room move की जाँच"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 179,
+    "column": 442,
+    "end_line": 179,
+    "start_offset": 87135,
+    "end_offset": 87951,
+    "function_id": "hotel.js:fn:86707"
+  },
+  {
+    "id": "hotel.js:call:88439",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'कमरा बदलने की पुष्टि',body:`<div class=\"h-compare\"><div><h4>पुराना कमरा</h4><p>कमरा ${e(s.roomId)}<br>${m(s.rate)} / रात<br>${m(old.amountPaise)} room total</p></div><div><h4>नया कमरा</h4><p>कमरा ${e(to.id)}<br>${m(rate)} / रात<br>${m(newTotal)} room total</p></div></div><p>${e(v.reason)}</p>`,label:'Room move करें',onConfirm:()=>{if(s.status!=='inhouse')return A.toast('यह ठहराव अब चालू नहीं है।');const roomError=immediateRoomError(to.id,moveWindow(s),s.id);if(roomError)return occupiedNotice(to.id,roomError);const from=s.roomId,last=s.assignments.at(-1);if(last)last.to=day;s.assignments.push({roomId:to.id,from:day,to:s.departure});s.roomId=to.id;s.rate=rate;reviseCharge(s,old,newTotal,v.reason+' · room '+from+' → '+to.id);old.label='Room rent · '+from+' → '+to.id;room(from).condition=hk()?'dirty':'ready';if(hk())taskFor(from,'Room move के बाद तैयारी');to.condition='ready';noteActivity(s,'कमरा बदला',from+' → '+to.id+' · '+v.reason);H.selectedRoom=to.id;save(false);A.go('hotel-stay',{id:s.id});}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 180,
+    "column": 483,
+    "end_line": 180,
+    "start_offset": 88439,
+    "end_offset": 89470,
+    "function_id": "hotel.js:fn:87979"
+  },
+  {
+    "id": "hotel.js:call:89541",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "अतिरिक्त charge जोड़ें"
+      },
+      {
+        "literal": "h-extra-save"
+      },
+      {
+        "expression": "`<div class=\"form-grid\">${field('विवरण','label','',{required:true,placeholder:'Extra bed, laundry…'})}${field('राशि ₹','amount','',{type:'number',min:'0.01',step:'0.01',required:true})}${field('किसके folio में','payer','main',{type:'select',options:s.payers.map(p=>({value:p.id,label:p.name}))})}${field('नोट / कारण','reason','',{required:true})}</div>`"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "Charge जोड़ें"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 181,
+    "column": 66,
+    "end_line": 181,
+    "start_offset": 89541,
+    "end_offset": 89966,
+    "function_id": "hotel.js:fn:89490"
+  },
+  {
+    "id": "hotel.js:call:90421",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.recognized?'मूल POS charge':'Charge की जानकारी',body:`<div class=\"h-review-block\">${reviewRow('विवरण',e(x.label))}${reviewRow('रकम',m(x.amountPaise))}${reviewRow('स्रोत',e(x.billId||x.id))}${reviewRow('Folio',e(s.payers.find(z=>z.id===x.payerId)?.name||'मुख्य'))}${reviewRow('स्थिति',x.void?'रद्द':x.edited?'सुधारा गया':'दर्ज')}${x.reason?reviewRow('कारण',e(x.reason)):''}</div>${x.items?`<ul class=\"h-service-items\">${x.items.map(z=>`<li><span>${z.qty||1}×</span>${e(z.name)}</li>`).join('')}</ul>`:''}${x.recognized?A.note('यह मूल POS sale से जुड़ा charge है। यहाँ फिर से revenue नहीं बनता। Bill allocation बदलने से sale duplicate नहीं होती।'):''}`,footer:x.void||s.status!=='inhouse'?'':x.recognized?b('Folio बाँटें','h-split',{id},'secondary'):x.kind==='room'?b('तारीख / rate बदलें','h-amend',{id},'primary'):b('राशि सुधारें','h-charge-edit',{id,tx},'secondary')+b('Charge void करें','h-charge-void',{id,tx},'danger')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 183,
+    "column": 117,
+    "end_line": 183,
+    "start_offset": 90421,
+    "end_offset": 91361,
+    "function_id": "hotel.js:fn:90323"
+  },
+  {
+    "id": "hotel.js:call:91443",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "Charge की राशि सुधारें"
+      },
+      {
+        "literal": "h-charge-edit-save"
+      },
+      {
+        "expression": "field('नई राशि ₹','amount',rupees(x.amountPaise),{type:'number',min:'0.01',step:'0.01',required:true})+field('सुधार का कारण','reason','',{required:true})"
+      },
+      {
+        "expression": "{id,tx}"
+      },
+      {
+        "literal": "जाँचकर सुधारें"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 184,
+    "column": 77,
+    "end_line": 184,
+    "start_offset": 91443,
+    "end_offset": 91678,
+    "function_id": "hotel.js:fn:91387"
+  },
+  {
+    "id": "hotel.js:call:91813",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'Charge सुधार की पुष्टि',body:`<p>${e(x.label)}: ${m(x.amountPaise)} → ${m(next)}</p><p>${e(v.reason)}</p>`,onConfirm:()=>{reviseCharge(s,x,next,v.reason);x.reason=v.reason;noteActivity(s,'Charge सुधारा',x.label+' · '+v.reason);save();}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 185,
+    "column": 130,
+    "end_line": 185,
+    "start_offset": 91813,
+    "end_offset": 92071,
+    "function_id": "hotel.js:fn:91711"
+  },
+  {
+    "id": "hotel.js:call:92108",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "Charge void करें"
+      },
+      {
+        "literal": "h-charge-void-save"
+      },
+      {
+        "expression": "A.note('यह correction केवल bill / revenue को बदलेगा। यदि पैसा लौटाना हो तो receipt से refund अलग दर्ज करें।','warning')+field('Void करने का कारण','reason','',{required:true})"
+      },
+      {
+        "expression": "{id,tx}"
+      },
+      {
+        "literal": "Void की जाँच"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 186,
+    "column": 32,
+    "end_line": 186,
+    "start_offset": 92108,
+    "end_offset": 92356,
+    "function_id": "hotel.js:fn:92097"
+  },
+  {
+    "id": "hotel.js:call:92468",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:m(x.amountPaise)+' का charge void करें?',body:`<p>${e(x.label)}</p><p>${e(v.reason)}</p>`,danger:true,label:'Void करें',onConfirm:()=>{post('sale-adjustment',-x.amountPaise,s.id,'Voided charge · '+v.reason,'credit',{originalId:x.id,reason:v.reason});x.void=true;x.reason=v.reason;noteActivity(s,'Charge void',x.label+' · '+v.reason);save();}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 187,
+    "column": 109,
+    "end_line": 187,
+    "start_offset": 92468,
+    "end_offset": 92831,
+    "function_id": "hotel.js:fn:92387"
+  },
+  {
+    "id": "hotel.js:call:92947",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Bill में कोई बाकी नहीं',body:A.note('इस bill के लिए नई receipt की ज़रूरत नहीं है।'),footer:b('Bill देखें','h-invoice',{ids:[id]},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 188,
+    "column": 111,
+    "end_line": 188,
+    "start_offset": 92947,
+    "end_offset": 93104,
+    "function_id": "hotel.js:fn:92853"
+  },
+  {
+    "id": "hotel.js:call:93195",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "मेहमान का payment दर्ज करें"
+      },
+      {
+        "literal": "h-payment-save"
+      },
+      {
+        "expression": "`<div class=\"h-review-block\">${reviewRow('मेहमान',e(gName(s.guestId)))}${reviewRow('कुल बाकी',m(due(s)))}</div><div class=\"form-grid\">${field('रकम ₹','amount',rupees(due(s,payer)),{type:'number',min:'0.01',max:rupees(due(s)),step:'0.01',required:true})}${field('तरीका','method','cash',{type:'select',options:methodOptions()})}${field('Folio','payer',payer==='all'?'main':payer,{type:'select',options:s.payers.map(z=>({value:z.id,label:z.name}))})}${field('रसीद संदर्भ · वैकल्पिक','reference','')}</div>${A.note('केवल मिल चुकी रकम रिकॉर्ड करें। यह डेमो असली payment process नहीं करता।')}`"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "Payment की जाँच"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 188,
+    "column": 359,
+    "end_line": 188,
+    "start_offset": 93195,
+    "end_offset": 93863,
+    "function_id": "hotel.js:fn:92853"
+  },
+  {
+    "id": "hotel.js:call:94071",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'यह बाकी Accounts से जुड़ा है',body:A.note('Guest Khata की receipt Accounts में दर्ज करें ताकि ग्राहक balance और hotel folio दोनों साथ घटें।'),footer:nav('Guest Khata खोलें','customer-ledger',{id:s.customerId})}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 189,
+    "column": 203,
+    "end_line": 189,
+    "start_offset": 94071,
+    "end_offset": 94298,
+    "function_id": "hotel.js:fn:93892"
+  },
+  {
+    "id": "hotel.js:call:94299",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'मिले हुए payment की पुष्टि',body:`<div class=\"h-review-block\">${reviewRow('मेहमान',e(gName(s.guestId)))}${reviewRow('मिली रकम',m(amount))}${reviewRow('तरीका',methodLabel(v.method))}${reviewRow('इसके बाद बाकी',m(due(s)-amount))}</div>`,label:'Receipt सहेजें',onConfirm:()=>{const p=addPayment(s,amount,v.method,v.payer,v.reference);noteActivity(s,'Payment दर्ज',m(amount)+' · '+methodLabel(v.method));save();showReceipt(s,p);}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 189,
+    "column": 431,
+    "end_line": 189,
+    "start_offset": 94299,
+    "end_offset": 94747,
+    "function_id": "hotel.js:fn:93892"
+  },
+  {
+    "id": "hotel.js:call:94778",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'नमूना receipt · '+p.id,body:`<div class=\"h-total-hero\"><small>${e(gName(s.guestId))} · कमरा ${e(s.roomId)}</small><strong>${m(p.amountPaise)}</strong></div><div class=\"h-review-block\">${reviewRow('तरीका',methodLabel(p.method))}${reviewRow('तारीख',A.date(p.day))}${reviewRow('संदर्भ',e(p.reference||'—'))}${reviewRow('Folio',e(s.payers.find(x=>x.id===p.payerId)?.name||'मुख्य'))}${p.refundedPaise?reviewRow('पहले refund किया',m(p.refundedPaise)):''}${reviewRow('अभी बाकी',m(due(s)))}</div>${A.note('यह स्थानीय payment recording का नमूना है, वास्तविक payment proof नहीं।')}`,footer:b('रसीद डाउनलोड','h-receipt-download',{id:s.id,payment:p.id},'primary')+(p.method!=='deposit'&&p.amountPaise>0?b('Refund review','h-refund',{id:s.id,payment:p.id},'secondary'):'')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 190,
+    "column": 26,
+    "end_line": 190,
+    "start_offset": 94778,
+    "end_offset": 95555,
+    "function_id": "hotel.js:fn:94752"
+  },
+  {
+    "id": "hotel.js:call:96145",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "मिली रकम की वापसी दर्ज करें"
+      },
+      {
+        "literal": "h-refund-review"
+      },
+      {
+        "expression": "A.note('वापसी bill को कम नहीं करेगी। किराया / charge का correction अलग से करें।','warning')+field('वापस की राशि ₹','amount',rupees(Math.min(p.amountPaise,receiptBalance(s))),{type:'number',min:'0.01',max:rupees(p.amountPaise),step:'0.01',required:true})+field('वापसी का कारण','reason','',{required:true})"
+      },
+      {
+        "expression": "{id,payment}"
+      },
+      {
+        "literal": "वापसी की जाँच"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 193,
+    "column": 87,
+    "end_line": 193,
+    "start_offset": 96145,
+    "end_offset": 96537,
+    "function_id": "hotel.js:fn:96074"
+  },
+  {
+    "id": "hotel.js:call:96747",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'नमूना refund दर्ज करें?',body:`<p>${m(amount)} · ${methodLabel(p.method)}</p><p>${e(v.reason)}</p>`,danger:true,label:'वापसी दर्ज करें',onConfirm:()=>{post('refund',amount,s.id,'Guest receipt refund · '+v.reason,p.method,{direction:'out',originalReceipt:p.id,reason:v.reason});p.originalAmountPaise||=p.amountPaise;p.amountPaise-=amount;p.refundedPaise=(p.refundedPaise||0)+amount;noteActivity(s,'रकम की वापसी दर्ज',m(amount)+' · '+v.reason);save();}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 194,
+    "column": 205,
+    "end_line": 194,
+    "start_offset": 96747,
+    "end_offset": 97220,
+    "function_id": "hotel.js:fn:96567"
+  },
+  {
+    "id": "hotel.js:call:97360",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'जमा राशि का सहेजा हिसाब',body:depositRows(s)+A.note('यह ठहराव बंद हो चुका है। उसके जमा का रिकॉर्ड यहाँ सुरक्षित है।'),footer:b('ठीक है','close-modal',{},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 195,
+    "column": 135,
+    "end_line": 195,
+    "start_offset": 97360,
+    "end_offset": 97541,
+    "function_id": "hotel.js:fn:97242"
+  },
+  {
+    "id": "hotel.js:call:97542",
+    "callee": "modalForm",
+    "args": [
+      {
+        "expression": "booking?'बुकिंग advance':'Security / deposit का हिसाब'"
+      },
+      {
+        "literal": "h-deposit-save"
+      },
+      {
+        "expression": "depositRows(s)+`<div class=\"form-grid\">${field('कार्रवाई','operation','in',{type:'select',options:[{value:'in',label:booking?'Advance जमा मिला':'Security जमा मिला'},...(s.status!=='reserved'?[{value:'apply',label:'बिल में लगाएँ'}]:[]),{value:'return',label:'मेहमान को लौटाएँ'}]})}${field('राशि ₹','amount','',{type:'number',min:'0.01',step:'0.01',required:true})}${field('तरीका','method','cash',{type:'select',options:methodOptions()})}${field('नोट / कारण','reason','',{required:true})}</div>`"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "जाँचकर सहेजें"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 195,
+    "column": 317,
+    "end_line": 195,
+    "start_offset": 97542,
+    "end_offset": 98139,
+    "function_id": "hotel.js:fn:97242"
+  },
+  {
+    "id": "hotel.js:call:98421",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'जमा राशि की पुष्टि',body:`<div class=\"h-review-block\">${reviewRow('कार्रवाई',{in:'जमा मिला',apply:'बिल में लगाना',return:'मेहमान को लौटाना'}[v.operation])}${reviewRow('राशि',m(amount))}${reviewRow('कारण',e(v.reason))}</div>`,label:'सहेजें',onConfirm:()=>{if(v.operation==='in')depositIn(s,amount,v.method);if(v.operation==='apply')depositApply(s,amount);if(v.operation==='return')depositReturn(s,amount,v.method,v.reason);noteActivity(s,'जमा राशि का बदलाव',{in:'Received ',apply:'Applied ',return:'Returned '}[v.operation]+m(amount)+' · '+v.reason);save();}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 196,
+    "column": 277,
+    "end_line": 196,
+    "start_offset": 98421,
+    "end_offset": 99001,
+    "function_id": "hotel.js:fn:98168"
+  },
+  {
+    "id": "hotel.js:call:99072",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "Folio / bill बाँटें"
+      },
+      {
+        "literal": "h-split-save"
+      },
+      {
+        "expression": "A.note('चुनी हुई charges दूसरे payer में जाएँगी। कुल bill और मूल revenue में कोई दोहरी entry नहीं बनेगी।')+field('नए payer का नाम','name','',{required:true,placeholder:'Guest B / Company / दूसरा मेहमान'})+`<div class=\"stack\">${charges(s).map(x=>`<label class=\"check-row\"><input type=\"checkbox\" name=\"charges\" value=\"${e(x.id)}\"><span><strong>${e(x.label)}</strong><small>${m(x.amountPaise)} · ${e(s.payers.find(p=>p.id===x.payerId)?.name||'मुख्य')}</small></span></label>`).join('')}</div><label class=\"check-row\"><input type=\"checkbox\" name=\"allocatePayment\" value=\"yes\" checked><span>मिले हुए payment का अनुपात भी नए Folio में रखें</span></label>`"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "Folio बनाने की जाँच"
+      },
+      {
+        "literal": true
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 197,
+    "column": 66,
+    "end_line": 197,
+    "start_offset": 99072,
+    "end_offset": 99801,
+    "function_id": "hotel.js:fn:99021"
+  },
+  {
+    "id": "hotel.js:call:100200",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'नए Folio की जाँच',body:`<div class=\"h-review-block\">${reviewRow('Payer',e(v.name))}${reviewRow('Charges',tx.length+' · '+m(sum))}${reviewRow('Payment allocation',m(allocationAmount))}${reviewRow('नए folio में बाकी',m(sum-allocationAmount))}</div>`,label:'अलग Folio बनाएँ',onConfirm:()=>{const pid=A.uid('PAYER');s.payers.push({id:pid,name:v.name.trim()});tx.forEach(x=>x.payerId=pid);let remaining=allocationAmount;for(const p of [...s.payments]){if(!remaining||p.void||p.amountPaise<=0)continue;const amount=Math.min(remaining,p.amountPaise);p.amountPaise-=amount;s.payments.push({...p,id:A.uid('ALLOC'),amountPaise:amount,payerId:pid,sourcePaymentId:p.sourcePaymentId||p.id,reference:'Folio allocation · '+(p.reference||p.id)});remaining-=amount;}H.folioPayer=pid;noteActivity(s,'Folio split किया',v.name+' · '+m(sum)+' charges · '+m(allocationAmount)+' payment allocation');save(false);A.go('hotel-folio',{id:s.id});}}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 198,
+    "column": 394,
+    "end_line": 198,
+    "start_offset": 100200,
+    "end_offset": 101143,
+    "function_id": "hotel.js:fn:99828"
+  },
+  {
+    "id": "hotel.js:call:102820",
+    "callee": "confirmHotel",
+    "args": [
+      {
+        "expression": "{title:'चेकआउट की अंतिम जाँच',body:`<div class=\"h-review-block\">${reviewRow('कमरे',ss.map(s=>e(s.roomId)).join(', '))}${reviewRow('बिल में बाकी',m(balance))}${reviewRow('Security से लगाया',m(applied))}${reviewRow('Cash',m(paise(c.cash)))}${reviewRow('UPI',m(paise(c.upi)))}${reviewRow('Card',m(paise(c.card)))}${reviewRow('अलग security लौटाना',m(returns)+' · '+methodLabel(c.returnMethod||'cash'))}${reviewRow('Guest Khata में',m(credit))}</div>${credit?A.note('बाकी राशि हर ठहराव के मेहमान खाते में स्पष्ट रूप से जुड़ेगी।','warning'):A.note('Bill का पूरा निपटारा हो जाएगा।','success')}`,label:'चेकआउट पूरा करें',onConfirm:()=>completeCheckout(ss,{...c},received)}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 204,
+    "column": 635,
+    "end_line": 204,
+    "start_offset": 102820,
+    "end_offset": 103498,
+    "function_id": "hotel.js:fn:102205"
+  },
+  {
+    "id": "hotel.js:call:105012",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "मेहमान की जानकारी"
+      },
+      {
+        "literal": "h-guest-save"
+      },
+      {
+        "expression": "`<div class=\"form-grid\">${field('नाम','name',g.name,{required:true})}${field('मोबाइल','phone',g.phone||'',{type:'tel'})}${field('शहर','city',g.city||'')}${field('पहचान का प्रकार','idType',g.idType||'अन्य पहचान',{type:'select',options:['अन्य पहचान','Passport','Driving licence','Voter ID','Aadhaar']})}</div>${field('बदलाव का कारण','reason','',{required:true})}`"
+      },
+      {
+        "expression": "{id}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 207,
+    "column": 47,
+    "end_line": 207,
+    "start_offset": 105012,
+    "end_offset": 105424,
+    "function_id": "hotel.js:fn:104985"
+  },
+  {
+    "id": "hotel.js:call:105652",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "मेहमान का नोट"
+      },
+      {
+        "literal": "h-guest-note-save"
+      },
+      {
+        "expression": "field('नोट','notes',guest(id).notes||'',{type:'textarea',rows:5,hint:'केवल काम की जानकारी लिखें।'})"
+      },
+      {
+        "expression": "{id}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 209,
+    "column": 28,
+    "end_line": 209,
+    "start_offset": 105652,
+    "end_offset": 105803,
+    "function_id": "hotel.js:fn:105644"
+  },
+  {
+    "id": "hotel.js:call:105992",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "Guest register export"
+      },
+      {
+        "literal": "h-register-export-save"
+      },
+      {
+        "expression": "A.note(A.date(H.filters.registerFrom)+' से '+A.date(H.filters.registerTo)+' · वर्तमान फ़िल्टर में '+rows.length+' stay rows। ID images export में शामिल नहीं होंगी।')+`<div class=\"form-grid\">${[['id','Stay ID'],['name','मेहमान का नाम'],['room','कमरा'],['arrival','आगमन'],['departure','प्रस्थान'],['adults','वयस्क'],['children','बच्चे'],['city','शहर'],['status','स्थिति']].map(([k,l])=>`<label class=\"check-row\"><input type=\"checkbox\" name=\"columns\" value=\"${k}\" checked><span>${l}</span></label>`).join('')}</div>`"
+      },
+      {
+        "expression": "{history:history?'yes':'no'}"
+      },
+      {
+        "literal": "CSV डाउनलोड"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 211,
+    "column": 78,
+    "end_line": 211,
+    "start_offset": 105992,
+    "end_offset": 106608,
+    "function_id": "hotel.js:fn:105939"
+  },
+  {
+    "id": "hotel.js:call:109137",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'मेहमान को दिखने वाला bill summary',subtitle:'Copy, print या local download · कोई संदेश नहीं भेजा जाएगा',body:`<div class=\"h-summary\"><div class=\"h-kicker\">${e(A.s.property.name)}</div><h3>${e(inv.guestNames.join(', '))}</h3>${sumRow('Bill',e(inv.id))}${sumRow('कमरे',inv.rooms.map(e).join(', '))}${sumRow('कुल bill',m(inv.totalPaise),'total')}${sumRow('लेना बाकी',m(inv.stayIds.map(stay).reduce((n,s)=>n+due(s,inv.payer||'all'),0)),'due')}<p class=\"small muted\">ID, अंदरूनी notes और staff details इस summary में नहीं हैं।</p></div>`,footer:b('Summary कॉपी','h-invoice-copy',{id},'primary','copy')+b('डाउनलोड','h-invoice-download',{id},'secondary','download')+b('Bill प्रिंट','h-invoice-print',{id},'ghost','print')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 218,
+    "column": 72,
+    "end_line": 218,
+    "start_offset": 109137,
+    "end_offset": 109869,
+    "function_id": "hotel.js:fn:109088"
+  },
+  {
+    "id": "hotel.js:call:110419",
+    "callee": "modalForm",
+    "args": [
+      {
+        "expression": "id?'Housekeeping assignment':'नया कमरे का काम'"
+      },
+      {
+        "literal": "h-hk-save"
+      },
+      {
+        "expression": "`<div class=\"form-grid\">${field('कमरा','roomId',t.roomId||H.rooms[0]?.id,{type:'select',options:H.rooms.map(r=>({value:r.id,label:'कमरा '+r.id}))})}${field('काम','title',t.title||'कमरा तैयार करें',{required:true})}${field('ज़िम्मेदारी','assigned',t.assigned||'Housekeeping team',{type:'select',options:['Housekeeping team','Team A','Team B','Maintenance team']})}${field('प्राथमिकता','priority',t.priority||'सामान्य',{type:'select',options:['सामान्य','जल्दी · arrival पास है','तत्काल']})}</div>${field('काम का नोट','notes',t.notes||'',{type:'textarea',rows:3})}`"
+      },
+      {
+        "expression": "{id:id||''}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 222,
+    "column": 65,
+    "end_line": 222,
+    "start_offset": 110419,
+    "end_offset": 111063,
+    "function_id": "hotel.js:fn:110371"
+  },
+  {
+    "id": "hotel.js:call:111590",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'मेहमान ने DND रखा है',body:A.note('Room detail में मेहमान की अनुमति के बाद DND हटाएँ, फिर task आगे बढ़ाएँ।','warning'),footer:b('कमरा खोलें','h-open-room',{id:t.roomId},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 224,
+    "column": 113,
+    "end_line": 224,
+    "start_offset": 111590,
+    "end_offset": 111787,
+    "function_id": "hotel.js:fn:111494"
+  },
+  {
+    "id": "hotel.js:call:111886",
+    "callee": "modalForm",
+    "args": [
+      {
+        "literal": "कमरा तैयार होने की जाँच"
+      },
+      {
+        "literal": "h-hk-complete"
+      },
+      {
+        "literal": "<label class=\"check-row\"><input type=\"checkbox\" name=\"bed\" value=\"yes\" required><span>बिस्तर और linen जाँचे</span></label><label class=\"check-row\"><input type=\"checkbox\" name=\"bath\" value=\"yes\" required><span>बाथरूम और amenities तैयार</span></label><label class=\"check-row\"><input type=\"checkbox\" name=\"final\" value=\"yes\" required><span>अगले मेहमान के लिए अंतिम जाँच</span></label>"
+      },
+      {
+        "expression": "{id}"
+      },
+      {
+        "literal": "कमरा तैयार करें"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 224,
+    "column": 409,
+    "end_line": 224,
+    "start_offset": 111886,
+    "end_offset": 112345,
+    "function_id": "hotel.js:fn:111494"
+  },
+  {
+    "id": "hotel.js:call:112896",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'किस कमरे का order?',body:rr.length?rr.map(r=>`<div class=\"record\"><div class=\"record-main\"><div class=\"record-title\">${e(r.label)}</div><div class=\"record-meta\">${e(r.guestName)}</div></div>${b('POS खोलें','h-food',{roomId:r.id},'primary')}</div>`).join(''):A.empty('कोई occupied कमरा नहीं','पहले guest check-in करें।',b('चेक-इन','h-start',{},'primary'))}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 227,
+    "column": 50,
+    "end_line": 227,
+    "start_offset": 112896,
+    "end_offset": 113268,
+    "function_id": "hotel.js:fn:112867"
+  },
+  {
+    "id": "hotel.js:call:113552",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Room service order · '+x.roomId,body:`<div class=\"h-review-block\">${reviewRow('स्रोत',e(x.billId||'Complimentary request'))}${reviewRow('स्थिति',{preparing:'तैयार हो रहा',ready:'तैयार',delivered:'दे दिया'}[x.status])}${reviewRow('कुल',m(x.totalPaise))}</div><ul class=\"h-service-items\">${x.items.map(z=>`<li><span>${z.qty||1}×</span>${e(z.name)}</li>`).join('')}</ul>${A.note(x.billId?'मूल POS sale और guest folio एक ही charge ID से जुड़े हैं। Delivery के चरण कोई नया charge नहीं बनाते।':'यह बिना शुल्क का नमूना अनुरोध है; financial ledger में कोई sale नहीं जोड़ी गई।')}`,footer:b('Guest folio','h-open-folio',{id:x.stayId},'primary')}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 229,
+    "column": 70,
+    "end_line": 229,
+    "start_offset": 113552,
+    "end_offset": 114204,
+    "function_id": "hotel.js:fn:113506"
+  },
+  {
+    "id": "hotel.js:call:114670",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'11AM business day',body:A.note('रात के बाद का काम अगले कैलेंडर दिन में हो सकता है, लेकिन सुबह 11 बजे तक पिछले business day से जुड़ता है।')+field('समय बदलकर देखें','previewTime',H.clock,{type:'time',change:'h-clock-change'})+`<div id=\"h-clock-result\">${clockMarkup()}</div><div class=\"actions\">${b('10:59 AM','h-clock-pick',{time:'10:59'},'secondary')}${b('11:00 AM','h-clock-pick',{time:'11:00'},'secondary')}</div>`}"
+      }
+    ],
+    "file": "src/hotel.js",
+    "line": 232,
+    "column": 26,
+    "end_line": 232,
+    "start_offset": 114670,
+    "end_offset": 115104,
+    "function_id": "hotel.js:fn:114666"
+  },
+  {
+    "id": "restaurant.js:call:5476",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'इस काम की अनुमति नहीं है',body:A.note('वर्तमान role को '+({pos:'POS बिलिंग',orders:'ऑनलाइन ऑर्डर',menu:'मेन्यू बदलाव',finance:'हिसाब और रिपोर्ट'}[permission]||permission)+' की अनुमति नहीं है। Owner की permissions में यह काम अलग से दिया जा सकता है।')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 31,
+    "column": 77,
+    "end_line": 31,
+    "start_offset": 5476,
+    "end_offset": 5743,
+    "function_id": "restaurant.js:fn:5399"
+  },
+  {
+    "id": "restaurant.js:call:11938",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'मालिक की अनुमति चाहिए',body:A.note('इस बदलाव के लिए Owner भूमिका ज़रूरी है। आपकी वर्तमान भूमिका से नमूना हिसाब नहीं बदलेगा.','warning')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 66,
+    "column": 58,
+    "end_line": 66,
+    "start_offset": 11938,
+    "end_offset": 12091,
+    "function_id": "restaurant.js:fn:11899"
+  },
+  {
+    "id": "restaurant.js:call:12286",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'यह सेवा अभी बंद है',body:A.note('कारोबार के चुने हुए mode या module में यह सेवा उपलब्ध नहीं है। उपलब्ध सेवा से नया बिल शुरू करें।')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 67,
+    "column": 178,
+    "end_line": 67,
+    "start_offset": 12286,
+    "end_offset": 12435,
+    "function_id": "restaurant.js:fn:12119"
+  },
+  {
+    "id": "restaurant.js:call:12490",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{title:'अधूरा बिल सुरक्षित रखें?',body:'वर्तमान बिल को Held सूची में रखकर नया बिल शुरू होगा।',label:'रखें और नया खोलें',onConfirm:()=>{if(!permitted('pos'))return;holdCurrent();R.filters.category='all';R.draft=blank(c);A.save();A.go('new-bill');}}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 67,
+    "column": 382,
+    "end_line": 67,
+    "start_offset": 12490,
+    "end_offset": 12748,
+    "function_id": "restaurant.js:fn:12119"
+  },
+  {
+    "id": "restaurant.js:call:19032",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'बिल का संदर्भ',body:formHTML('r-context',`<div class=\"form-grid\">${A.field('सेवा','service',d.service,{type:'select',options:allowedServices().map(value=>({value,label:serviceName(value)}))})}${A.field('मेहमान / बिल का नाम','guest',d.guest,{required:true})}${A.field('टेबल','tableId',d.tableId,{type:'select',options:[{value:'',label:'टेबल चुनें'},...R.tables.map(t=>({value:t.id,label:t.name}))]})}${A.field('ठहरे हुए मेहमान का कमरा','roomId',d.roomId,{type:'select',options:[{value:'',label:'कमरा चुनें'},...roomOptions().map(r=>({value:r.id,label:r.label+' · '+r.guestName}))]})}<div class=\"span-2\">${A.field('बिल का नोट','note',d.note,{type:'textarea',rows:2})}</div></div>`)}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 80,
+    "column": 36,
+    "end_line": 80,
+    "start_offset": 19032,
+    "end_offset": 19729,
+    "function_id": "restaurant.js:fn:19011"
+  },
+  {
+    "id": "restaurant.js:call:19946",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'कुछ व्यंजन इस सेवा के लिए नहीं हैं',body:A.note('कमरे के लिए रखे व्यंजन पहले हटाएँ या इसी Room service बिल को जारी रखें।','warning')+A.btn('बिल पर लौटें','r-close',{},'primary')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 81,
+    "column": 213,
+    "end_line": 81,
+    "start_offset": 19946,
+    "end_offset": 20141,
+    "function_id": "restaurant.js:fn:19750"
+  },
+  {
+    "id": "restaurant.js:call:20439",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:p.name,subtitle:'साइज़, अतिरिक्त चीज़ और मात्रा',body:formHTML('r-item-save',hidden('menuId',id)+hidden('lineId',lineId||'')+`<div class=\"form-grid\">${A.field('साइज़ / सर्विंग','variant',old?.variantId||p.variants[0].id,{type:'select',options:p.variants.map(v=>({value:v.id,label:v.name+' · '+mp(v.pricePaise)})),change:'r-item-total'})}${A.field('मात्रा','qty',old?.qty||1,{type:'number',min:1,max:99,step:1,required:true,input:'r-item-total'})}</div>${p.addonIds.length?`<div><h3>अतिरिक्त चीज़ें <span class=\"small muted\">अधिकतम 3</span></h3>${p.addonIds.map(id=>R.addons.find(x=>x.id===id)).filter(Boolean).map(a=>`<label class=\"r-choice\"><input type=\"checkbox\" name=\"addons\" value=\"${e(a.id)}\" ${selected.includes(a.id)?'checked':''} ${a.available?'':'disabled'} data-change=\"r-item-total\"><span class=\"r-choice-main\">${e(a.name)}${a.available?'':`<span class=\"small muted\"> · उपलब्ध नहीं</span>`}</span><strong>+ ${mp(a.pricePaise)}</strong></label>`).join('')}</div>`:''}${A.field('खाने के लिए नोट','note',old?.note||'',{placeholder:'जैसे कम मसाला',input:'r-item-total'})}<div class=\"r-config-total\"><span>इस आइटम की राशि</span><strong id=\"r-item-total\">${mp((old?.unitPricePaise||p.variants[0].pricePaise)*(old?.qty||1))}</strong></div>`,old?'बदलाव रखें':'बिल में जोड़ें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 82,
+    "column": 167,
+    "end_line": 82,
+    "start_offset": 20439,
+    "end_offset": 21735,
+    "function_id": "restaurant.js:fn:20272"
+  },
+  {
+    "id": "restaurant.js:call:23711",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'आइटम हटाने की जाँच',body:formHTML('r-line-remove',hidden('id',id)+`<p><strong>${e(l.name)}</strong> · ${l.qty} × ${mp(l.unitPricePaise)}</p>${A.field('कारण','reason','गलती से जोड़ा',{type:'select',options:['गलती से जोड़ा','मेहमान ने बदला','व्यंजन उपलब्ध नहीं','अन्य'],required:true})}`,'आइटम हटाएँ')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 87,
+    "column": 65,
+    "end_line": 87,
+    "start_offset": 23711,
+    "end_offset": 24028,
+    "function_id": "restaurant.js:fn:23646"
+  },
+  {
+    "id": "restaurant.js:call:24377",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'छूट की जाँच',body:formHTML('r-discount',A.field('छूट (₹)','amount',moneyInput(d.discountPaise),{type:'number',min:0,max:subtotal(d)/100,step:.01,required:true})+A.field('छूट का कारण','reason',d.discountReason||'',{required:true,placeholder:'जैसे मालिक की स्वीकृत छूट'})+A.note('यह Owner की नमूना मंज़ूरी है। मूल कीमत रसीद में बनी रहेगी।'))}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 89,
+    "column": 63,
+    "end_line": 89,
+    "start_offset": 24377,
+    "end_offset": 24734,
+    "function_id": "restaurant.js:fn:24330"
+  },
+  {
+    "id": "restaurant.js:call:25409",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'बिल Hold पर रखें',body:formHTML('r-hold',A.field('बिल पहचानने का नाम','name',draft().service==='dine-in'?tableName(draft().tableId)+' · '+draft().guest:draft().guest,{required:true})+A.note('Held बिल अभी बिक्री या मिले पैसे में नहीं जुड़ता। बाद में इसे वहीं से जारी कर सकेंगे।'),'बिल सुरक्षित रखें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 92,
+    "column": 16,
+    "end_line": 92,
+    "start_offset": 25409,
+    "end_offset": 25726,
+    "function_id": "restaurant.js:fn:25405"
+  },
+  {
+    "id": "restaurant.js:call:26988",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{title:'पहला बिल सुरक्षित रखें?',body:'वर्तमान बिल को अलग Held सूची में रखकर चुना बिल खुलेगा।',label:'रखें और खोलें',onConfirm:open}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 95,
+    "column": 316,
+    "end_line": 95,
+    "start_offset": 26988,
+    "end_offset": 27131,
+    "function_id": "restaurant.js:fn:26686"
+  },
+  {
+    "id": "restaurant.js:call:27173",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Held बिल रद्द करें',body:formHTML('r-void-held',hidden('id',id)+A.field('कारण','reason','',{required:true})+A.note('इस बिल की बिक्री या भुगतान दर्ज नहीं हुआ है। रद्द करने का कारण ऑडिट में रहेगा।'),'Held बिल रद्द करें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 96,
+    "column": 25,
+    "end_line": 96,
+    "start_offset": 27173,
+    "end_offset": 27409,
+    "function_id": "restaurant.js:fn:27165"
+  },
+  {
+    "id": "restaurant.js:call:27639",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'आइटम के अनुसार बिल बाँटें',subtitle:'चुनी मात्रा दूसरे Held बिल में जाएगी; मूल आइटम और छूट की राशि बाँटी जाएगी।',body:formHTML('r-split-items',A.field('दूसरे बिल का नाम','name',d.guest+' · भाग 2',{required:true})+d.lines.map(l=>`<div class=\"r-tender-row\"><div><strong>${e(l.name)}</strong><p class=\"small muted\">${l.qty} उपलब्ध · ${mp(l.unitPricePaise)} प्रति आइटम</p></div>${A.field('दूसरे बिल में','qty_'+l.id,0,{type:'number',min:0,max:l.qty,step:1})}</div>`).join(''),'बिल बाँटकर रखें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 97,
+    "column": 40,
+    "end_line": 97,
+    "start_offset": 27639,
+    "end_offset": 28147,
+    "function_id": "restaurant.js:fn:27618"
+  },
+  {
+    "id": "restaurant.js:call:31559",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'बिल की अंतिम जाँच',subtitle:'सभी भुगतान केवल इस प्रीव्यू में दर्ज होंगे। कोई पैसा नहीं भेजा जाएगा।',wide:true,body:`<form data-form=\"r-issue\" class=\"stack\"><div class=\"r-payment-layout\"><div class=\"r-payment-recap\"><div class=\"row spread\"><h3>${e(d.guest)}</h3>${A.badge(serviceName(d.service),'gray')}</div>${d.lines.map(l=>`<div class=\"r-line\"><div class=\"row spread\"><span>${l.qty} × ${e(l.name)}</span><strong>${mp(l.qty*l.unitPricePaise)}</strong></div><div class=\"r-line-meta\">${e(l.variant)}${l.addons.length?' · '+e(l.addons.map(a=>a.name).join(', ')):''}</div></div>`).join('')}<div class=\"r-bill-total\"><span>छूट</span><strong>− ${mp(s.discount)}</strong></div>${s.tax?`<div class=\"r-bill-total\"><span>टैक्स</span><strong>${mp(s.tax)}</strong></div>`:''}<div class=\"r-bill-total final\"><span>देय राशि</span><strong>${mp(s.total)}</strong></div></div><div class=\"stack\">${A.field('कैसे दर्ज करें','method',R.paymentMode,{type:'select',options:choices,change:'r-payment-mode'})}<div id=\"r-tender-fields\">${tenderFields(R.paymentMode)}</div>${checked('यह नमूना रिकॉर्ड है; कोई असली भुगतान नहीं होगा।','demo','yes',false)}</div></div><div class=\"form-actions\">${A.btn('बिल बदलें','r-close',{},'secondary')}<button type=\"submit\" class=\"btn primary\">जाँचकर नमूना बिल दर्ज करें</button></div></form>`}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 102,
+    "column": 330,
+    "end_line": 102,
+    "start_offset": 31559,
+    "end_offset": 32880,
+    "function_id": "restaurant.js:fn:31229"
+  },
+  {
+    "id": "restaurant.js:call:43969",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'पुराना बिल संदर्भ',body:`<h3>${e(b.id)}</h3><div class=\"detail-grid\"><div>${e(b.guest)}</div><div>${A.date(b.day)}</div><div>${e(b.source)}</div><strong>${mp(b.amountPaise)}</strong></div>${A.note('यह पुराना नमूना रिकॉर्ड है। नया भुगतान लेने या रसीद जारी करने का विकल्प नहीं है।')}`}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 116,
+    "column": 66,
+    "end_line": 116,
+    "start_offset": 43969,
+    "end_offset": 44269,
+    "function_id": "restaurant.js:fn:43923"
+  },
+  {
+    "id": "restaurant.js:call:44734",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'रिफंड के लिए राशि नहीं है',body:A.note('मिले भुगतान से अधिक रिफंड दर्ज नहीं हो सकता। लंबित अनुरोध भी कुल राशि में गिने जाते हैं।','warning')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 119,
+    "column": 108,
+    "end_line": 119,
+    "start_offset": 44734,
+    "end_offset": 44892,
+    "function_id": "restaurant.js:fn:44640"
+  },
+  {
+    "id": "restaurant.js:call:44901",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'रिफंड अनुरोध की जाँच',body:formHTML('r-refund-request',hidden('id',id)+hidden('type',type)+`<div class=\"r-bill-total\"><span>बाकी वापसी योग्य राशि</span><strong>${mp(remaining)}</strong></div>${A.field('अनुरोध की राशि (₹)','amount',moneyInput(remaining),{type:'number',min:.01,max:remaining/100,step:.01,required:true})}${A.field('कारण','reason','',{required:true,placeholder:'गलत बिल / सेवा की समस्या'})}${A.note('पहले अनुरोध बनेगा। मालिक की अलग मंज़ूरी के बाद केवल नमूना रिफंड रिकॉर्ड होगा।')}`,'रिफंड अनुरोध बनाएँ')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 119,
+    "column": 275,
+    "end_line": 119,
+    "start_offset": 44901,
+    "end_offset": 45436,
+    "function_id": "restaurant.js:fn:44640"
+  },
+  {
+    "id": "restaurant.js:call:45839",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'मालिक: रिफंड का अंतिम निर्णय',body:formHTML('r-refund-approve',hidden('id',id)+`<h3>${e(r.billId)} · ${mp(r.amountPaise)}</h3><p>${e(r.reason)}</p>${A.field('निर्णय','decision','approve',{type:'select',options:[{value:'approve',label:'नमूना रिफंड मंज़ूर करें'},{value:'reject',label:'अनुरोध नामंज़ूर करें'}]})}${A.field('निर्णय का नोट','note','',{required:true})}${checked('मैंने मूल बिल और राशि जाँच ली है। कोई असली पैसा नहीं भेजा जाएगा।','confirm','yes')}`,'निर्णय दर्ज करें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 121,
+    "column": 93,
+    "end_line": 121,
+    "start_offset": 45839,
+    "end_offset": 46335,
+    "function_id": "restaurant.js:fn:45767"
+  },
+  {
+    "id": "restaurant.js:call:57884",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:a.id?'Add-on बदलें':'नया Add-on',body:formHTML('r-addon-save',hidden('id',a.id)+A.field('नाम','name',a.name,{required:true})+A.field('अतिरिक्त कीमत (₹)','price',moneyInput(a.pricePaise),{type:'number',min:0,max:9999,step:.01,required:true})+checked('अभी उपलब्ध है','available','yes',a.available))}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 146,
+    "column": 108,
+    "end_line": 146,
+    "start_offset": 57884,
+    "end_offset": 58197,
+    "function_id": "restaurant.js:fn:57794"
+  },
+  {
+    "id": "restaurant.js:call:60385",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:t.name+' · '+t.seats+' सीट',subtitle:t.area,body:`<div class=\"stack\">${bills.map(b=>`<div class=\"record\"><div class=\"record-main\"><strong>${e(b.name)}</strong><div class=\"record-meta\">${b.lines.length} व्यंजन · ${mp(sums(b).total)}</div></div>${A.btn('बिल खोलें','r-resume',{id:b.id},'secondary')}</div>`).join('')}${active?A.note('इस टेबल का एक बिल अभी POS में खुला है।'):''}${!bills.length&&!active?A.note(t.reserved?'टेबल रिज़र्व है। मेहमान आने पर बैठाकर बिल शुरू करें।':'टेबल खाली है। नया बिल शुरू किया जा सकता है।'):''}<div class=\"actions\">${active?A.nav('वर्तमान बिल','new-bill',{},'primary'):A.btn('नया बिल शुरू करें','r-table-start',{id},'primary')}${bills.length?A.btn('टेबल बदलें / बिल मिलाएँ','r-table-move',{id},'secondary'):''}${A.btn('टेबल एडिट','r-table-edit',{id},'ghost')}${A.btn(t.reserved?'रिज़र्व हटाएँ':'रिज़र्व रखें','r-table-reserve',{id},'ghost')}</div></div>`}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 155,
+    "column": 124,
+    "end_line": 155,
+    "start_offset": 60385,
+    "end_offset": 61286,
+    "function_id": "restaurant.js:fn:60279"
+  },
+  {
+    "id": "restaurant.js:call:61724",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:t.id?'टेबल बदलें':'नई टेबल',body:formHTML('r-table-save',hidden('id',t.id)+A.field('टेबल का नाम','name',t.name,{required:true})+A.field('सीट','seats',t.seats,{type:'number',min:1,max:30,step:1,required:true})+A.field('जगह / क्षेत्र','area',t.area,{required:true}))}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 158,
+    "column": 105,
+    "end_line": 158,
+    "start_offset": 61724,
+    "end_offset": 62005,
+    "function_id": "restaurant.js:fn:61637"
+  },
+  {
+    "id": "restaurant.js:call:62552",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'टेबल बदलें या खुले बिल मिलाएँ',body:formHTML('r-table-move',hidden('from',id)+A.field('कौन सा बिल','billId',source[0].id,{type:'select',options:source.map(b=>({value:b.id,label:b.name+' · '+mp(sums(b).total)})),required:true})+A.field('किस टेबल पर','to','',{type:'select',options:[{value:'',label:'टेबल चुनें'},...R.tables.filter(t=>t.id!==id).map(t=>({value:t.id,label:t.name+(tableHeld(t.id).length?' · पहले से खुला बिल':' · खाली')}))],required:true})+A.field('दूसरी टेबल पर बिल होने पर','mode','move',{type:'select',options:[{value:'move',label:'बिल अलग रखें, टेबल बदलें'},{value:'merge',label:'उस टेबल के पहले खुले बिल में मिलाएँ'}]})+A.field('बदलाव का कारण','reason','मेहमान दूसरी टेबल पर गए',{required:true})+A.note('राशि नहीं बदलेगी। बिल मिलाने पर दोनों के आइटम और छूट साथ रहेंगे; पुराने बिल का संदर्भ ऑडिट में रहेगा।'),'जाँचकर बदलाव करें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 160,
+    "column": 79,
+    "end_line": 160,
+    "start_offset": 62552,
+    "end_offset": 63417,
+    "function_id": "restaurant.js:fn:62491"
+  },
+  {
+    "id": "restaurant.js:call:70424",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'ऑर्डर स्वीकार करें',body:formHTML('r-order-accept',hidden('id',id)+`<h3>${e(id)} · ${mp(o.totalPaise)}</h3>${A.field('तैयार होने का अनुमान (मिनट)','eta',20,{type:'number',min:5,max:120,step:5,required:true})}${A.field('तैयारी का नोट','note',o.note,{type:'textarea',rows:2})}${A.note('स्वीकार करने पर यह नमूना ऑर्डर तैयारी की कतार में जाएगा। बिक्री और प्राप्त ऑनलाइन रकम अलग रिकॉर्ड होंगे।')}`,'स्वीकार करें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 97,
+    "end_line": 173,
+    "start_offset": 70424,
+    "end_offset": 70850,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:70884",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{title:'ऑर्डर तैयार है?',body:`<p>${e(o.id)} · सभी ${o.lines.reduce((n,l)=>n+l.qty,0)} आइटम और पैकिंग जाँचें।</p>`,label:'जाँच लिया, तैयार करें',onConfirm:()=>{if(!permitted('orders')||o.status!=='preparing')return;ensureOrderSale(o);if(A.consumeStock)A.consumeStock(o.lines,o.id);o.status='ready';orderHistory(o,'आइटम और पैकिंग जाँची; हैंडओवर के लिए तैयार');save();}}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 557,
+    "end_line": 173,
+    "start_offset": 70884,
+    "end_offset": 71263,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:71293",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:o.type==='Pickup'?'Pickup हैंडओवर जाँच':'स्थानीय डिलीवरी हैंडओवर',body:formHTML('r-order-handover',hidden('id',id)+A.field(o.type==='Pickup'?'लेने वाले का नाम':'डिलीवरी ले जाने वाले का नाम','receiver',o.type==='Pickup'?o.guest:'Demo delivery person',{required:true})+A.field('नमूना हैंडओवर कोड','code','',{required:true,pattern:'1234',hint:'प्रीव्यू के लिए 1234 लिखें। कोई OTP नहीं भेजा जाता।'})+checked('सही ऑर्डर, आइटम और प्राप्त करने वाला जाँच लिया है।','confirm','yes')+A.note('यह केवल अंदरूनी नमूना हैंडओवर रिकॉर्ड है। कोई live delivery tracking नहीं है।'),'हैंडओवर पूरा दर्ज करें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 173,
+    "column": 966,
+    "end_line": 173,
+    "start_offset": 71293,
+    "end_offset": 71897,
+    "function_id": "restaurant.js:fn:70345"
+  },
+  {
+    "id": "restaurant.js:call:72738",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:o.status==='new'?'ऑर्डर अस्वीकार करने की जाँच':'ऑर्डर रद्द करने की जाँच',body:formHTML('r-order-cancel',hidden('id',id)+A.field('कारण','reason','',{type:'select',required:true,options:[{value:'',label:'कारण चुनें'},'आइटम उपलब्ध नहीं','ग्राहक का अनुरोध','तैयारी संभव नहीं','दो बार आया ऑर्डर']})+A.field('अंदरूनी नोट','note','',{type:'textarea',rows:2})+checked('बाकी भुगतान का रिफंड अनुरोध भी बनाएँ','refund','yes',true)+A.note('रद्द होने पर भी पैसा अपने आप वापस नहीं जाएगा। रिफंड अनुरोध के लिए Owner का अलग निर्णय ज़रूरी है।'),'ऑर्डर रद्द दर्ज करें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 176,
+    "column": 124,
+    "end_line": 176,
+    "start_offset": 72738,
+    "end_offset": 73305,
+    "function_id": "restaurant.js:fn:72634"
+  },
+  {
+    "id": "restaurant.js:call:73876",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'नया prepaid नमूना ऑर्डर',body:formHTML('r-order-create',A.field('मेहमान का नाम','guest','Demo Guest',{required:true})+A.field('कैसे मिलेगा','type','Pickup',{type:'select',options:[{value:'Pickup',label:'Pickup · खुद लेने आएँगे'},{value:'Delivery',label:'Delivery · स्थानीय डिलीवरी'}]})+A.field('व्यंजन','menuId',items[0]?.id||'',{type:'select',required:true,options:items.map(p=>({value:p.id,label:p.name+' · '+mp(p.variants[0].pricePaise)}))})+A.field('मात्रा','qty',1,{type:'number',min:1,max:20,step:1,required:true})+A.field('ऑर्डर का नोट','note','',{type:'textarea',rows:2})+checked('ऑनलाइन भुगतान मिला हुआ नमूना रिकॉर्ड बनाएँ; कोई असली लेनदेन नहीं होगा।','confirm','yes'),'नमूना ऑर्डर बनाएँ')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 178,
+    "column": 86,
+    "end_line": 178,
+    "start_offset": 73876,
+    "end_offset": 74592,
+    "function_id": "restaurant.js:fn:73810"
+  },
+  {
+    "id": "restaurant.js:call:78730",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'मालिक का उत्तर',body:formHTML('r-review-save',hidden('id',id)+`<blockquote>${e(r.text)}</blockquote>${A.field('उत्तर का ड्राफ्ट','reply',r.reply,{type:'textarea',rows:5,required:true,maxlength:700})}${A.note('उत्तर इस प्रीव्यू में सेव होगा। ग्राहक या किसी बाहरी समीक्षा साइट को नहीं भेजा जाएगा।')}`,'उत्तर का ड्राफ्ट सेव करें')}"
+      }
+    ],
+    "file": "src/restaurant.js",
+    "line": 186,
+    "column": 66,
+    "end_line": 186,
+    "start_offset": 78730,
+    "end_offset": 79075,
+    "function_id": "restaurant.js:fn:78684"
+  },
+  {
+    "id": "operations.js:call:12065",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'रिपोर्ट की तारीख',body:form('op-period-save',grid(F('शुरू','from',period().from,{type:'date',required:true})+F('अंत','to',period().to,{type:'date',required:true})),'तारीख लागू करें')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 71,
+    "column": 23,
+    "end_line": 71,
+    "start_offset": 12065,
+    "end_offset": 12265,
+    "function_id": "operations.js:fn:12061"
+  },
+  {
+    "id": "operations.js:call:12532",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'लेन-देन का विवरण',subtitle:x.ref||x.id,body:detail([['प्रकार',E(kindLabel(x.kind))],['राशि',M(x.amountPaise)],['रिकॉर्ड की तारीख',E(A.date(x.day))],['तरीका',E(methodLabel(x.method||'—'))],['स्रोत',E(sourceLabel(x.source))],['खाता',E(x.account||'—')]])+A.note(x.description||'Source-linked sample entry')+`<div class=\"form-actions\">${B('इस रिकॉर्ड का CSV','op-ledger-export',{id},'secondary')}</div>`}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 73,
+    "column": 86,
+    "end_line": 73,
+    "start_offset": 12532,
+    "end_offset": 12949,
+    "function_id": "operations.js:fn:12472"
+  },
+  {
+    "id": "operations.js:call:16236",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.id?'खर्च बदलें':'नया खर्च',body:form('op-expense-save',grid(F('खर्च का नाम','title',x.title,{required:true})+moneyField('कुल बिल (₹)','amount',x.amountPaise,{min:.01})+F('बिल की तारीख','day',x.day,{type:'date',required:true})+F('Category','category',x.category,{type:'select',options:['Kitchen','Utilities','Housekeeping','Repairs','Travel','Other']})+F('Workspace','workspace',x.workspace,{type:'select',options:[{value:'hotel',label:'Hotel'},{value:'restaurant',label:'Restaurant'},{value:'shared',label:'Shared'}]})+F('सप्लायर (वैकल्पिक)','supplierId',x.supplierId,{type:'select',disabled:!!x.payments?.length,options:[{value:'',label:'कोई नहीं'},...options(O.suppliers)]})+F('नोट','note',x.note,{type:'textarea',rows:2})+(!x.id?F('Payment status','initialMethod','unpaid',{type:'select',options:[{value:'unpaid',label:'Pay later · अभी बाकी'},{value:'cash',label:'Paid now · Cash'},{value:'upi',label:'Paid now · UPI'},{value:'bank',label:'Paid now · Bank'}]}):'')+F('रसीद की तस्वीर','receipt','',{type:'file',accept:'image/png,image/jpeg,image/webp',hint:'इसी ब्राउज़र में सेव; अधिकतम 2 MB.'}))+A.note('Pay later में केवल बिल बनता है। Paid now चुनने पर खर्च और वास्तविक payment की अलग entries बनती हैं।'),'खर्च सेव करें',{id:x.id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 85,
+    "column": 198,
+    "end_line": 85,
+    "start_offset": 16236,
+    "end_offset": 17504,
+    "function_id": "operations.js:fn:16040"
+  },
+  {
+    "id": "operations.js:call:19837",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'खर्च सेव हो गया',body:detail([['रेफ़रेंस',E(x.id)],['नाम',E(x.title)],['कुल',M(x.amountPaise)],['स्थिति',E(expenseStatus(x))]])+A.note('यह entry हिसाब देखने की अनुमति वाले व्यक्ति को Expenses में दिखाई देगी।')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 87,
+    "column": 2277,
+    "end_line": 87,
+    "start_offset": 19837,
+    "end_offset": 20064,
+    "function_id": "operations.js:fn:17587"
+  },
+  {
+    "id": "operations.js:call:20149",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.title,subtitle:x.id,body:detail([['बिल की तारीख',E(A.date(x.day))],['कुल रकम',M(x.amountPaise)],['दर्ज भुगतान',M(expenseAmount(x))],['बाकी',M(expenseDue(x))]])+`<p class=\"muted\">${E(x.note||'कोई अतिरिक्त नोट नहीं')}</p>`+(x.receipt?`<div class=\"op-receipt\"><img src=\"${E(x.receipt.data)}\" alt=\"चुनी हुई खर्च रसीद\"><span>${E(x.receipt.name)}</span></div>`:A.note('इस खर्च में रसीद की तस्वीर अभी नहीं जोड़ी गई है।'))+A.panel('भुगतान इतिहास',table(['तारीख','तरीका','रेफ़रेंस','राशि'],x.payments.map(p=>[E(A.date(p.day)),E(methodLabel(p.method)),E(p.reference),M(p.amountPaise)])))+(x.history?.length?A.panel('बदलाव का इतिहास',table(['समय','क्या बदला'],x.history.map(v=>[E(v.at.slice(0,16).replace('T',' ')),E(v.changes)]))):'')+rowActions(B('बदलें / रसीद जोड़ें','op-expense-edit',{id},'secondary')+(expenseDue(x)>0?B('भुगतान दर्ज करें','op-expense-pay',{id}):A.badge('पूरा भुगतान दर्ज','green')))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 88,
+    "column": 80,
+    "end_line": 88,
+    "start_offset": 20149,
+    "end_offset": 21062,
+    "function_id": "operations.js:fn:20071"
+  },
+  {
+    "id": "operations.js:call:21191",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'खर्च का भुगतान दर्ज करें',subtitle:x.title,body:form('op-expense-payment',A.note(`बाकी ${M(expenseDue(x))}। पहले से किए गए भुगतान की जानकारी दर्ज करें।`)+grid(moneyField('दी गई रकम (₹)','amount',expenseDue(x),{min:.01,max:expenseDue(x)/100})+F('भुगतान की तारीख','day',DAY,{type:'date',required:true})+methodField()+F('रेफ़रेंस / नोट','reference','',{required:true,placeholder:'Cash voucher या bank reference'})),'भुगतान सेव करें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 90,
+    "column": 71,
+    "end_line": 90,
+    "start_offset": 21191,
+    "end_offset": 21658,
+    "function_id": "operations.js:fn:21144"
+  },
+  {
+    "id": "operations.js:call:26295",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:id?'ग्राहक बदलें':'ग्राहक जोड़ें',body:form('op-customer-save',grid(F('ग्राहक का नाम','name',x.name,{required:true})+F('नोट','note',x.note,{type:'textarea'})+(!id?moneyField('शुरुआती बाकी (₹)','opening',0)+F('शुरुआती तारीख','day',DAY,{type:'date',required:true}):'')),'ग्राहक सेव करें',{id:id||'',token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 100,
+    "column": 105,
+    "end_line": 100,
+    "start_offset": 26295,
+    "end_offset": 26624,
+    "function_id": "operations.js:fn:26216"
+  },
+  {
+    "id": "operations.js:call:27071",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'ग्राहक की बाकी जोड़ें',subtitle:customer(id)?.name,body:form('op-customer-due-save',grid(moneyField('बाकी रकम (₹)','amount',0,{min:.01})+F('Entry date','day',DAY,{type:'date',required:true})+F('मूल बिल / opening reference','reference','',{required:true})+F('कारण','note','',{required:true}))+A.note('यह रकम ग्राहक खाते में जोड़ती है; इसे नई बिक्री नहीं माना जाएगा।'),'बाकी सेव करें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 102,
+    "column": 33,
+    "end_line": 102,
+    "start_offset": 27071,
+    "end_offset": 27491,
+    "function_id": "operations.js:fn:27063"
+  },
+  {
+    "id": "operations.js:call:28093",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'खाता साफ़ है',body:A.note('इस ग्राहक की कोई रकम बाकी नहीं है।','success')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 105,
+    "column": 87,
+    "end_line": 105,
+    "start_offset": 28093,
+    "end_offset": 28184,
+    "function_id": "operations.js:fn:28035"
+  },
+  {
+    "id": "operations.js:call:28268",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'जमा दर्ज करें',subtitle:customer(id)?.name,body:form('op-customer-payment',A.note(`कुल बाकी ${M(balance)}। यह पहले मिली रकम का रिकॉर्ड है।`)+grid(moneyField('मिली रकम (₹)','amount',balance,{min:.01,max:balance/100})+F('रकम मिलने की तारीख','day',DAY,{type:'date',required:true})+methodField()+F('रेफ़रेंस','reference','',{required:true})+F('किस बाकी के लिए','dueSourceId','',{type:'select',options:[{value:'',label:'सामान्य / POS credit'},...dues.map(d=>({value:d.sourceId,label:`${d.ref} · ${M(manualRemaining(d))}`}))]})),'जमा सेव करें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 105,
+    "column": 262,
+    "end_line": 105,
+    "start_offset": 28268,
+    "end_offset": 28843,
+    "function_id": "operations.js:fn:28035"
+  },
+  {
+    "id": "operations.js:call:31523",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'इस दिन का Cash closing सेव है',body:A.note('पहले closing को कारण के साथ दोबारा खोलें, फिर इस दिन का नया नकद रिकॉर्ड जोड़ें।')+N('Cashbook खोलें','cashbook')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 114,
+    "column": 113,
+    "end_line": 114,
+    "start_offset": 31523,
+    "end_offset": 31697,
+    "function_id": "operations.js:fn:31412"
+  },
+  {
+    "id": "operations.js:call:34140",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'पुराना opening cash उपलब्ध नहीं',body:A.note('इस नमूने का opening cash 30 Nov 2026 से शुरू है। उस दिन या बाद की तारीख चुनें।')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 117,
+    "column": 45,
+    "end_line": 117,
+    "start_offset": 34140,
+    "end_offset": 34284,
+    "function_id": "operations.js:fn:34118"
+  },
+  {
+    "id": "operations.js:call:34293",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'नकद गिनती',subtitle:A.date(day),body:form('op-cash-review',`<div class=\"op-denominations\">${[500,200,100,50,20,10,5,2,1].map(n=>F(`₹${n} के नोट / सिक्के`,'n'+n,0,{type:'number',min:0,step:1,input:'op-cash-live'})).join('')}</div><div class=\"op-count-total\" id=\"op-cash-total\">गिना गया: ${M(0)}</div>`+F('या कुल गिनी हुई रकम (₹)','counted','',{type:'number',min:0,step:.01,hint:'इसे भरेंगे तो कुल रकम इस्तेमाल होगी।'})+F('अंतर / closing note','note','',{type:'textarea',rows:2}),'मिलान देखें',{day,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 117,
+    "column": 198,
+    "end_line": 117,
+    "start_offset": 34293,
+    "end_offset": 34823,
+    "function_id": "operations.js:fn:34118"
+  },
+  {
+    "id": "operations.js:call:35450",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Closing की अंतिम जाँच',body:detail([['अपेक्षित',M(expected)],['गिना',M(counted)],['अंतर',M(variance)],['कारण',E(d.note||'मिलान सही')]])+A.note('सेव होने पर इस दिन के नए नकद रिकॉर्ड के लिए closing दोबारा खोलनी होगी।')+form('op-cash-save',F('मैंने गिनती और अंतर जाँच लिया है','reviewed',false,{type:'checkbox',required:true}),'Closing सेव करें',{...d,countedPaise:counted,expectedPaise:expected,token:d.token})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 119,
+    "column": 363,
+    "end_line": 119,
+    "start_offset": 35450,
+    "end_offset": 35876,
+    "function_id": "operations.js:fn:35113"
+  },
+  {
+    "id": "operations.js:call:36563",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'सेव किया Cash closing',subtitle:A.date(x.day),body:detail([['Expected',M(x.expectedPaise)],['Counted',M(x.countedPaise)],['Variance',M(x.variancePaise)],['Status',E(x.status)]])+`<p>${E(x.note||'गिनती सही मिली')}</p>`+(x.reopenReason?A.note(`दोबारा खोलने का कारण: ${E(x.reopenReason)}`):'')+A.note(`${x.entryIds.length} source entries के साथ यह snapshot सेव हुआ।`)}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 121,
+    "column": 73,
+    "end_line": 121,
+    "start_offset": 36563,
+    "end_offset": 36945,
+    "function_id": "operations.js:fn:36512"
+  },
+  {
+    "id": "operations.js:call:36982",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Cash closing दोबारा खोलें',body:form('op-cash-reopen-save',F('कारण','reason','',{required:true,type:'textarea'}),'दोबारा खोलें',{id})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 122,
+    "column": 32,
+    "end_line": 122,
+    "start_offset": 36982,
+    "end_offset": 37133,
+    "function_id": "operations.js:fn:36974"
+  },
+  {
+    "id": "operations.js:call:38934",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Payout की जाँच',subtitle:id,body:detail([['Gross receipts',M(x.grossPaise)],['Fees',M(x.feePaise)],['Refunds',M(x.refundPaise)],['Expected net',M(x.grossPaise-x.feePaise-x.refundPaise)]])+`<p class=\"muted\">${E(x.note)}</p><p>Source: ${x.receiptRefs.map(E).join(', ')}</p>`+(x.status==='Matched'?detail([['मिलान की तारीख',E(A.date(x.matchedDay))],['Sample reference',E(x.reference)]]):form('op-settlement-save',grid(F('मिलान की तारीख','day',DAY,{type:'date',required:true})+F('Sample bank reference','reference','',{required:true})+moneyField('मिली net रकम (₹)','amount',x.receivedPaise??(x.grossPaise-x.feePaise-x.refundPaise),{min:0})+F('रकम अलग हो तो जाँच का कारण','mismatchNote',x.mismatchNote||'',{type:'textarea'})),'नमूना मिलान सेव करें',{id}))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 126,
+    "column": 80,
+    "end_line": 126,
+    "start_offset": 38934,
+    "end_offset": 39702,
+    "function_id": "operations.js:fn:38884"
+  },
+  {
+    "id": "operations.js:call:41732",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:id?'सप्लायर बदलें':'नया सप्लायर',body:form('op-supplier-save',grid(F('नाम','name',x.name,{required:true})+F('Category','category',x.category,{required:true})+F('Contact note','contact',x.contact)+F('नोट','note',x.note,{type:'textarea'})+(!id?moneyField('पुराना opening due (₹)','opening',0):'')),'सप्लायर सेव करें',{id:id||'',token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 131,
+    "column": 119,
+    "end_line": 131,
+    "start_offset": 41732,
+    "end_offset": 42090,
+    "function_id": "operations.js:fn:41639"
+  },
+  {
+    "id": "operations.js:call:42626",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.name,subtitle:x.category,wide:true,body:detail([['Opening due',M(x.openingPaise)],['Bills + service expenses',M(sum(bills,purchaseTotal)+sum(supplierExpenses(id),'amountPaise'))],['अब तक भुगतान',M(sum(payments,'amountPaise'))],['बाकी',M(supplierDue(id))]])+`<p>${E(x.note||'कोई नोट नहीं')}</p>`+A.panel('खरीद बिल',table(['बिल','कुल','बाकी','खोलें'],bills.map(p=>[E(p.reference),M(purchaseTotal(p)),M(purchaseDue(p)),B('विवरण','op-purchase-detail',{id:p.id},'ghost')])))+A.panel('सेवा के खर्च',table(['खर्च','कुल','बाकी','खोलें'],supplierExpenses(id).map(e=>[E(e.title),M(e.amountPaise),M(expenseDue(e)),B('विवरण','op-expense-detail',{id:e.id},'ghost')])))+A.panel('भुगतान',table(['तारीख','बिल','तरीका','राशि'],payments.map(p=>[E(A.date(p.day)),E(p.billId),E(methodLabel(p.method)),M(p.amountPaise)])))+rowActions(B('सप्लायर बदलें','op-supplier-edit',{id},'secondary')+(supplierDue(id)>0?B('भुगतान दर्ज करें','op-supplier-pay',{id}):'')+B('Statement CSV','op-supplier-export',{id},'secondary'))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 133,
+    "column": 132,
+    "end_line": 133,
+    "start_offset": 42626,
+    "end_offset": 43638,
+    "function_id": "operations.js:fn:42496"
+  },
+  {
+    "id": "operations.js:call:44216",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'सप्लायर भुगतान',subtitle:supplier(id).name,body:form('op-supplier-payment',grid(F('किस बिल के लिए','billId',billId||opts[0].value,{type:'select',options:opts})+moneyField('दी गई रकम (₹)','amount',0,{min:.01})+F('भुगतान की तारीख','day',DAY,{type:'date',required:true})+methodField()+F('Payment reference','reference','',{required:true}))+A.note('भुगतान बिल की बाकी घटाएगा। इससे stock की quantity नहीं बदलती।'),'भुगतान सेव करें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 135,
+    "column": 518,
+    "end_line": 135,
+    "start_offset": 44216,
+    "end_offset": 44680,
+    "function_id": "operations.js:fn:43723"
+  },
+  {
+    "id": "operations.js:call:48499",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.id?'खरीद बिल बदलें':'नई खरीद',wide:true,body:form('op-purchase-save',grid(F('सप्लायर','supplierId',x.supplierId,{type:'select',options:options(O.suppliers.filter(s=>s.active))})+F('बिल / order reference','reference',x.reference,{required:true})+F('खरीद की तारीख','day',x.day,{type:'date',required:true})+F('नोट','note',x.note))+`<div class=\"op-line-items\">${x.lines.map((l,i)=>`<div class=\"op-line\" data-purchase-line><label class=\"field\"><span>स्टॉक आइटम</span><select data-col=\"stockId\" required>${O.stock.filter(s=>s.active).map(s=>`<option value=\"${s.id}\" ${s.id===l.stockId?'selected':''}>${E(s.name)} · ${E(s.unit)}</option>`).join('')}</select></label><label class=\"field\"><span>मात्रा</span><input data-col=\"quantity\" type=\"number\" min=\"0.001\" step=\"0.001\" value=\"${l.quantity}\" required></label><label class=\"field\"><span>प्रति unit (₹)</span><input data-col=\"rate\" type=\"number\" min=\"0.01\" step=\"0.01\" value=\"${l.ratePaise/100}\" required></label>${x.lines.length>1?B('हटाएँ','op-purchase-remove-line',{i},'ghost'):''}</div>`).join('')}</div>`+B('एक और आइटम','op-purchase-add-line',{},'secondary')+A.note('यह बिल रिकॉर्ड बनेगा। प्राप्त किया माल और किया भुगतान अगले चरण में अलग दर्ज होंगे।'),'खरीद सेव करें',{id:x.id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 141,
+    "column": 54,
+    "end_line": 141,
+    "start_offset": 48499,
+    "end_offset": 49758,
+    "function_id": "operations.js:fn:48447"
+  },
+  {
+    "id": "operations.js:call:51049",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.reference,subtitle:supplier(x.supplierId)?.name,wide:true,body:`<div class=\"op-workflow\"><span class=\"done\">1 · Bill saved</span><span class=\"${purchaseStatus(x)==='received'?'done':'active'}\">2 · ${purchaseStatus(x)==='received'?'Received':'Receive goods'}</span><span class=\"${purchaseDue(x)===0?'done':''}\">3 · ${purchaseDue(x)===0?'Paid':'Record payment'}</span></div>`+detail([['बिल का कुल',M(purchaseTotal(x))],['भुगतान',M(purchasePaid(x))],['बाकी',M(purchaseDue(x))],['स्थिति',statusBadge(purchaseStatus(x))]])+table(['आइटम','मँगाया','मिला','बाकी','दर'],x.lines.map(l=>[E(stock(l.stockId)?.name),`${l.quantity} ${E(stock(l.stockId)?.unit)}`,String(l.received),String(qty(l.quantity-l.received)),M(l.ratePaise)]))+A.panel('Delivery history',table(['Receive ID','तारीख','माल','नोट'],x.receives.map(r=>[E(r.id),E(A.date(r.day)),r.items.map(i=>`${E(stock(i.stockId)?.name)} ${i.quantity}`).join('<br>'),E(r.note)])))+rowActions(x.status!=='cancelled'?((purchaseStatus(x)!=='received'?B('माल प्राप्त करें','op-purchase-receive',{id}):'')+(purchaseDue(x)>0?B('भुगतान दर्ज करें','op-supplier-pay',{id:x.supplierId,billId:id},'secondary'):'')+(!x.receives.length&&!x.payments.length?B('बिल बदलें','op-purchase-edit',{id},'secondary')+B('खरीद रद्द करें','op-purchase-cancel',{id},'danger'):'') ):'')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 146,
+    "column": 69,
+    "end_line": 146,
+    "start_offset": 51049,
+    "end_offset": 52365,
+    "function_id": "operations.js:fn:50982"
+  },
+  {
+    "id": "operations.js:call:52502",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'आया माल दर्ज करें',subtitle:x.reference,body:form('op-purchase-received',F('प्राप्ति की तारीख','day',DAY,{type:'date',required:true})+x.lines.map((l,i)=>F(`${stock(l.stockId).name} · ${qty(l.quantity-l.received)} ${stock(l.stockId).unit} बाकी`,'qty-'+i,qty(l.quantity-l.received),{type:'number',min:0,max:qty(l.quantity-l.received),step:.001,required:true})).join('')+F('Delivery note / जाँच','note','',{required:true,placeholder:'मात्रा और quality जाँच ली'}),'माल प्राप्ति सेव करें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 148,
+    "column": 77,
+    "end_line": 148,
+    "start_offset": 52502,
+    "end_offset": 53023,
+    "function_id": "operations.js:fn:52454"
+  },
+  {
+    "id": "operations.js:call:53975",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'खरीद रद्द करें',body:form('op-purchase-cancelled',F('रद्द करने का कारण','reason','',{required:true,type:'textarea'}),'रद्द करें',{id})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 150,
+    "column": 36,
+    "end_line": 150,
+    "start_offset": 53975,
+    "end_offset": 54127,
+    "function_id": "operations.js:fn:53967"
+  },
+  {
+    "id": "operations.js:call:56938",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:id?'स्टॉक आइटम बदलें':'नया स्टॉक आइटम',body:form('op-stock-save',grid(F('आइटम का नाम','name',x.name,{required:true})+F('Category','category',x.category,{type:'select',options:['Pantry','Dairy','Fresh produce','Housekeeping','Other']})+F('Base unit','unit',x.unit,{type:'select',disabled:!!id,options:['kg','L','pcs']})+F('Reorder level','min',x.min,{type:'number',min:0,step:.001,required:true})+moneyField('Unit cost (₹)','rate',x.ratePaise)+(!id?F('Opening quantity','opening',0,{type:'number',min:0,step:.001,required:true}):''))+A.note(id?'मात्रा बदलने के लिए Physical count इस्तेमाल करें; पुराना इतिहास सुरक्षित रहता है।':'एक unit चुनें और हमेशा उसी unit में receive / usage दर्ज करें।'),'आइटम सेव करें',{id:id||'',token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 155,
+    "column": 107,
+    "end_line": 155,
+    "start_offset": 56938,
+    "end_offset": 57690,
+    "function_id": "operations.js:fn:56854"
+  },
+  {
+    "id": "operations.js:call:58187",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Physical stock count',subtitle:x.name,body:form('op-stock-count-review',A.note(`रिकॉर्ड में ${stockQty(x)} ${x.unit} हैं।`)+grid(F(`गिनी गई मात्रा (${x.unit})`,'count',stockQty(x),{type:'number',min:0,step:.001,required:true})+F('तारीख','day',DAY,{type:'date',required:true})+F('कारण','reason','Physical count',{type:'select',options:noteReasons})+F('जाँच का नोट','note','',{required:true})),'बदलाव की जाँच करें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 157,
+    "column": 51,
+    "end_line": 157,
+    "start_offset": 58187,
+    "end_offset": 58637,
+    "function_id": "operations.js:fn:58160"
+  },
+  {
+    "id": "operations.js:call:58786",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Stock adjustment की पुष्टि',body:detail([['पहले',`${before} ${E(x.unit)}`],['गिना हुआ',`${after} ${E(x.unit)}`],['बदलाव',`${qty(after-before)} ${E(x.unit)}`],['कारण',E(d.note)]])+form('op-stock-count-save','', 'Adjustment सेव करें',{...d,before,after})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 158,
+    "column": 144,
+    "end_line": 158,
+    "start_offset": 58786,
+    "end_offset": 59056,
+    "function_id": "operations.js:fn:58675"
+  },
+  {
+    "id": "operations.js:call:62515",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:r.name,subtitle:`${r.servings} serving · ${r.menuId}`,body:table(['Ingredient','मात्रा','लागत'],r.ingredients.map(i=>[E(stock(i.stockId).name),`${i.quantity} ${E(stock(i.stockId).unit)}`,M(Math.round(i.quantity*stock(i.stockId).ratePaise))]))+A.note(r.note)+rowActions(B('Recipe बदलें','op-recipe-edit',{id},'secondary')+B('Sample use दर्ज करें','op-recipe-use',{id}))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 166,
+    "column": 65,
+    "end_line": 166,
+    "start_offset": 62515,
+    "end_offset": 62900,
+    "function_id": "operations.js:fn:62452"
+  },
+  {
+    "id": "operations.js:call:63081",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:id?'Recipe बदलें':'नई Recipe',wide:true,body:form('op-recipe-save',grid(F('Dish name','name',r.name,{required:true})+F('Menu item ID','menuId',r.menuId,{required:true,hint:'POS mapping: d-paneer, d-pulao, d-chai'} )+F('कितने serving के लिए','servings',r.servings,{type:'number',min:1,step:1,required:true})+F('नोट / scope','note',r.note,{type:'textarea'}))+A.note('जिन ingredients की जरूरत है उनकी मात्रा भरें; बाकी को 0 रखें।')+grid(O.stock.map(s=>F(`${s.name} (${s.unit})`,'ingredient-'+s.id,r.ingredients.find(i=>i.stockId===s.id)?.quantity||0,{type:'number',min:0,step:.001,required:true})).join('')),'Recipe सेव करें',{id:id||'',token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 168,
+    "column": 125,
+    "end_line": 168,
+    "start_offset": 63081,
+    "end_offset": 63747,
+    "function_id": "operations.js:fn:62980"
+  },
+  {
+    "id": "operations.js:call:64398",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Sample recipe use',subtitle:r.name,body:form('op-recipe-use-review',F('कितने portion बनाए','portions',1,{type:'number',min:1,step:1,required:true})+F('Batch / उपयोग reference','reference',A.uid('BATCH'),{required:true})+A.note('इस local उपयोग से stock घटेगा। बिक्री या collection नहीं बनेगा।'),'Stock effect देखें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 170,
+    "column": 69,
+    "end_line": 170,
+    "start_offset": 64398,
+    "end_offset": 64750,
+    "function_id": "operations.js:fn:64352"
+  },
+  {
+    "id": "operations.js:call:64977",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Ingredient use की जाँच',body:table(['Ingredient','चाहिए','उपलब्ध'],Object.entries(needs).map(([id,n])=>[E(stock(id).name),`${n} ${E(stock(id).unit)}`,`${stockQty(stock(id))} ${E(stock(id).unit)}`]))+(short?A.note('इस batch के लिए stock कम है। पहले प्राप्ति या count review करें।','warning'):form('op-recipe-use-save','', 'Sample use सेव करें',d))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 171,
+    "column": 222,
+    "end_line": 171,
+    "start_offset": 64977,
+    "end_offset": 65341,
+    "function_id": "operations.js:fn:64787"
+  },
+  {
+    "id": "operations.js:call:65885",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Recipe use का विवरण',subtitle:x.sourceId,body:table(['Ingredient','Quantity'],Object.entries(x.needs).map(([id,n])=>[E(stock(id)?.name||id),`${n} ${E(stock(id)?.unit||'')}`]))+A.note(x.status==='applied'?'इस source के लिए stock एक बार घटा है।':x.note,'info')+rowActions(x.status==='blocked'?B('Stock फिर जाँचें','op-recipe-retry',{id},'primary'):'')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 173,
+    "column": 79,
+    "end_line": 173,
+    "start_offset": 65885,
+    "end_offset": 66252,
+    "function_id": "operations.js:fn:65836"
+  },
+  {
+    "id": "operations.js:call:67716",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Wastage दर्ज करें',body:form('op-waste-review',grid(F('स्टॉक आइटम','stockId',id||O.stock[0].id,{type:'select',options:options(O.stock)})+F('मात्रा (आइटम की base unit)','quantity','',{type:'number',min:.001,step:.001,required:true})+F('तारीख','day',DAY,{type:'date',required:true})+F('कारण','reason','Spoilage',{type:'select',options:['Spoilage','Damage','Preparation loss','Other']})+F('नोट','note','',{required:true,type:'textarea'})),'नुकसान की जाँच करें',{token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 176,
+    "column": 30,
+    "end_line": 176,
+    "start_offset": 67716,
+    "end_offset": 68208,
+    "function_id": "operations.js:fn:67708"
+  },
+  {
+    "id": "operations.js:call:68382",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Waste की पुष्टि',body:detail([['आइटम',E(x.name)],['मात्रा',`${n} ${E(x.unit)}`],['अनुमानित लागत',M(Math.round(n*x.ratePaise))],['बचा stock',`${qty(stockQty(x)-n)} ${E(x.unit)}`]])+form('op-waste-save',A.note(d.reason+' · '+d.note),'Waste सेव करें',d)}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 177,
+    "column": 171,
+    "end_line": 177,
+    "start_offset": 68382,
+    "end_offset": 68650,
+    "function_id": "operations.js:fn:68238"
+  },
+  {
+    "id": "operations.js:call:69201",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Wastage विवरण',subtitle:id,body:detail([['आइटम',E(s.name)],['मात्रा',`${w.quantity} ${E(s.unit)}`],['लागत',M(w.costPaise)],['कारण',E(w.reason)]])+`<p>${E(w.note)}</p>`+N('Stock ledger देखें','stock-ledger',{id:s.id})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 179,
+    "column": 89,
+    "end_line": 179,
+    "start_offset": 69201,
+    "end_offset": 69435,
+    "function_id": "operations.js:fn:69137"
+  },
+  {
+    "id": "operations.js:call:72584",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:id?'कर्मचारी बदलें':'नया कर्मचारी',body:form('op-staff-save',grid(F('नाम','name',x.name,{required:true})+F('Job role','role',x.role,{type:'select',options:['Front desk','Chef','Service','Housekeeping','Manager','Other']})+F('Joining date','joined',x.joined,{type:'date',required:true})+moneyField('Monthly salary input (₹)','salary',x.salaryPaise)+F('नोट','note',x.note,{type:'textarea'}))+A.note('वेतन बदलने से पहले से approved month का हिसाब नहीं बदलता।'),'प्रोफ़ाइल सेव करें',{id:id||'',token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 188,
+    "column": 112,
+    "end_line": 188,
+    "start_offset": 72584,
+    "end_offset": 73106,
+    "function_id": "operations.js:fn:72495"
+  },
+  {
+    "id": "operations.js:call:73494",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.active?'कर्मचारी Inactive करें':'कर्मचारी Active करें',body:form('op-staff-status-save',A.note('पुरानी हाजिरी, advance और वेतन का रिकॉर्ड बना रहेगा।')+F('कारण','reason','',{required:true,type:'textarea'}),'स्थिति सेव करें',{id})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 190,
+    "column": 52,
+    "end_line": 190,
+    "start_offset": 73494,
+    "end_offset": 73741,
+    "function_id": "operations.js:fn:73467"
+  },
+  {
+    "id": "operations.js:call:73942",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'किया हुआ Advance दर्ज करें',subtitle:staff(id)?.name,body:form('op-advance-save',grid(moneyField('दिया Advance (₹)','amount',0,{min:.01})+F('किस वेतन माह से समायोजन','month',DAY.slice(0,7),{type:'month',required:true})+F('असल भुगतान की तारीख','day',DAY,{type:'date',required:true})+methodField()+F('Payment reference','reference','',{required:true}))+A.note('यह रकम देने का रिकॉर्ड है; कोई bank transfer नहीं होता। Approved month में नया advance जोड़ने के लिए पहले उस month की जाँच करें।'),'Advance सेव करें',{id,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 192,
+    "column": 28,
+    "end_line": 192,
+    "start_offset": 73942,
+    "end_offset": 74488,
+    "function_id": "operations.js:fn:73934"
+  },
+  {
+    "id": "operations.js:call:76584",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:a?'हाजिरी की जाँच / सुधार':'हाजिरी दर्ज करें',subtitle:x.name+' · '+A.date(day),body:(leave?A.note('इस दिन approved leave है। बदलाव से पहले Leave register में निर्णय जाँचें।','warning'):'')+form('op-attendance-save',grid(F('स्थिति','status',a?.status||'Present',{type:'select',options:['Present','Absent','Half-day','Holiday']})+F('In time','inTime',a?.inTime||'',{type:'time'})+F('Out time','outTime',a?.outTime||'',{type:'time'})+F(a?'सुधार का कारण':'नोट','note','',{required:!!a,type:'textarea'})),'हाजिरी सेव करें',{id,day,token:token()})+(a?A.panel('बदलाव का इतिहास',table(['समय','पहले','बाद में','कारण'],(a.changes||[]).map(c=>[E(c.at.slice(0,16).replace('T',' ')),E(c.before),E(c.after),E(c.reason)]))):'')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 196,
+    "column": 97,
+    "end_line": 196,
+    "start_offset": 76584,
+    "end_offset": 77314,
+    "function_id": "operations.js:fn:76510"
+  },
+  {
+    "id": "operations.js:call:79306",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Leave request',body:form('op-leave-save',grid(F('कर्मचारी','staffId',O.staff.find(s=>s.active)?.id,{type:'select',options:options(O.staff.filter(s=>s.active))})+F('प्रकार','type','Paid',{type:'select',options:['Paid','Unpaid']})+F('पहली तारीख','from',DAY,{type:'date',required:true})+F('अंतिम तारीख','to',DAY,{type:'date',required:true})+F('कारण','reason','',{required:true,type:'textarea'})),'Request सेव करें',{token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 199,
+    "column": 26,
+    "end_line": 199,
+    "start_offset": 79306,
+    "end_offset": 79752,
+    "function_id": "operations.js:fn:79302"
+  },
+  {
+    "id": "operations.js:call:80524",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Leave की जाँच',subtitle:staff(l.staffId)?.name,body:detail([['तारीख',`${E(A.date(l.from))} — ${E(A.date(l.to))}`],['प्रकार',E(l.type)],['स्थिति',statusBadge(l.status)],['कारण',E(l.reason)]])+(conflict?A.note('एक approved request से तारीख मिल रही है।','warning'):'')+(working?A.note('इन्हीं तारीखों में present attendance भी है। निर्णय लेने से पहले यह conflict जाँचें।','warning'):'')+(l.reviewNote?`<p>${E(l.reviewNote)}</p>`:'')+(l.status==='Pending'?form('op-leave-review',grid(F('निर्णय','decision','Approved',{type:'select',options:['Approved','Declined']})+F('Review note','note','',{required:true,type:'textarea'})),'निर्णय सेव करें',{id}):l.status==='Approved'?form('op-leave-cancel',F('वापस लेने का कारण','reason','',{required:true,type:'textarea'}),'Leave वापस लें',{id}):'')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 202,
+    "column": 198,
+    "end_line": 202,
+    "start_offset": 80524,
+    "end_offset": 81326,
+    "function_id": "operations.js:fn:80351"
+  },
+  {
+    "id": "operations.js:call:84929",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Eligible employee नहीं',body:A.note('इस माह तक कोई active employee नहीं मिला। Employee dates की जाँच करें।')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 209,
+    "column": 376,
+    "end_line": 209,
+    "start_offset": 84929,
+    "end_offset": 85055,
+    "function_id": "operations.js:fn:84581"
+  },
+  {
+    "id": "operations.js:call:85440",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'कर्मचारी का salary input',subtitle:staff(staffId)?.name+' · '+p.month,body:A.note(`${att.length} attendance entries इस माह में हैं। Sample earned amount अपने हिसाब से जाँचें; हाजिरी से अपने आप deduction नहीं है।`)+form('op-payroll-line-save',grid(moneyField('Earned salary (₹)','earned',l.earnedPaise)+moneyField('Bonus (₹)','bonus',l.bonusPaise)+moneyField('Reviewed deduction (₹)','deduction',l.deductionPaise)+F('समायोजित Advance','advance',M(l.advancePaise),{readonly:true})+F('Calculation / deduction का कारण','note',l.note,{required:true,type:'textarea'})),'Input जाँचकर सेव करें',{staffId,month:p.month})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 210,
+    "column": 205,
+    "end_line": 210,
+    "start_offset": 85440,
+    "end_offset": 86069,
+    "function_id": "operations.js:fn:85260"
+  },
+  {
+    "id": "operations.js:call:86751",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'वेतन closing की मंज़ूरी',body:detail([['माह',E(p.month)],['कर्मचारी',String(p.lines.length)],['Net payable',M(sum(p.lines,payLineNet))],['Input review बाकी',String(unreviewed.length)]])+(unreviewed.length?A.note('पहले हर कर्मचारी की input row खोलकर salary, attendance और deductions की जाँच सेव करें।','warning'):form('op-payroll-approved',F('मैंने कमाई, हाजिरी, deductions और advances जाँच लिए हैं','confirmed',false,{type:'checkbox',required:true}),'Closing मंज़ूर करें',{month:p.month}))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 212,
+    "column": 131,
+    "end_line": 212,
+    "start_offset": 86751,
+    "end_offset": 87258,
+    "function_id": "operations.js:fn:86648"
+  },
+  {
+    "id": "operations.js:call:87606",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Approved closing वापस खोलें',body:form('op-payroll-recalled',A.note('भुगतान से पहले ही draft में वापस ले सकते हैं।')+F('कारण','reason','',{required:true,type:'textarea'}),'Draft में वापस लें',{month:p.month})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 214,
+    "column": 49,
+    "end_line": 214,
+    "start_offset": 87606,
+    "end_offset": 87832,
+    "function_id": "operations.js:fn:87584"
+  },
+  {
+    "id": "operations.js:call:88298",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'वेतन का किया हुआ भुगतान',subtitle:staff(staffId)?.name+' · '+p.month,body:form('op-salary-payment',grid(moneyField('दी गई रकम (₹)','amount',due,{min:.01,max:due/100})+F('वास्तविक payment date','day',DAY,{type:'date',required:true})+methodField()+F('Payment reference','reference','',{required:true}))+A.note('Salary month और cash movement की तारीख अलग रहती हैं।'),'भुगतान दर्ज करें',{staffId,month:p.month,token:token()})}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 216,
+    "column": 174,
+    "end_line": 216,
+    "start_offset": 88298,
+    "end_offset": 88737,
+    "function_id": "operations.js:fn:88147"
+  },
+  {
+    "id": "operations.js:call:93695",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Report filter सेव करें',body:form('op-report-preset-save',F('Filter का नाम','name','',{required:true})+A.note(`${reportKind()} · ${period().from} — ${period().to}`),'Filter सेव करें')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 225,
+    "column": 30,
+    "end_line": 225,
+    "start_offset": 93695,
+    "end_offset": 93896,
+    "function_id": "operations.js:fn:93691"
+  },
+  {
+    "id": "operations.js:call:97703",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Inventory tracking बंद है',body:A.note('Stock की नई entry और recipe use अभी रुके हैं। पुराने supplier bills का भुगतान जारी रख सकते हैं। Tracking चालू करने के लिए owner की module settings देखें।')+(A.can('settings')?N('Module settings','business-modules'):N('सभी काम','more'))}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 231,
+    "column": 26,
+    "end_line": 231,
+    "start_offset": 97703,
+    "end_offset": 97996,
+    "function_id": "operations.js:fn:97679"
+  },
+  {
+    "id": "operations.js:call:99290",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'इस काम की अनुमति चाहिए',body:A.note('आपकी चुनी हुई demo role को यह जानकारी या बदलाव करने की अनुमति नहीं है। Owner Settings में अनुमति बदल सकते हैं।')+N('सभी काम','more')}"
+      }
+    ],
+    "file": "src/operations.js",
+    "line": 243,
+    "column": 30,
+    "end_line": 243,
+    "start_offset": 99290,
+    "end_offset": 99477,
+    "function_id": "operations.js:fn:99262"
+  },
+  {
+    "id": "shell.js:call:9113",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'काम खोजें',subtitle:'Screen, record या action का नाम लिखें।',body:F('Search','globalSearch','',{placeholder:'Check-in, cashbook, staff...',input:'search-results'})+'<div id=\"search-results\" class=\"search-results\">'+searchResults('')+'</div>'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 33,
+    "column": 26,
+    "end_line": 33,
+    "start_offset": 9113,
+    "end_offset": 9372,
+    "function_id": "shell.js:fn:9108"
+  },
+  {
+    "id": "shell.js:call:10117",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:A.s.property.name,subtitle:labelMode()+' · '+A.s.property.city,body:'<div class=\"setting-list\">'+settingLink('प्रॉपर्टी की जानकारी','नाम, लोगो और संपर्क','property-profile','hotel')+settingLink('Plan & usage','मौजूदा limit और billing history','subscription','spark')+settingLink('कारोबार का प्रकार','Hotel / Restaurant / दोनों','business-modules','more')+'</div><div class=\"divider\"></div>'+F('किस role का preview देखें?','role',A.s.role,{type:'select',options:[{value:'owner',label:'Owner — पूरा access'},{value:'reception',label:'Reception — entry only'},{value:'accountant',label:'Accountant — finance'}],change:'role-change'})+A.note('यह role बदलना केवल इस demo में स्क्रीन की अनुमति दिखाता है।')}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 36,
+    "column": 26,
+    "end_line": 36,
+    "start_offset": 10117,
+    "end_offset": 10834,
+    "function_id": "shell.js:fn:10112"
+  },
+  {
+    "id": "shell.js:call:17163",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Delivery area',body:'<form data-form=\"save-zone\"><div class=\"form-grid\">'+F('PIN code','pin',z.pin,{required:true,pattern:'[0-9]{6}',inputmode:'numeric'})+F('Delivery fee','fee',z.fee,{type:'number',min:0,required:true})+F('Minimum order','min',z.min,{type:'number',min:0,required:true})+'</div>'+footer()+'</form>'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 48,
+    "column": 105,
+    "end_line": 48,
+    "start_offset": 17163,
+    "end_offset": 17496,
+    "function_id": "shell.js:fn:17075"
+  },
+  {
+    "id": "shell.js:call:17889",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{title:'Area हटाएँ?',body:A.note('इस demo में यह PIN delivery list से हटेगा।','warning'),label:'Area हटाएँ',danger:true,onConfirm:()=>{A.s.serviceZones.splice(index,1);A.log('Delivery area removed','Service area removed','settings');A.refresh();}}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 50,
+    "column": 30,
+    "end_line": 50,
+    "start_offset": 17889,
+    "end_offset": 18147,
+    "function_id": "shell.js:fn:17878"
+  },
+  {
+    "id": "shell.js:call:27176",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Change request',body:'<form data-form=\"request-create\">'+F('किस चीज़ में बदलाव?','type','Business name',{type:'select',options:['Business name','Bank account verification','Business verification details']})+F('बदलाव का कारण','note','',{type:'textarea',required:true})+A.note('केवल request workflow का demo। यहाँ कोई असली bank credential न भरें।')+footer('Request draft बनाएँ')+'</form>'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 66,
+    "column": 23,
+    "end_line": 66,
+    "start_offset": 27176,
+    "end_offset": 27580,
+    "function_id": "shell.js:fn:27172"
+  },
+  {
+    "id": "shell.js:call:27887",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:x.type,body:'<div class=\"timeline\"><div class=\"timeline-item\"><h3>Request created</h3><p>'+E(x.note)+'</p><small>'+A.date(x.created)+'</small></div><div class=\"timeline-item\"><h3>Verification review</h3><p>पहचान और बदलाव के प्रमाण की जाँच।</p>'+B(x.status,'orange')+'</div></div>',footer:btn('Review demo complete','request-reviewed',{id},'primary')}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 68,
+    "column": 77,
+    "end_line": 68,
+    "start_offset": 27887,
+    "end_offset": 28253,
+    "function_id": "shell.js:fn:27832"
+  },
+  {
+    "id": "shell.js:call:33724",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Plan checkout review',subtitle:'नई अंदरूनी payment journey का demo',body:'<div class=\"hero-card\"><div class=\"spread\"><h2>'+E(p.name)+'</h2>'+B(period,'gray')+'</div><p>'+p.rooms+' rooms · '+(p.bills==null?'Unlimited':p.bills.toLocaleString('en-IN'))+' demo POS allowance</p><div class=\"divider\"></div><div class=\"spread\"><span>Final payable</span><strong style=\"font-size:30px\">'+money(amount)+'</strong></div></div><form data-form=\"sub-pay\"><div style=\"height:20px\"></div>'+F('Payment method','method','UPI',{type:'select',options:['UPI','Card','Net banking']})+F('Demo outcome','outcome','success',{type:'select',options:[{value:'success',label:'Success — plan + receipt दिखाएँ'},{value:'pending',label:'Pending — status/retry दिखाएँ'},{value:'failed',label:'Failed — safe retry दिखाएँ'}]})+A.note('इस demo में कोई card number या UPI PIN नहीं माँगा जाएगा।')+footer('Payment result देखें')+'</form>'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 81,
+    "column": 162,
+    "end_line": 81,
+    "start_offset": 33724,
+    "end_offset": 34642,
+    "function_id": "shell.js:fn:33582"
+  },
+  {
+    "id": "shell.js:call:34857",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Extra bill pack',body:'<div class=\"hero-card\"><h2>500 extra POS bills</h2><p>Current demo allowance में 500 जोड़ें।</p><div class=\"plan-price\">₹199</div></div><form data-form=\"sub-pay\"><input type=\"hidden\" name=\"outcome\" value=\"success\"><input type=\"hidden\" name=\"method\" value=\"UPI\">'+A.note('Demo allowance बदलेगा; real payment नहीं होगा।')+footer('Recharge demo complete')+'</form>'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 82,
+    "column": 210,
+    "end_line": 82,
+    "start_offset": 34857,
+    "end_offset": 35260,
+    "function_id": "shell.js:fn:34667"
+  },
+  {
+    "id": "shell.js:call:35348",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:v.outcome==='pending'?'Payment confirmation pending':'Payment पूरा नहीं हुआ',body:A.note(v.outcome==='pending'?'Plan अभी activate नहीं हुआ है। Status check या safe retry चुनें।':'आपका plan बदला नहीं है। वही order दोबारा review करके आगे बढ़ें।','warning')+'<div class=\"detail-grid\"><div class=\"detail-item\"><small>Plan / pack</small><strong>'+E(x.name)+'</strong></div><div class=\"detail-item\"><small>Amount</small><strong>'+money(x.amount)+'</strong></div></div>',footer:btn('Checkout cancel','sub-abandon',{},'secondary')+btn('Demo status: success','sub-retry',{},'primary')}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 83,
+    "column": 83,
+    "end_line": 83,
+    "start_offset": 35348,
+    "end_offset": 35940,
+    "function_id": "shell.js:fn:35282"
+  },
+  {
+    "id": "shell.js:call:36752",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{title:A.s.subscription.cancelAtEnd?'Renewal चालू करें?':'Renewal बंद करें?',body:A.note('मौजूदा अवधि का access बना रहेगा। इस demo में future renewal preference बदलेगी।'),label:'Preference सेव करें',onConfirm:()=>{A.s.subscription.cancelAtEnd=!A.s.subscription.cancelAtEnd;A.log('Renewal preference changed',A.s.subscription.cancelAtEnd?'At period end':'Continue','subscription');A.refresh();}}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 86,
+    "column": 23,
+    "end_line": 86,
+    "start_offset": 36752,
+    "end_offset": 37157,
+    "function_id": "shell.js:fn:36748"
+  },
+  {
+    "id": "shell.js:call:37889",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'Subscription receipt',body:html,footer:btn('Print / Save PDF','sub-print',{},'secondary','print')+btn('CSV डाउनलोड','sub-download',{id},'primary','download')}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 87,
+    "column": 729,
+    "end_line": 87,
+    "start_offset": 37889,
+    "end_offset": 38064,
+    "function_id": "shell.js:fn:37179"
+  },
+  {
+    "id": "shell.js:call:40814",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:c.name+' setup preview',body:'<div class=\"timeline\">'+c.steps.map((s,i)=>'<div class=\"timeline-item\"><h3>'+E(s)+'</h3><p class=\"small muted\">'+(['Owner review','Configuration review','Validation','Final check'][i])+'</p></div>').join('')+'</div>'+F('Review note','connectionNote',A.s.connectionPreviews[id]?.note||'',{type:'textarea',placeholder:'जो configuration चाहिए, उसका note...'})+A.note('API key, password या bank credential यहाँ न भरें।'),footer:(id==='printer'?btn('Test receipt','test-printer',{},'secondary','print'):'')+btn('Review सेव करें','connection-save',{id},'primary')}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 91,
+    "column": 88,
+    "end_line": 91,
+    "start_offset": 40814,
+    "end_offset": 41418,
+    "function_id": "shell.js:fn:40749"
+  },
+  {
+    "id": "shell.js:call:42753",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'नया support ticket',body:'<form data-form=\"ticket-create\"><div class=\"form-grid\">'+F('Module','module','Hotel',{type:'select',options:['Hotel','POS','Orders','Accounts','Stock','Staff','Subscription','Other']})+F('Priority','priority','Normal',{type:'select',options:['Normal','Work blocked']})+F('Subject','subject','',{required:true})+F('क्या हुआ?','description','',{type:'textarea',required:true,hint:'क्या दबाया, क्या दिखा और क्या होना चाहिए था।'})+F('Screenshot (optional)','attachment','',{type:'file',accept:'image/*'})+'</div>'+A.note('यह demo ticket यहीं सेव होगा; support टीम को नहीं भेजा जाएगा।')+footer('Ticket demo बनाएँ')+'</form>'}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 94,
+    "column": 22,
+    "end_line": 94,
+    "start_offset": 42753,
+    "end_offset": 43416,
+    "function_id": "shell.js:fn:42749"
+  },
+  {
+    "id": "shell.js:call:43852",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:t.subject,subtitle:t.id+' · '+t.module,body:'<div class=\"spread\">'+B(t.status,t.status==='Resolved'?'green':'orange')+'<span class=\"small muted\">'+E(t.priority)+'</span></div><div class=\"divider\"></div><div class=\"timeline\">'+t.messages.map(m=>'<div class=\"timeline-item\"><h3>'+E(m.role)+'</h3><p>'+E(m.text)+'</p></div>').join('')+'</div>'+(t.attachmentName?'<p class=\"small muted\" style=\"margin-top:15px\">Attachment selected: '+E(t.attachmentName)+'</p>':'')+'<div class=\"divider\"></div><form data-form=\"ticket-reply\">'+F('Update जोड़ें','reply','',{type:'textarea',required:true})+footer('Update सेव करें')+'</form>',footer:btn('Sample support reply','ticket-sample',{id},'secondary')+btn(t.status==='Resolved'?'Reopen':'Resolve demo','ticket-resolve',{id},'primary')}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 96,
+    "column": 87,
+    "end_line": 96,
+    "start_offset": 43852,
+    "end_offset": 44639,
+    "function_id": "shell.js:fn:43784"
+  },
+  {
+    "id": "shell.js:call:47504",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{title:'Backup restore करें?',body:A.note('अभी के demo records चुनी गई backup file से बदलेंगे।','warning'),label:'Restore demo',onConfirm:()=>{for(const k of Object.keys(A.s))delete A.s[k];Object.assign(A.s,A._restore);A.save();location.reload();}}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 104,
+    "column": 314,
+    "end_line": 104,
+    "start_offset": 47504,
+    "end_offset": 47763,
+    "function_id": "shell.js:fn:47213"
+  },
+  {
+    "id": "shell.js:call:47847",
+    "callee": "A.confirm",
+    "args": [
+      {
+        "expression": "{title:'Demo फिर से शुरू करें?',body:A.note('इस file में बनाए सभी demo changes हटेंगे। पहले चाहें तो backup export करें।','warning'),label:'Reset demo',danger:true,onConfirm:()=>A.reset()}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 105,
+    "column": 22,
+    "end_line": 105,
+    "start_offset": 47847,
+    "end_offset": 48046,
+    "function_id": "shell.js:fn:47843"
+  },
+  {
+    "id": "shell.js:call:55252",
+    "callee": "A.modal",
+    "args": [
+      {
+        "expression": "{title:'इस screen में क्या बेहतर हुआ?',body:(rows.length?rows:((window.BITE_BENCHMARKS||[]).filter(x=>x.section===(section==='accounts'||section==='business'?'operations':section)).slice(0,2))).map(x=>'<div style=\"margin-bottom:22px\"><h3>'+E(x.title)+'</h3><p class=\"small muted\" style=\"margin:10px 0\">'+E(x.after)+'</p><div class=\"source-links\">'+x.sources.map(u=>'<a target=\"_blank\" rel=\"noopener noreferrer\" href=\"'+E(u)+'\">'+E(sourceLabel(u))+' reference</a>').join('')+'</div></div>').join('')||A.note('इस preview में screen, detail, review और saved result का एक पूरा नया flow बनाया गया है।'),footer:nav('पूरी तुलना देखें','market-comparison',{},'secondary','chart')}"
+      }
+    ],
+    "file": "src/shell.js",
+    "line": 126,
+    "column": 204,
+    "end_line": 126,
+    "start_offset": 55252,
+    "end_offset": 55933,
+    "function_id": "shell.js:fn:55074"
+  }
+]

@@ -1752,11 +1752,14 @@ async function refreshActiveRestaurantHoursForCart(){
  biteCartHoursBusy=true;biteCartHoursError='';renderCartModal();
  const request=(async()=>{
   // This public, read-only RPC only includes approved, published restaurants.
-  const {data,error}=await sb.rpc('list_public_restaurants');
-  if(error)throw error;
-  const fresh=(Array.isArray(data)?data:[]).find(r=>r.id===restaurantId);
+  const response=await sb.rpc('bite_storefront',{p_postal_code:null});
+  let rows;
+  if(response.error&&response.error.code==='PGRST202'){
+   const legacy=await sb.rpc('list_public_restaurants');if(legacy.error)throw legacy.error;rows=legacy.data;
+  }else{if(response.error)throw response.error;rows=response.data?.restaurants;}
+  const fresh=(Array.isArray(rows)?rows:[]).find(r=>r.id===restaurantId);
   if(!fresh)throw new Error('Restaurant is no longer published');
-  const fields=['opening_time','closing_time','is_temporarily_closed',
+  const fields=['opening_time','closing_time','owner_open_weekdays','is_temporarily_closed',
    'temporary_closure_until','accepts_delivery','accepts_pickup','delivery_paused'];
   const updates={};
   for(const key of fields)updates[key]=fresh[key];

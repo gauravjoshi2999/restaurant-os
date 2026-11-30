@@ -1,0 +1,2325 @@
+{
+  "_meta": {
+    "synthetic": true,
+    "never_deploy": true,
+    "date": "2026-11-30",
+    "source": "Approved reference sample data converted to actual production table shapes for isolated UI QA.",
+    "scope": {
+      "userId": "11111111-1111-4111-8111-111111111111",
+      "restaurantId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "propertyId": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      "role": "owner"
+    },
+    "routeIds": {
+      "bill-detail": "81eaea62-add4-5975-b5be-2f70215dd850",
+      "menu-item": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+      "order-detail": "08d9b922-9eaf-58b4-9892-02449fc62880",
+      "held-bills": "e5fe7e0c-cf22-52aa-a4c6-a77e2c0f00cb",
+      "review": "cad3c87f-f6f7-511c-8a7e-e80ddefa69b5"
+    }
+  },
+  "tables": {
+    "menu_categories": [
+      {
+        "id": "95ddfb28-1bed-5193-b90b-c651aefe25c3",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Main course",
+        "is_active": true,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "fc8bd3dd-796d-5c0a-bb0a-6e8d0752c6b6",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Rice",
+        "is_active": true,
+        "sort_order": 1,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "cef3bbeb-7fc8-5474-bab6-b93ffbfd97ff",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Breads",
+        "is_active": true,
+        "sort_order": 2,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "78b1520a-07e7-57fb-9ddb-79a35ce5ef6a",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Breakfast",
+        "is_active": true,
+        "sort_order": 3,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "e1a2d60e-c54c-51ce-b896-585e60ef0b05",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Beverages",
+        "is_active": true,
+        "sort_order": 4,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "9c1fa43d-c368-56e1-b92b-23dde881687e",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Desserts",
+        "is_active": true,
+        "sort_order": 5,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "6c02132a-7830-5d32-a3d6-92c626c2f3db",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "Room essentials",
+        "is_active": true,
+        "sort_order": 6,
+        "created_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "menu_items": [
+      {
+        "id": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "95ddfb28-1bed-5193-b90b-c651aefe25c3",
+        "name": "पनीर बटर मसाला",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "240",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 0,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "P01",
+        "owner_favourite": true,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "985e9189-1c56-596b-8720-1cbd86b5dace"
+      },
+      {
+        "id": "83f07a38-9028-5fa7-8e71-972eb4921777",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "95ddfb28-1bed-5193-b90b-c651aefe25c3",
+        "name": "दाल तड़का",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "160",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 1,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "D01",
+        "owner_favourite": false,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6"
+      },
+      {
+        "id": "f8987ca8-bf57-5921-8518-379c3d2f3c5b",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "fc8bd3dd-796d-5c0a-bb0a-6e8d0752c6b6",
+        "name": "वेज पुलाव",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "180",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 2,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "R01",
+        "owner_favourite": false,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "722efa4f-2be9-5294-93da-a9eb5d010475"
+      },
+      {
+        "id": "57e14d8c-6472-5407-b4fc-12a514e0078f",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "fc8bd3dd-796d-5c0a-bb0a-6e8d0752c6b6",
+        "name": "वेज बिरयानी",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "220",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 3,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "R02",
+        "owner_favourite": false,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "ea9a81ac-87d5-5757-829d-b1b6fefed822"
+      },
+      {
+        "id": "f59c6c83-abed-586a-b1fd-b512b55ddbf6",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "cef3bbeb-7fc8-5474-bab6-b93ffbfd97ff",
+        "name": "बटर नान",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "45",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 4,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "B01",
+        "owner_favourite": true,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "e95cc569-d857-5fab-a031-e62e8f44518a"
+      },
+      {
+        "id": "54de4164-7762-57d5-8107-12da56c84442",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "cef3bbeb-7fc8-5474-bab6-b93ffbfd97ff",
+        "name": "तंदूरी रोटी",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "25",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 5,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "B02",
+        "owner_favourite": false,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "bb0b99ed-6ac5-522d-9ba1-6118fdf95853"
+      },
+      {
+        "id": "04731a56-d015-5fb9-9ff5-4baaeb7c7f9b",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "78b1520a-07e7-57fb-9ddb-79a35ce5ef6a",
+        "name": "मसाला डोसा",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "120",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 6,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "S01",
+        "owner_favourite": false,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "5068f5d9-6d15-5d66-880a-9a7fd845828f"
+      },
+      {
+        "id": "d0c4ac86-207f-56bb-b48a-d5b096672593",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "e1a2d60e-c54c-51ce-b896-585e60ef0b05",
+        "name": "मसाला चाय",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "35",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 7,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "C01",
+        "owner_favourite": true,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "5989777c-7675-5490-97fb-a6ef22be4512"
+      },
+      {
+        "id": "5fe19d09-462f-5aae-a83c-197ee214e9f0",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "e1a2d60e-c54c-51ce-b896-585e60ef0b05",
+        "name": "मीठी लस्सी",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "80",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": false,
+        "sort_order": 8,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "C02",
+        "owner_favourite": false,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "36be4c2c-41c0-53cb-a92a-d995e6a904b2"
+      },
+      {
+        "id": "0ceda422-fd24-509a-a1c2-aaa6d10b6016",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "9c1fa43d-c368-56e1-b92b-23dde881687e",
+        "name": "गुलाब जामुन",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "70",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 9,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "S02",
+        "owner_favourite": false,
+        "owner_pos": true,
+        "owner_online": true,
+        "owner_qr": true,
+        "owner_room": true,
+        "owner_variant_group_id": "67f53d94-aad7-5464-9d7f-7acdb7016280"
+      },
+      {
+        "id": "a9c0a694-87a3-5c27-9fea-0348b2e03b2a",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "6c02132a-7830-5d32-a3d6-92c626c2f3db",
+        "name": "कमरे की चाय",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "20",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 10,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "H01",
+        "owner_favourite": true,
+        "owner_pos": false,
+        "owner_online": false,
+        "owner_qr": false,
+        "owner_room": true,
+        "owner_variant_group_id": "b3763ce9-c3a5-5b42-b64b-8f7be13a52ca"
+      },
+      {
+        "id": "c9a61ca7-da58-52e3-ad47-ddf4808b65c1",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "6c02132a-7830-5d32-a3d6-92c626c2f3db",
+        "name": "बटर टोस्ट",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "60",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 11,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "H02",
+        "owner_favourite": false,
+        "owner_pos": false,
+        "owner_online": false,
+        "owner_qr": false,
+        "owner_room": true,
+        "owner_variant_group_id": "263d4461-a2c9-5ba6-8af1-30b9fa5131c7"
+      },
+      {
+        "id": "52319dd1-d51d-5c10-b524-bbdd7168265a",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "category_id": "6c02132a-7830-5d32-a3d6-92c626c2f3db",
+        "name": "पोहे की प्लेट",
+        "description": "ताज़ा तैयार किया गया व्यंजन।",
+        "price": "80",
+        "image_url": null,
+        "dietary_type": "veg",
+        "is_vegetarian": true,
+        "is_available": true,
+        "sort_order": 12,
+        "is_kids_choice": false,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "owner_revision": 1,
+        "owner_code": "H03",
+        "owner_favourite": false,
+        "owner_pos": false,
+        "owner_online": false,
+        "owner_qr": false,
+        "owner_room": true,
+        "owner_variant_group_id": "4133a322-086a-5ec9-9b67-cf8ed4d17df8"
+      }
+    ],
+    "menu_option_groups": [
+      {
+        "id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "पनीर बटर मसाला · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "दाल तड़का · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "722efa4f-2be9-5294-93da-a9eb5d010475",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "वेज पुलाव · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "ea9a81ac-87d5-5757-829d-b1b6fefed822",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "वेज बिरयानी · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "e95cc569-d857-5fab-a031-e62e8f44518a",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "बटर नान · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "bb0b99ed-6ac5-522d-9ba1-6118fdf95853",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "तंदूरी रोटी · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "5068f5d9-6d15-5d66-880a-9a7fd845828f",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "मसाला डोसा · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "5989777c-7675-5490-97fb-a6ef22be4512",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "मसाला चाय · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "36be4c2c-41c0-53cb-a92a-d995e6a904b2",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "मीठी लस्सी · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "67f53d94-aad7-5464-9d7f-7acdb7016280",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "गुलाब जामुन · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "b3763ce9-c3a5-5b42-b64b-8f7be13a52ca",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "कमरे की चाय · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "263d4461-a2c9-5ba6-8af1-30b9fa5131c7",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "बटर टोस्ट · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "4133a322-086a-5ec9-9b67-cf8ed4d17df8",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "पोहे की प्लेट · Serving",
+        "min_select": 1,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "variant",
+        "owner_revision": 2,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "2b35ade4-0ff6-549f-bff9-d0121fabf299",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "अतिरिक्त पनीर",
+        "min_select": 0,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "addon",
+        "owner_revision": 1,
+        "sort_order": 1,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "b3ced663-9fb5-5b08-9fac-843625284e12",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "अतिरिक्त मक्खन",
+        "min_select": 0,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "addon",
+        "owner_revision": 1,
+        "sort_order": 1,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "3e8ab6b3-b218-5ca9-8fc1-638cd84b3bbd",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "रायता",
+        "min_select": 0,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "addon",
+        "owner_revision": 1,
+        "sort_order": 1,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "617444b5-7fc7-5f6b-ba16-e2cd5195b0f6",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "name": "अतिरिक्त सांभर",
+        "min_select": 0,
+        "max_select": 1,
+        "is_available": true,
+        "owner_kind": "addon",
+        "owner_revision": 1,
+        "sort_order": 1,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "menu_option_choices": [
+      {
+        "id": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "f4b858b6-3320-5bb3-8a72-235dab26cbc5",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+        "name": "Family",
+        "price_delta": "180",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "12a2d83a-8704-50b9-a94e-6b76b68c6938",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "5435ae88-33fe-5f00-89aa-f156bcfb9ef8",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+        "name": "Family",
+        "price_delta": "120",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "7b02b312-b9b9-51f6-a0e8-9dfd059666bd",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "722efa4f-2be9-5294-93da-a9eb5d010475",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "f77920c9-0605-5813-8147-ca7e672366a7",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "722efa4f-2be9-5294-93da-a9eb5d010475",
+        "name": "Family",
+        "price_delta": "120",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "43e225cf-0aea-5a78-9c88-9b55c5395473",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "ea9a81ac-87d5-5757-829d-b1b6fefed822",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "4f1f6670-2546-52ff-958d-a83da89f16a5",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "ea9a81ac-87d5-5757-829d-b1b6fefed822",
+        "name": "Family",
+        "price_delta": "160",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "3d47fd2d-bb64-5da1-a05a-1fa3a77820e5",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "e95cc569-d857-5fab-a031-e62e8f44518a",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "8b7c69c5-b5a4-5c55-831d-6bd56bd7b92c",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "bb0b99ed-6ac5-522d-9ba1-6118fdf95853",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "1a9995e0-5230-597e-8403-74c62713aca4",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "5068f5d9-6d15-5d66-880a-9a7fd845828f",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "545db77c-9149-53fe-a3d7-183982ea1f83",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "5989777c-7675-5490-97fb-a6ef22be4512",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "4d7d62a5-a66c-5c14-8a39-65f7aeef3b17",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "5989777c-7675-5490-97fb-a6ef22be4512",
+        "name": "Family",
+        "price_delta": "55",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "4bc24174-ecfb-5d99-b6a5-b75e343e6c38",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "36be4c2c-41c0-53cb-a92a-d995e6a904b2",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "a2fe2ad5-fca1-5c6f-99a4-2681f9888d32",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "67f53d94-aad7-5464-9d7f-7acdb7016280",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "9d5b9e0c-541e-5241-b8b7-0c637c8c24dd",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "b3763ce9-c3a5-5b42-b64b-8f7be13a52ca",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "5c8cfeb3-67eb-5582-97e0-9ec532c38e58",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "b3763ce9-c3a5-5b42-b64b-8f7be13a52ca",
+        "name": "Family",
+        "price_delta": "50",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "5d3d825e-57e3-55ec-bdf1-d66edff737ae",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "263d4461-a2c9-5ba6-8af1-30b9fa5131c7",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "5f95564a-6a18-59c2-b7d9-b83d3edb5314",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "4133a322-086a-5ec9-9b67-cf8ed4d17df8",
+        "name": "Regular",
+        "price_delta": "0",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "2a2063ed-e324-59fb-85a6-319ff522540c",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "2b35ade4-0ff6-549f-bff9-d0121fabf299",
+        "name": "अतिरिक्त पनीर",
+        "price_delta": "50",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "641aaadc-2c91-5c54-b788-2ad248788e30",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "b3ced663-9fb5-5b08-9fac-843625284e12",
+        "name": "अतिरिक्त मक्खन",
+        "price_delta": "15",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "90624a61-543f-55f1-9e07-bded70f746cf",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "3e8ab6b3-b218-5ca9-8fc1-638cd84b3bbd",
+        "name": "रायता",
+        "price_delta": "40",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "d6ec9a82-0725-5233-9a60-f75365586703",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "option_group_id": "617444b5-7fc7-5f6b-ba16-e2cd5195b0f6",
+        "name": "अतिरिक्त सांभर",
+        "price_delta": "25",
+        "is_available": true,
+        "owner_revision": 1,
+        "sort_order": 0,
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "menu_item_option_groups": [
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+        "option_group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "83f07a38-9028-5fa7-8e71-972eb4921777",
+        "option_group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "f8987ca8-bf57-5921-8518-379c3d2f3c5b",
+        "option_group_id": "722efa4f-2be9-5294-93da-a9eb5d010475",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "57e14d8c-6472-5407-b4fc-12a514e0078f",
+        "option_group_id": "ea9a81ac-87d5-5757-829d-b1b6fefed822",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "f59c6c83-abed-586a-b1fd-b512b55ddbf6",
+        "option_group_id": "e95cc569-d857-5fab-a031-e62e8f44518a",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "54de4164-7762-57d5-8107-12da56c84442",
+        "option_group_id": "bb0b99ed-6ac5-522d-9ba1-6118fdf95853",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "04731a56-d015-5fb9-9ff5-4baaeb7c7f9b",
+        "option_group_id": "5068f5d9-6d15-5d66-880a-9a7fd845828f",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "d0c4ac86-207f-56bb-b48a-d5b096672593",
+        "option_group_id": "5989777c-7675-5490-97fb-a6ef22be4512",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "5fe19d09-462f-5aae-a83c-197ee214e9f0",
+        "option_group_id": "36be4c2c-41c0-53cb-a92a-d995e6a904b2",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "0ceda422-fd24-509a-a1c2-aaa6d10b6016",
+        "option_group_id": "67f53d94-aad7-5464-9d7f-7acdb7016280",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "a9c0a694-87a3-5c27-9fea-0348b2e03b2a",
+        "option_group_id": "b3763ce9-c3a5-5b42-b64b-8f7be13a52ca",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "c9a61ca7-da58-52e3-ad47-ddf4808b65c1",
+        "option_group_id": "263d4461-a2c9-5ba6-8af1-30b9fa5131c7",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "52319dd1-d51d-5c10-b524-bbdd7168265a",
+        "option_group_id": "4133a322-086a-5ec9-9b67-cf8ed4d17df8",
+        "is_available": true,
+        "sort_order": 0
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+        "option_group_id": "2b35ade4-0ff6-549f-bff9-d0121fabf299",
+        "is_available": true,
+        "sort_order": 1
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+        "option_group_id": "b3ced663-9fb5-5b08-9fac-843625284e12",
+        "is_available": true,
+        "sort_order": 1
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "83f07a38-9028-5fa7-8e71-972eb4921777",
+        "option_group_id": "b3ced663-9fb5-5b08-9fac-843625284e12",
+        "is_available": true,
+        "sort_order": 1
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "f59c6c83-abed-586a-b1fd-b512b55ddbf6",
+        "option_group_id": "b3ced663-9fb5-5b08-9fac-843625284e12",
+        "is_available": true,
+        "sort_order": 1
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "c9a61ca7-da58-52e3-ad47-ddf4808b65c1",
+        "option_group_id": "b3ced663-9fb5-5b08-9fac-843625284e12",
+        "is_available": true,
+        "sort_order": 1
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "f8987ca8-bf57-5921-8518-379c3d2f3c5b",
+        "option_group_id": "3e8ab6b3-b218-5ca9-8fc1-638cd84b3bbd",
+        "is_available": true,
+        "sort_order": 1
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "57e14d8c-6472-5407-b4fc-12a514e0078f",
+        "option_group_id": "3e8ab6b3-b218-5ca9-8fc1-638cd84b3bbd",
+        "is_available": true,
+        "sort_order": 1
+      },
+      {
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "menu_item_id": "04731a56-d015-5fb9-9ff5-4baaeb7c7f9b",
+        "option_group_id": "617444b5-7fc7-5f6b-ba16-e2cd5195b0f6",
+        "is_available": true,
+        "sort_order": 1
+      }
+    ],
+    "restaurant_tables": [
+      {
+        "id": "a6b138e5-b529-5fc0-92df-a9fedc83d371",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "table_name": "टेबल 01",
+        "seats": 2,
+        "area": "Main hall",
+        "is_active": true,
+        "owner_reserved": false,
+        "owner_revision": 1,
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "afaf05c0-7621-57fb-af16-3e89af524123",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "table_name": "टेबल 02",
+        "seats": 4,
+        "area": "Main hall",
+        "is_active": true,
+        "owner_reserved": false,
+        "owner_revision": 1,
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "7eecb94e-8975-5a44-baff-d584fc6b8771",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "table_name": "टेबल 03",
+        "seats": 4,
+        "area": "Main hall",
+        "is_active": true,
+        "owner_reserved": false,
+        "owner_revision": 1,
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "3c0642e0-40a1-561e-bee6-c53f6bfed6f0",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "table_name": "टेबल 04",
+        "seats": 6,
+        "area": "Main hall",
+        "is_active": true,
+        "owner_reserved": true,
+        "owner_revision": 1,
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "2f9eca83-2f3b-5b83-9908-3435cb214377",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "table_name": "टेबल 05",
+        "seats": 2,
+        "area": "Outdoor",
+        "is_active": true,
+        "owner_reserved": false,
+        "owner_revision": 1,
+        "updated_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "40d2bdd6-e108-5c60-a852-81f5533682bf",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "table_name": "टेबल 06",
+        "seats": 4,
+        "area": "Outdoor",
+        "is_active": true,
+        "owner_reserved": false,
+        "owner_revision": 1,
+        "updated_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "restaurant_customers": [
+      {
+        "id": "27a36930-eb41-5f54-b0a8-2e5022701424",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "full_name": "Guest C",
+        "phone": "9000000001",
+        "status": "Active"
+      }
+    ],
+    "orders": [
+      {
+        "id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_code": "POS-1001",
+        "customer_name": "Guest A",
+        "customer_phone": null,
+        "restaurant_customer_id": null,
+        "channel": "POS - Dine-in",
+        "status": "Completed",
+        "is_demo": false,
+        "amount": "680",
+        "waived_off_amount": "0",
+        "table_id": "a6b138e5-b529-5fc0-92df-a9fedc83d371",
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "order_date": "2026-11-30T06:30:00Z",
+        "created_at": "2026-11-30T06:30:00Z",
+        "delivery_type": null,
+        "customer_note": ""
+      },
+      {
+        "id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_code": "POS-1002",
+        "customer_name": "Guest B",
+        "customer_phone": null,
+        "restaurant_customer_id": null,
+        "channel": "POS - Takeaway",
+        "status": "Completed",
+        "is_demo": false,
+        "amount": "420",
+        "waived_off_amount": "0",
+        "table_id": null,
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "order_date": "2026-11-30T06:30:00Z",
+        "created_at": "2026-11-30T06:30:00Z",
+        "delivery_type": null,
+        "customer_note": ""
+      },
+      {
+        "id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_code": "POS-1003",
+        "customer_name": "Guest C",
+        "customer_phone": null,
+        "restaurant_customer_id": "27a36930-eb41-5f54-b0a8-2e5022701424",
+        "channel": "POS - Takeaway",
+        "status": "Completed",
+        "is_demo": false,
+        "amount": "800",
+        "waived_off_amount": "0",
+        "table_id": null,
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "order_date": "2026-11-30T06:30:00Z",
+        "created_at": "2026-11-30T06:30:00Z",
+        "delivery_type": null,
+        "customer_note": ""
+      },
+      {
+        "id": "08d9b922-9eaf-58b4-9892-02449fc62880",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_code": "BITE-1042",
+        "customer_name": "Guest D",
+        "customer_phone": null,
+        "restaurant_customer_id": null,
+        "channel": "Own Platform",
+        "status": "Received",
+        "is_demo": false,
+        "amount": "420",
+        "waived_off_amount": "0",
+        "table_id": null,
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "order_date": "2026-11-30T06:30:00Z",
+        "created_at": "2026-11-30T06:30:00Z",
+        "delivery_type": "pickup",
+        "customer_note": "मसाला कम रखें।"
+      },
+      {
+        "id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_code": "BITE-1043",
+        "customer_name": "Guest E",
+        "customer_phone": null,
+        "restaurant_customer_id": null,
+        "channel": "Own Platform",
+        "status": "Preparing",
+        "is_demo": false,
+        "amount": "290",
+        "waived_off_amount": "0",
+        "table_id": null,
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "order_date": "2026-11-30T06:30:00Z",
+        "created_at": "2026-11-30T06:30:00Z",
+        "delivery_type": "pickup",
+        "customer_note": ""
+      },
+      {
+        "id": "277e6f7d-b7d6-5bc4-9e05-854c3376672b",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_code": "BITE-1044",
+        "customer_name": "Guest F",
+        "customer_phone": null,
+        "restaurant_customer_id": null,
+        "channel": "Own Platform",
+        "status": "Ready",
+        "is_demo": false,
+        "amount": "240",
+        "waived_off_amount": "0",
+        "table_id": null,
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "order_date": "2026-11-30T06:30:00Z",
+        "created_at": "2026-11-30T06:30:00Z",
+        "delivery_type": "delivery",
+        "customer_note": ""
+      }
+    ],
+    "order_items": [
+      {
+        "id": "1eb618bb-1b5e-5266-a701-f9d801c50a74",
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "item_name": "पनीर बटर मसाला",
+        "quantity": 1,
+        "unit_price": "240",
+        "line_total": "240",
+        "menu_item_id": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+            "group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+            "group_name": "पनीर बटर मसाला · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+            "group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+            "group_name": "पनीर बटर मसाला · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "240",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "df402c3f-4f6d-5b99-bf28-98843fc53d13|ce36a8ef-abb9-56f8-84c3-7aa51bccd517|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "1bec466b-d994-531f-a4b1-194badef32bc",
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "item_name": "दाल तड़का",
+        "quantity": 1,
+        "unit_price": "160",
+        "line_total": "160",
+        "menu_item_id": "83f07a38-9028-5fa7-8e71-972eb4921777",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "12a2d83a-8704-50b9-a94e-6b76b68c6938",
+            "group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+            "group_name": "दाल तड़का · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "12a2d83a-8704-50b9-a94e-6b76b68c6938",
+            "group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+            "group_name": "दाल तड़का · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "160",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "83f07a38-9028-5fa7-8e71-972eb4921777|12a2d83a-8704-50b9-a94e-6b76b68c6938|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "78bb80f1-88a8-579b-b88c-a31bf1bfbb4c",
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "item_name": "वेज पुलाव",
+        "quantity": 1,
+        "unit_price": "180",
+        "line_total": "180",
+        "menu_item_id": "f8987ca8-bf57-5921-8518-379c3d2f3c5b",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "7b02b312-b9b9-51f6-a0e8-9dfd059666bd",
+            "group_id": "722efa4f-2be9-5294-93da-a9eb5d010475",
+            "group_name": "वेज पुलाव · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "7b02b312-b9b9-51f6-a0e8-9dfd059666bd",
+            "group_id": "722efa4f-2be9-5294-93da-a9eb5d010475",
+            "group_name": "वेज पुलाव · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "180",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "f8987ca8-bf57-5921-8518-379c3d2f3c5b|7b02b312-b9b9-51f6-a0e8-9dfd059666bd|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "ea05f8f6-593d-500f-af21-42ed01e46125",
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "item_name": "तंदूरी रोटी",
+        "quantity": 4,
+        "unit_price": "25",
+        "line_total": "100",
+        "menu_item_id": "54de4164-7762-57d5-8107-12da56c84442",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "8b7c69c5-b5a4-5c55-831d-6bd56bd7b92c",
+            "group_id": "bb0b99ed-6ac5-522d-9ba1-6118fdf95853",
+            "group_name": "तंदूरी रोटी · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "8b7c69c5-b5a4-5c55-831d-6bd56bd7b92c",
+            "group_id": "bb0b99ed-6ac5-522d-9ba1-6118fdf95853",
+            "group_name": "तंदूरी रोटी · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "25",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "54de4164-7762-57d5-8107-12da56c84442|8b7c69c5-b5a4-5c55-831d-6bd56bd7b92c|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "f5a73204-3004-5bcf-808b-d88fe9e26b8a",
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "item_name": "पनीर बटर मसाला",
+        "quantity": 1,
+        "unit_price": "240",
+        "line_total": "240",
+        "menu_item_id": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+            "group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+            "group_name": "पनीर बटर मसाला · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+            "group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+            "group_name": "पनीर बटर मसाला · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "240",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "df402c3f-4f6d-5b99-bf28-98843fc53d13|ce36a8ef-abb9-56f8-84c3-7aa51bccd517|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "446e7898-3a8e-569f-a872-0859084da6e4",
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "item_name": "बटर नान",
+        "quantity": 4,
+        "unit_price": "45",
+        "line_total": "180",
+        "menu_item_id": "f59c6c83-abed-586a-b1fd-b512b55ddbf6",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "3d47fd2d-bb64-5da1-a05a-1fa3a77820e5",
+            "group_id": "e95cc569-d857-5fab-a031-e62e8f44518a",
+            "group_name": "बटर नान · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "3d47fd2d-bb64-5da1-a05a-1fa3a77820e5",
+            "group_id": "e95cc569-d857-5fab-a031-e62e8f44518a",
+            "group_name": "बटर नान · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "45",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "f59c6c83-abed-586a-b1fd-b512b55ddbf6|3d47fd2d-bb64-5da1-a05a-1fa3a77820e5|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "3b87310d-9615-538d-877b-fa768c417bee",
+        "order_id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "item_name": "दाल तड़का",
+        "quantity": 5,
+        "unit_price": "160",
+        "line_total": "800",
+        "menu_item_id": "83f07a38-9028-5fa7-8e71-972eb4921777",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "12a2d83a-8704-50b9-a94e-6b76b68c6938",
+            "group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+            "group_name": "दाल तड़का · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "12a2d83a-8704-50b9-a94e-6b76b68c6938",
+            "group_id": "41e8c130-5459-54aa-94ca-59859fd8bee6",
+            "group_name": "दाल तड़का · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "160",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "83f07a38-9028-5fa7-8e71-972eb4921777|12a2d83a-8704-50b9-a94e-6b76b68c6938|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "7ebe35a8-26f7-5d84-9d43-563b995ed974",
+        "order_id": "08d9b922-9eaf-58b4-9892-02449fc62880",
+        "item_name": "पनीर बटर मसाला",
+        "quantity": 1,
+        "unit_price": "240",
+        "line_total": "240",
+        "menu_item_id": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+            "group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+            "group_name": "पनीर बटर मसाला · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+            "group_id": "985e9189-1c56-596b-8720-1cbd86b5dace",
+            "group_name": "पनीर बटर मसाला · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "240",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "df402c3f-4f6d-5b99-bf28-98843fc53d13|ce36a8ef-abb9-56f8-84c3-7aa51bccd517|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "14848573-553c-5ef6-a46a-2bf37f30440e",
+        "order_id": "08d9b922-9eaf-58b4-9892-02449fc62880",
+        "item_name": "बटर नान",
+        "quantity": 4,
+        "unit_price": "45",
+        "line_total": "180",
+        "menu_item_id": "f59c6c83-abed-586a-b1fd-b512b55ddbf6",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "3d47fd2d-bb64-5da1-a05a-1fa3a77820e5",
+            "group_id": "e95cc569-d857-5fab-a031-e62e8f44518a",
+            "group_name": "बटर नान · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "3d47fd2d-bb64-5da1-a05a-1fa3a77820e5",
+            "group_id": "e95cc569-d857-5fab-a031-e62e8f44518a",
+            "group_name": "बटर नान · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "45",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "f59c6c83-abed-586a-b1fd-b512b55ddbf6|3d47fd2d-bb64-5da1-a05a-1fa3a77820e5|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "f8ad5413-d611-5ae6-85a1-db39a6eb1363",
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "item_name": "वेज बिरयानी",
+        "quantity": 1,
+        "unit_price": "220",
+        "line_total": "220",
+        "menu_item_id": "57e14d8c-6472-5407-b4fc-12a514e0078f",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "43e225cf-0aea-5a78-9c88-9b55c5395473",
+            "group_id": "ea9a81ac-87d5-5757-829d-b1b6fefed822",
+            "group_name": "वेज बिरयानी · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "43e225cf-0aea-5a78-9c88-9b55c5395473",
+            "group_id": "ea9a81ac-87d5-5757-829d-b1b6fefed822",
+            "group_name": "वेज बिरयानी · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "220",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "57e14d8c-6472-5407-b4fc-12a514e0078f|43e225cf-0aea-5a78-9c88-9b55c5395473|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "28a7aad0-b556-5e75-9983-6102f1d6c7be",
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "item_name": "मसाला चाय",
+        "quantity": 2,
+        "unit_price": "35",
+        "line_total": "70",
+        "menu_item_id": "d0c4ac86-207f-56bb-b48a-d5b096672593",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "545db77c-9149-53fe-a3d7-183982ea1f83",
+            "group_id": "5989777c-7675-5490-97fb-a6ef22be4512",
+            "group_name": "मसाला चाय · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "545db77c-9149-53fe-a3d7-183982ea1f83",
+            "group_id": "5989777c-7675-5490-97fb-a6ef22be4512",
+            "group_name": "मसाला चाय · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "35",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "d0c4ac86-207f-56bb-b48a-d5b096672593|545db77c-9149-53fe-a3d7-183982ea1f83|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "ec4d0a86-6a8c-5c6a-aba1-3414ee6b0097",
+        "order_id": "277e6f7d-b7d6-5bc4-9e05-854c3376672b",
+        "item_name": "मसाला डोसा",
+        "quantity": 2,
+        "unit_price": "120",
+        "line_total": "240",
+        "menu_item_id": "04731a56-d015-5fb9-9ff5-4baaeb7c7f9b",
+        "option_choices_snapshot": [
+          {
+            "choice_id": "1a9995e0-5230-597e-8403-74c62713aca4",
+            "group_id": "5068f5d9-6d15-5d66-880a-9a7fd845828f",
+            "group_name": "मसाला डोसा · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "selected_options_snapshot": [
+          {
+            "choice_id": "1a9995e0-5230-597e-8403-74c62713aca4",
+            "group_id": "5068f5d9-6d15-5d66-880a-9a7fd845828f",
+            "group_name": "मसाला डोसा · Serving",
+            "name": "Regular",
+            "price_delta": "0.00"
+          }
+        ],
+        "base_unit_price_snapshot": "120",
+        "option_unit_total_snapshot": "0",
+        "cart_line_key_snapshot": "04731a56-d015-5fb9-9ff5-4baaeb7c7f9b|1a9995e0-5230-597e-8403-74c62713aca4|",
+        "cooking_request_snapshot": "",
+        "created_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "order_status_history": [
+      {
+        "id": "2ae0468d-fde1-54d3-be3a-ea9a0b7eccd1",
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "from_status": null,
+        "to_status": "Completed",
+        "note": "QA synthetic server history",
+        "changed_by": "11111111-1111-4111-8111-111111111111",
+        "changed_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "6193a968-05a7-5f4a-8dfa-64d6da1c618f",
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "from_status": null,
+        "to_status": "Completed",
+        "note": "QA synthetic server history",
+        "changed_by": "11111111-1111-4111-8111-111111111111",
+        "changed_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "3ac1f785-bd46-5bcc-a6f1-3c5901719f6a",
+        "order_id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "from_status": null,
+        "to_status": "Completed",
+        "note": "QA synthetic server history",
+        "changed_by": "11111111-1111-4111-8111-111111111111",
+        "changed_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "e93780da-69ae-52dc-9aef-fc5a8ede6d07",
+        "order_id": "08d9b922-9eaf-58b4-9892-02449fc62880",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "from_status": null,
+        "to_status": "Received",
+        "note": "QA synthetic server history",
+        "changed_by": "11111111-1111-4111-8111-111111111111",
+        "changed_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "3a5542a6-6def-595b-8f94-f7dea574ec47",
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "from_status": null,
+        "to_status": "Preparing",
+        "note": "QA synthetic server history",
+        "changed_by": "11111111-1111-4111-8111-111111111111",
+        "changed_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "67e49fa9-cfca-5f46-bf1c-31e7fc924dab",
+        "order_id": "277e6f7d-b7d6-5bc4-9e05-854c3376672b",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "from_status": null,
+        "to_status": "Ready",
+        "note": "QA synthetic server history",
+        "changed_by": "11111111-1111-4111-8111-111111111111",
+        "changed_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "order_financials": [
+      {
+        "id": "520d7299-93c4-52dc-9dbb-ba02206ffa72",
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "channel": "POS - Dine-in",
+        "currency": "INR",
+        "food_subtotal": "680",
+        "customer_payable_amount": "680",
+        "restaurant_discount": "0",
+        "tax_amount": "0",
+        "payment_status": "not_applicable",
+        "provider_fee_actual": null,
+        "refund_amount_actual": "0",
+        "settlement_status": "unsettled",
+        "is_demo": false,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "02819934-71f4-575e-8ea2-36873c066824",
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "channel": "POS - Takeaway",
+        "currency": "INR",
+        "food_subtotal": "420",
+        "customer_payable_amount": "420",
+        "restaurant_discount": "0",
+        "tax_amount": "0",
+        "payment_status": "not_applicable",
+        "provider_fee_actual": null,
+        "refund_amount_actual": "0",
+        "settlement_status": "unsettled",
+        "is_demo": false,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "4c526d8d-025e-5d96-8f19-29315c6549e3",
+        "order_id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "channel": "POS - Takeaway",
+        "currency": "INR",
+        "food_subtotal": "800",
+        "customer_payable_amount": "800",
+        "restaurant_discount": "0",
+        "tax_amount": "0",
+        "payment_status": "not_applicable",
+        "provider_fee_actual": null,
+        "refund_amount_actual": "0",
+        "settlement_status": "unsettled",
+        "is_demo": false,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "178cd21f-a270-5794-821a-4243423bfb29",
+        "order_id": "08d9b922-9eaf-58b4-9892-02449fc62880",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "channel": "Own Platform",
+        "currency": "INR",
+        "food_subtotal": "420",
+        "customer_payable_amount": "420",
+        "restaurant_discount": "0",
+        "tax_amount": "0",
+        "payment_status": "paid",
+        "provider_fee_actual": null,
+        "refund_amount_actual": "0",
+        "settlement_status": "unsettled",
+        "is_demo": false,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "70f8f1f6-a2ca-54d8-8231-0ae8bc628d2c",
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "channel": "Own Platform",
+        "currency": "INR",
+        "food_subtotal": "290",
+        "customer_payable_amount": "290",
+        "restaurant_discount": "0",
+        "tax_amount": "0",
+        "payment_status": "paid",
+        "provider_fee_actual": null,
+        "refund_amount_actual": "0",
+        "settlement_status": "unsettled",
+        "is_demo": false,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "30151bec-6c51-5fa4-be2f-f5226631d6df",
+        "order_id": "277e6f7d-b7d6-5bc4-9e05-854c3376672b",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "channel": "Own Platform",
+        "currency": "INR",
+        "food_subtotal": "240",
+        "customer_payable_amount": "240",
+        "restaurant_discount": "0",
+        "tax_amount": "0",
+        "payment_status": "paid",
+        "provider_fee_actual": null,
+        "refund_amount_actual": "0",
+        "settlement_status": "unsettled",
+        "is_demo": false,
+        "created_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "restaurant_order_payments": [
+      {
+        "id": "f063e619-77b0-554a-a2d7-624308521a28",
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "amount": "680",
+        "payment_method": "Cash",
+        "payment_date": "2026-11-30",
+        "reference": "QA synthetic payment reference",
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "52f1948b-9820-57c6-b8d3-e46613c5ea2b",
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "amount": "420",
+        "payment_method": "UPI",
+        "payment_date": "2026-11-30",
+        "reference": "QA synthetic payment reference",
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "created_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "restaurant_order_payment_summaries": [
+      {
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_total": "680",
+        "net_order_total": "680",
+        "paid_amount": "680",
+        "balance_amount": "0",
+        "payment_status": "paid",
+        "refunded_amount": "0",
+        "cancelled_sale_amount": "0"
+      },
+      {
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_total": "420",
+        "net_order_total": "420",
+        "paid_amount": "420",
+        "balance_amount": "0",
+        "payment_status": "paid",
+        "refunded_amount": "0",
+        "cancelled_sale_amount": "0"
+      },
+      {
+        "order_id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_total": "800",
+        "net_order_total": "800",
+        "paid_amount": "0",
+        "balance_amount": "800",
+        "payment_status": "unpaid",
+        "refunded_amount": "0",
+        "cancelled_sale_amount": "0"
+      }
+    ],
+    "restaurant_order_refunds": [],
+    "restaurant_pos_visit_details": [
+      {
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "visit_type": "dine_in",
+        "guest_count": 2,
+        "recorded_by": "11111111-1111-4111-8111-111111111111"
+      },
+      {
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "visit_type": "takeaway",
+        "guest_count": null,
+        "recorded_by": "11111111-1111-4111-8111-111111111111"
+      },
+      {
+        "order_id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "visit_type": "takeaway",
+        "guest_count": null,
+        "recorded_by": "11111111-1111-4111-8111-111111111111"
+      }
+    ],
+    "bite_pos_bill_service": [
+      {
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "service_type": "dine_in",
+        "guest_count": 2,
+        "table_id": "a6b138e5-b529-5fc0-92df-a9fedc83d371"
+      },
+      {
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "service_type": "takeaway",
+        "guest_count": null,
+        "table_id": null
+      },
+      {
+        "order_id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "service_type": "takeaway",
+        "guest_count": null,
+        "table_id": null
+      }
+    ],
+    "restaurant_pos_drafts": [
+      {
+        "id": "e5fe7e0c-cf22-52aa-a4c6-a77e2c0f00cb",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "owner_revision": 1,
+        "owner_status": "held",
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "payload": {
+          "id": "e5fe7e0c-cf22-52aa-a4c6-a77e2c0f00cb",
+          "name": "टेबल 02 · Guest A",
+          "guest": "Guest A",
+          "service": "dine-in",
+          "tableId": "afaf05c0-7621-57fb-af16-3e89af524123",
+          "guestCount": 2,
+          "roomId": "",
+          "lines": [
+            {
+              "id": "a64a9afe-8268-5b9d-a03a-4d69dc91f41e",
+              "menuId": "df402c3f-4f6d-5b99-bf28-98843fc53d13",
+              "name": "पनीर बटर मसाला",
+              "qty": 1,
+              "unitPricePaise": 24000,
+              "basePaise": 24000,
+              "variant": "Regular",
+              "variantId": "ce36a8ef-abb9-56f8-84c3-7aa51bccd517",
+              "addons": [],
+              "optionChoiceIds": [
+                "ce36a8ef-abb9-56f8-84c3-7aa51bccd517"
+              ],
+              "note": "",
+              "totalPaise": 24000
+            },
+            {
+              "id": "bdeb8d86-d3a9-5535-97dd-df57047e94dc",
+              "menuId": "f59c6c83-abed-586a-b1fd-b512b55ddbf6",
+              "name": "बटर नान",
+              "qty": 4,
+              "unitPricePaise": 4500,
+              "basePaise": 4500,
+              "variant": "Regular",
+              "variantId": "3d47fd2d-bb64-5da1-a05a-1fa3a77820e5",
+              "addons": [],
+              "optionChoiceIds": [
+                "3d47fd2d-bb64-5da1-a05a-1fa3a77820e5"
+              ],
+              "note": "",
+              "totalPaise": 18000
+            }
+          ],
+          "discountPaise": 0,
+          "discountReason": "",
+          "note": "कम मसाले वाला",
+          "orderCode": "POS-QA-HELD-1"
+        }
+      },
+      {
+        "id": "f4d9b544-a85b-56e4-b90a-4cf2cb3709d3",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "created_by": "11111111-1111-4111-8111-111111111111",
+        "owner_revision": 1,
+        "owner_status": "held",
+        "created_at": "2026-11-30T06:30:00Z",
+        "updated_at": "2026-11-30T06:30:00Z",
+        "payload": {
+          "id": "f4d9b544-a85b-56e4-b90a-4cf2cb3709d3",
+          "name": "पैकिंग · Guest B",
+          "guest": "Guest B",
+          "service": "takeaway",
+          "tableId": "",
+          "guestCount": null,
+          "roomId": "",
+          "lines": [
+            {
+              "id": "1d95014d-2c4d-5b52-abc9-7eabd5e5de28",
+              "menuId": "04731a56-d015-5fb9-9ff5-4baaeb7c7f9b",
+              "name": "मसाला डोसा",
+              "qty": 2,
+              "unitPricePaise": 12000,
+              "basePaise": 12000,
+              "variant": "Regular",
+              "variantId": "1a9995e0-5230-597e-8403-74c62713aca4",
+              "addons": [],
+              "optionChoiceIds": [
+                "1a9995e0-5230-597e-8403-74c62713aca4"
+              ],
+              "note": "",
+              "totalPaise": 24000
+            }
+          ],
+          "discountPaise": 0,
+          "discountReason": "",
+          "note": "",
+          "orderCode": "POS-QA-HELD-2"
+        }
+      }
+    ],
+    "restaurant_reviews": [
+      {
+        "id": "cad3c87f-f6f7-511c-8a7e-e80ddefa69b5",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_id": "08d9b922-9eaf-58b4-9892-02449fc62880",
+        "customer_id": "b07f2b85-cc89-5cee-9963-c3cf49e8352b",
+        "rating": 5,
+        "review": "खाना ताज़ा था और समय पर मिला।",
+        "status": "Published",
+        "response": null,
+        "created_at": "2026-11-30T06:30:00Z"
+      },
+      {
+        "id": "5cf516c5-3a3d-5c80-a43e-0d228db6cd01",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "customer_id": "a5fe24d2-3f15-52d2-8e37-1cc4200f92b7",
+        "rating": 4,
+        "review": "स्वाद अच्छा था। पैकिंग और बेहतर हो सकती है।",
+        "status": "Published",
+        "response": null,
+        "created_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "bite_order_confirmations": [
+      {
+        "intent_id": "ea5551d7-34c4-58d6-844f-c083c3cd388a",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "customer_id": "9e170996-3ee5-5268-a4c9-cd03aa8125e6",
+        "state": "pending",
+        "created_at": "2026-11-30T06:30:00Z",
+        "expires_at": "2026-12-01T23:00:00Z",
+        "amount": "240",
+        "customer_name": "Guest G",
+        "delivery_type": "pickup",
+        "destination": "Pickup counter",
+        "customer_note": "",
+        "priced_items": [
+          {
+            "item_name": "मसाला डोसा",
+            "quantity": 2,
+            "line_total": "240"
+          }
+        ]
+      }
+    ],
+    "bite_refund_jobs": [],
+    "bite_owner_historical_entries": [
+      {
+        "id": "e5930d93-9ed6-5e75-aea9-012e7de48c48",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "property_id": null,
+        "entry_kind": "pos",
+        "record_date": "2026-11-02",
+        "customer_name": "Historical Guest 1",
+        "amount": "780",
+        "received_amount": "780",
+        "notes": "पुराना काउंटर रजिस्टर · पेज 17",
+        "items": []
+      },
+      {
+        "id": "63d9cbfe-79fa-5c00-bb32-ad4593e422ab",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "property_id": null,
+        "entry_kind": "pos",
+        "record_date": "2026-10-25",
+        "customer_name": "Historical Guest 2",
+        "amount": "460",
+        "received_amount": "460",
+        "notes": "पुराना काउंटर रजिस्टर · पेज 18",
+        "items": []
+      }
+    ],
+    "bite_owner_pos_issue_details": [
+      {
+        "order_id": "81eaea62-add4-5975-b5be-2f70215dd850",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "property_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "request_id": "7e300c34-211e-504f-9037-a4e8877832c7",
+        "original_subtotal": "680",
+        "discount_amount": "0",
+        "discount_reason": null,
+        "due_at_issue": "0",
+        "customer_id": null,
+        "quote_token": "qa-only"
+      },
+      {
+        "order_id": "32f6f72b-b9ad-52a1-84a0-d42b98578734",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "property_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "request_id": "8dc1992b-0d34-5975-b540-676a0b1e1a8f",
+        "original_subtotal": "420",
+        "discount_amount": "0",
+        "discount_reason": null,
+        "due_at_issue": "0",
+        "customer_id": null,
+        "quote_token": "qa-only"
+      },
+      {
+        "order_id": "102dc5b2-486f-5274-8643-b75b66606075",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "property_id": "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        "request_id": "b915bdc2-6914-5016-bbfa-0f612529ef37",
+        "original_subtotal": "800",
+        "discount_amount": "0",
+        "discount_reason": null,
+        "due_at_issue": "800",
+        "customer_id": "27a36930-eb41-5f54-b0a8-2e5022701424",
+        "quote_token": "qa-only"
+      }
+    ],
+    "bite_owner_refund_requests": [],
+    "bite_owner_room_pos_snapshots": [],
+    "bite_owner_order_preparation": [
+      {
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "eta_minutes": 20,
+        "internal_note": "Packing checked",
+        "updated_by": "11111111-1111-4111-8111-111111111111",
+        "updated_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "bite_owner_review_drafts": [
+      {
+        "review_id": "5cf516c5-3a3d-5c80-a43e-0d228db6cd01",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "actor_id": "11111111-1111-4111-8111-111111111111",
+        "response": "आपकी राय के लिए धन्यवाद। हम पैकिंग पर ध्यान देंगे।",
+        "revision": 1,
+        "updated_at": "2026-11-30T06:30:00Z"
+      }
+    ],
+    "bite_folio_entries": [],
+    "bite_folios": [],
+    "bite_stays": [],
+    "restaurant_customer_order_requests": [
+      {
+        "id": "1967a66c-aaed-5d5c-9968-4c466543fc16",
+        "restaurant_id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "customer_id": "22222222-2222-4222-8222-222222222222",
+        "request_type": "cancel_request",
+        "message": "Synthetic QA request: plan changed; please review cancellation.",
+        "status": "Pending",
+        "response": null,
+        "responded_by": null,
+        "responded_at": null,
+        "created_at": "2026-11-30T06:45:00Z",
+        "updated_at": "2026-11-30T06:45:00Z"
+      }
+    ]
+  },
+  "rpcs": {
+    "bite_owner_restaurant_contract_v1": {
+      "version": 1,
+      "atomic_pos": true,
+      "menu_channels": true,
+      "draft_commands": true,
+      "refund_review": true,
+      "review_drafts": true,
+      "order_preparation": true,
+      "order_signals": true
+    },
+    "bite_room_charge_targets": [
+      {
+        "room_id": "90cf6ee2-06a2-4bb5-8043-881de6b6b94d",
+        "stay_id": "74e1ffe8-2d36-464f-84e9-f2d3481b8e31",
+        "folio_id": "dc345fed-7885-47e3-82ab-5f78403a9067",
+        "room": "102",
+        "guest": "Hotel Guest A"
+      },
+      {
+        "room_id": "aae35def-7a38-4970-8407-7c386e3218cd",
+        "stay_id": "c0443712-750f-4264-87a3-1807671a8307",
+        "folio_id": "652844eb-2495-4cf6-82d4-fc6963d520ed",
+        "room": "103",
+        "guest": "Hotel Guest B"
+      }
+    ],
+    "bite_owner_order_signals_v1": [
+      {
+        "order_id": "08d9b922-9eaf-58b4-9892-02449fc62880",
+        "payment_confirmed": true
+      },
+      {
+        "order_id": "10585051-1c0d-58af-9679-cbdf72aa7994",
+        "payment_confirmed": true
+      },
+      {
+        "order_id": "277e6f7d-b7d6-5bc4-9e05-854c3376672b",
+        "payment_confirmed": true
+      }
+    ]
+  },
+  "mutationContracts": {
+    "bite_owner_pos_quote_v1": {
+      "read_only": true,
+      "input": [
+        "p_restaurant_id",
+        "p_property_id",
+        "p_lines: [{menu_item_id,quantity,option_choice_ids,note}]",
+        "p_service"
+      ],
+      "response": [
+        "restaurant_id",
+        "currency=INR",
+        "quote_only=true",
+        "authorizes_payment=false",
+        "food_subtotal",
+        "quote_token",
+        "lines: [{menu_item_id,item_name,quantity,base_unit_price,options,option_unit_total,unit_price,line_total,note,line_key}]"
+      ],
+      "stub_rule": "Compute exact decimal prices from fixture catalog and selected choices. Keep token for matching issue; never connect mock to production."
+    },
+    "bite_owner_pos_issue_v1": {
+      "input": [
+        "p_restaurant_id",
+        "p_property_id",
+        "p_request_id",
+        "p_payload"
+      ],
+      "response": {
+        "order_id": "1c9c4bf3-bdb7-55f3-b503-75ca295fd37b",
+        "order_code": "QA-ISSUED",
+        "subtotal": "100.00",
+        "discount": "0.00",
+        "total": "100.00",
+        "paid": "100.00",
+        "due": "0.00",
+        "status": "Completed",
+        "stock": {
+          "status": "unmapped"
+        }
+      },
+      "effect": "Append one canonical mock order/items plus each mock receipt, summary, service metadata, original-due details. Exact same request returns same result."
+    },
+    "bite_owner_room_issue_v1": {
+      "response": {
+        "order_id": "acb5708c-62a3-548e-8fc2-a18ef9d1f0b2",
+        "entry_id": "617af9a4-12e7-56b1-85ad-4bd7bc3b7003",
+        "folio_id": "dc345fed-7885-47e3-82ab-5f78403a9067",
+        "total": "20.00"
+      },
+      "effect": "Mock original POS order + one room snapshot/folio food; no POS payment."
+    },
+    "bite_owner_pos_draft_v1": {
+      "actions": [
+        "save",
+        "split",
+        "move",
+        "void"
+      ],
+      "response": [
+        "id",
+        "revision",
+        "status",
+        "payload",
+        "split_id",
+        "merge_id"
+      ],
+      "effect": "Use real schema revision and source/target identities."
+    },
+    "bite_owner_menu_save_v1": {
+      "response": {
+        "id": "df402c3f-4f6d-5b99-bf28-98843fc53d13"
+      },
+      "effect": "Update menu fields, group and choice records; increment revisions."
+    },
+    "bite_owner_addon_save_v1": {
+      "response": {
+        "id": "641aaadc-2c91-5c54-b788-2ad248788e30"
+      }
+    },
+    "bite_owner_table_v1": {
+      "response": {
+        "id": "a6b138e5-b529-5fc0-92df-a9fedc83d371"
+      }
+    },
+    "bite_owner_refund_v1": {
+      "actions": [
+        "request",
+        "approve",
+        "reject"
+      ],
+      "response": [
+        "id",
+        "order_id",
+        "refund_id"
+      ]
+    },
+    "bite_owner_order_action_v1": {
+      "actions": [
+        "accept",
+        "ready",
+        "handover",
+        "cancel"
+      ],
+      "response": [
+        "id",
+        "status"
+      ],
+      "effect": "Received→Preparing; Preparing→Ready; Pickup Ready→Completed; Delivery Ready→Handed Over; no fake delivery OTP."
+    },
+    "bite_review_order_confirmation": {
+      "decision_enum": [
+        "approved",
+        "rejected"
+      ],
+      "response": [
+        "state=decision"
+      ]
+    },
+    "create_delivery_handoff": {
+      "response": [
+        {
+          "token": "SYNTHETIC-NOT-USABLE-TOKEN",
+          "order_code": "BITE-1044"
+        }
+      ]
+    },
+    "bite_owner_review_draft_v1": {
+      "response": {
+        "id": "cad3c87f-f6f7-511c-8a7e-e80ddefa69b5",
+        "published": false
+      }
+    },
+    "respond_restaurant_review": {
+      "response": true,
+      "effect": "Explicit public reply only after confirmation."
+    }
+  }
+}

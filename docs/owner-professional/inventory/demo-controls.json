@@ -1,0 +1,73 @@
+{
+  "actions": [
+    {
+      "id": "h-demo-guest",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "h-demo-id",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "role-change",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "switch-owner",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "preview-role",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "sample-alert",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "ticket-sample",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "demo-reset",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "retry-demo",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    },
+    {
+      "id": "backup-export",
+      "disposition": "Do not copy simulation/seed persistence into production; approved UI may be reused with real capability only."
+    }
+  ],
+  "forms": [
+    {
+      "id": "backup-import",
+      "disposition": "Prototype state import is not a production data migration/restore."
+    },
+    {
+      "id": "sub-pay",
+      "disposition": "Preserve form/review visuals, replace user-selected fake payment result with actual verified provider lifecycle."
+    }
+  ],
+  "routes": [
+    "preview-guide",
+    "market-comparison",
+    "function-explorer",
+    "layout-guide",
+    "empty-state",
+    "loading-state",
+    "offline-state",
+    "data-tools"
+  ],
+  "route_disposition": "Guidance/comparison/explorer may remain only as authorized accurate product guidance; loading/empty/offline layouts become real reusable states. Do not present artificial outages or sample workspace as production.",
+  "global_seed_fields": [
+    "App.s fixture records",
+    "localStorage demo ledger",
+    "sample property/guest/phone/rooms/prices",
+    "owner/reception/accountant role switching",
+    "artificial subscription trial usage/billsUsed/payment success"
+  ],
+  "hotel_business_day_demo": "The time picker is explanatory only. It must not override actual transaction dates."
+}

@@ -1,0 +1,112 @@
+"""Chromium acceptance runner for the explicitly isolated GitHub CI service only.
+
+Local interactive review uses the managed Sites preview and CUA. This script
+never opens a production URL, uses credentials, or sends business mutations.
+"""
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+import threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+WIDTHS = [320, 360, 390, 430, 768, 820, 1024, 1280, 1440, 1600]
+CAPTURE_ROUTES = {'home', 'hotel', 'hotel-folio', 'hotel-invoice', 'hotel-group', 'guest-id', 'checkin', 'new-bill', 'orders', 'daily-book', 'purchases', 'inventory', 'payroll', 'settings', 'subscription'}
+REFERENCE_SHA = '52b67593964e882809486132a6d906211de18e0cb67c65385581ff017097176b'
+
+def main():
+    if os.environ.get('CI') != 'true':
+        raise SystemExit('CI only. Use sites-preview and CUA for local browser verification.')
+    reference = ROOT / 'qa/reference/bite-owner-interactive-preview.html'
+    assert hashlib.sha256(reference.read_bytes()).hexdigest() == REFERENCE_SHA
+    artifacts = ROOT / 'artifacts/owner-professional'
+    artifacts.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix='bite-owner-pro-') as folder:
+        destination = Path(folder)
+        subprocess.run(['python', str(ROOT / 'scripts/build_owner_pro_browser_qa.py'), str(destination)], check=True)
+        handler = partial(SimpleHTTPRequestHandler, directory=str(destination / 'public'))
+        server = ThreadingHTTPServer(('127.0.0.1', 0), handler)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        base = f'http://127.0.0.1:{server.server_port}'
+        checks = []
+        try:
+            with sync_playwright() as playwright:
+                browser = playwright.chromium.launch()
+                page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=1)
+                errors = []
+                page.on('pageerror', lambda error: errors.append(str(error)))
+                page.goto(base + '/?embedded=1')
+                page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
+                routes = page.evaluate('Object.keys(window.qaOwner.app.routes)')
+                assert len(routes) == 77, routes
+                for width in WIDTHS:
+                    page.set_viewport_size({'width': width, 'height': 1000})
+                    for route in routes:
+                        page.evaluate('async id => { const q=window.qaOwner;await q.app.go(id,q.routeParams[id]||{}); }', route)
+                        result = page.evaluate('''() => {
+                            const q=window.qaOwner,a=q.app,s=document.getElementById('biteOwnerProfessional').shadowRoot,m=s.getElementById('main');
+                            return {route:a.view,issues:a.issues,loadError:a._errors[a.routes[a.view].module]||null,
+                              overflow:m.scrollWidth>m.clientWidth+1,
+                              bodyOverflow:document.documentElement.scrollWidth>innerWidth+1,
+                              missingContent:[...(q.requiredMarkup[a.view]||[]).filter(selector=>!m.querySelector(selector)),...(q.requiredText[a.view]&&!m.textContent.includes(q.requiredText[a.view])?['Expected invoice number']:[])],
+                              missingActions:[...s.querySelectorAll('[data-act]')].map(n=>n.dataset.act).filter(id=>!a.actions[id]),
+                              missingForms:[...s.querySelectorAll('form[data-form]')].map(n=>n.dataset.form).filter(id=>!a.forms[id])};
+                        }''')
+                        checks.append({'width': width, 'expectedRoute': route, **result})
+                        if route in CAPTURE_ROUTES:
+                            page.screenshot(path=str(artifacts / f'{width}-{route}.png'), full_page=True)
+                # The application performs no backend writes in this harness;
+                # these controls must open authentic editors and review dialogs.
+                # Verify keyboard focus in a real dialog, closing, and navigation.
+                page.set_viewport_size({'width': 390, 'height': 900})
+                page.evaluate('window.qaOwner.app.go("home")')
+                page.locator('.property-button').click()
+                assert page.locator('dialog[open]').count() == 1
+                assert page.evaluate('document.getElementById("biteOwnerProfessional").shadowRoot.activeElement !== null')
+                page.screenshot(path=str(artifacts / '390-property-dialog.png'), full_page=True)
+                page.get_by_role('button', name='बंद करें', exact=True).click()
+                assert page.locator('dialog[open]').count() == 0
+                # Open real inner editors/review dialogs without submitting writes.
+                dialog_cases = [('operating-hours','zone-edit','form[data-form="save-zone"]'),('support','ticket-new','form[data-form="ticket-create"]'),
+                                ('notification-settings','device-test-open','[data-act="device-test-send"]'),('expenses','op-expense-edit','form[data-form="op-expense-save"]'),
+                                ('purchases','op-purchase-edit','form[data-form="op-purchase-save"]'),('inventory','op-stock-edit','form[data-form="op-stock-save"]'),
+                                ('staff','op-staff-edit','form[data-form="op-staff-save"]'),('room-detail','h-room-note','form[data-form="h-room-note-save"]')]
+                for width in [320,390,1440]:
+                    page.set_viewport_size({'width':width,'height':900})
+                    for route,action,expected_content in dialog_cases:
+                        page.evaluate('async id=>{const q=window.qaOwner;await q.app.go(id,q.routeParams[id]||{});}',route)
+                        page.locator(f'[data-act="{action}"]').first.click()
+                        assert page.locator('dialog[open]').count()==1, (width,route,action)
+                        assert page.locator('dialog[open]').locator(expected_content).count()==1, (width,route,action,'Expected editor content missing')
+                        detail=page.evaluate('''()=>{const a=window.qaOwner.app,s=document.getElementById('biteOwnerProfessional').shadowRoot,d=s.getElementById('dialog');return {dialog: true,route:a.view,issues:[],loadError:null,overflow:d.scrollWidth>d.clientWidth+1,bodyOverflow:document.documentElement.scrollWidth>innerWidth+1,missingActions:[...d.querySelectorAll('[data-act]')].map(n=>n.dataset.act).filter(id=>!a.actions[id]),missingForms:[...d.querySelectorAll('form[data-form]')].map(n=>n.dataset.form).filter(id=>!a.forms[id])};}''')
+                        checks.append({'width':width,'expectedRoute':route,'action':action,**detail})
+                        page.screenshot(path=str(artifacts/f'{width}-dialog-{action}.png'),full_page=True)
+                        page.get_by_role('button',name='बंद करें',exact=True).click()
+                        assert page.locator('dialog[open]').count()==0
+                # Read-only approved reference screenshots for visual comparison.
+                ref = browser.new_page(viewport={'width': 1440, 'height': 1000})
+                ref.goto(base + '/reference.html')
+                ref.screenshot(path=str(artifacts / 'reference-1440-home.png'), full_page=True)
+                ref.set_viewport_size({'width': 390, 'height': 900})
+                ref.screenshot(path=str(artifacts / 'reference-390-home.png'), full_page=True)
+                browser.close()
+            failed = [row for row in checks if row['route'] != row['expectedRoute'] or row['issues'] or row['loadError'] or row['overflow'] or row['bodyOverflow'] or row['missingActions'] or row['missingForms'] or row.get('missingContent')]
+            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'runtime_errors': errors, 'failures': failed, 'checks': checks}
+            (artifacts / 'browser-evidence.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
+            assert not errors, errors
+            assert not failed, json.dumps(failed, ensure_ascii=False, indent=2)
+            print(f'PASS Owner Professional: {len(checks)} route renders at 10 widths; dialogs, handlers, no horizontal page overflow.')
+        finally:
+            server.shutdown()
+            server.server_close()
+
+if __name__ == '__main__':
+    main()

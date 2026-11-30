@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "date": "2026-11-30",
+  "postgres": "17.11",
+  "groups": 20,
+  "runner": "scripts/owner_pro_restaurant_revision_pg_test.cjs",
+  "fixture": "scripts/fixtures/owner_pro_restaurant_revision_base.sql",
+  "migration": "supabase/migrations/20261130031921_owner_professional_restaurant_revision.sql",
+  "fixture_provenance": {
+    "restaurant_and_membership_shape": "Catalog-captured deployed columns, defaults and constraints",
+    "authorization": "Actual policy expressions and helper definitions",
+    "existing_restaurant_triggers": 9,
+    "trigger_bodies": "Exact catalog definitions captured 2026-11-30",
+    "boundary": "Supporting relation shapes and auth.uid are minimal synthetic test scaffolding; no real business, guest, customer or device records"
+  },
+  "checks": [
+    "Existing actual guard chain reproduces the missing revision before the migration",
+    "Additive installation preserves original guards, grants, RLS, current rows and audit; new invoker trigger runs last",
+    "Legacy direct UPDATE advances the authoritative revision",
+    "Stale CAS affects zero rows and creates no audit event",
+    "Fresh CAS succeeds using the exact raw microsecond timestamp",
+    "Two real concurrent authenticated writers produce exactly one CAS winner",
+    "Two changes in one transaction advance strictly while now() stays constant",
+    "Caller past, future, NULL and infinite timestamps are ignored",
+    "An unchanged-value SQL UPDATE advances the revision",
+    "A finite future legacy timestamp advances by exactly one microsecond",
+    "Owner approval/publication restriction remains enforced",
+    "Owner commission restriction remains enforced",
+    "Unapproved restaurant name changes remain rejected",
+    "Unapproved restaurant address changes remain rejected",
+    "Linked property Manager owner-only restriction remains enforced",
+    "Foreign Owner, staff and anonymous writes remain blocked",
+    "Platform Admin operational-field restriction remains enforced",
+    "Permitted Platform Admin commission and publication changes still succeed",
+    "Publication menu prerequisite and approved-outlet AFTER trigger remain authoritative",
+    "Existing audit receives the final revision; original guards, grants and RLS remain unchanged"
+  ],
+  "syntax_check": "passed",
+  "database_target": "Fixed disposable loopback-only bite_pro_restaurant_revision_test",
+  "remote_mutation": false,
+  "deployed": false
+}

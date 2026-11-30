@@ -1,0 +1,119 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),path=require('node:path'),{randomUUID}=require('node:crypto');
+const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/owner_pro_restaurant_data.json'),'utf8'));
+const code=fs.readFileSync(path.join(__dirname,'../assets/owner-pro-restaurant.js'),'utf8');
+const copy=v=>JSON.parse(JSON.stringify(v));
+function harness(){
+ const tables=copy(fixture.tables),scope={...fixture._meta.scope,key:'qa-scope',version:1},calls=[];let factory,permitted=true,stale=false,restaurantRole='owner',rpcOverride=null;const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ function query(name){let filters=[],single=false,range=null,mutation=null,payload;const q={select(){return q;},eq(k,v){filters.push(x=>x[k]===v);return q;},is(k,v){filters.push(x=>(x[k]??null)===v);return q;},in(k,vs){filters.push(x=>vs.includes(x[k]));return q;},gte(k,v){filters.push(x=>/T/.test(v)?Date.parse(x[k])>=Date.parse(v):x[k]>=v);return q;},lt(k,v){filters.push(x=>/T/.test(v)?Date.parse(x[k])<Date.parse(v):x[k]<v);return q;},order(){return q;},limit(n){range=[0,n-1];return q;},range(a,b){range=[a,b];return q;},single(){single=true;return q;},update(p){mutation='update';payload=p;return q;},insert(p){mutation='insert';payload=p;return q;},then(resolve){calls.push({table:name,mutation,payload});if(!tables[name])return Promise.resolve({data:null,error:{message:'Missing QA table '+name}}).then(resolve);let result=tables[name].filter(x=>filters.every(f=>f(x)));if(mutation==='update')result.forEach(x=>Object.assign(x,payload));if(range)result=result.slice(range[0],range[1]+1);return Promise.resolve({data:single?copy(result[0]):copy(result),error:null}).then(resolve);}};return q;}
+ const A={s:{mode:'hybrid',role:'owner',property:{name:'BITE QA property',city:'Synthetic city'},settings:{}},routes:{},actions:{},forms:{},p:{},view:'pos',today:'2026-11-30',dom:{getElementById(){return null;},querySelector(){return null;}},ctx:{sb:{from:query},getAccess:()=>({memberships:restaurantRole?[{restaurant_id:scope.restaurantId,role:restaurantRole}]:[]})},can:()=>permitted,scope:()=>({...scope}),assertCurrent:s=>{if(stale||s.key!==scope.key)throw Object.assign(Error('stale scope'),{code:'BITE_STALE_SCOPE'});},current:s=>!stale&&s.key===scope.key,
+ route(id,meta,render){A.routes[id]={...meta,render};},on(id,fn){A.actions[id]=fn;},form(id,fn){A.forms[id]=fn;},e:E,moneyPaise:n=>Number.isSafeInteger(n)?'₹'+(n/100).toFixed(2):'—',money:n=>'₹'+n,paise:v=>{const x=String(v);if(!/^-?\d+(?:\.\d{1,2})?$/.test(x))throw Error('money');return Math.round(Number(x)*100);},uid:()=>randomUUID(),date:v=>v||'—',icon:n=>'<svg>'+n+'</svg>',badge:(v,t)=>'<span>'+E(v)+'</span>',note:t=>'<aside>'+E(t)+'</aside>',empty:(t,b,a='')=>'<p>'+E(t)+E(b)+a+'</p>',btn:(l,act,args={})=>'<button data-act="'+act+'" data-args="'+E(JSON.stringify(args))+'">'+E(l)+'</button>',nav:(l,id,p={})=>'<button data-route="'+id+'">'+E(l)+'</button>',field:(label,name,value='',o={})=>'<label>'+E(label)+'<input name="'+E(name)+'" value="'+E(value)+'"></label>',panel:(t,b,a='')=>'<section><h2>'+E(t)+'</h2>'+b+a+'</section>',metric:(l,v,n)=>'<div>'+E(l)+E(v)+E(n)+'</div>',tabs:items=>items.map(i=>'<button>'+E(i.label)+'</button>').join(''),csv:rows=>JSON.stringify(rows),toast:t=>A.lastToast=t,unavailable:(t,r)=>A.lastUnavailable={t,r},modal:o=>A.lastModal=o,confirm:o=>A.lastConfirm=o,close:()=>A.lastModal=null,refresh:()=>{},go:async(id,p={})=>{A.view=id;A.p=p;},invalidate:()=>{},reload:async()=>resource.load(scope),print:(t,h)=>A.printed={t,h},download:(n,c)=>A.downloaded={n,c},copy:async t=>t,
+ idempotent:async(name,payload,send)=>send(randomUUID()),mutate:async(key,fn,options={})=>{const r=await fn();if(options.close)A.close();if(options.reload)await A.reload(options.reload);return r;},
+ rpc:async(name,args)=>{calls.push({rpc:name,args:copy(args)});if(rpcOverride){const result=await rpcOverride(name,args);if(result!==undefined)return result;}if(name==='respond_customer_order_request'){const r=tables.restaurant_customer_order_requests.find(r=>r.id===args.p_request_id);if(!r||r.status!=='Pending')throw Error('This request has already been handled.');r.status=args.p_decision;r.response=args.p_response;r.responded_at='2026-11-30T07:00:00Z';if(args.p_decision==='Approved')tables.orders.find(o=>o.id===r.order_id).status='Cancelled';return true;}if(name==='bite_owner_pos_quote_v1'){const lines=args.p_lines.map(l=>{const item=tables.menu_items.find(m=>m.id===l.menu_item_id),options=l.option_choice_ids.map(id=>{const c=tables.menu_option_choices.find(x=>x.id===id),g=tables.menu_option_groups.find(x=>x.id===c.option_group_id);return{choice_id:c.id,group_id:g.id,group_name:g.name,name:c.name,price_delta:c.price_delta};}),extra=options.reduce((n,x)=>n+Number(x.price_delta),0),price=Number(item.price)+extra;return{...l,item_name:item.name,note:l.note||'',base_unit_price:item.price,options,option_unit_total:extra,unit_price:price,final_unit_price:price,line_total:price*l.quantity,line_key:l.menu_item_id+'|'+l.option_choice_ids.join(',')+'|'+(l.note||'')};});return{restaurant_id:scope.restaurantId,currency:'INR',quote_only:true,authorizes_payment:false,lines,food_subtotal:lines.reduce((n,l)=>n+l.line_total,0),quote_token:'synthetic-token'};}if(name in fixture.rpcs)return copy(fixture.rpcs[name]);throw Error('Unmocked mutation '+name);}
+ };
+ const root={BiteOwnerProfessional:{register(n,f){assert.equal(n,'restaurant');factory=f;}},BiteOwner:{day:d=>d?new Date(d).toISOString().slice(0,10):'2026-11-30'},crypto:{randomUUID},location:{href:'https://example.test/index.html'}};
+ vm.runInNewContext(code,{window:root,FormData,URL,Date,Math,Set,Map,JSON,Number,String,Array,Object,Error,Intl,Uint8Array});const resource=factory(A);
+ return{A,resource,scope,calls,tables,setAllowed:v=>permitted=v,setStale:()=>stale=true,setRole:v=>restaurantRole=v,setRPC:fn=>rpcOverride=fn};
+}
+test('actual loader maps production-shaped fixture; every approved route renders without sample seed',async()=>{const h=harness();await h.resource.load(h.scope);assert.equal(Object.keys(h.A.routes).length,15);assert.equal(h.A.s.restaurant.menu.length,13);assert.equal(h.A.s.restaurant.bills.length,3);assert.equal(h.A.s.restaurant.held.length,2);assert.equal(h.A.s.restaurant.archive.length,2);assert.equal(h.A.s.restaurant.orders.length,3);for(const [id,r]of Object.entries(h.A.routes)){h.A.view=id;h.A.p=fixture._meta.routeIds[id]?{id:fixture._meta.routeIds[id]}:{};const html=r.render();assert.equal(typeof html,'string',id);assert.ok(html.length>20,id);assert.doesNotMatch(html,/NaN|undefined|Online paid sample|2026-10.*अक्टूबर 2026/);}assert.equal(h.A.s.restaurant.ledger.filter(x=>x.kind==='sale').reduce((n,x)=>n+x.amountPaise,0),285000);assert.equal(h.A.s.restaurant.ledger.filter(x=>x.kind==='collection').reduce((n,x)=>n+x.amountPaise,0),205000);});
+test('reference 54 actions and 21 forms are registered; extra real workflows are explicit',async()=>{const h=harness();await h.resource.load(h.scope);const expected=['r-filter-category','r-filter-menuCategory','r-filter-menuChannel','r-filter-billStatus','r-filter-orderStatus','r-filter-orderType','r-filter-tableArea','r-filter-heldType','r-filter-archiveMonth','r-filter-reviewFilter','r-filter-reportSource','r-close','r-search','r-start','r-show-cart','r-context','r-item','r-item-total','r-qty','r-remove-line','r-discount','r-hold','r-resume','r-void-held','r-split-items','r-payment','r-payment-mode','r-tender-total','r-print','r-download-receipt','r-export-bills','r-archive-view','r-refund','r-refund-review','r-menu-category','r-menu-availability','r-variant-add','r-variant-remove','r-photo-file','r-photo-remove','r-addon-edit','r-addon-toggle','r-table-open','r-table-start','r-table-reserve','r-table-edit','r-table-move','r-order-next','r-order-cancel','r-order-create','r-order-export','r-filter-qrCategory','r-review-reply','r-report-export'];for(const id of expected)assert.equal(typeof h.A.actions[id],'function',id);assert.equal(Object.keys(h.A.forms).length,22);assert.equal(typeof h.A.actions['r-review-publish'],'function');});
+test('cart options are server quoted and distinct lines include notes; no client ledger posting',async()=>{const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});const p=h.A.s.restaurant.menu[0];await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'2',note:'less spice'});const d=h.A.s.restaurant.draft;assert.equal(d.lines.length,1);assert.equal(d.lines[0].qty,2);assert.equal(d.lines[0].unitPricePaise,24000);assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_quote_v1').length,1);assert.ok(!('post'in h.A));await h.A.actions['r-payment']();assert.match(h.A.lastModal.body,/confirmed/);assert.doesNotMatch(h.A.lastModal.body,/DEMO|1234|नमूना/);});
+test('role change after opening a form blocks business mutation',async()=>{const h=harness();await h.resource.load(h.scope);h.A.actions['r-addon-edit']({});h.setAllowed(false);const before=h.calls.length;const outcome=await h.A.forms['r-addon-save']({name:'New',price:'5',available:'yes'});assert.equal(outcome,false);assert.equal(h.calls.length,before);});
+test('stale scope response never becomes visible property data',async()=>{const h=harness();h.setStale();await assert.rejects(()=>h.resource.load(h.scope),/stale scope/);assert.equal(h.A.s.restaurant.menu.length,0);});
+test('no fake prepaid order, fixed handover code or automatic review publish',async()=>{const h=harness();await h.resource.load(h.scope);h.A.actions['r-order-create']();assert.ok(h.A.lastModal);const before=h.calls.length;assert.equal(await h.A.forms['r-order-create']({}),false);assert.equal(h.calls.length,before);const delivery=h.A.s.restaurant.orders.find(x=>x.type==='Delivery');h.A.actions['r-order-next']({id:delivery.id});assert.match(h.A.lastModal.body,/r-delivery-link/);assert.doesNotMatch(h.A.lastModal.body,/1234|name="code"/);h.A.actions['r-review-reply']({id:h.A.s.restaurant.reviews[0].id});assert.match(h.A.lastModal.title,/निजी/);assert.ok(!h.calls.some(c=>c.rpc==='respond_restaurant_review'));});
+test('reports include dated receipts and sale adjustments from older source bills',async()=>{
+ const h=harness(),id=randomUUID(),old={...h.tables.orders.find(o=>o.channel.startsWith('POS - ')),id,order_code:'OLD-SOURCE',order_date:'2026-10-01T06:30:00Z',status:'Completed'};
+ h.tables.orders.push(old);
+ h.tables.restaurant_order_payments.push({id:randomUUID(),order_id:id,restaurant_id:h.scope.restaurantId,amount:'100',payment_method:'Cash',payment_date:'2026-11-30'});
+ h.tables.restaurant_order_refunds.push({id:randomUUID(),order_id:id,restaurant_id:h.scope.restaurantId,refund_amount:'10.05',cancelled_sale_amount:'10.05',payment_method:'Cash',refund_date:'2026-11-30'});
+ h.A.view='restaurant-reports';h.A.s.restaurant.filters.reportFrom='2026-11-30';h.A.s.restaurant.filters.reportTo='2026-11-30';
+ await h.resource.load(h.scope);
+ const facts=h.A.s.restaurant.ledger.filter(x=>x.sourceId===id);
+ assert(facts.some(x=>x.kind==='collection'&&x.day==='2026-11-30'&&x.amountPaise===10000));
+ assert(facts.some(x=>x.kind==='sale-adjustment'&&x.day==='2026-11-30'&&x.amountPaise===-1005));
+ assert(facts.some(x=>x.kind==='sale'&&x.day==='2026-10-01'));
+});
+test('online report separates food basis/provider money and uses 11AM sales day',async()=>{
+ const h=harness(),order=h.tables.orders.find(o=>o.channel==='Own Platform'),f=h.tables.order_financials.find(x=>x.order_id===order.id);
+ order.order_date='2026-12-01T04:00:00Z';// Dec1 09:30 IST is Nov30 business day.
+ Object.assign(f,{food_subtotal:'100',restaurant_discount:'10',commissionable_food_value:'90',customer_payable_amount:'120',payment_status:'partially_refunded',refund_amount_actual:'5',created_at:order.order_date});
+ h.tables.bite_refund_jobs.push({id:randomUUID(),restaurant_id:h.scope.restaurantId,order_id:order.id,amount:'5',status:'succeeded',provider_status:'SUCCESS',provider_checked_at:'2026-12-01T04:15:00Z',created_at:'2026-12-01T04:10:00Z'});
+ h.A.view='restaurant-reports';h.A.s.restaurant.filters.reportFrom='2026-11-30';h.A.s.restaurant.filters.reportTo='2026-11-30';
+ await h.resource.load(h.scope);
+ const facts=h.A.s.restaurant.ledger.filter(x=>x.sourceId===order.id);
+ assert(facts.some(x=>x.kind==='sale'&&x.day==='2026-11-30'&&x.amountPaise===9000));
+ assert(facts.some(x=>x.kind==='collection'&&x.day==='2026-11-30'&&x.amountPaise===12000&&x.method==='provider'));
+ assert(facts.some(x=>x.kind==='refund'&&x.day==='2026-11-30'&&x.amountPaise===500));
+ assert(!facts.some(x=>x.kind==='sale-adjustment'),'No guessed allocation of provider refund to food');
+ assert.equal(h.A.s.restaurant.orders.find(x=>x.id===order.id).day,'2026-12-01','Receipt keeps actual date');
+});
+test('selected old receipt loads outside date range and QR has real permanent public links',async()=>{
+ const h=harness(),id=randomUUID();h.tables.orders.push({...h.tables.orders[0],id,order_code:'EXACT-OLD',order_date:'2025-01-01T06:30:00Z',status:'Completed'});
+ await h.resource.load(h.scope,{view:'bill-detail',params:{id}});
+ assert(h.A.s.restaurant.bills.some(x=>x.id===id));
+ const html=h.A.routes['qr-menu'].render();
+ assert.match(html,/menu-qr\.html\?restaurant=/);assert.match(html,/menu-qr-card\.html\?restaurant=/);
+});
+test('customer request inbox retrieves older source orders with tenant scope and keeps request history separate',async()=>{
+ const h=harness(),source=h.tables.orders.find(o=>o.channel==='Own Platform'),id=randomUUID(),requestId=randomUUID();
+ h.tables.orders.push({...source,id,order_code:'OLDER-COMPLAINT',status:'Completed',order_date:'2025-01-01T06:30:00Z'});
+ h.tables.restaurant_customer_order_requests.push({id:requestId,restaurant_id:h.scope.restaurantId,order_id:id,request_type:'complaint',status:'Pending',message:'Food arrived cold <script>unsafe()</script>',created_at:'2026-11-30T06:50:00Z'});
+ h.tables.restaurant_customer_order_requests.push({id:randomUUID(),restaurant_id:randomUUID(),order_id:id,request_type:'complaint',status:'Pending',message:'OTHER RESTAURANT',created_at:'2026-11-30T06:55:00Z'});
+ h.A.view='orders';await h.resource.load(h.scope);
+ assert(h.A.s.restaurant.orders.some(o=>o.id===id),'source order is loaded even outside current 30-day range');
+ assert.equal(h.A.s.restaurant.customerRequests.length,2);
+ const html=h.A.routes.orders.render();assert.match(html,/OLDER-COMPLAINT/);assert.match(html,/&lt;script&gt;/);assert.doesNotMatch(html,/<script>|OTHER RESTAURANT/);
+ h.A.p={id};assert.match(h.A.routes['order-detail'].render(),/Food arrived cold/);
+ const notice=h.resource.notices().find(n=>n.id==='restaurant-customer-request:'+requestId);assert.equal(notice.route,'orders');assert.equal(notice.params.requestId,requestId);
+ h.A.p={requestId};assert.doesNotMatch(h.A.routes.orders.render(),/Synthetic QA request: plan changed/,'focused notification opens its own request');
+ h.resource.clear();assert.equal(h.A.s.restaurant.customerRequests.length,0);assert.equal(h.resource.notices().length,0);
+});
+test('Owner cancellation response uses existing RPC once, saves only confirmed decision, and claims no completed provider refund',async()=>{
+ const h=harness();h.A.view='orders';await h.resource.load(h.scope);const request=h.A.s.restaurant.customerRequests[0];
+ h.A.actions['r-order-request-review']({id:request.id,decision:'Approved'});
+ assert.match(h.A.lastModal.body,/r-order-request-respond/);assert.match(h.A.lastModal.body,/provider/);
+ await h.A.forms['r-order-request-respond']({id:request.id,decision:'Approved',response:'  Your request has been reviewed.  '});
+ const calls=h.calls.filter(c=>c.rpc==='respond_customer_order_request');assert.equal(calls.length,1);
+ assert.deepEqual(calls[0].args,{p_request_id:request.id,p_decision:'Approved',p_response:'Your request has been reviewed.'});
+ assert.equal(h.A.s.restaurant.customerRequests.find(r=>r.id===request.id).status,'Approved');
+ assert.equal(h.A.s.restaurant.orders.find(o=>o.id===request.orderId).originalStatus,'Cancelled');
+ assert.equal(h.A.lastModal,null);assert(!h.calls.some(c=>c.rpc&&/refund|payment|checkout/.test(c.rpc)));
+ h.A.actions['r-order-request-status']({value:'history'});assert.match(h.A.routes.orders.render(),/Your request has been reviewed/);
+});
+test('Manager may resolve a complaint but cannot approve OR reject a cancellation request',async()=>{
+ const h=harness();h.setRole('manager');await h.resource.load(h.scope);const cancel=h.A.s.restaurant.customerRequests[0],before=h.calls.length;
+ for(const decision of ['Approved','Rejected']){
+  assert.equal(h.A.actions['r-order-request-review']({id:cancel.id,decision}),false);
+  assert.equal(await h.A.forms['r-order-request-respond']({id:cancel.id,decision,response:'Manager response'}),false);
+ }
+ assert.equal(h.calls.length,before);
+ const id=randomUUID();h.tables.restaurant_customer_order_requests.push({...h.tables.restaurant_customer_order_requests[0],id,request_type:'complaint',message:'Review the completed order issue'});
+ await h.resource.load(h.scope);h.A.actions['r-order-request-review']({id,decision:'Resolved'});assert.match(h.A.lastModal.body,/r-order-request-respond/);
+ await h.A.forms['r-order-request-respond']({id,decision:'Resolved',response:'We reviewed and resolved the reported issue.'});
+ assert.equal(h.calls.filter(c=>c.rpc==='respond_customer_order_request').length,1);assert.equal(h.A.s.restaurant.customerRequests.find(r=>r.id===id).status,'Resolved');
+});
+test('request decision validates type, reply length, current eligibility and handled state before sending',async()=>{
+ const h=harness();await h.resource.load(h.scope);const r=h.A.s.restaurant.customerRequests[0],before=h.calls.length;
+ for(const response of ['', 'ab', ' '.repeat(4), 'a'.repeat(501)])assert.throws(()=>h.A.forms['r-order-request-respond']({id:r.id,decision:'Approved',response}),/3–500/);
+ assert.throws(()=>h.A.forms['r-order-request-respond']({id:r.id,decision:'Resolved',response:'Valid response'}),/सही निर्णय/);
+ assert.equal(h.calls.length,before);
+ h.tables.orders.find(o=>o.id===r.orderId).status='Completed';await h.resource.load(h.scope);const beforeInvalid=h.calls.length;
+ assert.throws(()=>h.A.forms['r-order-request-respond']({id:r.id,decision:'Approved',response:'Valid response'}),/वर्तमान स्थिति/);
+ assert.equal(h.calls.length,beforeInvalid);
+ await h.A.forms['r-order-request-respond']({id:r.id,decision:'Rejected',response:'This order has already completed.'});
+ const after=h.calls.length;assert.equal(await h.A.forms['r-order-request-respond']({id:r.id,decision:'Rejected',response:'Repeated response'}),false);assert.equal(h.calls.length,after);
+});
+test('revoked restaurant role, revoked orders permission and changed scope block stale customer response callbacks',async()=>{
+ for(const revoke of [h=>h.setRole('cashier'),h=>h.setRole(null),h=>h.setAllowed(false),h=>{h.scope.key='new-property';}]){
+  const h=harness();await h.resource.load(h.scope);const r=h.A.s.restaurant.customerRequests[0];h.A.actions['r-order-request-review']({id:r.id,decision:'Rejected'});revoke(h);
+  const before=h.calls.length;assert.equal(await h.A.forms['r-order-request-respond']({id:r.id,decision:'Rejected',response:'Response after permission changed'}),false);assert.equal(h.calls.length,before);
+ }
+});
+test('unconfirmed or failed customer request response preserves pending record and open dialog',async()=>{
+ for(const response of [false,'failure']){
+  const h=harness();await h.resource.load(h.scope);const r=h.A.s.restaurant.customerRequests[0];h.A.actions['r-order-request-review']({id:r.id,decision:'Rejected'});
+  h.setRPC(async(name)=>{if(name==='respond_customer_order_request'){if(response==='failure')throw Error('Server connection failed');return false;}});
+  await assert.rejects(()=>h.A.forms['r-order-request-respond']({id:r.id,decision:'Rejected',response:'A reviewed response'}),response==='failure'?/Server connection failed/:/पुष्टि नहीं मिली/);
+  assert.equal(h.A.s.restaurant.customerRequests[0].status,'Pending');assert(h.A.lastModal);assert.equal(h.A.s.restaurant.customerRequests[0].response,'');
+ }
+});

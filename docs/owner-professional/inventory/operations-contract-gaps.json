@@ -1,0 +1,184 @@
+[
+  {
+    "id": "OPS-01",
+    "area": "Purchase receiving",
+    "severity": "required for exact reference",
+    "evidence": [
+      "live-functions/public.record_purchase_item_stock_movement.sql",
+      "constraints-parsed.json"
+    ],
+    "current": "Purchase line INSERT immediately posts its full quantity. Unique purchase_item_id permits one automatic movement; no receipt header/lines or remaining quantity.",
+    "required": "Add explicit fulfillment mode with legacy rows retained as already received; separate goods receipt header/lines keyed by restaurant/request UUID, lock purchase/items, compare received-to-date, reject over-receipt, create stock movements only for accepted received quantity and return same result for same request. Never replay legacy purchase stock.",
+    "tests": [
+      "partial then remaining quantities",
+      "duplicate request same result",
+      "same request different payload rejected",
+      "concurrent overreceipt denied",
+      "cross-tenant denied",
+      "unchanged legacy history"
+    ]
+  },
+  {
+    "id": "OPS-02",
+    "area": "Expense pay later / partial payments",
+    "severity": "required for exact reference",
+    "evidence": [
+      "columns-parsed.json",
+      "assets/owner-v3-expenses.js"
+    ],
+    "current": "Restaurant and property expenses are paid movements. Restaurant expense bill_path exists; property expense receipt field and unpaid expense ledger do not.",
+    "required": "Add explicit payable expense and payment allocations without reclassifying existing paid expenses. Payment creates one canonical cash source on actual payment date; receipt metadata/path under existing protected storage.",
+    "tests": [
+      "bill approval has no cash movement",
+      "partial payment cap/idempotency",
+      "supplier service expense allocated once",
+      "closed-day denial",
+      "protected receipt upload/read"
+    ]
+  },
+  {
+    "id": "OPS-03",
+    "area": "Recipes and ingredient usage",
+    "severity": "new capability",
+    "evidence": [
+      "tables-parsed.json",
+      "rpc_signatures-parsed.json",
+      "constraints-parsed.json"
+    ],
+    "current": "No recipe tables/functions; movement enum has opening/purchase/adjustment_in/adjustment_out/wastage only.",
+    "required": "Add recipe/version/components, stable source usage and immutable component quantities; server atomic nonnegative consumption, shortage state, module OFF semantics, same-source dedupe and audit. Do not auto-consume from client-only POS hook.",
+    "tests": [
+      "one source consumes once",
+      "shortage causes no partial consumption",
+      "refund/reversal policy explicit",
+      "inventory disabled behavior",
+      "cross-property source denied"
+    ]
+  },
+  {
+    "id": "OPS-04",
+    "area": "Stock counts and wastage",
+    "severity": "correctness hardening",
+    "evidence": [
+      "live-functions/public.guard_restaurant_stock_movement.sql",
+      "assets/owner-v3-inventory.js",
+      "triggers-parsed.json"
+    ],
+    "current": "Stock item row lock prevents negative balance. Client reviews quantity and recent duplicate fields; no persistent request ID or expected-balance guard, unified audit trigger absent on movement table.",
+    "required": "Add count/wastage RPC with client request UUID, expected current quantity/version, counted or outward amount, reason; server derives signed delta and audit. Keep immutable movements.",
+    "tests": [
+      "stale count rejected",
+      "repeat retry returns same movement",
+      "concurrent depletion serialized",
+      "reason mandatory server-side",
+      "immutable base units/history"
+    ]
+  },
+  {
+    "id": "OPS-05",
+    "area": "Cashbook reopen",
+    "severity": "unavailable semantics",
+    "evidence": [
+      "live-functions/private.bite_property_command_before_staff_permissions.sql",
+      "live-functions/public.close_restaurant_cashbook_day.sql"
+    ],
+    "current": "Restaurant close unique per day. Property close supports immutable snapshot and explicit lock with source_hash, variance note and combined advisory lock. No reopen action/contract.",
+    "required": "Do not expose fake reopen. Add audited owner-only reopen only after explicit accounting decision and isolated tests, or retain unavailable state and open-day corrections as current policy.",
+    "tests": [
+      "close versus cash mutation race",
+      "pending receipt denial",
+      "stale source hash rejection",
+      "reopen audit/authority if implemented"
+    ]
+  },
+  {
+    "id": "OPS-06",
+    "area": "Settlement review annotation",
+    "severity": "new read-side annotation",
+    "evidence": [
+      "assets/owner-v3-settlements.js",
+      "columns-parsed.json"
+    ],
+    "current": "Owner page reads payment/provider/refund/settlement evidence; no owner match/mismatch-note mutation. Provider statuses and settlement totals are protected financial facts.",
+    "required": "Add separately scoped owner review annotation, expected/observed evidence and note; do not overwrite provider status or mark money transferred.",
+    "tests": [
+      "review cannot alter paid/refund status",
+      "tenant isolation",
+      "audit and retry",
+      "CSV reflects persisted review"
+    ]
+  },
+  {
+    "id": "OPS-07",
+    "area": "Attendance/leave review",
+    "severity": "required for exact reference",
+    "evidence": [
+      "constraints-parsed.json",
+      "triggers-parsed.json"
+    ],
+    "current": "Unique employee/day, check-out after check-in; leave start/end and Pending/Approved/Rejected. No overlap/exclusion, Cancelled state, automatic leave-attendance synchronization or correction audit trigger.",
+    "required": "Add atomic review/cancel/correction RPC with reason, expected prior value, overlap and recorded attendance checks. Keep leave effects explicit; no automatic salary deduction.",
+    "tests": [
+      "overlap and attendance conflict",
+      "duplicate approval",
+      "stale correction denial",
+      "cancel preserves audit",
+      "read/write permissions"
+    ]
+  },
+  {
+    "id": "OPS-08",
+    "area": "Payroll prepare/recall/recovery",
+    "severity": "partial existing capability",
+    "evidence": [
+      "live-functions/public.owner_close_employee_salary_month.sql",
+      "live-functions/public.guard_closed_employee_salary_payment.sql",
+      "assets/owner-v3-staff-payment-safe-save.js"
+    ],
+    "current": "Owner closing uses request UUID, employee lock, expected paid/advance snapshots, permanent completed-month approval. Payment PK retry protection exists in one JS session; no persisted draft/recall contract or request recovery after refresh.",
+    "required": "Reuse closing and payment cap. Do not imply transfer. Add draft preparation only if required; approval recall requires explicit new rule, not deletion. Persist recovery token and compare existing payment by exact source before any retry.",
+    "tests": [
+      "approved due cap concurrency",
+      "double submit and refresh retry",
+      "unassigned prior payment review",
+      "no extra cashbook insert",
+      "owner-only approval/payment"
+    ]
+  },
+  {
+    "id": "OPS-09",
+    "area": "Fine-grained role isolation",
+    "severity": "security gap requiring isolated tests",
+    "evidence": [
+      "rls_policies-parsed.json",
+      "live-functions/private.bite_save_staff_access.sql"
+    ],
+    "current": "order_financials and restaurant_settlements SELECT permit any restaurant member, with no property restrictive reporting boundary. Suppliers/payment histories have owner/manager RLS but no property restrictive read boundary. Accountant property role is not an automatically provisioned restaurant membership.",
+    "required": "Add carefully scoped RESTRICTIVE read boundary where intended, retain independent restaurant membership behavior and Admin distinctions. Never map preview finance=true to owner-only payment privileges. Test every supported role with synthetic tenants.",
+    "tests": [
+      "cashier without reporting cannot read financial sources",
+      "manager permission revocation respected",
+      "accountant granted property report only",
+      "outsider/cross-tenant denied",
+      "platform admin existing paths preserved"
+    ]
+  },
+  {
+    "id": "OPS-10",
+    "area": "Audit completeness and reporting basis",
+    "severity": "traceability gap",
+    "evidence": [
+      "triggers-parsed.json",
+      "live-functions/private.bite_daily_book.sql",
+      "live-functions/private.bite_property_report.sql"
+    ],
+    "current": "Property commands retain actor/request/payload/result, many restaurant mutations have operation audit. Attendance/leave/stock movement/supplier payment/salary approval lack some unified audit coverage. Daily Book final-billed hotel basis differs from property report charge basis.",
+    "required": "Audit new sensitive RPCs with actor, actual role, tenant, request, source, before/after, reason. Label financial basis and avoid summing Daily Book with property-report or online settlements.",
+    "tests": [
+      "audit emitted once per source request",
+      "source drilldown resolves",
+      "exports match full verified filtered rows",
+      "deposit/room POS double counting invariants"
+    ]
+  }
+]

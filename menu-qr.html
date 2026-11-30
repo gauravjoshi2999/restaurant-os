@@ -211,13 +211,23 @@ async function loadMenu({quiet=false}={}){
    status('Yeh restaurant ka public menu abhi available nahi hai. Waiter se menu mangein.');
    return;
   }
-  const [catResult,itemResult]=await Promise.all([
-   client.from('menu_categories').select('id,name,sort_order').eq('restaurant_id',restaurantId).eq('is_active',true).order('sort_order'),
-   BiteFoodTypes.readMenu(columns=>client.from('menu_items').select(columns).eq('restaurant_id',restaurantId).eq('is_available',true).order('sort_order').limit(1000),'id,category_id,name,description,price,image_url,is_vegetarian,dietary_type')
-  ]);
-  if(catResult.error)throw catResult.error;
-  if(itemResult.error)throw itemResult.error;
-  const newCategories=catResult.data||[],newItems=itemResult.data||[];
+  // QR-only visibility is enforced by a dedicated public read contract. The
+  // customer ordering API continues to expose only online-orderable items.
+  const publicMenu=await client.rpc('bite_public_menu_v1',{p_restaurant_id:restaurantId,p_channel:'qr'});
+  let newCategories,newItems;
+  if(publicMenu.error&&['PGRST202','42883'].includes(publicMenu.error.code)){
+   // Compatible only before the additive channel migration exists. Never use a
+   // fallback after a permission/availability denial or a transient failure.
+   const [catResult,itemResult]=await Promise.all([
+    client.from('menu_categories').select('id,name,sort_order').eq('restaurant_id',restaurantId).eq('is_active',true).order('sort_order'),
+    BiteFoodTypes.readMenu(columns=>client.from('menu_items').select(columns).eq('restaurant_id',restaurantId).eq('is_available',true).order('sort_order').limit(1000),'id,category_id,name,description,price,image_url,is_vegetarian,dietary_type')
+   ]);
+   if(catResult.error)throw catResult.error;if(itemResult.error)throw itemResult.error;
+   newCategories=catResult.data||[];newItems=itemResult.data||[];
+  }else{
+   if(publicMenu.error)throw publicMenu.error;
+   newCategories=publicMenu.data?.categories;newItems=publicMenu.data?.items;
+  }
   // Do not label a partial or malformed price snapshot as a refreshed menu.
   if(!Array.isArray(newCategories)||!Array.isArray(newItems)||newItems.length>=1000||
    new Set(newItems.map(i=>i?.id)).size!==newItems.length||

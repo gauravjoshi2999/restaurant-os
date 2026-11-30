@@ -1,0 +1,10 @@
+{
+  "suite": "owner-professional-delivery-zone-commands",
+  "postgres": "17.11",
+  "status": "passed",
+  "checks": 48,
+  "runner": "scripts/owner_pro_delivery_pg_test.cjs",
+  "migration": "supabase/migrations/20261130031435_owner_professional_delivery_zone_commands.sql",
+  "foundation": "actual hospitality authorization chain and canonical supabase/20261107154700_delivery_zones.sql save/delete/serviceability definitions",
+  "production_database_changed": false
+}
