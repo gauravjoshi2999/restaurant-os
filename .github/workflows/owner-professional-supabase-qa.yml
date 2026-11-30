@@ -12,9 +12,10 @@ jobs:
     timeout-minutes: 20
     env:
       BITE_OWNER_PRO_DISPOSABLE: '1'
-      BITE_STACK_DIR: ${{ runner.temp }}/bite-owner-pro-ci
     steps:
       - uses: actions/checkout@v4
+      - name: Configure the disposable runner directory
+        run: printf 'BITE_STACK_DIR=%s/bite-owner-pro-ci\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
