@@ -13,7 +13,10 @@ async function main(){
  try{
   await c.query(fs.readFileSync(path.join(root,'scripts/owner_pro_operations_pg_fixture.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
-  console.log('PASS schema + additive migration compiled');
+  await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261118130000_owner_historical_date_entries.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/hotel_historical_receipt_dates.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_accounting_review_candidate.sql'),'utf8'));
+  console.log('PASS schema + additive migration and read-only accounting projection compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
   await c.query('insert into auth.users(id)select unnest($1::uuid[])',[[ids.owner,ids.manager,ids.cashier,ids.other]]);
@@ -30,6 +33,48 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  // Isolated regression: report classification must not mutate original cash-closing hash/ledger.
+  const accountingReview=async(prop=ids.p,rest=ids.r,from=dates.day,to=dates.day)=> (await c.query(
+   'select public.owner_accounting_review($1,$2,$3::date,$4::date) result',[prop,rest,from,to])).rows[0].result;
+  const components=review=>Object.fromEntries(review.period_components.rows.map(x=>[x.key,x.amount_paise]));
+  const extra=review=>Object.fromEntries(review.supplemental_evidence.rows.map(x=>[x.key,x]));
+  await c.query('begin');
+  try {
+   await c.query('reset role');
+   for(const [kind,amount,method] of [['opening',1000,'Cash'],['income',200,'UPI'],['transfer_in',300,'Cash'],['transfer_out',300,'UPI'],['salary_expense',800,'Non-cash'],['salary_payment',600,'Cash'],['staff_advance',100,'Cash']]){
+    await c.query('insert into public.bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2::date,$3,$3,$3,$4,$5,$6)',[ids.p,dates.day,kind,amount,method,ids.owner]);
+   }
+   await c.query("insert into public.restaurant_cashbook_manual_entries(restaurant_id,entry_date,direction,category,description,amount,payment_method,created_by) values($1,$2::date,'in','Ambiguous original source','Synthetic opening-like manual entry',400,'Cash',$3),($1,$2::date,'out','Unmapped transfer','Synthetic manual payout',50,'UPI',$3)",[ids.r,dates.day,ids.owner]);
+   await sign(c);
+   const before=await ws(),review=await accountingReview(),after=await ws();
+   const groups=Object.fromEntries(review.groups.map(x=>[x.classification,x.amount_paise]));
+   assert.equal(review.record_count,9);
+   assert.equal(review.classified_count,9);
+   assert.equal(review.manual_or_unclassified_count,2);
+   assert.equal(groups.opening_balance,'100000');
+   assert.equal(groups.other_recorded_income,'20000');
+   assert.equal(groups.transfer_in,'30000');
+   assert.equal(groups.transfer_out,'30000');
+   assert.equal(groups.salary_accrued,'80000');
+   assert.equal(groups.salary_paid,'60000');
+   assert.equal(groups.staff_advance_paid,'10000');
+   assert.equal(groups.manual_in_review,'40000');
+   assert.equal(groups.manual_out_review,'5000');
+   assert.equal(groups.customer_receipt,undefined);
+   assert.equal(review.profit_verified,false);
+   assert.equal(review.ledger_posted,false);
+   assert.equal(review.period_components.net_profit,null);
+   assert.equal(components(review).manual_salary_accrued,'80000');
+   assert.deepEqual(before.ledger,after.ledger);
+   assert.equal(before.cashSnapshots[dates.day].sourceHash,after.cashSnapshots[dates.day].sourceHash);
+  } finally {await c.query('rollback');await sign(c);}
+  await reject(()=>accountingReview(ids.p2,ids.r2),/membership|required|permission/i);
+  await sign(c,ids.cashier);
+  await reject(()=>accountingReview(),/Reporting permission required/i);
+  await sign(c);
+  assert.equal((await accountingReview()).record_count,0);
+  console.log('PASS accounting source review: opening/transfers/manual movements, payroll cost/payment, tenant and finance permission, no mutation or closing hash change');
+
   const stock=(await call('stock_save',{name:'Synthetic Rice',category:'Pantry',unit:'kg',min:'5',rate:'100',opening:'10',day:dates.day})).id;
   const supplier=(await call('supplier_save',{name:'Synthetic Supplier',category:'Pantry',contact:'',note:'Fixture',opening:'0'})).id;
   const purchase=(await call('purchase_save',{supplierId:supplier,day:dates.day,reference:'SYNTH-PUR-1',note:'Partial delivery test',lines:[{stockId:stock,quantity:10,ratePaise:10000}]})).id;
@@ -58,6 +103,24 @@ async function main(){
   workspace=await ws();let expense=workspace.expenses.find(x=>x.id===bill);assert.equal(expense.payments.length,1);assert.equal(expense.payments[0].amountPaise,5000);
   await reject(()=>call('expense_payment',{...exp,amount:'151'}),/exceeds/);
   await reject(()=>call('expense_save',{id:bill,title:expense.title,amount:'40',day:dates.day,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Cannot erase paid',expectedUpdated:expense.updatedAt}),/immutable|below payments/);
+
+  // The ₹200 bill is incurred once. Its ₹50 allocation is a payment, not another ₹50 expense.
+  let evidence=await accountingReview(),parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'20000');
+  assert.equal(parts.selected_bills_paid_asof,'5000');
+  assert.equal(parts.selected_bills_due_asof,'15000');
+  assert.equal(parts.legacy_restaurant_expense,'0','linked payment must not appear as another incurred expense');
+  assert.equal(parts.legacy_hotel_expense,'0');
+  assert.equal(evidence.period_components.net_profit,null);
+  // Later payments must not reduce the historical as-of outstanding amount.
+  const priorBill=(await call('expense_save',{title:'Synthetic prior month expense',amount:'300',day:dates.month,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Later payment',initialMethod:'unpaid'})).id;
+  await call('expense_payment',{id:priorBill,amount:'100',day:dates.day,method:'cash',reference:'SYNTH-PRIOR-EXP-2'});
+  const monthEnd=new Date(dates.month+'T12:00:00Z');monthEnd.setUTCMonth(monthEnd.getUTCMonth()+1);monthEnd.setUTCDate(0);
+  const endOfPrior=monthEnd.toISOString().slice(0,10);
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'30000');assert.equal(parts.selected_bills_paid_asof,'0');assert.equal(parts.selected_bills_due_asof,'30000');
+  assert.equal(parts.legacy_restaurant_expense,'0');
+  console.log('PASS period expense evidence: bill once, as-of payment, historical payable, no fabricated profit');
   console.log('PASS payable expense separates bill/receipt/cash and caps duplicate payments');
   const countReq=randomUUID();await call('stock_count',{id:stock,before:20,after:18,day:dates.day,reason:'Physical count',note:'Two kg count difference'},countReq);await reject(()=>call('stock_count',{id:stock,before:20,after:19,day:dates.day,reason:'Physical count',note:'Stale review input'}),/Stock changed/);
   await call('stock_waste',{stockId:stock,expected:18,quantity:1,day:dates.day,reason:'Damage',note:'Bag damage confirmed'});assert.equal((await ws()).stock[0].quantity,17);
@@ -65,6 +128,13 @@ async function main(){
   const recipe=(await call('recipe_save',{name:'Synthetic recipe',menuId:menu,servings:1,ingredients:[{stockId:stock,quantity:.5}],note:'One ingredient'})).id;
   const useReq=randomUUID();await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);assert.equal((await ws()).stock[0].quantity,16);
   const blocked=await call('recipe_use',{id:recipe,portions:100,reference:'SYNTH-BATCH-SHORT'});assert.equal(blocked.status,'blocked');assert.equal((await ws()).stock[0].quantity,16);
+  const stockEvidence=extra(await accountingReview());
+  assert.equal(stockEvidence.recipe_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.recipe_recorded_cost.count,1);
+  assert.equal(stockEvidence.waste_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.other_stock_out_cost.amount_paise,'20000');
+  assert.equal(stockEvidence.online_provider_fee.amount_paise,null);
+  console.log('PASS original recipe, waste, other stock-out valuation evidence without purchase/opening duplication');
   console.log('PASS physical count stale review, wastage and recipe atomic shortage/replay');
   // Exercise exact deployed staff guard. Only the server-created, transaction-bound
   // authorization marker permits a cashier's canonical recipe consumption.
@@ -113,6 +183,13 @@ async function main(){
 
   const salaryReq=randomUUID(),salary={staffId:employee,month,amount:'600',day:dates.day,method:'cash',reference:'SYNTH-SALARY-1'};await call('salary_payment',salary,salaryReq);await call('salary_payment',salary,salaryReq);await reject(()=>call('salary_payment',{...salary,amount:'401'}),/balance|due|approved/i);
   await reject(()=>call('payroll_recall',{month,reason:'Cannot recall after payment'}),/Paid payroll/);
+
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(evidence.period_components.full_payroll_months,true);
+  assert.equal(parts.approved_salary_gross,'100000');assert.equal(parts.approved_salary_bonus,'0');
+  assert.equal(parts.approved_salary_deductions,'0');
+  assert.equal(components(await accountingReview()).approved_salary_gross,undefined,'partial month must not report approved salary as zero');
+  console.log('PASS period payroll evidence: approved earned month, later payment independent');
   console.log('PASS attendance conflict/correction, leave cancel, payroll recall/reapprove/payment cap');
   const cust=(await call('customer_save',{name:'Synthetic Customer',note:'Opening debt fixture',opening:'100',day:dates.day})).id;
   const custReq=randomUUID();await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);assert.equal((await ws()).customers[0].balancePaise,7000);
@@ -133,6 +210,21 @@ async function main(){
   await c.query('reset role');await c.query("update order_financials set payment_status='partially_refunded',refund_amount_actual=100 where order_id=$1",[online]);assert.equal((await ws()).ledger.find(x=>x.id==='sale:'+online).amountPaise,90000,'provider refund cannot erase the verified food basis');
   await c.query('reset role');await c.query("update order_financials set payment_status='pending' where order_id=$1",[online]);assert(!(await ws()).ledger.some(x=>x.id==='sale:'+online));
   await c.query('reset role');await c.query("update order_financials set payment_status='paid',refund_amount_actual=0 where order_id=$1",[online]);await sign(c);
+  let onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_recorded_commission.amount_paise,'9000');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'0');
+  assert.equal(onlineEvidence.online_provider_fee.known_count,0);
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,null);
+  assert.equal(onlineEvidence.settlement_recorded_commission.amount_paise,'5000');
+  assert.equal(onlineEvidence.settlement_owner_matched_receipt.amount_paise,'45000');
+  assert.equal(onlineEvidence.standalone_pos_tax_missing.amount_paise,null);
+  await c.query('reset role');
+  await c.query("update order_financials set provider_fee_actual=12.34,tax_amount=45 where order_id=$1",[online]);
+  await sign(c);onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,'1234');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'4500');
+  assert.equal((await accountingReview()).supplemental_evidence.profit_verified,false);
+  console.log('PASS recorded online tax/commission/actual fees and settlement evidence separated; unknown not zero');
   console.log('PASS online food value excludes delivery/platform payment and keeps provider receipts separate');
   await sign(c,ids.cashier);for(const table of ['order_financials','restaurant_settlements','restaurant_suppliers','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'cashier direct finance denied: '+table);
   await sign(c,ids.manager);for(const table of ['order_financials','restaurant_settlements','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'inventory-only manager finance denied: '+table);
@@ -145,13 +237,44 @@ async function main(){
   const closeReq=randomUUID(),close={day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:snap.sourceHash,reviewed:'on',note:'Count and source reviewed'};
   await call('cash_close',close,closeReq);await call('cash_close',close,closeReq);assert.equal((await ws()).cashClosings.length,1);
   await reject(()=>call('customer_receipt',{id:cust,amount:'10',day:dates.day,method:'cash',reference:'AFTER-CLOSE'}),/locked/);
+
+  let readiness=(await accountingReview()).monthly_preparation;
+  assert.equal(readiness.locked_days,1);assert.equal(readiness.cash_days_without_current_close,0);assert.equal(readiness.changed_locked_days,0);
+  assert.equal(readiness.final_close_available,false);assert.equal(readiness.month_locked,false);
+  assert.equal(readiness.single_calendar_month,false);
+  await c.query('begin');
+  try{
+   await c.query('reset role');
+   await c.query("update private.owner_cash_closings set source_hash='synthetic_stale_hash' where property_id=$1 and day=$2 and locked",[ids.p,dates.day]);
+   await sign(c);readiness=(await accountingReview()).monthly_preparation;
+   assert.equal(readiness.changed_locked_days,1);
+   assert(readiness.review_days.some(x=>x.day===dates.day&&x.changed_source));
+  }finally{await c.query('rollback');await sign(c);}
   const originalClosing=(await ws()).cashClosings.find(x=>x.status==='closed');const reopenReq=randomUUID();await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);
+  readiness=(await accountingReview()).monthly_preparation;
+  assert.equal(readiness.locked_days,0);assert.equal(readiness.cash_days_without_current_close,1);assert.equal(readiness.reopened_days,1);
   await call('customer_receipt',{id:cust,amount:'10',day:dates.day,method:'cash',reference:'AFTER-REOPEN'});
   workspace=await ws();snap=workspace.cashSnapshots[dates.day];await call('cash_close',{...close,sourceHash:snap.sourceHash,countedPaise:expected+1000,expectedPaise:expected+1000});
   workspace=await ws();assert.equal(workspace.cashClosings.length,2);assert.equal(workspace.cashClosings.filter(x=>x.status==='closed').length,1);assert.equal(workspace.cashClosings.find(x=>x.id===originalClosing.id).countedPaise,originalClosing.countedPaise,'original snapshot retained');
   await c.query('reset role');await c.query('insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)',[ids.r,dates.yesterday,ids.owner]);await sign(c);
   const legacyDay=(await c.query('select owner_operations_workspace($1,$2,$3::date,$4::date,$5::date,$4::date,$3::date)r',[ids.p,ids.r,dates.month,dates.day,dates.yesterday])).rows[0].r;assert.equal(legacyDay.legacyCashLocks.length,1);assert.equal(legacyDay.legacyCashLocks[0].source,'Restaurant cashbook');
+
   await reject(()=>call('cash_close',{...close,day:dates.yesterday}),/Legacy day closing is locked/);
+  await c.query('begin');
+  try{
+   await c.query('reset role');
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,room_number,amount,received_amount,created_by) values($1,'room',$2,$3,$4,'Synthetic history','Synthetic R',100,50,$5)",[randomUUID(),ids.p,dates.yesterday,dates.day,ids.owner]);
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,restaurant_id,record_date,customer_name,amount,received_amount,received_date,payment_method,visit_type,items,created_by) values($1,'pos',$2,$3,'Synthetic history',75,75,$4,'UPI','takeaway',$5,$6)",[randomUUID(),ids.r,dates.yesterday,dates.day,JSON.stringify([{name:'Synthetic item',quantity:1,unit_price:75}]),ids.owner]);
+   await sign(c);
+   readiness=(await accountingReview(ids.p,ids.r,dates.yesterday,dates.day)).monthly_preparation;
+   assert.equal(readiness.legacy_record_days,1);assert.equal(readiness.reopened_days,1);
+   assert.equal(readiness.history_room_bills,1);assert.equal(readiness.history_pos_bills,1);
+   assert.equal(readiness.history_dated_receipts,1);assert.equal(readiness.history_undated_receipts,1);
+   assert.equal(readiness.final_close_available,false);assert.equal(readiness.historical_postings_verified,false);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_pos_bills,0);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_dated_receipts,1);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS monthly readiness detects missing/reopened/current stale closing, legacy records and historical receipt date coverage without closing any period');
   const fixtureDir=path.join(root,'scripts/fixtures');fs.mkdirSync(fixtureDir,{recursive:true});fs.writeFileSync(path.join(fixtureDir,'owner_pro_operations_data.json'),JSON.stringify({...workspace,_fixture:'SYNTHETIC ONLY: isolated PostgreSQL regression data; no real business/person records'},null,2)+'\n');
 
   await c.query('reset role');const before=(await c.query("select private.owner_ops_business_day('2026-11-30 05:29:59+00')::text d")).rows[0].d,after=(await c.query("select private.owner_ops_business_day('2026-11-30 05:30:00+00')::text d")).rows[0].d;assert.equal(before,'2026-11-29');assert.equal(after,'2026-11-30');
