@@ -106,7 +106,8 @@ test('Room batch preparation normalizes originals and produces a stable exact re
  for(const wrong of [{...response,count:2},{...response,billed:'101.05'},{...response,record_type:'live'},{...response,batch_id:'other'},{...response,replayed:'false'}])assert.throws(()=>api.confirmRoomBatchResponse(wrong,a));
 });
 test('Import UI requires the authorized capability and explicit confirmation; no browser persistence',()=>{
- const s=fs.readFileSync('assets/owner-pro-settings.js','utf8'),start=s.indexOf('let pendingRoomImport=null;'),end=s.indexOf("changed('data-tools'",start),section=s.slice(start,end);
+ const s=fs.readFileSync('assets/owner-pro-settings.js','utf8'),start=s.indexOf("A.form('history-room-prepare'"),end=s.indexOf('const canPosImport=',start),section=s.slice(start,end);
+ assert.ok(start>=0&&end>start,'Room import action source must be present');
  assert.match(section,/A\.confirm\(/);assert.match(section,/p_confirm:true/);assert.match(section,/bite_historical_room_bulk_ready/);assert.match(section,/A\.mutate\('historical-room-bulk'/);
  assert.match(section,/A\.current\(draft\.scope\)/);assert.doesNotMatch(section,/localStorage|sessionStorage/);
 });
