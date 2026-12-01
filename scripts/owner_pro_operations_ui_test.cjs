@@ -24,11 +24,14 @@ async function main(){
  A.view='reports';A.s.uiLanguage='en';
  assert.match(A.routes.reports.render(),/Open accounting review/);
  const priorPeriod={...A.s.period},review={version:1,basis:'source_classification_review_only',from:priorPeriod.from,to:priorPeriod.to,record_count:2,classified_count:2,manual_or_unclassified_count:1,ledger_posted:false,profit_verified:false,bank_reconciled:false,groups:[{classification:'opening_balance',count:1,amount_paise:'100000'},{classification:'manual_in_review',count:1,amount_paise:'5000'}]};
+
+ const evidenceKeys=['hotel_billed','pos_billed','online_food_billed','expense_bills_incurred','selected_bills_paid_asof','selected_bills_due_asof','legacy_restaurant_expense','legacy_hotel_expense','manual_expense','manual_salary_accrued'];
+ review.period_components={basis:'period_source_evidence_only',scope:'combined_property',full_payroll_months:false,invalid_expense_allocations:0,net_profit:null,profit_verified:false,rows:evidenceKeys.map(key=>({key,count:['expense_bills_incurred','selected_bills_paid_asof','selected_bills_due_asof'].includes(key)?1:0,amount_paise:({expense_bills_incurred:'20000',selected_bills_paid_asof:'5000',selected_bills_due_asof:'15000'})[key]||'0'}))};
  let reviewCalls=0;
  A.rpc=async(name,args)=>{reviewCalls++;assert.equal(name,'owner_accounting_review');assert.equal(args.p_property,'fixture');assert.equal(args.p_from,priorPeriod.from);assert.equal(args.p_to,priorPeriod.to);return review;};
  await A.actions['op-accounting-review']();
- assert.match(lastModal.body,/Opening balance/);assert.match(lastModal.body,/1000/);assert.match(lastModal.body,/Manual inflows requiring review/);assert.match(lastModal.body,/not verified profit/);
- for(const invalid of [{...review,classified_count:1},{...review,to:'2020-01-01'},{...review,groups:[review.groups[0],review.groups[0]]},{...review,groups:[{...review.groups[0],amount_paise:'9007199254740992'},review.groups[1]]}]){
+ assert.match(lastModal.body,/Income and cost evidence/);assert.match(lastModal.body,/Outstanding on these bills at period end/);assert.match(lastModal.body,/Profit and loss is not verified/);assert.match(lastModal.body,/Opening balance/);assert.match(lastModal.body,/1000/);assert.match(lastModal.body,/Manual inflows requiring review/);assert.match(lastModal.body,/not verified profit/);
+ for(const invalid of [{...review,period_components:{...review.period_components,rows:review.period_components.rows.filter(x=>x.key!=='selected_bills_due_asof')}},{...review,period_components:{...review.period_components,rows:review.period_components.rows.map(x=>x.key==='selected_bills_due_asof'?{...x,amount_paise:'16000'}:x)}},{...review,classified_count:1},{...review,to:'2020-01-01'},{...review,groups:[review.groups[0],review.groups[0]]},{...review,groups:[{...review.groups[0],amount_paise:'9007199254740992'},review.groups[1]]}]){
   A.rpc=async()=>invalid;await A.actions['op-accounting-review']();assert.match(lastModal.body,/No estimated zero or profit/);assert.doesNotMatch(lastModal.body,/Opening balance/);
  }
  A.rpc=async()=>{throw Error('Not deployed');};await A.actions['op-accounting-review']();assert.match(lastModal.body,/No estimated zero or profit/);

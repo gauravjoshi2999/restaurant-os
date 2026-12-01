@@ -32,8 +32,9 @@ async function main(){
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
   // Isolated regression: report classification must not mutate original cash-closing hash/ledger.
-  const accountingReview=async(prop=ids.p,rest=ids.r)=> (await c.query(
-   'select public.owner_accounting_review($1,$2,$3::date,$3::date) result',[prop,rest,dates.day])).rows[0].result;
+  const accountingReview=async(prop=ids.p,rest=ids.r,from=dates.day,to=dates.day)=> (await c.query(
+   'select public.owner_accounting_review($1,$2,$3::date,$4::date) result',[prop,rest,from,to])).rows[0].result;
+  const components=review=>Object.fromEntries(review.period_components.rows.map(x=>[x.key,x.amount_paise]));
   await c.query('begin');
   try {
    await c.query('reset role');
@@ -59,6 +60,8 @@ async function main(){
    assert.equal(groups.customer_receipt,undefined);
    assert.equal(review.profit_verified,false);
    assert.equal(review.ledger_posted,false);
+   assert.equal(review.period_components.net_profit,null);
+   assert.equal(components(review).manual_salary_accrued,'80000');
    assert.deepEqual(before.ledger,after.ledger);
    assert.equal(before.cashSnapshots[dates.day].sourceHash,after.cashSnapshots[dates.day].sourceHash);
   } finally {await c.query('rollback');await sign(c);}
@@ -97,6 +100,24 @@ async function main(){
   workspace=await ws();let expense=workspace.expenses.find(x=>x.id===bill);assert.equal(expense.payments.length,1);assert.equal(expense.payments[0].amountPaise,5000);
   await reject(()=>call('expense_payment',{...exp,amount:'151'}),/exceeds/);
   await reject(()=>call('expense_save',{id:bill,title:expense.title,amount:'40',day:dates.day,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Cannot erase paid',expectedUpdated:expense.updatedAt}),/immutable|below payments/);
+
+  // The ₹200 bill is incurred once. Its ₹50 allocation is a payment, not another ₹50 expense.
+  let evidence=await accountingReview(),parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'20000');
+  assert.equal(parts.selected_bills_paid_asof,'5000');
+  assert.equal(parts.selected_bills_due_asof,'15000');
+  assert.equal(parts.legacy_restaurant_expense,'0','linked payment must not appear as another incurred expense');
+  assert.equal(parts.legacy_hotel_expense,'0');
+  assert.equal(evidence.period_components.net_profit,null);
+  // Later payments must not reduce the historical as-of outstanding amount.
+  const priorBill=(await call('expense_save',{title:'Synthetic prior month expense',amount:'300',day:dates.month,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Later payment',initialMethod:'unpaid'})).id;
+  await call('expense_payment',{id:priorBill,amount:'100',day:dates.day,method:'cash',reference:'SYNTH-PRIOR-EXP-2'});
+  const monthEnd=new Date(dates.month+'T12:00:00Z');monthEnd.setUTCMonth(monthEnd.getUTCMonth()+1);monthEnd.setUTCDate(0);
+  const endOfPrior=monthEnd.toISOString().slice(0,10);
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'30000');assert.equal(parts.selected_bills_paid_asof,'0');assert.equal(parts.selected_bills_due_asof,'30000');
+  assert.equal(parts.legacy_restaurant_expense,'0');
+  console.log('PASS period expense evidence: bill once, as-of payment, historical payable, no fabricated profit');
   console.log('PASS payable expense separates bill/receipt/cash and caps duplicate payments');
   const countReq=randomUUID();await call('stock_count',{id:stock,before:20,after:18,day:dates.day,reason:'Physical count',note:'Two kg count difference'},countReq);await reject(()=>call('stock_count',{id:stock,before:20,after:19,day:dates.day,reason:'Physical count',note:'Stale review input'}),/Stock changed/);
   await call('stock_waste',{stockId:stock,expected:18,quantity:1,day:dates.day,reason:'Damage',note:'Bag damage confirmed'});assert.equal((await ws()).stock[0].quantity,17);
@@ -152,6 +173,13 @@ async function main(){
 
   const salaryReq=randomUUID(),salary={staffId:employee,month,amount:'600',day:dates.day,method:'cash',reference:'SYNTH-SALARY-1'};await call('salary_payment',salary,salaryReq);await call('salary_payment',salary,salaryReq);await reject(()=>call('salary_payment',{...salary,amount:'401'}),/balance|due|approved/i);
   await reject(()=>call('payroll_recall',{month,reason:'Cannot recall after payment'}),/Paid payroll/);
+
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(evidence.period_components.full_payroll_months,true);
+  assert.equal(parts.approved_salary_gross,'100000');assert.equal(parts.approved_salary_bonus,'0');
+  assert.equal(parts.approved_salary_deductions,'0');
+  assert.equal(components(await accountingReview()).approved_salary_gross,undefined,'partial month must not report approved salary as zero');
+  console.log('PASS period payroll evidence: approved earned month, later payment independent');
   console.log('PASS attendance conflict/correction, leave cancel, payroll recall/reapprove/payment cap');
   const cust=(await call('customer_save',{name:'Synthetic Customer',note:'Opening debt fixture',opening:'100',day:dates.day})).id;
   const custReq=randomUUID();await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);assert.equal((await ws()).customers[0].balancePaise,7000);

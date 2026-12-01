@@ -7,6 +7,7 @@ create or replace function private.owner_accounting_review(
 language plpgsql stable security definer set search_path='' as $fn$
 declare
  rights jsonb; result jsonb; n bigint; unique_n bigint; bad bigint;
+ components jsonb; whole_months boolean;
 begin
  if auth.uid() is null or p_property is null then
   raise exception 'Current property membership required' using errcode='42501';
@@ -92,7 +93,66 @@ begin
  if (result->>'classified_count')::bigint<>n then
   raise exception 'Accounting source mapping is not one-to-one' using errcode='22023';
  end if;
- return result;
+
+ -- Full-property evidence, not profit. The bill-date expense basis is independent of payment dates.
+ whole_months:=p_from=date_trunc('month',p_from)::date
+  and p_to=(date_trunc('month',p_to)+interval '1 month - 1 day')::date;
+ with outlets as materialized (
+  select distinct restaurant_id from public.bite_property_outlets where property_id=p_property
+ ), billed as (
+  select source,count(*) n,sum(amount_paise)::numeric paise
+  from private.owner_ops_ledger(p_property,p_from,p_to)
+  where kind in('sale','sale-adjustment') and direction='noncash' and source in('hotel','pos','online')
+  group by source
+ ), bills as materialized (
+  select b.id,b.amount,coalesce((select sum(a.amount) from private.owner_expense_allocations a
+    where a.bill_id=b.id and a.payment_date<=p_to),0) paid_asof
+  from private.owner_expense_bills b where b.property_id=p_property and b.bill_date between p_from and p_to
+ ), legacy_restaurant as (
+  select e.amount from public.restaurant_expenses e
+  where e.restaurant_id in(select restaurant_id from outlets) and not e.is_demo and e.expense_date between p_from and p_to
+   and not exists(select 1 from private.owner_expense_allocations a where a.restaurant_expense_id=e.id)
+ ), legacy_hotel as (
+  select e.amount from public.bite_property_expenses e where e.property_id=p_property and e.expense_date between p_from and p_to
+   and not exists(select 1 from private.owner_expense_allocations a where a.property_expense_id=e.id)
+ ), manual_costs as (
+  select kind,amount from public.bite_daily_book_entries where property_id=p_property
+   and entry_date between p_from and p_to and kind in('expense','salary_expense')
+ ), payroll as (
+  select approved_gross,approved_bonus,approved_deduction
+  from public.restaurant_employee_salary_closings c
+  where whole_months and c.restaurant_id in(select restaurant_id from outlets)
+   and c.period_month between p_from and p_to and c.owner_recalled_at is null
+ ), component_rows as (
+  select 'hotel_billed' key,coalesce((select n from billed where source='hotel'),0) count_rows,
+    coalesce((select paise from billed where source='hotel'),0) paise
+  union all select 'pos_billed',coalesce((select n from billed where source='pos'),0),coalesce((select paise from billed where source='pos'),0)
+  union all select 'online_food_billed',coalesce((select n from billed where source='online'),0),coalesce((select paise from billed where source='online'),0)
+  union all select 'expense_bills_incurred',count(*),coalesce(sum(amount)*100,0) from bills
+  union all select 'selected_bills_paid_asof',count(*) filter(where paid_asof>0),coalesce(sum(paid_asof)*100,0) from bills
+  union all select 'selected_bills_due_asof',count(*) filter(where amount>paid_asof),coalesce(sum(greatest(amount-paid_asof,0))*100,0) from bills
+  union all select 'legacy_restaurant_expense',count(*),coalesce(sum(amount)*100,0) from legacy_restaurant
+  union all select 'legacy_hotel_expense',count(*),coalesce(sum(amount)*100,0) from legacy_hotel
+  union all select 'manual_expense',count(*),coalesce(sum(amount)*100,0) from manual_costs where kind='expense'
+  union all select 'manual_salary_accrued',count(*),coalesce(sum(amount)*100,0) from manual_costs where kind='salary_expense'
+  union all select 'approved_salary_gross',count(*),coalesce(sum(approved_gross)*100,0) from payroll where whole_months
+  having whole_months
+  union all select 'approved_salary_bonus',count(*),coalesce(sum(approved_bonus)*100,0) from payroll where whole_months
+  having whole_months
+  union all select 'approved_salary_deductions',count(*),coalesce(sum(approved_deduction)*100,0) from payroll where whole_months
+  having whole_months
+ )
+ select jsonb_build_object(
+  'basis','period_source_evidence_only','scope','combined_property','full_payroll_months',whole_months,
+  'rows',coalesce((select jsonb_agg(jsonb_build_object('key',key,'count',count_rows,'amount_paise',round(paise,0)::text) order by key) from component_rows),'[]'),
+  'invalid_expense_allocations',(select count(*) from bills where paid_asof<0 or paid_asof>amount),
+  'net_profit',null,'profit_verified',false
+ ) into components;
+ -- Do not hide a corrupt allocation by silently flooring the due balance.
+ if (components->>'invalid_expense_allocations')::bigint>0 then
+  raise exception 'Expense allocation exceeds the original bill; review the source' using errcode='22023';
+ end if;
+ return result||jsonb_build_object('period_components',components);
 end
 $fn$;
 revoke all on function private.owner_accounting_review(uuid,uuid,date,date) from public,anon,authenticated;

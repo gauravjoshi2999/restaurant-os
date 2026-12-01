@@ -213,9 +213,54 @@ window.BiteOwnerProfessional.register('operations', function(A){
     throw Error('Accounting review record counts do not reconcile.');
    return {groups,unknown,count};
   }
+
+  const componentLabels={
+   hotel_billed:['अंतिम होटल बिल','Final hotel bills (recorded)'],
+   pos_billed:['अलग POS बिल','Standalone POS bills (recorded)'],
+   online_food_billed:['ऑनलाइन फूड बिक्री','Online food value (recorded)'],
+   expense_bills_incurred:['इस अवधि के खर्च के बिल','Expense bills incurred in period'],
+   selected_bills_paid_asof:['इन बिलों पर अवधि के अंत तक भुगतान','Paid against these bills by period end'],
+   selected_bills_due_asof:['इन बिलों का अवधि के अंत तक बकाया','Outstanding on these bills at period end'],
+   legacy_restaurant_expense:['पुराने रेस्टोरेंट खर्च','Unlinked legacy restaurant expenses'],
+   legacy_hotel_expense:['पुराने होटल खर्च','Unlinked legacy hotel expenses'],
+   manual_expense:['मैन्युअल खर्च','Manual expense records'],
+   manual_salary_accrued:['मैन्युअल दर्ज वेतन','Manual accrued salary records'],
+   approved_salary_gross:['स्वीकृत सकल वेतन','Approved gross salary'],
+   approved_salary_bonus:['स्वीकृत बोनस','Approved salary bonus'],
+   approved_salary_deductions:['स्वीकृत कटौतियाँ','Approved salary deductions']
+  };
+  const payrollKeys=new Set(['approved_salary_gross','approved_salary_bonus','approved_salary_deductions']);
+  function componentRows(data){
+   if(!data||data.basis!=='period_source_evidence_only'||data.scope!=='combined_property'||
+    typeof data.full_payroll_months!=='boolean'||data.invalid_expense_allocations!==0||
+    data.net_profit!==null||data.profit_verified!==false||!Array.isArray(data.rows))throw Error('Period accounting components unavailable.');
+   const keys=Object.keys(componentLabels).filter(k=>data.full_payroll_months||!payrollKeys.has(k));
+   if(data.rows.length!==keys.length)throw Error('Incomplete period accounting components.');
+   const rows=new Map();
+   for(const g of data.rows){
+    if(!g||!keys.includes(g.key)||rows.has(g.key)||!Number.isSafeInteger(g.count)||g.count<0||
+     typeof g.amount_paise!=='string'||!/^(0|[1-9]\d*)$/.test(g.amount_paise))throw Error('Invalid period accounting component.');
+    const amount=Number(g.amount_paise);
+    if(!Number.isSafeInteger(amount)||(g.count===0&&amount!==0))throw Error('Invalid period amount.');
+    rows.set(g.key,{key:g.key,count:g.count,amount});
+   }
+   const value=k=>rows.get(k).amount;
+   const expenseTotal=value('expense_bills_incurred'),paid=value('selected_bills_paid_asof'),due=value('selected_bills_due_asof');
+   if(!Number.isSafeInteger(paid+due)||paid+due!==expenseTotal)throw Error('Expense balances do not reconcile.');
+   return {rows:keys.map(k=>rows.get(k)),wholeMonths:data.full_payroll_months};
+  }
+  function periodEvidence(data){
+   const c=componentRows(data);
+   return A.panel(T('आय और खर्च के दर्ज स्रोत','Income and cost evidence'),
+    A.note(T('पूरे होटल व जुड़े रेस्टोरेंट के स्रोत। ये अलग-अलग आधार की रकम हैं, इन्हें जोड़कर या घटाकर मुनाफा न निकालें।','Combined property and linked outlets. These are different accounting bases; do not add or subtract them to infer profit.'))+
+    table([T('स्रोत','Source'),T('रिकॉर्ड','Records'),T('रकम','Amount')],c.rows.map(g=>[E(T(...componentLabels[g.key])),E(g.count),M(g.amount)]))+
+    (!c.wholeMonths?A.note(T('स्वीकृत मासिक वेतन के लिए पूरा कैलेंडर महीना चुनें।','Choose complete calendar months to include approved monthly payroll.'),'warning'):'')+
+    A.note(T('लाभ-हानि अभी सत्यापित नहीं है। कर, वास्तविक स्टॉक लागत, प्लेटफॉर्म फीस, ऐतिहासिक डेटा और वेतन/मैन्युअल खर्च का मिलान बाकी है।','Profit and loss is not verified. Tax treatment, actual inventory cost, platform fees, historical records, and overlap between payroll and manual expenses still need reconciliation.'),'warning'));
+  }
+
   function accountingReviewButton(){
    return O.ready&&O.rights.finance===true&&A.can('finance')?A.panel(T('रकम का वर्गीकरण','Accounting review'),
-    A.note(T('बिक्री, दर्ज ग्राहक भुगतान, एडवांस, जमा, ट्रांसफर और शुरुआती शेष अलग-अलग देखें।','Review recorded sales, customer receipts, advances, deposits, transfers and opening balances separately.'))+
+    A.note(T('बिक्री, दर्ज ग्राहक भुगतान, एडवांस, जमा, ट्रांसफर और शुरुआती शेष अलग-अलग देखें।','Review income and cost evidence, recorded receipts, advances, deposits, transfers and opening balances separately.'))+
     B(T('हिसाब की जाँच खोलें','Open accounting review'),'op-accounting-review',{},'secondary','book')):'';
   }
   A.on('op-accounting-review',async()=>{
@@ -229,7 +274,8 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const data=await A.rpc('owner_accounting_review',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:selected.from,p_to:selected.to});
     if(!current())return;
     const reviewed=reviewGroups(data,selected.from,selected.to);
-    const body=A.note(T('यह दर्ज स्रोतों की समीक्षा है, न कि प्रमाणित मुनाफा या बैंक मिलान। पुराने रजिस्टर और दर्ज न हुए शुरुआती शेष इसमें अपने आप नहीं जुड़ते।','This reviews recorded sources, not verified profit or bank reconciliation. Historical register-only entries and unposted opening balances are not automatically included.'))+
+    const evidence=periodEvidence(data.period_components);
+    const body=evidence+A.note(T('यह दर्ज स्रोतों की समीक्षा है, न कि प्रमाणित मुनाफा या बैंक मिलान। पुराने रजिस्टर और दर्ज न हुए शुरुआती शेष इसमें अपने आप नहीं जुड़ते।','This reviews recorded sources, not verified profit or bank reconciliation. Historical register-only entries and unposted opening balances are not automatically included.'))+
      '<p>'+E(T('जाँचे गए रिकॉर्ड','Records reviewed')+': '+reviewed.count)+'</p>'+
      (reviewed.unknown?A.note(T('कुछ रकम की जाँच बाकी है। इसे प्रमाणित बिक्री या खर्च न मानें।','Some movements need source review. Do not treat them as verified sales or expenses.')+' ('+reviewed.unknown+')','warning'):'')+
      (reviewed.groups.length?table([T('रकम का प्रकार','Classification'),T('रिकॉर्ड','Records'),T('रकम','Amount')],reviewed.groups.map(g=>[E(T(...reviewLabels[g.classification])),E(g.count),M(g.amount)])):
