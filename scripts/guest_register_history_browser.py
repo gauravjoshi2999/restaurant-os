@@ -60,7 +60,10 @@ try:
    p.locator('[data-gr-action=choose-period]').click()
    period=p.locator('#guests [data-bv3-period-form]')
    period.wait_for(state='visible')
-   check(table.locator('tbody tr').count()==2,'H06 defaults to this-month entries only after explicitly choosing a period')
+   # This fixture has November 2026 records; do not depend on the runner's current month.
+   period.locator('[name=month]').fill('2026-11')
+   period.locator('button[type=submit]').click()
+   check(table.locator('tbody tr').count()==2,'H06 November fixture shows both current-month entries')
    period.locator('[name=month]').fill('2026-10')
    period.locator('button[type=submit]').click()
    check(table.locator('tbody tr').count()==1,'H06 Month mode selects the correct October register entry')
