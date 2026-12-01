@@ -431,28 +431,12 @@ begin
   if paid_amount>0 and (coalesce(p_payload->>'payment_method','')not in('Cash','UPI','Card','Bank Transfer','Other')or nullif(p_payload->>'received_date','')is null or (p_payload->>'received_date')::date<'2000-01-01' or (p_payload->>'received_date')::date>(now()at time zone p.timezone)::date)then raise exception 'Actual original receipt date and method required';end if;
   spec:=coalesce(p_payload->'guest_details','{}'::jsonb);
   if jsonb_typeof(spec)<>'object' or coalesce(spec->>'id_last4','')!~'^[a-zA-Z0-9]{0,4}$' then raise exception 'Keep only the masked ID last four characters';end if;
-  if (coalesce(spec->>'arrival_time','')<>'' and (spec->>'arrival_time')!~'^([01][0-9]|2[0-3]):[0-5][0-9]
-  insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,customer_phone,room_number,guest_count,amount,received_amount,received_date,payment_method,guest_details,notes,created_by)
-  values(p_request,'room',p_property,a,z,btrim(p_payload->>'customer_name'),left(coalesce(p_payload->>'customer_phone',''),24),btrim(p_payload->>'room_number'),(p_payload->>'guest_count')::integer,amount,paid_amount,case when paid_amount>0 then (p_payload->>'received_date')::date end,case when paid_amount>0 then p_payload->>'payment_method' end,spec,reason,actor)returning id into entity;
-  result:=jsonb_build_object('id',entity,'record_type','historical_register_only','confirmed',true);after_value:=result;
- ) or
-     (coalesce(spec->>'departure_time','')<>'' and (spec->>'departure_time')!~'^([01][0-9]|2[0-3]):[0-5][0-9]
-  insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,customer_phone,room_number,guest_count,amount,received_amount,received_date,payment_method,guest_details,notes,created_by)
-  values(p_request,'room',p_property,a,z,btrim(p_payload->>'customer_name'),left(coalesce(p_payload->>'customer_phone',''),24),btrim(p_payload->>'room_number'),(p_payload->>'guest_count')::integer,amount,paid_amount,case when paid_amount>0 then (p_payload->>'received_date')::date end,case when paid_amount>0 then p_payload->>'payment_method' end,spec,reason,actor)returning id into entity;
-  result:=jsonb_build_object('id',entity,'record_type','historical_register_only','confirmed',true);after_value:=result;
- ) then
+  if (coalesce(spec->>'arrival_time','')<>'' and (spec->>'arrival_time')!~'^([01][0-9]|2[0-3]):[0-5][0-9]$') or
+     (coalesce(spec->>'departure_time','')<>'' and (spec->>'departure_time')!~'^([01][0-9]|2[0-3]):[0-5][0-9]$') then
    raise exception 'Enter original times in HH:MM format';
   end if;
-  if a=z and (coalesce(spec->>'arrival_time','')!~'^([01][0-9]|2[0-3]):[0-5][0-9]
-  insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,customer_phone,room_number,guest_count,amount,received_amount,received_date,payment_method,guest_details,notes,created_by)
-  values(p_request,'room',p_property,a,z,btrim(p_payload->>'customer_name'),left(coalesce(p_payload->>'customer_phone',''),24),btrim(p_payload->>'room_number'),(p_payload->>'guest_count')::integer,amount,paid_amount,case when paid_amount>0 then (p_payload->>'received_date')::date end,case when paid_amount>0 then p_payload->>'payment_method' end,spec,reason,actor)returning id into entity;
-  result:=jsonb_build_object('id',entity,'record_type','historical_register_only','confirmed',true);after_value:=result;
-  or
-     coalesce(spec->>'departure_time','')!~'^([01][0-9]|2[0-3]):[0-5][0-9]
-  insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,customer_phone,room_number,guest_count,amount,received_amount,received_date,payment_method,guest_details,notes,created_by)
-  values(p_request,'room',p_property,a,z,btrim(p_payload->>'customer_name'),left(coalesce(p_payload->>'customer_phone',''),24),btrim(p_payload->>'room_number'),(p_payload->>'guest_count')::integer,amount,paid_amount,case when paid_amount>0 then (p_payload->>'received_date')::date end,case when paid_amount>0 then p_payload->>'payment_method' end,spec,reason,actor)returning id into entity;
-  result:=jsonb_build_object('id',entity,'record_type','historical_register_only','confirmed',true);after_value:=result;
-  or
+  if a=z and (coalesce(spec->>'arrival_time','')!~'^([01][0-9]|2[0-3]):[0-5][0-9]$' or
+     coalesce(spec->>'departure_time','')!~'^([01][0-9]|2[0-3]):[0-5][0-9]$' or
      (spec->>'arrival_time')>=(spec->>'departure_time')) then
    raise exception 'Same-day historical stay requires actual arrival and later departure times';
   end if;
