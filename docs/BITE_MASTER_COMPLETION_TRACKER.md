@@ -1,10 +1,14 @@
 # Bite master completion tracker
 
-## 1 December 2026 — Historical P0 follow-up
+## 1 December 2026 — Historical room QA branch reconciliation
 
-[PR #377](https://github.com/gauravjoshi2999/restaurant-os/pull/377) deployed after [successful main QA and live Pages verification](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46610765516). [PR #378](https://github.com/gauravjoshi2999/restaurant-os/pull/378) merged as `39b9ee3e9d2f4c073687462a562144007dcc47e2` after [22/22 QA jobs passed](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46609462266). It separates historical POS receipt period from billing period without posting cash. Second deployed SHA and actual owner acceptance are pending at this checkpoint.
+PR [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) previously passed all 22 isolated QA jobs. Its candidate branch now incorporates the merged CSV preview and duplicate review without reverting the live release. Same-day historical dates require actual ordered times and room conflict checks. This is still a draft candidate: the Professional hotel command/form currently rejects same-day snapshots, and compatible coordinated backend/frontend rollout, recovery evidence and new combined QA remain mandatory. Do not apply production DDL or enable an incomplete historical save path.
 
-New draft candidate: isolated SQL and legacy past-register form accept historical same-day stays only with actual ordered times, prevent overlapping timed uses and conservatively reject ambiguous overnight boundary conflicts. No existing records or production DDL changed. Do not merge UI or apply production candidate until isolation tests, recovery/restore evidence, approved migration, and compatible Owner Professional RPC/form follow-up are ready. Existing old rows are immutable; no guessing checkout times. Cross-check against original register and live history before any future ledger migration. Excel import and opening balances remain independent next batches.
+## 1 December 2026 — Historical CSV preflight candidate
+
+Follow-up on the same review branch: CSV stays local; authorized, exact-count, bounded reads of existing historical room/POS snapshots return potential conflicts by room/date intersection or bill date/amount. No guest names/phone/ID details are selected for matching. Existing historical POS rows have no authoritative original invoice reference; these results are candidates, not proven duplicates, and do not cover live orders/stays. No automatic skips or data writes; actual bulk import remains blocked on source identity, line details, atomic server validation, permissions and reconciliation.
+
+P0 migration workspace: existing Owner Professional Data tools gains local-only CSV templates and preview validation for completed room stays, POS bill summaries and opening-balance debit/credit lists. No server upload, import, posting or account mapping. Exact source reference duplicates within the file, original date/receipt validation, room overlap and opening-balance equality checks are covered by synthetic tests. Limit 5,000 data rows / 1 MB. POS line items, tax/discounts, existing database duplicate matching, verified ledger posting and safe import lifecycle are future gates. Keep production data unchanged. Historical same-day candidate [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) remains gated on compatible RPC, isolated tests and recovery evidence. No authenticated acceptance is claimed.
 
 ## 1 December 2026 — Historical accounting P0
 
