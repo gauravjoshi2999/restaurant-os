@@ -7,6 +7,7 @@ let opsModule,lastModal;const day=fixture.ledger[0]?.day||new Date().toISOString
 const A={_module:'operations',routes:{},actions:{},forms:{},today:day,p:{},view:'daily-book',s:{mode:'hybrid',settings:{inventory:true},period:{from:day.slice(0,7)+'-01',to:day}},e:E,uid:()=>crypto.randomUUID(),moneyPaise:n=>n==null?'—':'₹'+n/100,date:x=>x||'—',icon:()=>'',field:(l,n,v='',o={})=>`<label>${E(l)}<input name="${E(n)}" value="${E(v)}"></label>`,btn:(l,a,d={},k)=>`<button data-act="${E(a)}">${E(l)}</button>`,nav:(l,a)=>`<a>${E(l)}</a>`,badge:E,metric:(l,v,n)=>`<div>${E(l)} ${E(v)} ${E(n)}</div>`,panel:(l,b,a='')=>`<section><h2>${E(l)}</h2>${a}${b}</section>`,empty:(l,b,a='')=>`<div>${E(l)}${E(b)}${a}</div>`,note:E,tabs:(xs)=>xs.map(x=>E(x.label)).join(' '),can:()=>true,route(id,meta,render){this.routes[id]={...meta,module:'operations',render};},on(id,fn){this.actions[id]=fn;},form(id,fn){this.forms[id]=fn;},modal:o=>{lastModal=o;return o;},close(){},refresh(){},unavailable:(t,b)=>{lastModal={title:t,body:b};return false;},scope:()=>({propertyId:'fixture',restaurantId:'fixture',userId:'fixture',key:'fixture'}),assertCurrent(){},rpc:async()=>fixture,ctx:{sb:{storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'https://example.invalid/private-receipt'}})})}}},dom:{querySelector:()=>null,getElementById:()=>null},csv:()=>'',download(){},toast(){},go(){},reload:async()=>{},mutate:async()=>{throw Error('Mutation is not part of this read-only UI check');}};
 const context={window:{BiteOwnerProfessional:{register(name,factory){assert.equal(name,'operations');opsModule=factory(A);}}},crypto,Date,JSON,Number,Math,Set,Map,String,Object,Array,TextEncoder,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}}};
 A.recoverRequest=async()=>false;
+A._modalSequence=0;A.current=()=>true;A.modal=o=>{A._modalSequence++;lastModal=o;return o;};
 A.businessDay=new Date(new Date(day+'T12:00:00Z').getTime()-86400000).toISOString().slice(0,10);let lastLoad;A.rpc=async(name,args)=>{lastLoad=args;return fixture;};
 vm.runInNewContext(fs.readFileSync(path.join(root,'assets/owner-pro-operations.js'),'utf8'),context,{filename:'owner-pro-operations.js'});
 async function main(){
@@ -14,10 +15,29 @@ async function main(){
  assert.equal(lastLoad.p_cash_day,A.businessDay,'cash defaults to 11AM business bucket');assert.equal(lastLoad.p_attendance_day,A.today,'attendance retains calendar date');
  const originalMin=fixture.stock[0].min;fixture.stock[0].min=fixture.stock[0].quantity+1;assert(opsModule.notices().some(x=>x.id==='ops-stock-low:'+fixture.stock[0].id&&x.route==='stock-ledger'));A.s.settings.inventory=false;assert.equal(opsModule.notices().length,0);A.s.settings.inventory=true;fixture.stock[0].min=originalMin;
  const expected=['daily-book','expenses','khata','customer-ledger','cashbook','settlements','suppliers','purchases','inventory','stock-ledger','recipes','wastage','staff','staff-profile','attendance','leave','payroll','reports','expense-entry'];
- assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,35);assert.equal(Object.keys(A.actions).length,66);
+ assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,35);assert.equal(Object.keys(A.actions).length,67);
  for(const id of expected){A.view=id;A.p={};const html=A.routes[id].render();assert.equal(typeof html,'string');assert(html.length>20,id);assert(!/\bundefined\b|NaN/.test(html),id+' contains invalid value');}
  const cases=[['op-ledger-detail',{id:fixture.ledger[0].id}],['op-expense-detail',{id:fixture.expenses[0].id}],['op-expense-edit',{}],['op-customer-edit',{id:fixture.customers[0].id}],['op-customer-collect',{id:fixture.customers[0].id}],['op-customer-due',{id:fixture.customers[0].id}],['op-cash-count',{day}],['op-cash-view',{id:fixture.cashClosings[0].id}],['op-cash-reopen',{id:fixture.cashClosings[0].id}],['op-settlement-detail',{id:fixture.settlements[0].id}],['op-supplier-detail',{id:fixture.suppliers[0].id}],['op-supplier-edit',{id:fixture.suppliers[0].id}],['op-supplier-pay',{id:fixture.suppliers[0].id}],['op-purchase-detail',{id:fixture.purchases[0].id}],['op-purchase-edit',{}],['op-stock-edit',{id:fixture.stock[0].id}],['op-stock-count',{id:fixture.stock[0].id}],['op-recipe-detail',{id:fixture.recipes[0].id}],['op-recipe-edit',{id:fixture.recipes[0].id}],['op-recipe-use',{id:fixture.recipes[0].id}],['op-recipe-use-detail',{id:fixture.recipeUses[0].id}],['op-waste-add',{id:fixture.stock[0].id}],['op-waste-detail',{id:fixture.wastes[0].id}],['op-staff-edit',{id:fixture.staff[0].id}],['op-staff-status',{id:fixture.staff[0].id}],['op-advance',{id:fixture.staff[0].id}],['op-attendance',{id:fixture.staff[0].id,day}],['op-leave-add',{}],['op-leave-detail',{id:fixture.leaves[0].id}],['op-report-preset',{}]];
  for(const [action,args]of cases){lastModal=null;await A.actions[action](args);assert(lastModal,action+' missing dialog');assert(!/\bundefined\b|NaN/.test(lastModal.body||''),action+' invalid dialog value');}
+
+ // The added report uses only the authenticated RPC, checks group identity/counts, and never invents a profit.
+ A.view='reports';A.s.uiLanguage='en';
+ assert.match(A.routes.reports.render(),/Open accounting review/);
+ const priorPeriod={...A.s.period},review={version:1,basis:'source_classification_review_only',from:priorPeriod.from,to:priorPeriod.to,record_count:2,classified_count:2,manual_or_unclassified_count:1,ledger_posted:false,profit_verified:false,bank_reconciled:false,groups:[{classification:'opening_balance',count:1,amount_paise:'100000'},{classification:'manual_in_review',count:1,amount_paise:'5000'}]};
+ let reviewCalls=0;
+ A.rpc=async(name,args)=>{reviewCalls++;assert.equal(name,'owner_accounting_review');assert.equal(args.p_property,'fixture');assert.equal(args.p_from,priorPeriod.from);assert.equal(args.p_to,priorPeriod.to);return review;};
+ await A.actions['op-accounting-review']();
+ assert.match(lastModal.body,/Opening balance/);assert.match(lastModal.body,/1000/);assert.match(lastModal.body,/Manual inflows requiring review/);assert.match(lastModal.body,/not verified profit/);
+ for(const invalid of [{...review,classified_count:1},{...review,to:'2020-01-01'},{...review,groups:[review.groups[0],review.groups[0]]},{...review,groups:[{...review.groups[0],amount_paise:'9007199254740992'},review.groups[1]]}]){
+  A.rpc=async()=>invalid;await A.actions['op-accounting-review']();assert.match(lastModal.body,/No estimated zero or profit/);assert.doesNotMatch(lastModal.body,/Opening balance/);
+ }
+ A.rpc=async()=>{throw Error('Not deployed');};await A.actions['op-accounting-review']();assert.match(lastModal.body,/No estimated zero or profit/);
+ A.rpc=async()=>{A._modalSequence++;lastModal={title:'Other dialog'};return review;};await A.actions['op-accounting-review']();assert.equal(lastModal.title,'Other dialog');
+ A.can=()=>false;A.rpc=async()=>{throw Error('Denied actions must not read');};await A.actions['op-accounting-review']();assert.equal(lastModal.title,'इस काम की अनुमति चाहिए');
+ A.can=()=>true;A.s.uiLanguage='hi';A.rpc=async()=>fixture;
+ const base=new Date(A.businessDay+'T12:00:00Z'),expectedEnd=new Date(base);expectedEnd.setUTCDate(0);base.setUTCDate(1);base.setUTCMonth(base.getUTCMonth()-1);
+ await A.actions['op-quick-period']({value:'last-month'});assert.equal(A.s.period.from,base.toISOString().slice(0,10));assert.equal(A.s.period.to,expectedEnd.toISOString().slice(0,10));
+ A.s.period=priorPeriod;
  // Inventory staff need no reporting permission to use their permitted filters.
  A.can=permission=>permission==='cap:inventory';A.view='inventory';
  for(const [action,args]of [['op-filter-inventory',{value:'low'}],['op-export',{kind:'stock'}],['op-quick-period',{value:'today'}]]){lastModal=null;await A.actions[action](args);assert.equal(lastModal,null,action+' incorrectly requires finance');}
@@ -36,6 +56,6 @@ async function main(){
  A.rpc=async()=>fixture;await opsModule.load(A.scope());
  opsModule.clear();assert.equal(opsModule.notices().length,0);for(const id of expected){A.view=id;assert(A.routes[id].render().length>0);}
  A.rpc=async()=>({version:1,rights:{finance:true,inventory:true,staff:true,payroll:true,customers:true,settlements:true}});await opsModule.load(A.scope());for(const id of expected){A.view=id;assert(A.routes[id].render().length>0,id+' empty state');}
- console.log('PASS operations: 19 routes, 66 actions, 35 forms, 30 detail/editor dialogs, empty/loading states.');
+ console.log('PASS operations: 19 routes, 67 actions, 35 forms, 30 detail/editor dialogs, accounting review, empty/loading states.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
