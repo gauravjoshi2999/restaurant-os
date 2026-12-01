@@ -163,6 +163,37 @@ async function main(){
   summary.checks.push('four direct SELECT finance boundaries','inventory manager finance denied with supplier directory retained','platform Admin finance retained','independent legacy restaurant membership compatibility explicit');
   summary.checks.push('legacy cash lock projected and conflicting new close denied');
   summary.checks.push('confirmed lost-response status scoped to original actor property outlet action');
+
+  // Historical unpaid bill import: isolated fixture only, canonical expense rows.
+  await c.query('reset role');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_historical_unpaid_expenses_candidate.sql'),'utf8'));
+  await sign(c);
+  const source='synthetic-2020',historicDate='2020-01-10',batch=randomUUID();
+  const billRow=(ref,amount='25.05',date=historicDate)=>({source_ref:ref,expense_date:date,department:'restaurant',category:'Other',description:'Synthetic historical service',expense_amount:amount,paid_amount:'0'});
+  const importExpenses=async(rows,request=randomUUID(),confirm=true,property=ids.p,outlet=ids.r)=>(await c.query('select public.owner_historical_unpaid_expenses($1,$2,$3,$4,$5::jsonb,$6) result',[property,outlet,request,source,JSON.stringify(rows),confirm])).rows[0].result;
+  const bills=[billRow('OLD-EXP-1'),billRow('OLD-EXP-2','30.10')];
+  await reject(()=>importExpenses(bills,batch,false),/Confirm reviewed/);
+  await reject(()=>importExpenses([{...bills[0],paid_amount:'1'}]),/unpaid expense/);
+  const imported=await importExpenses(bills,batch);
+  assert.equal(imported.count,2);assert.equal(Number(imported.billed),55.15);assert.equal(Number(imported.paid),0);assert.equal(imported.record_type,'canonical_unpaid_expenses');
+  const replay=await importExpenses([...bills].reverse(),batch);assert.equal(replay.replayed,true);assert.deepEqual(replay.bill_ids,imported.bill_ids);
+  await reject(()=>importExpenses([billRow('NEW-UNIQUE','88.88'),bills[0]]),/Original expense reference already used/);
+  await reject(()=>importExpenses([billRow('NEW-AMBIGUOUS','25.05')]),/Possible existing expense/);
+  await reject(()=>importExpenses([billRow('NEW-CONFLICT','70')],batch),/different details/);
+  await sign(c,ids.manager);await reject(()=>importExpenses([billRow('MANAGER')]),/Owner financial permission/);
+  await sign(c,ids.other);await reject(()=>importExpenses([billRow('WRONG-SCOPE')]),/membership|permission/);
+  await sign(c);
+  await reject(()=>importExpenses([billRow('WRONG-OUTLET')],randomUUID(),true,ids.p,ids.r2),/outside selected property/);
+  await c.query('reset role');
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_bills where property_id=$1 and bill_date=$2',[ids.p,historicDate])).rows[0].n,2);
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_allocations where bill_id=any($1::uuid[])',[imported.bill_ids])).rows[0].n,0);
+  assert.equal((await c.query('select count(*)::int n from public.restaurant_expenses where restaurant_id=$1 and expense_date=$2',[ids.r,historicDate])).rows[0].n,0);
+  await c.query("insert into public.bite_property_shift_closings(property_id,shift_date,opening_cash,counted_cash,expected_cash,difference,snapshot,created_by,locked) values($1,'2020-01-11',0,0,0,0,'[]',$2,true)",[ids.p,ids.owner]);
+  await sign(c);await reject(()=>importExpenses([billRow('LOCKED-OLD','12','2020-01-11')]),/Legacy day closing exists/);
+  await c.query('reset role');
+  summary.checks.push('historical unpaid bills: canonical atomic import, no cash, exact replay, source conflicts, scope and legacy lock');
+  console.log('PASS canonical historical unpaid expense posting, atomic rejection, replay, and no cash movement');
+
   fs.writeFileSync(path.join(root,'docs/owner-professional/operations-test-evidence.json'),JSON.stringify(summary,null,2)+'\n');
 
  }finally{await c.end();}
