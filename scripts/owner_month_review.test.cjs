@@ -59,3 +59,24 @@ test('stock movement evidence uses actual unit cost, exact scaled quantities and
  assert.doesNotMatch(JSON.stringify(f.calls),/notes|description|owner_unit_cost/);
  for(const bad of [fixture([{...x,restaurant_id:'other'}]),fixture([x,x]),fixture([x],{count:2}),fixture([{...x,quantity:'0.0001'}])])await assert.rejects(api.stockEvidence({client:bad.client,restaurantId:'r',month,today}));
 });
+
+const scopeUuid='00000000-0000-4000-8000-000000000001',saleUuid='00000000-0000-4000-8000-000000000002',otherUuid='00000000-0000-4000-8000-000000000003';
+function taxFixture(rows){const calls=[];return {calls,client:{from(table){calls.push(['from',table]);return {select(...x){calls.push(['select',...x]);return this},eq(...x){calls.push(['eq',...x]);return this},in(...x){calls.push(['in',...x]);return Promise.resolve({data:rows,count:rows.length,error:null});}}}}};}
+test('hotel tax reads canonical sale IDs and only GST snapshot fields; no guessed tax for absent source',async()=>{
+ const d=base();d.ledger=[{...row('sale1','sale','hotel',10000,'noncash'),ref:saleUuid},{...row('sale2','sale','hotel',7000,'noncash'),ref:otherUuid}];
+ const f=taxFixture([{id:saleUuid,property_id:scopeUuid,status:'settled',gst:[{cgst:'2.50',sgst:'2.50'},{cgst:'-0.50',sgst:'-0.50'}]}]);
+ const v=await api.taxEvidence({client:f.client,data:d,source:'hotel',scopeId:scopeUuid,month,today});
+ assert.equal(v.recordedTax,400);assert.equal(v.cgst,200);assert.equal(v.recorded,1);assert.equal(v.missing,1);assert.doesNotMatch(JSON.stringify(f.calls),/guest|phone|entries/);assert.match(JSON.stringify(f.calls),/invoice_snapshot->gst/);
+ await assert.rejects(api.taxEvidence({client:taxFixture([{id:saleUuid,property_id:otherUuid,status:'settled',gst:[]}]).client,data:d,source:'hotel',scopeId:scopeUuid,month,today}));
+});
+test('online snapshot zero is a recorded fact only; refunded order remains flagged',async()=>{
+ const d=base();d.ledger=[{...row('sale1','sale','online',10000,'noncash'),ref:saleUuid}];
+ const f=taxFixture([{order_id:saleUuid,restaurant_id:scopeUuid,is_demo:false,payment_status:'partially_refunded',tax_amount:'0.00',refund_amount_actual:'10.00'}]);
+ const v=await api.taxEvidence({client:f.client,data:d,source:'online',scopeId:scopeUuid,month,today});assert.equal(v.recorded,1);assert.equal(v.emptyOrZero,1);assert.equal(v.refundAffected,1);assert.equal(v.referenceOnly,true);
+});
+test('opening entries are evidence only and cash continuity avoids adding an opening twice',async()=>{
+ const x={id:'a',property_id:scopeUuid,entry_date:'2026-11-01',kind:'opening',amount:'100.05',method:'Cash'};
+ const f=fixture([x]);const opening=await api.openingEvidence({client:f.client,propertyId:scopeUuid,month,today});assert.equal(opening.cash,10005);assert.equal(opening.count,1);assert.doesNotMatch(JSON.stringify(f.calls),/account_note|description/);
+ const d=base();d.ledger=[row('a','collection','manual',5000,'in','cash')];d.cashClosings=[{id:'p',day:'2026-10-31',status:'closed',countedPaise:10000,expectedPaise:10000,variancePaise:0},{id:'e',day:'2026-11-30',status:'closed',countedPaise:14000,expectedPaise:15000,variancePaise:-1000}];const summary=api.summarize(d,month,today);
+ assert.equal(api.cashContinuity(d,summary,opening).status,'openingOverlap');assert.deepEqual(api.cashContinuity(d,summary,{...opening,cash:0}),{status:'comparison',start:10000,end:14000,expected:15000,difference:-1000});assert.equal(api.cashContinuity(d,summary,null).status,'unavailable');
+});

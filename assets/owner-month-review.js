@@ -158,5 +158,88 @@ async function stockEvidence({client,restaurantId,month,today,isCurrent=()=>true
  }
  throw Error('Stock movement read incomplete.');
 }
-const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
+// Separate tax evidence from statutory liability: only canonical sale IDs are queried.
+const signedMoney=v=>{const s=String(v??'');return s.startsWith('-')?-amount(s.slice(1)):amount(s);};
+const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(v);
+function saleIds(data,source,r){
+ const ids=new Set();
+ if(data?.rights?.finance!==true||!Array.isArray(data.ledger))throw Error('Missing authorized sales ledger.');
+ for(const row of data.ledger){
+  if(row.kind!=='sale'||row.source!==source)continue;
+  if(!inMonth(row.day,r)||!uuid(row.ref)||ids.has(row.ref))throw Error('Invalid or duplicate sale reference.');
+  ids.add(row.ref);
+ }
+ return [...ids];
+}
+async function taxEvidence({client,data,source,scopeId,month,today,isCurrent=()=>true}){
+ const r=range(month,today);
+ if(!client?.from||!uuid(scopeId)||!['hotel','pos','online'].includes(source))throw Error('Tax evidence scope unavailable.');
+ const ids=saleIds(data,source,r),seen=new Set(),hotel=source==='hotel';
+ const out={saleCount:ids.length,recorded:0,missing:0,emptyOrZero:0,cgst:0,sgst:0,recordedTax:0,refundAffected:0,referenceOnly:true};
+ for(let start=0;start<ids.length;start+=100){
+  if(!isCurrent())throw Error('Scope changed.');
+  const batch=ids.slice(start,start+100),allowed=new Set(batch);
+  const table=hotel?'bite_folios':'order_financials',scope=hotel?'property_id':'restaurant_id',key=hotel?'id':'order_id';
+  const fields=hotel?'id,property_id,status,gst:invoice_snapshot->gst':'order_id,restaurant_id,is_demo,payment_status,tax_amount,refund_amount_actual';
+  const {data:rows,error,count}=await client.from(table).select(fields,{count:'exact'}).eq(scope,scopeId).in(key,batch);
+  if(!isCurrent())throw Error('Scope changed.');
+  if(error||!Number.isSafeInteger(count)||count<0||count>batch.length||!Array.isArray(rows)||rows.length!==count)throw Error('Tax evidence read incomplete.');
+  for(const x of rows){
+   if(!x||!allowed.has(x[key])||seen.has(x[key])||x[scope]!==scopeId)throw Error('Unexpected tax evidence row.');
+   seen.add(x[key]);
+   if(hotel){
+    if(x.status!=='settled')throw Error('Hotel invoice is not settled.');
+    // Empty or absent GST arrays are not proof of exemption.
+    if(x.gst==null)continue;
+    if(!Array.isArray(x.gst))throw Error('Invalid hotel tax snapshot.');
+    if(!x.gst.length){out.emptyOrZero++;continue;}
+    let cg=0,sg=0;
+    for(const line of x.gst){cg=add(cg,signedMoney(line?.cgst));sg=add(sg,signedMoney(line?.sgst));}
+    out.cgst=add(out.cgst,cg);out.sgst=add(out.sgst,sg);out.recordedTax=add(out.recordedTax,add(cg,sg));out.recorded++;
+    if(cg===0&&sg===0)out.emptyOrZero++;
+   }else{
+    if(x.is_demo!==false)throw Error('Demo financial snapshot returned.');
+    if(source==='online'&&!['paid','partially_refunded','refunded'].includes(x.payment_status))throw Error('Unverified online financial snapshot.');
+    const n=amount(x.tax_amount),refund=amount(x.refund_amount_actual);
+    out.recordedTax=add(out.recordedTax,n);out.recorded++;if(n===0)out.emptyOrZero++;
+    if(refund>0||['partially_refunded','refunded'].includes(x.payment_status))out.refundAffected++;
+   }
+  }
+ }
+ out.missing=ids.length-out.recorded;
+ return out;
+}
+async function openingEvidence({client,propertyId,month,today,isCurrent=()=>true}){
+ const r=range(month,today);
+ if(!client?.from||!uuid(propertyId))throw Error('Opening source unavailable.');
+ const out={count:0,cash:0,upi:0,bank:0,card:0,other:0,referenceOnly:true},ids=new Set();
+ let expected=null;
+ for(let start=0;start<20000;start+=500){
+  if(!isCurrent())throw Error('Scope changed.');
+  const {data,error,count}=await client.from('bite_daily_book_entries').select('id,property_id,entry_date,kind,amount,method',{count:'exact'}).eq('property_id',propertyId).eq('kind','opening').gte('entry_date',r.from).lte('entry_date',r.to).order('entry_date',{ascending:true}).order('id',{ascending:true}).range(start,start+499);
+  if(!isCurrent())throw Error('Scope changed.');
+  if(error||!Number.isSafeInteger(count)||count<0||count>20000||expected!==null&&count!==expected||!Array.isArray(data)||data.length!==Math.min(500,count-start))throw Error('Opening evidence read incomplete.');
+  expected=count;
+  for(const x of data){
+   if(!x?.id||ids.has(x.id)||x.property_id!==propertyId||x.kind!=='opening'||!inMonth(x.entry_date,r))throw Error('Unexpected opening evidence row.');
+   ids.add(x.id);const n=amount(x.amount);if(n<=0)throw Error('Invalid recorded opening amount.');
+   const key=({Cash:'cash',UPI:'upi','Bank Transfer':'bank',Card:'card'})[x.method]||'other';out[key]=add(out[key],n);
+  }
+  if(ids.size===expected){out.count=ids.size;return out;}
+ }
+ throw Error('Opening evidence read incomplete.');
+}
+function cashContinuity(data,summary,opening){
+ if(!opening||opening.referenceOnly!==true||!summary?.reviewOnly)return {status:'unavailable'};
+ const previous=new Date(Date.parse(summary.from+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ const active=data.cashClosings.filter(x=>x.day===previous&&x.status==='closed');
+ if(active.length>1)throw Error('Multiple prior-day cash snapshots.');
+ if(!active.length||!summary.closings.monthEnd)return {status:'missingSnapshot'};
+ const start=integer(active[0].countedPaise),end=integer(summary.closings.monthEnd.counted);
+ // An opening row and prior snapshot may overlap. Do not silently count both.
+ if(opening.cash>0)return {status:'openingOverlap',start,end};
+ const expected=add(start,add(summary.movement.cash.in,-summary.movement.cash.out));
+ return {status:'comparison',start,end,expected,difference:add(end,-expected)};
+}
+const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
 })(typeof window==='undefined'?globalThis:window);

@@ -194,11 +194,15 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const canPos=!!scope.restaurantId&&A.can('pos')&&data.rights.owner===true;
     const read=async args=>{try{return await api.reference({...refArgs,...args});}catch{return null;}};
     const canStock=!!scope.restaurantId&&data.rights.inventory===true&&data.rights.owner===true&&A.can('cap:inventory');
-    const [room,pos,receipts,stockCost]=await Promise.all([
+    const canTaxHotel=canRoom,canTaxPos=canPos,canTaxOnline=!!scope.restaurantId&&data.rights.owner===true&&A.can('orders');
+    const tax=(source,scopeId)=>api.taxEvidence({client:A.ctx.sb,data,source,scopeId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null);
+    const [room,pos,receipts,stockCost,hotelTax,posTax,onlineTax,opening]=await Promise.all([
       canRoom?read({kind:'room',scopeId:scope.propertyId}):null,
       canPos?read({kind:'pos',scopeId:scope.restaurantId}):null,
       canPos?read({kind:'pos',scopeId:scope.restaurantId,byReceipt:true}):null,
-      canStock?api.stockEvidence({client:A.ctx.sb,restaurantId:scope.restaurantId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null):null
+      canStock?api.stockEvidence({client:A.ctx.sb,restaurantId:scope.restaurantId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null):null,
+      canTaxHotel?tax('hotel',scope.propertyId):null,canTaxPos?tax('pos',scope.restaurantId):null,canTaxOnline?tax('online',scope.restaurantId):null,
+      api.openingEvidence({client:A.ctx.sb,propertyId:scope.propertyId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null)
     ]);
     if(!current())return;
     const reviewRows=[
@@ -207,6 +211,9 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const methods={cash:'Cash',upi:'UPI',bank:'Bank transfer',card:'Card',other:'Other / unclassified'};
     const moneyRows=Object.entries(summary.movement).map(([key,v])=>[E(methods[key]),M(v.in),M(v.out),M(v.in-v.out)]);
     const c=summary.closings;
+    let continuity=null;try{continuity=api.cashContinuity(data,summary,opening);}catch{}
+    const taxRows=[['Hotel invoices',hotelTax],['Standalone POS snapshots',posTax],['Online order snapshots',onlineTax]].map(([label,x])=>[E(label),x?E(x.recorded+' / '+x.saleCount):'Not verified',x?E(String(x.missing)):'—',x?E(String(x.emptyOrZero)):'—',x&&x.recorded?M(x.recordedTax):'Not verified']);
+    const cashContinuityPanel=continuity?.status==='comparison'?detail([['Prior day counted cash',M(continuity.start)],['Expected from recorded monthly movements',M(continuity.expected)],['Month-end counted cash',M(continuity.end)],['Difference',M(continuity.difference)]]):A.note(continuity?.status==='openingOverlap'?'A prior counted snapshot and a cash opening entry both exist. Review overlap; no expected balance calculated.':'Prior-day or month-end evidence is incomplete. No expected cash balance calculated.','warning');
     let payroll=null,settlements=null;
     try{if(A.can('staff')&&data.rights.owner===true)payroll=api.payrollEvidence(data,d.month,cutoff);}catch{}
     try{settlements=api.settlementEvidence(data,d.month,cutoff);}catch{}
@@ -225,7 +232,10 @@ window.BiteOwnerProfessional.register('operations', function(A){
       A.panel('Salary and advance evidence',payPanel+A.note('Selected outlet approved lines only. Check every employee, unpaid accrual, statutory deduction classification and any separate hotel payroll before P&L. Advance application is not a new salary cost.'))+
       A.panel('Recorded stock cost evidence',(stockCost?table(['Movement','Rows','Cost missing','Known recorded value'],stockRows):A.note(canStock?'Stock movement source could not be verified.':'Stock cost source is not available for this workspace.','warning'))+A.note('Uses original movement unit costs, not current inventory rates. Partial costs are not total cost of goods sold. Opening and closing valuation, unrecorded consumption and purchases need separate review.'))+
       A.panel('Settlement evidence',settlementPanel+A.note('Batch end date is not bank receipt date. Owner-marked matching is not independent bank verification.'))+
-      A.panel('GST and profit readiness',A.note('Final P&L unavailable. Hotel GST invoice snapshots, standalone POS tax treatment, online food/commission and refund tax, opening/closing stock valuation and all historical source entries must be reconciled. No zero tax, cost or profit is assumed.','warning'))+
+      A.panel('Opening balance evidence',(opening?detail([['Opening entries in selected month',E(String(opening.count))],['Cash',M(opening.cash)],['UPI',M(opening.upi)],['Bank transfer',M(opening.bank)],['Card / other',M(opening.card+opening.other)]]):A.note('Opening records could not be verified.','warning'))+A.note('Existing entries only, not opening balances carried forward from all prior activity. Do not add them again to the recorded movements. UPI may settle to the same bank account.'))+
+      A.panel('Cash continuity check',cashContinuityPanel+A.note('A recorded comparison, not independent physical cash verification. Daily variances, cash reopens, deposits, transfers and source corrections require review. Bank/UPI account-level balances and statement matches are not established.'))+
+      A.panel('GST snapshot evidence',table(['Source','With recorded tax / sales','Missing / empty source','Zero or empty tax','Recorded tax only'],taxRows)+(hotelTax?.recorded?A.note('Hotel recorded CGST '+M(hotelTax.cgst)+' · SGST '+M(hotelTax.sgst)):'')+((posTax?.refundAffected||onlineTax?.refundAffected)?A.note('Refund-affected order snapshots exist. Tax reversal and credit notes require separate verification.','warning'):'')+A.note('Tax snapshot coverage, not a GST return or liability. Zero and empty snapshots do not establish exemption; outlet tax snapshots may be missing, and online tax responsibility or refunds need review.'))+
+      A.panel('Profit readiness',A.note('Final P&L unavailable until all historical sales and costs, GST treatment, payroll, stock valuation, bank/UPI statements and duplicate sources reconcile. No unknown value is treated as zero.','warning'))+
       A.panel('Historical register · reference only',table(['Source','Records / bill amount','Written receipts'],refs)+A.note('Old entries are not added to recorded sales or money movements. Unknown receipt dates, duplicate source evidence and room stays crossing months need review. Room reference uses departure date, not revenue recognition.'))+
       A.note('Before final closing: verify opening balances, source duplicates, every cash day, bank/UPI statements, provider settlements, unpaid bills, approved payroll, tax and inventory costs. Profit & Loss remains unverified.','warning')+
       rowActions(B('वापस','op-close',{},'secondary')+N('Cashbook','cashbook',{},'secondary')+N('Expenses','expenses',{},'secondary'))
