@@ -42,3 +42,43 @@ test('Settings integration is local and does not post data or show guest values 
  assert.match(settings,/history-csv-preview/);assert.match(settings,/A.assertCurrent\(scope\)/);
  assert.equal(JSON.stringify(api.validate('room',csv('room',['R1,2026-11-01,2026-11-02,,,101,Private synthetic name,1,500,0,,']),now)).includes('Private synthetic name'),false);
 });
+
+function fixture(rows,options={}){
+ const calls=[];
+ return {calls,client:{from(table){
+  calls.push(['from',table]);return {
+   select(...a){calls.push(['select',...a]);return this},
+   eq(...a){calls.push(['eq',...a]);return this},
+   lte(...a){calls.push(['lte',...a]);return this},
+   gte(...a){calls.push(['gte',...a]);return this},
+   order(...a){calls.push(['order',...a]);return this},
+   range(a,b){calls.push(['range',a,b]);return Promise.resolve({data:options.short?[]:rows.slice(a,b+1),count:options.count??rows.length,error:options.error?Error('denied'):null});}
+  };
+ }}};
+}
+test('Historical POS comparison returns possible same-day amount match without transmitting CSV or exposing guest names',async()=>{
+ const keys=api.comparisonKeys('pos',csv('pos',['REF-1,2026-11-30,100.05,0,,','REF-2,2026-11-29,100.05,0,,']),now);
+ const f=fixture([{id:'old1',entry_kind:'pos',restaurant_id:'restaurant-a',record_date:'2026-11-30',amount:'100.05'}]);
+ const r=await api.compareExisting({client:f.client,kind:'pos',scopeId:'restaurant-a',keys,today:now});
+ assert.equal(r.possibleCount,1);assert.equal(r.issues[0].line,2);assert.equal(r.historicalOnly,true);
+ assert.ok(f.calls.some(x=>x[0]==='eq'&&x[1]==='restaurant_id'&&x[2]==='restaurant-a'));
+ assert.ok(f.calls.some(x=>x[0]==='eq'&&x[1]==='entry_kind'&&x[2]==='pos'));
+ assert.doesNotMatch(JSON.stringify(f.calls),/REF-1|customer_name|customer_phone|guest_details/);
+});
+test('Room comparison flags existing date-boundary conflict even when stay started earlier',async()=>{
+ const keys=api.comparisonKeys('room',csv('room',['R1,2026-11-01,2026-11-02,,,101,Private name,1,500,0,,']),now);
+ const f=fixture([{id:'old2',entry_kind:'room',property_id:'hotel-a',record_date:'2026-10-31',departure_date:'2026-11-01',room_number:' 101 '}]);
+ const r=await api.compareExisting({client:f.client,kind:'room',scopeId:'hotel-a',keys,today:now});
+ assert.equal(r.possibleCount,1);assert.equal(r.issues[0].line,2);
+ assert.ok(f.calls.some(x=>x[0]==='gte'&&x[1]==='departure_date'&&x[2]==='2026-11-01'));
+ assert.doesNotMatch(JSON.stringify(keys),/Private name|R1/);
+});
+test('Incomplete, over-limit, stale, duplicate and cross-tenant reads fail closed',async()=>{
+ const keys=api.comparisonKeys('pos',csv('pos',['A,2026-11-30,100,0,,']),now);
+ const row={id:'old1',entry_kind:'pos',restaurant_id:'restaurant-a',record_date:'2026-11-30',amount:100};
+ const args={kind:'pos',scopeId:'restaurant-a',keys,today:now};
+ for(const f of [fixture([row],{short:true}),fixture([row],{error:true}),fixture([row],{count:20001}),fixture([row,row]),fixture([{...row,restaurant_id:'other'}])])await assert.rejects(api.compareExisting({...args,client:f.client}));
+ await assert.rejects(api.compareExisting({...args,client:fixture([row]).client,isCurrent:()=>false}));
+ assert.equal((await api.compareExisting({...args,client:fixture([]).client})).possibleCount,0);
+ assert.throws(()=>api.comparisonKeys('pos',csv('pos',['A,2026-11-30,100,, ,']),now));
+});

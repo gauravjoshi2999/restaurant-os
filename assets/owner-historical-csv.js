@@ -1,4 +1,4 @@
-/* BITE local-only migration preview. No backend, persistence, or posting. */
+/* BITE migration preview. CSV stays on-device; optional scoped read-only historical comparison. No posting or persistence. */
 (function(root){
 'use strict';
 const MAX_BYTES=1048576,MAX_ROWS=5000,MAX_CELL=4000;
@@ -113,6 +113,79 @@ function validate(kind,text,today){
  issues.sort((a,b)=>a.line-b.line);
  return {kind,count:rows.length,validCount,issueCount:issues.length,totals,issues:issues.slice(0,100),fileValidated:issues.length===0,previewOnly:true};
 }
-const api={parse,template,validate,MAX_BYTES,MAX_ROWS};
+const MAX_EXISTING=20000,PAGE=500;
+const normal=v=>String(v??'').trim().normalize('NFKC').toLowerCase();
+function comparisonKeys(kind,text,today){
+ const report=validate(kind,text,today);
+ if(!report.fileValidated||!['room','pos'].includes(kind))throw Error('Validate a hotel or POS CSV without file issues first.');
+ const rows=parse(text),head=rows.shift().values;
+ return rows.map(({line,values})=>{
+  const r=Object.fromEntries(head.map((k,i)=>[k,values[i]||'']));
+  return kind==='pos'?{line,day:date(r.bill_date),amount:cents(r.bill_amount)}:
+   {line,day:date(r.arrival_date),end:date(r.departure_date),room:normal(r.room_number)};
+ });
+}
+function reviewBounds(kind,keys,today){
+ if(!['room','pos'].includes(kind)||!Array.isArray(keys)||!keys.length||keys.length>MAX_ROWS||date(today)!==today)throw Error('Invalid comparison scope.');
+ let from=today,to='2000-01-01';const lines=new Set();
+ for(const k of keys){
+  if(!Number.isSafeInteger(k?.line)||k.line<2||lines.has(k.line)||date(k.day)!==k.day||k.day>=today)throw Error('Invalid comparison key.');
+  lines.add(k.line);
+  if(kind==='room'&&(date(k.end)!==k.end||k.end<k.day||k.end>today||!k.room||typeof k.room!=='string'))throw Error('Invalid room comparison key.');
+  if(kind==='pos'&&(!Number.isSafeInteger(k.amount)||k.amount<0))throw Error('Invalid POS comparison amount.');
+  if(k.day<from)from=k.day;const end=kind==='room'?k.end:k.day;if(end>to)to=end;
+ }
+ return {from,to};
+}
+// Only existing historical snapshots are compared. Amount/date coincidences and date-only room boundaries
+// are possible conflicts, never proof of duplication. No automatic skips or writes.
+async function compareExisting({client,kind,scopeId,keys,today,isCurrent=()=>true}){
+ if(!client?.from||typeof scopeId!=='string'||!scopeId)throw Error('Historical register scope is unavailable.');
+ const {from,to}=reviewBounds(kind,keys,today);
+ const column=kind==='room'?'property_id':'restaurant_id';
+ const fields=kind==='room'?'id,entry_kind,property_id,record_date,departure_date,room_number':'id,entry_kind,restaurant_id,record_date,amount';
+ const posMatches=new Set(),rooms=new Map(),ids=new Set();
+ let expected=null;
+ for(let start=0;start<MAX_EXISTING;start+=PAGE){
+  if(!isCurrent())throw Error('Property or account changed.');
+  let q=client.from('bite_owner_historical_entries').select(fields,{count:'exact'}).eq(column,scopeId).eq('entry_kind',kind).lte('record_date',to);
+  q=kind==='room'?q.gte('departure_date',from):q.gte('record_date',from);
+  const {data,error,count}=await q.order('record_date',{ascending:true}).order('id',{ascending:true}).range(start,start+PAGE-1);
+  if(!isCurrent())throw Error('Property or account changed.');
+  if(error)throw Error('Existing historical register could not be read.');
+  if(!Number.isSafeInteger(count)||count<0||count>MAX_EXISTING||expected!==null&&expected!==count)throw Error('Existing register count is unavailable or changed. Try a smaller date range.');
+  expected=count;
+  if(!Array.isArray(data)||data.length!==Math.min(PAGE,expected-start))throw Error('Incomplete existing register response.');
+  for(const r of data){
+   if(!r?.id||ids.has(r.id)||r.entry_kind!==kind||r[column]!==scopeId||date(r.record_date)!==r.record_date||r.record_date>=today||r.record_date>to)throw Error('Inconsistent existing register response.');
+   ids.add(r.id);
+   if(kind==='pos'){
+    const amount=cents(String(r.amount??''));
+    if(amount===null||r.record_date<from)throw Error('Invalid existing POS amount or date.');
+    posMatches.add(r.record_date+'|'+amount);
+   }else{
+    if(date(r.departure_date)!==r.departure_date||r.departure_date<r.record_date||r.departure_date<from||r.departure_date>today||!normal(r.room_number))throw Error('Invalid existing room record.');
+    const room=normal(r.room_number),g=rooms.get(room)||[];
+    g.push([r.record_date,r.departure_date]);rooms.set(room,g);
+   }
+  }
+  if(ids.size===expected){
+   // Merge date intervals per room so many years of history do not cause quadratic comparisons.
+   for(const [room,g] of rooms){
+    g.sort((a,b)=>a[0].localeCompare(b[0]));const merged=[];
+    for(const interval of g){const last=merged[merged.length-1];if(last&&interval[0]<=last[1]){if(interval[1]>last[1])last[1]=interval[1];}else merged.push(interval.slice());}
+    rooms.set(room,merged);
+   }
+   const issues=[];
+   for(const k of keys){
+    const match=kind==='pos'?posMatches.has(k.day+'|'+k.amount):(rooms.get(k.room)||[]).some(([a,b])=>a<=k.end&&k.day<=b);
+    if(match)issues.push({line:k.line,reason:kind==='pos'?'Possible duplicate: existing historical bill has the same date and amount.':'Possible room conflict: existing historical stay intersects or touches these dates.'});
+   }
+   return {checked:true,checkedRows:keys.length,existingCount:expected,possibleCount:issues.length,issues:issues.slice(0,100),historicalOnly:true};
+  }
+ }
+ throw Error('Incomplete existing register response.');
+}
+const api={parse,template,validate,comparisonKeys,compareExisting,MAX_BYTES,MAX_ROWS};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteHistoricalCsv=api;
 })(typeof window==='undefined'?globalThis:window);
