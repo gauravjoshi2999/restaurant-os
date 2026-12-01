@@ -1,8 +1,8 @@
 # Bite master completion tracker
 
-## 1 December 2026 — Historical same-day re-integration
+## 1 December 2026 — Same-day historical stay and bulk import convergence
 
-PR #379 re-integrates the existing timed historical-stay candidate onto the latest main without reverting the bank review, expense/payroll preview, or performance changes. Candidate only: both the constraint/overlap migration and exact historical-only Hotel Command patch must be reviewed and applied together before the updated form is released. Existing daily closing and live room/folio guards must remain unchanged. Prior isolated QA passed; current-head QA, recovery evidence, source reconciliation and authenticated acceptance are still required. Same-day historical snapshots are not live bookings or financial postings. No production schema/data writes.
+PR #379 now integrates the previously QA-passed timed single-entry candidate with current main's bulk room/POS import, bank review, Profit & Loss and performance improvements. Room bulk import uses actual arrival and departure times; overlapping or invalid durations fail the server transaction. The bulk readiness RPC reports same-day capability only when the deployed timed constraint and enabled overlap trigger are detected; the browser rechecks this before submission. Overnight import remains compatible. Candidate CI applies timed constraint/guard before bulk tests. The isolated timed Hotel Command patch retains existing cash closing guards. No production DDL or data changes. Coordinated schema release, recovery proof and authenticated Owner acceptance still required.
 
 ## 1 December 2026 — Historical CSV preflight candidate
 
