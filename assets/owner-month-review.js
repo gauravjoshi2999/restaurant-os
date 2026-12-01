@@ -358,5 +358,47 @@ function profitCsvRows(report){
  for(const [key,label] of pnlChecks)rows.push([label,report.checks[key]?'Owner marked reviewed':'Not reviewed']);
  return rows;
 }
-const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview,pnlFields,pnlChecks,profitDraft,profitCsvRows};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
+// A monthly close preflight is deliberately not a month lock. Saved source IDs
+// can detect additions/removals, but do not prove unchanged values or a fresh source hash.
+function closingPreflight(data,month,today){
+ const summary=summarize(data,month,today),r=range(month,today),byDay=new Map(),snapshots=new Map(),reopened=new Set();
+ for(const row of data.ledger){
+  if(!byDay.has(row.day))byDay.set(row.day,new Set());
+  byDay.get(row.day).add(row.id);
+ }
+ for(const c of data.cashClosings){
+  if(!inMonth(c.day,r))continue;
+  if(c.status==='closed')snapshots.set(c.day,c);else if(c.status==='reopened')reopened.add(c.day);
+ }
+ const result={month,days:r.days,missing:0,reopened:0,varianceDays:0,changedSourceIds:0,unverifiableIds:0,rows:[],monthLockAvailable:false,preflightOnly:true};
+ for(let d=r.from;d<=r.to;d=shiftDay(d,1)){
+  const current=byDay.get(d)||new Set(),c=snapshots.get(d);
+  const row={day:d,currentCount:current.size,savedCount:null,variancePaise:null,issues:[]};
+  if(!c){
+   result.missing++;
+   if(reopened.has(d)){result.reopened++;row.issues.push('Reopened; no active Professional closing');}
+   else row.issues.push('No active Professional closing');
+  }else{
+   row.variancePaise=c.variancePaise;
+   if(c.variancePaise!==0){result.varianceDays++;row.issues.push('Saved cash variance');}
+   if(!Array.isArray(c.entryIds)||c.entryIds.some(id=>typeof id!=='string'||!id)||new Set(c.entryIds).size!==c.entryIds.length){
+    result.unverifiableIds++;row.issues.push('Saved source IDs unavailable or invalid');
+   }else{
+    row.savedCount=c.entryIds.length;
+    const ids=new Set(c.entryIds);
+    if(ids.size!==current.size||[...ids].some(id=>!current.has(id))){
+     result.changedSourceIds++;row.issues.push('Saved and current source IDs differ');
+    }
+   }
+  }
+  if(!row.issues.length)row.issues.push('ID membership agrees; amounts and other sources unverified');
+  result.rows.push(row);
+ }
+ // Every day must still be independently reviewed; zero apparent exceptions
+ // must never imply that a financial month can be locked.
+ result.apparentExceptions=result.rows.filter(x=>x.issues[0]!=='ID membership agrees; amounts and other sources unverified').length;
+ result.blockers=['No enforced property-wide monthly lock exists','Saved ID membership does not verify amounts, status, or current source hash','Legacy closures and reopened versions require reconciliation','Historical import/posting, account mapping, bank evidence, tax, payroll and inventory completeness require verification'];
+ return result;
+}
+const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview,pnlFields,pnlChecks,profitDraft,profitCsvRows,closingPreflight};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
 })(typeof window==='undefined'?globalThis:window);

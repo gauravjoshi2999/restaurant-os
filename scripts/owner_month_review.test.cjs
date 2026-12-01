@@ -134,3 +134,22 @@ test('P&L uses scoped transient drafts, never posts or locks financial records',
  const s=fs.readFileSync('assets/owner-pro-operations.js','utf8'),p=s.slice(s.indexOf('const pnlAllowed'),s.indexOf("A.on('op-report-preset'"));
  assert.match(p,/A\.can\('settings'\)/);assert.match(p,/A\.current\(pnlResult.scope\)/);assert.match(p,/A\._modalSequence!==pnlResult.sequence/);assert.match(p,/onClose:/);assert.doesNotMatch(p,/owner_operations_command|A\.rpc\(|\.insert\(|\.update\(|\.delete\(|A\.mutate\(|localStorage|sessionStorage/);
 });
+
+test('closing preflight distinguishes changed source membership, missing days, reopened and saved variance',()=>{
+ const d=base();d.ledger=[row('live','collection','manual',100,'in','cash')];d.cashClosings=[
+ {id:'old',day:'2026-11-30',status:'reopened'},
+ {id:'c',day:'2026-11-30',status:'closed',countedPaise:90,expectedPaise:100,variancePaise:-10,entryIds:['old-source']},
+ {id:'r',day:'2026-11-29',status:'reopened'},
+ {id:'x',day:'2026-11-28',status:'closed',countedPaise:0,expectedPaise:0,variancePaise:0,entryIds:['a','a']}
+ ];
+ const v=api.closingPreflight(d,month,today);assert.equal(v.missing,28);assert.equal(v.reopened,1);assert.equal(v.varianceDays,1);assert.equal(v.changedSourceIds,1);assert.equal(v.unverifiableIds,1);assert.equal(v.rows.length,30);assert.equal(v.monthLockAvailable,false);assert.equal(v.preflightOnly,true);
+ assert.equal(v.rows[29].currentCount,1);assert.equal(v.rows[29].savedCount,1);
+});
+test('all daily snapshot IDs can agree without implying certified amounts or a month lock',()=>{
+ const d=base();d.cashClosings=Array.from({length:30},(_,i)=>({id:'c'+i,day:'2026-11-'+String(i+1).padStart(2,'0'),status:'closed',countedPaise:0,expectedPaise:0,variancePaise:0,entryIds:[]}));
+ const v=api.closingPreflight(d,month,today);assert.equal(v.apparentExceptions,0);assert.equal(v.monthLockAvailable,false);assert.match(v.rows[0].issues[0],/amounts and other sources unverified/);
+});
+test('month closing preflight does not post a closure or assume missing source IDs are empty',()=>{
+ const d=base();d.cashClosings=[{id:'c',day:'2026-11-30',status:'closed',countedPaise:0,expectedPaise:0,variancePaise:0}];
+ const v=api.closingPreflight(d,month,today);assert.equal(v.unverifiableIds,1);assert.equal(v.rows[29].savedCount,null);assert.equal(v.monthLockAvailable,false);
+});
