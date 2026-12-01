@@ -26,3 +26,26 @@ test('translates safe UI text and never updates input values or order names',()=
  const root={querySelectorAll(selector){if(selector.startsWith('h1'))return [button];return [];}};
  locale.apply(root,'en');assert.equal(caption.nodeValue,'Cancel');assert.equal(amount.nodeValue,'₹510');
 });
+
+test('English selection covers practical check-in and returning guest ID labels',()=>{
+ const labels={'देश / nationality':'Country / nationality','ईमेल · वैकल्पिक':'Email · optional','OCI धारक (केवल लागू हो तो)':'OCI cardholder (if applicable)','पुरानी ID सुरक्षित देखें':'View saved ID securely','चेक-इन तारीख':'Check-in date','चेकआउट तारीख':'Checkout date','आगमन समय':'Arrival time','प्रस्थान समय':'Departure time','कैमरे से फोटो':'Take photo','कहाँ से आए':'Arriving from','अगला गंतव्य':'Next destination'};
+ for(const [source,want] of Object.entries(labels))assert.equal(locale.translate(source,'en'),want,source);
+});
+test('switching from normalized Hindi UI back to English does not strand a Hindi alias',()=>{
+ assert.equal(locale.translate('आने की तारीख','en'),'Check-in date');
+ assert.equal(locale.translate('जाने की तारीख','en'),'Checkout date');
+ assert.equal(locale.translate('Check-in date','hi'),'आने की तारीख');
+ assert.equal(locale.translate('Amit Kumar','en'),'Amit Kumar');
+ assert.equal(locale.translate('₹510','en'),'₹510');
+});
+test('English presentation includes ID-card help text without changing guest input',()=>{
+ const nodes=[{nodeType:3,nodeValue:'सुरक्षित संग्रह में'},{nodeType:3,nodeValue:'कैमरे से फोटो'}];
+ const card={childNodes:nodes,querySelectorAll(){return []},closest(){return null}};
+ const root={querySelectorAll(selector){return selector.includes('.h-doc-head')?[card]:[];}};
+ locale.apply(root,'en');
+ assert.deepEqual(nodes.map(n=>n.nodeValue),['Saved securely','Take photo']);
+});
+
+test('Hotel POS and operations main actions have English coverage',()=>{const labels={'नई बुकिंग':'New booking','कोई Held बिल नहीं':'No held bills','रिफंड की जाँच':'Review refund','गिनती और मिलान':'Count and reconcile','Ticket वापस खोलें':'Reopen ticket','Screen load नहीं हुई':'Screen failed to load'};for(const [key,value] of Object.entries(labels))assert.equal(locale.translate(key,'en'),value);});
+
+test('common server feedback has English labels',()=>{assert.equal(locale.translate('Server की पुष्टि का इंतज़ार है…','en'),'Waiting for server confirmation…');assert.equal(locale.translate('काम की पुष्टि नहीं हुई। Record refresh करके जाँचें।','en'),'Action not confirmed. Refresh the record and verify.');});

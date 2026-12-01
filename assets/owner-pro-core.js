@@ -193,11 +193,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
           if(pending){if(!node.disabled){node.dataset.proPending='1';node.disabled=true;}}
           else if(node.dataset.proPending){node.disabled=false;delete node.dataset.proPending;}
         }
-        const status=shadow.getElementById('request-status');if(status){status.textContent=pending?'Server की पुष्टि का इंतज़ार है…':'';status.hidden=!pending;}
+        const status=shadow.getElementById('request-status');if(status){status.textContent=pending?this.localize('Server की पुष्टि का इंतज़ार है…'):'';status.hidden=!pending;}
       },
       fail(error,message){
         if(error?.code==='BITE_STALE_SCOPE')return false;
-        const text=message||error?.message||'काम की पुष्टि नहीं हुई। Record refresh करके जाँचें।';
+        const text=this.localize(message||error?.message||'काम की पुष्टि नहीं हुई। Record refresh करके जाँचें।');
         let target=shadow.getElementById('action-error');
         if(!target){target=realDocument.createElement('div');target.id='action-error';target.className='note danger';target.setAttribute('role','alert');(shadow.querySelector('#dialog[open] .modal-body')||shadow.getElementById('main')||shadow.getElementById('app')).prepend(target);}
         target.textContent=text;target.tabIndex=-1;target.focus();this.toast(text);return false;
@@ -223,7 +223,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         this.modal({title:options.title,body:options.body||'',onClose:options.onClose,footer:this.btn('रद्द करें','close-modal',{},'secondary')+this.btn(options.label||'पुष्टि करें','confirm-now',{},options.danger?'danger':'primary')});
         this._confirm={scope,required,callback:options.onConfirm,sequence:this._modalSequence};
       },
-      toast(message){const node=shadow.getElementById('toast');if(!node)return;node.textContent=message;node.classList.add('show');clearTimeout(this._toastTimer);this._toastTimer=setTimeout(()=>node.classList.remove('show'),4500);},
+      toast(message){const node=shadow.getElementById('toast');if(!node)return;node.textContent=this.localize(message);node.classList.add('show');clearTimeout(this._toastTimer);this._toastTimer=setTimeout(()=>node.classList.remove('show'),4500);},
       download(name,content,mime='text/csv;charset=utf-8'){
         const blob=content instanceof Blob?content:new Blob([content],{type:mime}),url=URL.createObjectURL(blob),anchor=realDocument.createElement('a');
         anchor.href=url;anchor.download=name;realDocument.body.append(anchor);anchor.click();anchor.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);

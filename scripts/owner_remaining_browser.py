@@ -68,7 +68,7 @@ try:
    context=browser.new_context(viewport={'width':width,'height':900},permissions=['clipboard-read','clipboard-write'])
    page=context.new_page();page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
    page.route('**/*.supabase.co/**',lambda r:r.abort());page.route('**/api.cashfree.com/**',lambda r:r.abort())
-   page.goto('http://127.0.0.1:4186/qa/remaining-owner.html',wait_until='domcontentloaded');page.wait_for_function("document.body.dataset.businessType==='hybrid'")
+   page.goto('http://127.0.0.1:4186/qa/remaining-owner.html',wait_until='domcontentloaded');page.wait_for_function("document.body?.dataset.businessType==='hybrid'")
    nav(page,'settings');form=page.locator('[data-ops-form=policy]');form.locator('[name=early_checkin_fee]').fill('25');form.locator('[name=reviewed]').check();form.locator('button[type=submit]').click();page.wait_for_function('window.__BITE_HOTEL_QA.property.hotel_policy?.early_checkin_fee===25')
    check(page.locator('[data-ops-form=policy] [name=early_checkin_fee]').input_value()=='25','Owner-reviewed policy persists at '+str(width)+'px')
    nav(page,'hotel-register');f=page.locator('#bhCheckinForm');f.locator('[name=full_name]').fill('Synthetic OCI guest');f.locator('[name=phone]').fill('9999999900');f.locator('[name=is_oci]').check();f.locator('[name=room_id]').select_option('room-a');f.locator('[name=booking_source]').select_option('external_booking');f.locator('[name=booking_reference]').fill('SYNTHETIC-PREPAID');f.locator('[name=advance_amount]').fill('100');f.locator('[name=advance_method]').select_option('UPI');f.locator('button[type=submit]').click();page.locator('.bh-review').wait_for(state='visible')
@@ -132,7 +132,7 @@ try:
    else:
     selector=page.locator('#bitePropertySelect')
    selector.select_option('34343434-3434-4434-8434-343434343434')
-   page.wait_for_function("document.body.dataset.businessType==='hotel'");nav(page,'rooms');page.locator('#rooms').get_by_text('S-201',exact=True).wait_for(state='visible');page.wait_for_timeout(900)
+   page.wait_for_function("document.body?.dataset.businessType==='hotel'");nav(page,'rooms');page.locator('#rooms').get_by_text('S-201',exact=True).wait_for(state='visible');page.wait_for_timeout(900)
    check(page.locator('#rooms').get_by_text('101',exact=True).count()==0,'Property handoff reloads the app and clears the prior property workspace')
    check(page.locator('#biteHotelOrderAlert').is_hidden(),'Other property food orders do not show a hotel alert')
    shot(page,'second-property-'+str(width));context.close()
@@ -140,14 +140,14 @@ try:
   page.goto('http://127.0.0.1:4186/qa/new-restaurant-owner.html',wait_until='domcontentloaded');page.locator('#business-modules.active').wait_for(state='visible')
   page.locator('#business-modules [name=business_type][value=restaurant]').check();page.locator('#business-modules button[type=submit]').click();page.locator('#business-modules [name=name]').fill('Synthetic new cloud kitchen')
   for _ in range(3):page.locator('#business-modules button[type=submit]').click()
-  page.wait_for_function("document.body.dataset.businessType==='restaurant'");nav(page,'settings')
+  page.wait_for_function("document.body?.dataset.businessType==='restaurant'");nav(page,'settings')
   check(page.locator('[data-ops-form=policy]').count()==0,'New restaurant setup has no hotel policy form')
   page.locator('[data-ops-action=apply-outlet]').click();f=page.locator('#bhActionEditor form');f.locator('[name=city]').fill('Rajsamand');f.locator('[name=address]').fill('Synthetic new kitchen road');f.locator('[name=phone]').fill('9999999900');finish(page);page.get_by_text('pending · Lead added',exact=True).wait_for(state='visible')
   check(page.evaluate('window.__BITE_HOTEL_QA.db.rooms.length')==0,'New restaurant owner can apply without creating hotel rooms');page.close()
   # Two independent browser sessions reload the same synthetic server state.
   sessions=[browser.new_context(viewport={'width':390,'height':900}) for _ in range(2)];pages=[c.new_page() for c in sessions]
   for page in pages:
-   page.on('pageerror',lambda e:errors.append(str(e)));page.route('**/*.supabase.co/**',lambda r:r.abort());page.goto('http://127.0.0.1:4186/qa/shared-owner.html',wait_until='domcontentloaded');page.wait_for_function("document.body.dataset.businessType==='hybrid'");page.evaluate("showPage('settings')");page.locator('#biteShowHousekeeping').check();page.wait_for_function("BiteHospitality.housekeepingVisible()===true");nav(page,'rooms')
+   page.on('pageerror',lambda e:errors.append(str(e)));page.route('**/*.supabase.co/**',lambda r:r.abort());page.goto('http://127.0.0.1:4186/qa/shared-owner.html',wait_until='domcontentloaded');page.wait_for_function("document.body?.dataset.businessType==='hybrid'");page.evaluate("showPage('settings')");page.locator('#biteShowHousekeeping').check();page.wait_for_function("BiteHospitality.housekeepingVisible()===true");nav(page,'rooms')
   pages[0].locator('[data-hotel-action=room-status][data-id=room-a]').click();pages[0].locator('#bhActionEditor [name=status]').select_option('cleaning');finish(pages[0]);pages[1].bring_to_front();pages[1].wait_for_function("BiteHospitality.getWorkspace().rooms[0].housekeeping==='cleaning'",timeout=40000)
   check(pages[1].locator('#rooms .bh-room-title').first.inner_text().lower().endswith('cleaning'),'Second browser session automatically refreshes the housekeeping list')
   pages[1].locator('[data-hotel-action=room-status][data-id=room-a]').click();pages[1].locator('#bhActionEditor [name=status]').select_option('ready');finish(pages[1]);pages[0].bring_to_front();pages[0].wait_for_function("BiteHospitality.getWorkspace().rooms[0].housekeeping==='ready'",timeout=40000)
