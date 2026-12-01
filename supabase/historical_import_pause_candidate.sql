@@ -30,7 +30,7 @@ begin
  -- For the timed release, also pause the direct legacy and Professional single-entry
  -- path, preserving the exact overlap algorithm and all stored timed records.
  if exists(select 1 from pg_catalog.pg_constraint c
-  where c.conrelid='public.bite_owner_historical_entries'::regclass and c.conname='bite_historical_scope'
+  where c.conrelid=pg_catalog.to_regclass('public.bite_owner_historical_entries') and c.conname='bite_historical_scope'
   and pg_catalog.pg_get_constraintdef(c.oid) like '%arrival_time%' and pg_catalog.pg_get_constraintdef(c.oid) like '%departure_time%') then
   guard:=pg_catalog.to_regprocedure('public.bite_historical_room_overlap_guard()');
   if guard is null then raise exception 'Timed overlap guard missing: stop for reviewed recovery';end if;
