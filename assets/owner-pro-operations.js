@@ -306,6 +306,54 @@ window.BiteOwnerProfessional.register('operations', function(A){
     A.note(T('स्टॉक लागत movement में दर्ज दर पर है, अंतिम COGS नहीं। FabHotels/Zomato का स्वतंत्र स्टेटमेंट, पुराने GST बिल और बैंक मिलान अभी सत्यापित नहीं हैं।','Movement costs are not final COGS. FabHotels/Zomato statements, historical GST bills and bank reconciliation are not verified.'),'warning'));
   }
 
+
+  function monthlyPreparation(data,from,to){
+   if(!data||data.basis!=='monthly_preparation_only'||data.from!==from||data.to!==to||
+    typeof data.single_calendar_month!=='boolean'||typeof data.period_ended!=='boolean'||
+    data.bank_reconciled!==false||data.historical_postings_verified!==false||data.profit_verified!==false||
+    data.month_locked!==false||data.final_close_available!==false||!Array.isArray(data.review_days))throw Error('Monthly preparation unavailable.');
+   const dayCount=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000+1;
+   const counts=['cash_activity_days','locked_days','cash_days_without_current_close','changed_locked_days','variance_days','reopened_days','legacy_record_days','pending_receipts','history_room_bills','history_pos_bills','history_dated_receipts','history_undated_receipts'];
+   if(!Number.isInteger(dayCount)||dayCount<1||dayCount>367||data.days!==dayCount||
+    counts.some(k=>!Number.isSafeInteger(data[k])||data[k]<0)||counts.slice(0,7).some(k=>data[k]>dayCount)||
+    data.cash_days_without_current_close>data.cash_activity_days||data.changed_locked_days>data.locked_days||data.variance_days>data.locked_days)throw Error('Invalid monthly readiness counts.');
+   const keys=['missing_close','changed_source','variance','reopened','legacy_record'];
+   const totals=Object.fromEntries(keys.map(k=>[k,0]));let previous='',pending=0;
+   const rows=[];
+   for(const d of data.review_days){
+    if(!d||typeof d.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.day)||d.day<from||d.day>to||d.day<=previous||
+     !Number.isFinite(Date.parse(d.day+'T00:00:00Z'))||new Date(d.day+'T00:00:00Z').toISOString().slice(0,10)!==d.day||
+     keys.some(k=>typeof d[k]!=='boolean')||!Number.isSafeInteger(d.pending_receipts)||d.pending_receipts<0||
+     (!keys.some(k=>d[k])&&d.pending_receipts===0))throw Error('Invalid monthly review day.');
+    previous=d.day;pending+=d.pending_receipts;
+    keys.forEach(k=>totals[k]+=Number(d[k]));
+    const labels={missing_close:T('Cash closing बाकी','Cash closing missing'),changed_source:T('स्रोत बदले','Closing source changed'),variance:T('नकद अंतर','Cash variance'),reopened:T('पहले दोबारा खोला गया','Closing was reopened'),legacy_record:T('पुरानी closing का मिलान','Legacy closing review')};
+    rows.push([E(d.day),E(keys.filter(k=>d[k]).map(k=>labels[k]).concat(d.pending_receipts?[T('Pending receipt','Pending receipts')+' '+d.pending_receipts]:[]).join(' · '))]);
+   }
+   if(!Number.isSafeInteger(pending)||pending!==data.pending_receipts||
+    totals.missing_close!==data.cash_days_without_current_close||totals.changed_source!==data.changed_locked_days||
+    totals.variance!==data.variance_days||totals.reopened!==data.reopened_days||totals.legacy_record!==data.legacy_record_days||
+    data.review_days.length>dayCount)throw Error('Monthly daily evidence does not reconcile.');
+   return A.panel(T('महीने का हिसाब बंद करने की तैयारी','Monthly closing preparation'),
+    A.note(!data.single_calendar_month?T('पूरा एक कैलेंडर महीना चुनें।','Select one complete calendar month.'):!data.period_ended?T('अंतिम कारोबारी दिन अभी समाप्त नहीं हुआ है।','The final business day has not ended.'):T('महीने की तारीखें पूरी हैं। बाकी मिलान नीचे देखें।','The month has ended. Review the remaining checks below.'),'warning')+
+    table([T('जाँच','Check'),T('गिनती','Count')],[
+     [E(T('नकद गतिविधि वाले दिन','Days with cash movements')),E(data.cash_activity_days)],
+     [E(T('वर्तमान Daily Closing','Current locked daily closings')),E(data.locked_days)],
+     [E(T('Closing बाकी','Cash movement days without current closing')),E(data.cash_days_without_current_close)],
+     [E(T('बदले हुए स्रोत','Changed closing sources')),E(data.changed_locked_days)],
+     [E(T('नकद अंतर वाले दिन','Days with cash variance')),E(data.variance_days)],
+     [E(T('पहले खोले गए दिन','Previously reopened days')),E(data.reopened_days)],
+     [E(T('पुरानी closing के रिकॉर्ड','Days with legacy closing records')),E(data.legacy_record_days)],
+     [E(T('Pending receipts','Pending receipts')),E(data.pending_receipts)],
+     [E(T('पुराने होटल बिल (सिर्फ रजिस्टर)','Historical hotel register bills')),E(data.history_room_bills)],
+     [E(T('पुराने POS बिल (सिर्फ रजिस्टर)','Historical POS register bills')),E(data.history_pos_bills)],
+     [E(T('तारीख वाली पुरानी प्राप्ति','Historical receipts with a date')),E(data.history_dated_receipts)],
+     [E(T('बिना तारीख की पुरानी प्राप्ति','Historical receipts without a date')),E(data.history_undated_receipts)]
+    ])+
+    (rows.length?table([T('तारीख','Date'),T('बाकी जाँच','Review required')],rows):A.note(T('इन दैनिक जाँचों में कोई समस्या दर्ज नहीं मिली। यह पूरे खाते के मिलान का प्रमाण नहीं है।','No issues found in these daily checks. This does not establish full account reconciliation.')))+
+    A.note(T('अंतिम मासिक closing अभी उपलब्ध नहीं है। बैंक/UPI, पुराना हिसाब, टैक्स, COGS और देनदारियों का सत्यापन बाकी है। कोई period lock या net profit नहीं बनाया गया।','Final monthly closing is not available. Bank/UPI, historical postings, tax, COGS and liabilities need verification. No period lock or net profit has been created.'),'warning'));
+  }
+
   function accountingReviewButton(){
    return O.ready&&O.rights.finance===true&&A.can('finance')?A.panel(T('रकम का वर्गीकरण','Accounting review'),
     A.note(T('बिक्री, दर्ज ग्राहक भुगतान, एडवांस, जमा, ट्रांसफर और शुरुआती शेष अलग-अलग देखें।','Review income and cost evidence, recorded receipts, advances, deposits, transfers and opening balances separately.'))+
@@ -322,7 +370,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const data=await A.rpc('owner_accounting_review',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:selected.from,p_to:selected.to});
     if(!current())return;
     const reviewed=reviewGroups(data,selected.from,selected.to);
-    const evidence=periodEvidence(data.period_components)+supplementalEvidence(data.supplemental_evidence);
+    const evidence=monthlyPreparation(data.monthly_preparation,selected.from,selected.to)+periodEvidence(data.period_components)+supplementalEvidence(data.supplemental_evidence);
     const body=evidence+A.note(T('यह दर्ज स्रोतों की समीक्षा है, न कि प्रमाणित मुनाफा या बैंक मिलान। पुराने रजिस्टर और दर्ज न हुए शुरुआती शेष इसमें अपने आप नहीं जुड़ते।','This reviews recorded sources, not verified profit or bank reconciliation. Historical register-only entries and unposted opening balances are not automatically included.'))+
      '<p>'+E(T('जाँचे गए रिकॉर्ड','Records reviewed')+': '+reviewed.count)+'</p>'+
      (reviewed.unknown?A.note(T('कुछ रकम की जाँच बाकी है। इसे प्रमाणित बिक्री या खर्च न मानें।','Some movements need source review. Do not treat them as verified sales or expenses.')+' ('+reviewed.unknown+')','warning'):'')+

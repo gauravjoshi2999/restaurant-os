@@ -1,5 +1,9 @@
 # Bite master completion tracker
 
+## 1 December 2026 — Monthly closing preparation
+
+[PR #382](https://github.com/gauravjoshi2999/restaurant-os/pull/382) corrects the recorded-source SQL alias and adds read-only monthly preparation: complete-month and business day cutoff, current daily closing hash, missing closing, variance/reopen and legacy evidence, pending receipts and historical register-only coverage. No final period lock or verified P&L. Current exact historical-only patch passed [22/22 QA](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46623025318). All proposed accounting/import schema changes require tested production recovery and authorized acceptance. No production writes.
+
 ## 1 December 2026 — Recorded tax, stock and settlement evidence
 
 [PR #382](https://github.com/gauravjoshi2999/restaurant-os/pull/382) extends the existing source review with explicit coverage for recorded hotel GST, online tax/commission/fees/refunds, stock movement cost, and settlement-period evidence. Missing amounts stay unknown. No estimate of net profit, GST liability, verified COGS or external OTA reconciliation. Latest startup release retained; new exact-head QA, native acceptance and production recovery gates remain. No production records changed.

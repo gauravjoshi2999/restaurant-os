@@ -7,7 +7,7 @@ create or replace function private.owner_accounting_review(
 language plpgsql stable security definer set search_path='' as $fn$
 declare
  rights jsonb; result jsonb; n bigint; unique_n bigint; bad bigint;
- components jsonb; whole_months boolean; supplemental jsonb;
+ components jsonb; whole_months boolean; supplemental jsonb; month_review jsonb;
 begin
  if auth.uid() is null or p_property is null then
   raise exception 'Current property membership required' using errcode='42501';
@@ -218,8 +218,63 @@ begin
   jsonb_agg(jsonb_build_object('key',t.key,'count',t.source_count,'known_count',t.known_count,
     'amount_paise',case when t.known_count>0 then round(t.amount*100,0)::text else null end) order by t.key),
   'external_ota_reconciled',false,'inventory_valuation_verified',false,'statutory_tax_verified',false,
-  'settlement_historical_asof_verified',false,'profit_verified',false) into supplemental from totals;
- return result||jsonb_build_object('period_components',components,'supplemental_evidence',supplemental);
+  'settlement_historical_asof_verified',false,'profit_verified',false) into supplemental from totals t;
+
+ -- This is a read-only monthly preparation review, not a period lock or verified P&L.
+ -- Reuse the exact daily closing source hash; never recompute it with a different projection.
+ with days as (
+  select generate_series(p_from::timestamp,p_to::timestamp,interval '1 day')::date day
+ ), ledger as materialized (
+  select * from private.owner_ops_ledger(p_property,p_from,p_to)
+ ), hashes as (
+  select l.day,md5(coalesce(string_agg(to_jsonb(l)::text,'|' order by l.id),'')) source_hash,
+   count(*) filter(where l.method='cash' and not l.deposit_applied and l.direction in('in','out')) cash_rows
+  from ledger l group by l.day
+ ), daily as (
+  select d.day,coalesce(h.cash_rows,0)>0 cash_activity,
+   c.id is not null locked,c.difference,
+   c.id is not null and c.source_hash is distinct from coalesce(h.source_hash,md5('')) changed_source,
+   exists(select 1 from private.owner_cash_closings x where x.property_id=p_property and x.day=d.day and not x.locked) reopened,
+   (exists(select 1 from public.bite_property_shift_closings x where x.property_id=p_property and x.shift_date=d.day)
+    or exists(select 1 from public.restaurant_cashbook_closings x where x.close_date=d.day and exists(
+     select 1 from public.bite_property_outlets o where o.property_id=p_property and o.restaurant_id=x.restaurant_id))) legacy_record,
+   (select count(*) from public.bite_folio_entries e where e.property_id=p_property and e.status='pending'
+     and e.kind in('payment','advance','deposit_hold','refund','deposit_return') and private.owner_ops_business_day(e.created_at)=d.day) pending_receipts
+  from days d left join hashes h on h.day=d.day
+  left join private.owner_cash_closings c on c.property_id=p_property and c.day=d.day and c.locked
+ ), history as materialized (
+  select h.entry_kind,h.record_date,h.received_date,h.received_amount
+  from public.bite_owner_historical_entries h where
+   ((h.entry_kind='room' and h.property_id=p_property) or
+    (h.entry_kind='pos' and exists(select 1 from public.bite_property_outlets o where o.property_id=p_property and o.restaurant_id=h.restaurant_id)))
+   and (h.record_date between p_from and p_to or h.received_date between p_from and p_to)
+ )
+ select jsonb_build_object(
+  'basis','monthly_preparation_only','from',p_from,'to',p_to,
+  'single_calendar_month',p_from=date_trunc('month',p_from)::date and p_to=(p_from+interval '1 month - 1 day')::date,
+  'period_ended',p_to<private.owner_ops_business_day(now()),
+  'days',p_to-p_from+1,
+  'cash_activity_days',count(*) filter(where d.cash_activity),
+  'locked_days',count(*) filter(where d.locked),
+  'cash_days_without_current_close',count(*) filter(where d.cash_activity and not d.locked),
+  'changed_locked_days',count(*) filter(where d.changed_source),
+  'variance_days',count(*) filter(where d.locked and d.difference<>0),
+  'reopened_days',count(*) filter(where d.reopened),
+  'legacy_record_days',count(*) filter(where d.legacy_record),
+  'pending_receipts',coalesce(sum(d.pending_receipts),0),
+  'history_room_bills',(select count(*) from history h where h.entry_kind='room' and h.record_date between p_from and p_to),
+  'history_pos_bills',(select count(*) from history h where h.entry_kind='pos' and h.record_date between p_from and p_to),
+  'history_dated_receipts',(select count(*) from history h where h.received_amount>0 and h.received_date between p_from and p_to),
+  'history_undated_receipts',(select count(*) from history h where h.received_amount>0 and h.received_date is null and h.record_date between p_from and p_to),
+  'review_days',coalesce(jsonb_agg(jsonb_build_object('day',d.day,'missing_close',d.cash_activity and not d.locked,
+   'changed_source',d.changed_source,'variance',d.locked and d.difference<>0,'reopened',d.reopened,
+   'legacy_record',d.legacy_record,'pending_receipts',d.pending_receipts) order by d.day)
+   filter(where (d.cash_activity and not d.locked) or d.changed_source or (d.locked and d.difference<>0)
+   or d.reopened or d.legacy_record or d.pending_receipts>0),'[]'),
+  'bank_reconciled',false,'historical_postings_verified',false,'profit_verified',false,
+  'month_locked',false,'final_close_available',false
+ ) into month_review from daily d;
+ return result||jsonb_build_object('period_components',components,'supplemental_evidence',supplemental,'monthly_preparation',month_review);
 end
 $fn$;
 revoke all on function private.owner_accounting_review(uuid,uuid,date,date) from public,anon,authenticated;

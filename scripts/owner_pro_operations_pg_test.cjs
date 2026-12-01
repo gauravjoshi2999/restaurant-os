@@ -13,6 +13,8 @@ async function main(){
  try{
   await c.query(fs.readFileSync(path.join(root,'scripts/owner_pro_operations_pg_fixture.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261118130000_owner_historical_date_entries.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/hotel_historical_receipt_dates.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_accounting_review_candidate.sql'),'utf8'));
   console.log('PASS schema + additive migration and read-only accounting projection compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
@@ -235,13 +237,44 @@ async function main(){
   const closeReq=randomUUID(),close={day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:snap.sourceHash,reviewed:'on',note:'Count and source reviewed'};
   await call('cash_close',close,closeReq);await call('cash_close',close,closeReq);assert.equal((await ws()).cashClosings.length,1);
   await reject(()=>call('customer_receipt',{id:cust,amount:'10',day:dates.day,method:'cash',reference:'AFTER-CLOSE'}),/locked/);
+
+  let readiness=(await accountingReview()).monthly_preparation;
+  assert.equal(readiness.locked_days,1);assert.equal(readiness.cash_days_without_current_close,0);assert.equal(readiness.changed_locked_days,0);
+  assert.equal(readiness.final_close_available,false);assert.equal(readiness.month_locked,false);
+  assert.equal(readiness.single_calendar_month,false);
+  await c.query('begin');
+  try{
+   await c.query('reset role');
+   await c.query("update private.owner_cash_closings set source_hash='synthetic_stale_hash' where property_id=$1 and day=$2 and locked",[ids.p,dates.day]);
+   await sign(c);readiness=(await accountingReview()).monthly_preparation;
+   assert.equal(readiness.changed_locked_days,1);
+   assert(readiness.review_days.some(x=>x.day===dates.day&&x.changed_source));
+  }finally{await c.query('rollback');await sign(c);}
   const originalClosing=(await ws()).cashClosings.find(x=>x.status==='closed');const reopenReq=randomUUID();await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);
+  readiness=(await accountingReview()).monthly_preparation;
+  assert.equal(readiness.locked_days,0);assert.equal(readiness.cash_days_without_current_close,1);assert.equal(readiness.reopened_days,1);
   await call('customer_receipt',{id:cust,amount:'10',day:dates.day,method:'cash',reference:'AFTER-REOPEN'});
   workspace=await ws();snap=workspace.cashSnapshots[dates.day];await call('cash_close',{...close,sourceHash:snap.sourceHash,countedPaise:expected+1000,expectedPaise:expected+1000});
   workspace=await ws();assert.equal(workspace.cashClosings.length,2);assert.equal(workspace.cashClosings.filter(x=>x.status==='closed').length,1);assert.equal(workspace.cashClosings.find(x=>x.id===originalClosing.id).countedPaise,originalClosing.countedPaise,'original snapshot retained');
   await c.query('reset role');await c.query('insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)',[ids.r,dates.yesterday,ids.owner]);await sign(c);
   const legacyDay=(await c.query('select owner_operations_workspace($1,$2,$3::date,$4::date,$5::date,$4::date,$3::date)r',[ids.p,ids.r,dates.month,dates.day,dates.yesterday])).rows[0].r;assert.equal(legacyDay.legacyCashLocks.length,1);assert.equal(legacyDay.legacyCashLocks[0].source,'Restaurant cashbook');
+
   await reject(()=>call('cash_close',{...close,day:dates.yesterday}),/Legacy day closing is locked/);
+  await c.query('begin');
+  try{
+   await c.query('reset role');
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,room_number,amount,received_amount,created_by) values($1,'room',$2,$3,$4,'Synthetic history','Synthetic R',100,50,$5)",[randomUUID(),ids.p,dates.yesterday,dates.day,ids.owner]);
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,restaurant_id,record_date,customer_name,amount,received_amount,received_date,payment_method,visit_type,items,created_by) values($1,'pos',$2,$3,'Synthetic history',75,75,$4,'UPI','takeaway',$5,$6)",[randomUUID(),ids.r,dates.yesterday,dates.day,JSON.stringify([{name:'Synthetic item',quantity:1,unit_price:75}]),ids.owner]);
+   await sign(c);
+   readiness=(await accountingReview(ids.p,ids.r,dates.yesterday,dates.day)).monthly_preparation;
+   assert.equal(readiness.legacy_record_days,1);assert.equal(readiness.reopened_days,1);
+   assert.equal(readiness.history_room_bills,1);assert.equal(readiness.history_pos_bills,1);
+   assert.equal(readiness.history_dated_receipts,1);assert.equal(readiness.history_undated_receipts,1);
+   assert.equal(readiness.final_close_available,false);assert.equal(readiness.historical_postings_verified,false);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_pos_bills,0);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_dated_receipts,1);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS monthly readiness detects missing/reopened/current stale closing, legacy records and historical receipt date coverage without closing any period');
   const fixtureDir=path.join(root,'scripts/fixtures');fs.mkdirSync(fixtureDir,{recursive:true});fs.writeFileSync(path.join(fixtureDir,'owner_pro_operations_data.json'),JSON.stringify({...workspace,_fixture:'SYNTHETIC ONLY: isolated PostgreSQL regression data; no real business/person records'},null,2)+'\n');
 
   await c.query('reset role');const before=(await c.query("select private.owner_ops_business_day('2026-11-30 05:29:59+00')::text d")).rows[0].d,after=(await c.query("select private.owner_ops_business_day('2026-11-30 05:30:00+00')::text d")).rows[0].d;assert.equal(before,'2026-11-29');assert.equal(after,'2026-11-30');
