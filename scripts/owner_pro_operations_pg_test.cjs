@@ -13,7 +13,8 @@ async function main(){
  try{
   await c.query(fs.readFileSync(path.join(root,'scripts/owner_pro_operations_pg_fixture.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
-  console.log('PASS schema + additive migration compiled');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_accounting_review_candidate.sql'),'utf8'));
+  console.log('PASS schema + additive migration and read-only accounting projection compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
   await c.query('insert into auth.users(id)select unnest($1::uuid[])',[[ids.owner,ids.manager,ids.cashier,ids.other]]);
@@ -30,6 +31,44 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  // Isolated regression: report classification must not mutate original cash-closing hash/ledger.
+  const accountingReview=async(prop=ids.p,rest=ids.r)=> (await c.query(
+   'select public.owner_accounting_review($1,$2,$3::date,$3::date) result',[prop,rest,dates.day])).rows[0].result;
+  await c.query('begin');
+  try {
+   await c.query('reset role');
+   for(const [kind,amount,method] of [['opening',1000,'Cash'],['income',200,'UPI'],['transfer_in',300,'Cash'],['transfer_out',300,'UPI'],['salary_expense',800,'Non-cash'],['salary_payment',600,'Cash'],['staff_advance',100,'Cash']]){
+    await c.query('insert into public.bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2::date,$3,$3,$3,$4,$5,$6)',[ids.p,dates.day,kind,amount,method,ids.owner]);
+   }
+   await c.query("insert into public.restaurant_cashbook_manual_entries(restaurant_id,entry_date,direction,category,description,amount,payment_method,created_by) values($1,$2::date,'in','Ambiguous original source','Synthetic opening-like manual entry',400,'Cash',$3),($1,$2::date,'out','Unmapped transfer','Synthetic manual payout',50,'UPI',$3)",[ids.r,dates.day,ids.owner]);
+   await sign(c);
+   const before=await ws(),review=await accountingReview(),after=await ws();
+   const groups=Object.fromEntries(review.groups.map(x=>[x.classification,x.amount_paise]));
+   assert.equal(review.record_count,9);
+   assert.equal(review.classified_count,9);
+   assert.equal(review.manual_or_unclassified_count,2);
+   assert.equal(groups.opening_balance,'100000');
+   assert.equal(groups.other_recorded_income,'20000');
+   assert.equal(groups.transfer_in,'30000');
+   assert.equal(groups.transfer_out,'30000');
+   assert.equal(groups.salary_accrued,'80000');
+   assert.equal(groups.salary_paid,'60000');
+   assert.equal(groups.staff_advance_paid,'10000');
+   assert.equal(groups.manual_in_review,'40000');
+   assert.equal(groups.manual_out_review,'5000');
+   assert.equal(groups.customer_receipt,undefined);
+   assert.equal(review.profit_verified,false);
+   assert.equal(review.ledger_posted,false);
+   assert.deepEqual(before.ledger,after.ledger);
+   assert.equal(before.cashSnapshots[dates.day].sourceHash,after.cashSnapshots[dates.day].sourceHash);
+  } finally {await c.query('rollback');await sign(c);}
+  await reject(()=>accountingReview(ids.p2,ids.r2),/membership|required|permission/i);
+  await sign(c,ids.cashier);
+  await reject(()=>accountingReview(),/Reporting permission required/i);
+  await sign(c);
+  assert.equal((await accountingReview()).record_count,0);
+  console.log('PASS accounting source review: opening/transfers/manual movements, payroll cost/payment, tenant and finance permission, no mutation or closing hash change');
+
   const stock=(await call('stock_save',{name:'Synthetic Rice',category:'Pantry',unit:'kg',min:'5',rate:'100',opening:'10',day:dates.day})).id;
   const supplier=(await call('supplier_save',{name:'Synthetic Supplier',category:'Pantry',contact:'',note:'Fixture',opening:'0'})).id;
   const purchase=(await call('purchase_save',{supplierId:supplier,day:dates.day,reference:'SYNTH-PUR-1',note:'Partial delivery test',lines:[{stockId:stock,quantity:10,ratePaise:10000}]})).id;
