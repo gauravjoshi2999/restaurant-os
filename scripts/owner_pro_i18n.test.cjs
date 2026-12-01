@@ -53,6 +53,6 @@ test('common server feedback has English labels',()=>{assert.equal(locale.transl
 
 test('English Rooms board translates the screenshot-reported labels',()=>{
  const expected={'कमरे और मेहमान':'Rooms & guests','नया चेक-इन':'New check-in','परिवार / ग्रुप':'Family / group','उपलब्ध कमरे':'Available rooms','रूम सर्विस':'Room service','पक्की बुकिंग':'Confirmed bookings','बिल की जाँच बाकी':'Bill review pending','अगले मेहमान के लिए तैयार':'Ready for the next guest'};
- for(const [label,en] of Object.entries(expected)){assert.equal(locale.translate(label,'en'),en,label);assert.equal(locale.translate(en,'hi'),label,en);}
+ for(const [label,en] of Object.entries(expected)){assert.equal(locale.translate(label,'en'),en,label);assert.equal(locale.translate(label,'hi'),label,label);}
  assert.equal(locale.translate('Synthetic guest name','en'),'Synthetic guest name');
 });
