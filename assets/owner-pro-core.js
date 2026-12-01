@@ -161,7 +161,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;if(!explicitRequest||this.routes[this.view]?.module===name)this.refresh();
         resource.promise=(async()=>{
           try{await resource.load(scope,request);this.assertCurrent(scope);if(resource.readPartition)for(const other of entries(resource))if(other!==entry&&(entry===resource||other===resource))other.loadedAt=0;entry.key=scope.key;entry.routeKey=routeKey;entry.loadedAt=Date.now();entry.readFailed=false;entry.loadedRevision=revision;if((resource.readRevision||0)===revision)invalid.delete(name);if(visible())delete this._errors[name];}
-          catch(error){if(this.current(scope)){entry.readFailed=true;entry.loadedAt=0;if(visible())this._errors[name]=error.message||'Records load नहीं हुए।';}throw error;}
+          catch(error){if(this.current(scope)){entry.readFailed=true;entry.loadedAt=0;if(resource.readPartition)for(const other of entries(resource))if(other!==entry&&(entry===resource||other===resource))other.loadedAt=0;if(visible())this._errors[name]=error.message||'Records load नहीं हुए।';}throw error;}
           finally{resource.promise=null;if(this.loading)this.loading[name]=false;}
         })();
         return resource.promise;
