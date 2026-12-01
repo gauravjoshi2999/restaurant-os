@@ -191,3 +191,22 @@ test('Itemized POS import requires capability, owner confirmation, and verified 
  const s=fs.readFileSync('assets/owner-pro-settings.js','utf8');
  assert.match(s,/history-pos-prepare/);assert.match(s,/bite_historical_pos_bulk_ready/);assert.match(s,/bite_historical_pos_bulk_import/);assert.match(s,/A\.mutate\('historical-pos-bulk'/);
 });
+
+test('unpaid expense batch retains original dates, exact paise and stable sorted retry identity',async()=>{
+ const a='EXP1,2026-11-20,Hotel,Gas,Original gas bill,100.05,0,,,',b='EXP2,2026-11-25,Restaurant,Other,Original repair bill,50.10,0,,,';
+ const args={today:now,propertyId:'p',restaurantId:'r',userId:'u',source:'Paper-2026',cryptoApi:require('node:crypto').webcrypto};
+ const v=await api.prepareUnpaidExpenseBatch({...args,text:csv('expense',[a,b])});
+ assert.deepEqual(v,await api.prepareUnpaidExpenseBatch({...args,text:csv('expense',[b,a]),source:' paper-2026 '}));
+ assert.equal(v.totals.expense,15015);assert.equal(v.rows[0].expense_date,'2026-11-20');assert.equal(v.rows[0].paid_amount,'0.00');
+ await assert.rejects(api.prepareUnpaidExpenseBatch({...args,text:csv('expense',[a.replace('100.05,0,,,','100.05,10,2026-11-20,Cash,Drawer')])}),/unpaid/);
+ await assert.rejects(api.prepareUnpaidExpenseBatch({...args,restaurantId:null,text:csv('expense',[b])}));
+ assert.equal(api.unpaidExpenseReady({version:1,property_id:'p',restaurant_id:'r',ready:true,unpaid_only:true,max_rows:100},'p','r'),true);
+ assert.equal(api.unpaidExpenseReady({version:1,property_id:'p',restaurant_id:'other',ready:true,unpaid_only:true,max_rows:100},'p','r'),false);
+ const response={batch_id:v.batchId,record_type:'canonical_unpaid_expenses',count:2,billed:'150.15',paid:0,bill_ids:['a','b'],replayed:false};
+ assert.deepEqual(api.confirmUnpaidExpenseResponse(response,v),{batchId:v.batchId,count:2,replayed:false});
+ assert.throws(()=>api.confirmUnpaidExpenseResponse({...response,paid:10},v));assert.throws(()=>api.confirmUnpaidExpenseResponse({...response,bill_ids:['a','a']},v));
+});
+test('unpaid expense posting requires reviewed owner confirmation and live capability',()=>{
+ const s=fs.readFileSync('assets/owner-pro-settings.js','utf8'),part=s.slice(s.indexOf('const canUnpaidExpenseImport'),s.indexOf("A.on('history-csv-template'"));
+ assert.match(part,/A\.can\('perm:expenses'\)/);assert.match(part,/A\.confirm\(/);assert.match(part,/p_confirm:true/);assert.match(part,/owner_historical_unpaid_expenses_ready/);assert.match(part,/A\.current\(draft\.scope\)/);assert.doesNotMatch(part,/localStorage|sessionStorage/);
+});

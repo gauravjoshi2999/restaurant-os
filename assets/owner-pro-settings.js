@@ -119,7 +119,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     requireOwner();if(!root.BiteHistoricalCsv||!(['opening','expense','payroll'].includes(kind)||kind==='room'&&A.can('cap:hotel_rooms')||['pos','pos_items'].includes(kind)&&A.can('pos')))throw Error('This template is unavailable for the current property.');
   }
   // Hold a reviewed file only in the current dialog; never persist guest data to browser storage.
-  let pendingRoomImport=null,pendingPosImport=null;
+  let pendingRoomImport=null,pendingPosImport=null,pendingUnpaidExpense=null;
   const canRoomImport=()=>A.scope().role==='owner'&&A.can('settings')&&A.can('finance')&&A.can('cap:hotel_rooms')&&A.can('perm:reservations')&&A.view==='data-tools';
   A.form('history-room-prepare',async v=>{
     const draft=pendingRoomImport;
@@ -174,6 +174,33 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     return false;
   },'settings');
 
+
+  const canUnpaidExpenseImport=()=>A.scope().role==='owner'&&A.can('settings')&&A.can('finance')&&A.can('perm:expenses')&&(!A.scope().restaurantId||restaurantOwner())&&A.view==='data-tools';
+  const expenseBusinessDay=()=>A.businessDay||A.today;
+  A.form('history-unpaid-expense-prepare',async v=>{
+    const draft=pendingUnpaidExpense;
+    if(!draft||v.token!==draft.token||!canUnpaidExpenseImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence)throw Error('Reopen the expense CSV preview.');
+    const batch=await root.BiteHistoricalCsv.prepareUnpaidExpenseBatch({text:draft.content,today:expenseBusinessDay(),propertyId:draft.scope.propertyId,restaurantId:draft.scope.restaurantId||null,userId:draft.scope.userId,source:v.source});
+    if(!canUnpaidExpenseImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence||pendingUnpaidExpense!==draft)return false;
+    A.confirm({title:T('पुराने बकाया खर्च दर्ज करें?','Post historical unpaid expenses?'),label:T('पुष्टि करके दर्ज करें','Confirm and post'),body:A.note(T('ये मूल तारीख पर वास्तविक बकाया खर्च बनेंगे। पहले सुनिश्चित करें कि इनका भुगतान नहीं हुआ और ये पहले दर्ज नहीं हैं। Cash/UPI या बैंक payment नहीं बनेगा।','This creates actual unpaid expense bills on their original dates. Verify they were not paid or recorded elsewhere. No cash, UPI or bank payment is created.'))+
+      '<p>'+E(T('बिल','Bills')+': '+batch.count+' · '+T('बकाया','Unpaid')+': '+A.moneyPaise(batch.totals.expense))+'</p>'+
+      A.note(T('Server संभावित पुराने मिलान और बंद दिन रोकेगा। वही file और source key retry में इस्तेमाल करें।','The server rejects possible prior expense matches and closed days. Retry with the identical file and source key.'),'warning'),
+      onConfirm:async()=>{
+        A.assertCurrent(draft.scope);if(!canUnpaidExpenseImport())throw Error('Expense owner permission changed.');
+        const result=await A.mutate('historical-unpaid-expenses',async()=>{
+          const ready=await A.rpc('owner_historical_unpaid_expenses_ready',{p_property:draft.scope.propertyId,p_restaurant:draft.scope.restaurantId||null});
+          A.assertCurrent(draft.scope);
+          if(!root.BiteHistoricalCsv.unpaidExpenseReady(ready,draft.scope.propertyId,draft.scope.restaurantId||null)||!canUnpaidExpenseImport())throw Error('Unpaid expense import is unavailable.');
+          const response=await A.rpc('owner_historical_unpaid_expenses',{p_property:draft.scope.propertyId,p_restaurant:draft.scope.restaurantId||null,p_batch:batch.batchId,p_source:batch.source,p_rows:batch.rows,p_confirm:true});
+          return root.BiteHistoricalCsv.confirmUnpaidExpenseResponse(response,batch);
+        },{permission:'settings',invalidate:['operations','restaurant','shell']});
+        if(!result||!A.current(draft.scope))return false;
+        A.modal({title:T('बकाया खर्च दर्ज हुए','Unpaid expenses confirmed'),body:A.note(result.replayed?T('यही batch पहले दर्ज हुआ था।','Exact batch was already posted.'):T('Server ने सभी खर्च की पुष्टि की।','Server confirmed every expense bill.'),'success')+'<p>'+E(T('बिल','Bills')+': '+result.count+' · '+T('Batch reference','Batch reference')+': '+result.batchId)+'</p>'+A.note(T('Expenses में मूल तारीख से देखें। कोई payment नहीं बना।','Review the original dates in Expenses. No payment was created.'))});
+        return false;
+      }});
+    return false;
+  },'settings');
+
   A.on('history-csv-template',({kind})=>{allowedMigrationKind(kind);A.download('bite-'+kind+'-template.csv',root.BiteHistoricalCsv.template(kind));},'settings');
   A.form('history-csv-preview',async(v)=>{
     allowedMigrationKind(v.kind);const scope=A.scope(),file=v.csv,view=A.view,modalSequence=A._modalSequence;
@@ -223,13 +250,24 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       try{const ready=await A.rpc('bite_historical_pos_bulk_ready',{p_restaurant:scope.restaurantId});posAvailable=root.BiteHistoricalCsv.posBatchReady(ready,scope.restaurantId);}catch{posAvailable=false;}
       if(!current())return;
     }
-    const token=importAvailable||posAvailable?A.uid():'';
+    let unpaidAvailable=false;
+    if(v.kind==='expense'&&result.fileValidated&&result.count<=100&&result.totals.paid===0&&comparison?.checked===true&&canUnpaidExpenseImport()){
+      try{
+        root.BiteHistoricalCsv.unpaidExpenseRows(content,expenseBusinessDay());
+        const ready=await A.rpc('owner_historical_unpaid_expenses_ready',{p_property:scope.propertyId,p_restaurant:scope.restaurantId||null});
+        unpaidAvailable=root.BiteHistoricalCsv.unpaidExpenseReady(ready,scope.propertyId,scope.restaurantId||null);
+      }catch{unpaidAvailable=false;}
+      if(!current())return;
+    }
+    const token=importAvailable||posAvailable||unpaidAvailable?A.uid():'';
+    const unpaidHtml=unpaidAvailable?'<form data-form="history-unpaid-expense-prepare"><input type="hidden" name="token" value="'+E(token)+'">'+A.note(T('सिर्फ पूर्ण बकाया bills ही दर्ज किए जा सकते हैं।','Only completely unpaid bills can be posted.'))+F(T('मूल स्रोत की पहचान','Stable source key'),'source','',{required:true,maxlength:60,placeholder:'paper-expenses-2026',pattern:'[A-Za-z0-9][A-Za-z0-9_-]{0,59}'})+'<button type="submit" class="btn primary">'+E(T('बकाया खर्च की पुष्टि','Review unpaid expense posting'))+'</button></form>':'';
     const posHtml=posAvailable?'<form data-form="history-pos-prepare"><input type="hidden" name="token" value="'+E(token)+'">'+F(T('मूल स्रोत की पहचान','Stable source key'),'source','',{required:true,maxlength:60,placeholder:'paper-pos-2026',pattern:'[A-Za-z0-9][A-Za-z0-9_-]{0,59}'})+'<button type="submit" class="btn primary">'+E(T('Import की पुष्टि खोलें','Review POS import'))+'</button></form>':'';
     const importHtml=importAvailable?'<form data-form="history-room-prepare"><input type="hidden" name="token" value="'+E(token)+'">'+A.note(T('इस file को मूल Hotel Register में सुरक्षित करने के लिए source key लिखें। वही file फिर भेजने पर यही key इस्तेमाल करें।','Enter a stable source key to prepare these original hotel-register records. Reuse the key for identical retries.'))+F(T('मूल स्रोत की पहचान','Stable source key'),'source','',{required:true,maxlength:60,placeholder:'paper-register-2026',pattern:'[A-Za-z0-9][A-Za-z0-9_-]{0,59}'})+'<button type="submit" class="btn primary">'+E(T('Import की पुष्टि खोलें','Review import'))+'</button></form>':'';
     const amounts=v.kind==='expense'?T('कुल खर्च','Expense amount')+' '+m(result.totals.expense)+' · '+T('भुगतान','Paid')+' '+m(result.totals.paid)+' · '+T('बकाया','Unpaid')+' '+m(result.totals.unpaid):v.kind==='payroll'?T('सैलरी / बोनस भुगतान','Salary / bonus paid')+' '+m(result.totals.salaryBonusPaid)+' · '+T('स्टाफ एडवांस','Staff advance paid')+' '+m(result.totals.advancePaid):v.kind==='opening'?T('Debit','Debit')+' '+m(result.totals.debit)+' · Credit '+m(result.totals.credit):T('बिल','Bills')+' '+m(result.totals.billed)+' · '+T('मिली रकम','Written received')+' '+m(result.totals.received);
-    A.modal({title:T('CSV जाँच परिणाम','CSV validation result'),onClose:()=>{if(pendingRoomImport?.token===token)pendingRoomImport=null;if(pendingPosImport?.token===token)pendingPosImport=null;},body:A.note(result.fileValidated?T('फाइल की स्थानीय जाँच सफल। अभी database import नहीं हुआ है।','File checks passed. Nothing has been imported.'):T('कुछ समस्याएँ मिलीं। मूल फाइल ठीक करके दोबारा जाँचें।','Issues found. Correct the source file and validate again.'),result.fileValidated?'success':'warning')+'<p>'+E((v.kind==='pos_items'?T('कुल बिल','Total bills'):T('कुल rows','Total rows'))+': '+result.count+' · '+(v.kind==='pos_items'?T('मान्य बिल','Valid bills'):T('मान्य rows','Valid rows'))+': '+result.validCount+' · '+T('समस्या वाले entries','Issue entries')+': '+result.issueCount)+'</p><p>'+E(T('केवल मान्य rows का योग','Valid rows only')+': '+amounts)+'</p>'+A.note(T('यह केवल preview है। Live orders/stays, POS items, tax, account mapping और अंतिम reconciliation अलग से सत्यापित होंगे।','Preview only. Live orders/stays, POS line items, tax, account mapping and final reconciliation still require verification.'))+(['expense','payroll'].includes(v.kind)?A.note(T('ये केवल फाइल के योग हैं। पुराने Cashbook और Staff का मिलान सीमित है; निजी Owner Professional खर्च, किस्तें, कर्मचारी और खाते अभी सत्यापित नहीं हैं। एडवांस सैलरी खर्च नहीं है। सैलरी भुगतान से मासिक खर्च तय नहीं होता।','These are file totals only. Legacy comparison is limited; private Owner Professional expense bills, allocations, employee and account mapping remain unverified. Advances are not salary expense. Payments do not establish monthly payroll expense.'),'warning'):'')+comparisonHtml+(result.issues.length?'<ul>'+result.issues.map(x=>'<li>'+E((x.line?'Line '+x.line+': ':'File: ')+x.errors.join(' '))+'</li>').join('')+'</ul>':'')+(result.issueCount>result.issues.length?'<p>'+E(T('पहली 100 समस्याएँ दिखाई गई हैं।','First 100 issue entries shown.'))+'</p>':'')+importHtml+posHtml+(v.kind==='pos_items'?A.note(T('एक row में एक मूल item। हर item में वही bill header दोहराएँ; line_no 1 से शुरू करें। अलग GST, discount और split payment का हिसाब अभी import नहीं होता।','One original item per row; repeat the identical bill header and start line_no at 1. Separate GST, discount and split tenders are not imported by this format.')):'' )});
+    A.modal({title:T('CSV जाँच परिणाम','CSV validation result'),onClose:()=>{if(pendingRoomImport?.token===token)pendingRoomImport=null;if(pendingPosImport?.token===token)pendingPosImport=null;if(pendingUnpaidExpense?.token===token)pendingUnpaidExpense=null;},body:A.note(result.fileValidated?T('फाइल की स्थानीय जाँच सफल। अभी database import नहीं हुआ है।','File checks passed. Nothing has been imported.'):T('कुछ समस्याएँ मिलीं। मूल फाइल ठीक करके दोबारा जाँचें।','Issues found. Correct the source file and validate again.'),result.fileValidated?'success':'warning')+'<p>'+E((v.kind==='pos_items'?T('कुल बिल','Total bills'):T('कुल rows','Total rows'))+': '+result.count+' · '+(v.kind==='pos_items'?T('मान्य बिल','Valid bills'):T('मान्य rows','Valid rows'))+': '+result.validCount+' · '+T('समस्या वाले entries','Issue entries')+': '+result.issueCount)+'</p><p>'+E(T('केवल मान्य rows का योग','Valid rows only')+': '+amounts)+'</p>'+A.note(T('यह केवल preview है। Live orders/stays, POS items, tax, account mapping और अंतिम reconciliation अलग से सत्यापित होंगे।','Preview only. Live orders/stays, POS line items, tax, account mapping and final reconciliation still require verification.'))+(['expense','payroll'].includes(v.kind)?A.note(T('ये केवल फाइल के योग हैं। पुराने Cashbook और Staff का मिलान सीमित है; निजी Owner Professional खर्च, किस्तें, कर्मचारी और खाते अभी सत्यापित नहीं हैं। एडवांस सैलरी खर्च नहीं है। सैलरी भुगतान से मासिक खर्च तय नहीं होता।','These are file totals only. Legacy comparison is limited; private Owner Professional expense bills, allocations, employee and account mapping remain unverified. Advances are not salary expense. Payments do not establish monthly payroll expense.'),'warning'):'')+comparisonHtml+(result.issues.length?'<ul>'+result.issues.map(x=>'<li>'+E((x.line?'Line '+x.line+': ':'File: ')+x.errors.join(' '))+'</li>').join('')+'</ul>':'')+(result.issueCount>result.issues.length?'<p>'+E(T('पहली 100 समस्याएँ दिखाई गई हैं।','First 100 issue entries shown.'))+'</p>':'')+importHtml+posHtml+unpaidHtml+(v.kind==='pos_items'?A.note(T('एक row में एक मूल item। हर item में वही bill header दोहराएँ; line_no 1 से शुरू करें। अलग GST, discount और split payment का हिसाब अभी import नहीं होता।','One original item per row; repeat the identical bill header and start line_no at 1. Separate GST, discount and split tenders are not imported by this format.')):'' )});
     if(importAvailable)pendingRoomImport={token,content,scope,sequence:A._modalSequence,possibleCount:comparison.possibleCount};
     if(posAvailable)pendingPosImport={token,content,scope,sequence:A._modalSequence,possibleCount:comparison.possibleCount};
+    if(unpaidAvailable)pendingUnpaidExpense={token,content,scope,sequence:A._modalSequence};
   },'settings');
   changed('data-tools',()=>migrationPanel()+'<div class="grid cols-2">'+P('Authorized exports','<p class="muted">Current property के loaded records को CSV में देखें। Private guest ID images और provider secrets export में शामिल नहीं होते।</p><div class="form-actions">'+nav('Reports और exports','reports',{},'primary','download')+btn('Activity history export','audit-export',{},'secondary')+'</div>')+P('Data protection',A.note('Business records server पर सुरक्षित रहते हैं। Demo reset और browser backup restore production में उपलब्ध नहीं हैं।')+nav('Help & support','support',{},'secondary','help'))+'</div>');
   changed('integrations',()=>original.integrations().replaceAll('Setup reviewed','Setup notes saved').replaceAll('Not connected','Status not verified').replaceAll('Setup preview','Setup details'));
@@ -513,6 +551,6 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     D.documentElement.lang=A.s.uiLanguage;
     root.document.title=(reference.routeName?reference.routeName(A.view,r.title):r.title)+' · BITE Owner';if(A.busy)A.setPending(true);
   };
-  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;}};
+  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;}};
 };
 })(window);

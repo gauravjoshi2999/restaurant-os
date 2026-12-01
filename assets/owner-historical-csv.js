@@ -415,6 +415,38 @@ function confirmRoomBatchResponse(data,batch){
  return {batchId:batch.batchId,count:data.count,replayed:data.replayed};
 }
 
-const api={parse,template,validate,comparisonKeys,compareExisting,financialComparisonKeys,compareFinancialExisting,prepareRoomBatch,roomBatchReady,preparePosBatch,posBatchReady,confirmRoomBatchResponse,MAX_BYTES,MAX_ROWS};
+
+function unpaidExpenseRows(text,today){
+ const preview=validate('expense',text,today);
+ if(!preview.fileValidated||preview.count>100||preview.totals.paid!==0)throw Error('Use 1-100 validated, explicitly unpaid expense bills.');
+ const parsed=parse(text),head=parsed.shift().values;
+ const rows=parsed.map(({values})=>{
+  const r=Object.fromEntries(head.map((k,i)=>[k,values[i]||'']));
+  if(!/^[A-Za-z0-9][A-Za-z0-9._/# -]{0,119}$/.test(r.source_ref)||r.description.length<2||r.description.length>160)throw Error('Use an original bill reference and a description of 2-160 characters.');
+  const n=cents(r.expense_amount);
+  return {source_ref:r.source_ref,expense_date:date(r.expense_date),department:r.department.toLowerCase(),category:r.category,description:r.description,expense_amount:Math.floor(n/100)+'.'+String(n%100).padStart(2,'0'),paid_amount:'0.00'};
+ }).sort((a,b)=>a.source_ref.toLowerCase()<b.source_ref.toLowerCase()?-1:a.source_ref.toLowerCase()>b.source_ref.toLowerCase()?1:0);
+ return {rows,preview};
+}
+async function prepareUnpaidExpenseBatch({text,today,propertyId,restaurantId=null,userId,source,cryptoApi=root.crypto}){
+ const {rows,preview}=unpaidExpenseRows(text,today);
+ if(typeof propertyId!=='string'||!propertyId||typeof userId!=='string'||!userId||rows.some(r=>r.department==='restaurant')&&!restaurantId)throw Error('Current owner and appropriate property/outlet required.');
+ const key=String(source??'').trim().toLowerCase();
+ if(!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(key))throw Error('Use a stable source key (1-60 letters, numbers, underscores or hyphens).');
+ if(!cryptoApi?.subtle)throw Error('A secure browser context is required.');
+ if(new TextEncoder().encode(JSON.stringify(rows)).length>140000)throw Error('Choose a smaller file.');
+ const digest=new Uint8Array(await cryptoApi.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['bite-unpaid-expense-v1',propertyId,restaurantId,userId,key,rows])))).slice(0,16);
+ digest[6]=(digest[6]&15)|128;digest[8]=(digest[8]&63)|128;
+ const hex=Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('');
+ return {batchId:[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-'),source:key,rows,count:preview.count,totals:preview.totals};
+}
+function unpaidExpenseReady(data,propertyId,restaurantId=null){
+ return data?.version===1&&data.property_id===propertyId&&data.restaurant_id===restaurantId&&data.ready===true&&data.unpaid_only===true&&data.max_rows===100;
+}
+function confirmUnpaidExpenseResponse(data,batch){
+ if(!data||data.batch_id!==batch.batchId||data.record_type!=='canonical_unpaid_expenses'||data.count!==batch.count||typeof data.replayed!=='boolean'||cents(String(data.billed))!==batch.totals.expense||cents(String(data.paid))!==0||!Array.isArray(data.bill_ids)||data.bill_ids.length!==batch.count||new Set(data.bill_ids).size!==batch.count||data.bill_ids.some(id=>typeof id!=='string'||!id))throw Error('Posting result could not be verified. Retry the same source file and key; do not create a different batch.');
+ return {batchId:batch.batchId,count:data.count,replayed:data.replayed};
+}
+const api={parse,template,validate,comparisonKeys,compareExisting,financialComparisonKeys,compareFinancialExisting,prepareRoomBatch,roomBatchReady,preparePosBatch,posBatchReady,confirmRoomBatchResponse,unpaidExpenseRows,prepareUnpaidExpenseBatch,unpaidExpenseReady,confirmUnpaidExpenseResponse,MAX_BYTES,MAX_ROWS};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteHistoricalCsv=api;
 })(typeof window==='undefined'?globalThis:window);
