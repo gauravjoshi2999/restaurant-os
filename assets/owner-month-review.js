@@ -77,5 +77,86 @@ async function reference({client,kind,scopeId,month,today,byReceipt=false,isCurr
  }
  throw Error('Historical reference read incomplete.');
 }
-const api={previousMonth,range,summarize,reference};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
+// Approved payroll figures are source evidence, not a complete property-wide payroll expense.
+function payrollEvidence(data,month,today){
+ const r=range(month,today);
+ if(data?.rights?.payroll!==true)return {status:'unavailable'};
+ if(!Array.isArray(data.payrolls))throw Error('Payroll source missing.');
+ if(!data.payrolls.length)return {status:'notPrepared'};
+ if(data.payrolls.length!==1)throw Error('Multiple payroll summaries for month.');
+ const p=data.payrolls[0];
+ if(!p?.id||p.month!==month||!['draft','approved'].includes(p.status)||!Array.isArray(p.lines)||!Array.isArray(p.payments))throw Error('Invalid payroll source.');
+ if(p.status!=='approved'||!p.lines.length)return {status:'notApproved'};
+ const out={status:'approvedLines',lines:p.lines.length,earned:0,bonus:0,deduction:0,advanceApplied:0,paidByEnd:0,paidAfterEnd:0,unmatchedPayments:0};
+ const staff=new Map(),ids=new Set(),payments=new Map();
+ for(const l of p.lines){
+  if(!l?.staffId||staff.has(l.staffId)||l.reviewed!==true)throw Error('Unreviewed or duplicate approved payroll line.');
+  const earned=integer(l.earnedPaise),bonus=integer(l.bonusPaise),deduction=integer(l.deductionPaise),advance=integer(l.advancePaise),gross=add(earned,bonus),net=add(gross,-add(deduction,advance));
+  if(net<0)throw Error('Payroll adjustments exceed entitlement.');
+  staff.set(l.staffId,net);out.earned=add(out.earned,earned);out.bonus=add(out.bonus,bonus);out.deduction=add(out.deduction,deduction);out.advanceApplied=add(out.advanceApplied,advance);
+ }
+ for(const pmt of p.payments){
+  if(!pmt?.id||ids.has(pmt.id)||!pmt.staffId||!day(pmt.day))throw Error('Invalid payroll payment.');
+  ids.add(pmt.id);const n=integer(pmt.amountPaise);
+  if(!staff.has(pmt.staffId)){out.unmatchedPayments++;continue;}
+  payments.set(pmt.staffId,add(payments.get(pmt.staffId)||0,n));
+  const k=pmt.day<=r.to?'paidByEnd':'paidAfterEnd';out[k]=add(out[k],n);
+ }
+ for(const [id,paid] of payments){if(paid>staff.get(id))throw Error('Payroll payments exceed approved net entitlement.');}
+ return out;
+}
+function settlementEvidence(data,month,today){
+ const r=range(month,today);
+ if(data?.rights?.settlements!==true)return {status:'unavailable'};
+ if(!Array.isArray(data.settlements))throw Error('Settlement source missing.');
+ const out={status:'recordedBatches',count:0,matched:0,pending:0,matchedDifference:0},ids=new Set();
+ for(const x of data.settlements){
+  if(!x?.id||ids.has(x.id)||!inMonth(x.day,r)||!['Matched','Pending'].includes(x.status))throw Error('Invalid settlement batch.');
+  ids.add(x.id);out.count++;
+  if(x.status==='Matched'){
+   const actual=integer(x.receivedPaise),net=integer(x.netPaise,true);
+   out.matched++;if(actual!==net)out.matchedDifference++;
+  }else out.pending++;
+ }
+ return out;
+}
+const scaled=(v,scale)=>{
+ const s=String(v??'');
+ if(!(new RegExp('^\\d{1,12}(?:\\.\\d{1,'+scale+'})?$')).test(s))throw Error('Invalid recorded stock quantity or cost.');
+ const [whole,frac='']=s.split('.');
+ return BigInt(whole)*10n**BigInt(scale)+BigInt(frac.padEnd(scale,'0'));
+};
+async function stockEvidence({client,restaurantId,month,today,isCurrent=()=>true}){
+ const r=range(month,today);
+ if(!client?.from||typeof restaurantId!=='string'||!restaurantId)throw Error('Stock source unavailable.');
+ const ids=new Set(),groups={recipe:{rows:0,missing:0,mills:0n},waste:{rows:0,missing:0,mills:0n},otherOut:{rows:0,missing:0,mills:0n}};
+ let expected=null;
+ for(let start=0;start<20000;start+=500){
+  if(!isCurrent())throw Error('Scope changed.');
+  const {data,error,count}=await client.from('restaurant_stock_movements').select('id,restaurant_id,movement_date,movement_type,quantity,unit_cost,owner_recipe_use_id',{count:'exact'}).eq('restaurant_id',restaurantId).gte('movement_date',r.from).lte('movement_date',r.to).order('movement_date',{ascending:true}).order('id',{ascending:true}).range(start,start+499);
+  if(!isCurrent())throw Error('Scope changed.');
+  if(error||!Number.isSafeInteger(count)||count<0||count>20000||expected!==null&&count!==expected||!Array.isArray(data)||data.length!==Math.min(500,count-start))throw Error('Stock movement read incomplete.');
+  expected=count;
+  for(const x of data){
+   if(!x?.id||ids.has(x.id)||x.restaurant_id!==restaurantId||!inMonth(x.movement_date,r)||!['opening','purchase','adjustment_in','adjustment_out','wastage'].includes(x.movement_type))throw Error('Inconsistent stock movement.');
+   ids.add(x.id);const q=scaled(x.quantity,3);if(q<=0n)throw Error('Invalid stock quantity.');
+   const cost=x.unit_cost==null?null:scaled(x.unit_cost,2);
+   if(x.owner_recipe_use_id&&x.movement_type!=='adjustment_out')throw Error('Unexpected recipe movement direction.');
+   const group=x.movement_type==='wastage'?groups.waste:x.movement_type==='adjustment_out'?(x.owner_recipe_use_id?groups.recipe:groups.otherOut):null;
+   if(!group)continue;
+   group.rows++;if(cost===null){group.missing++;continue;}group.mills+=q*cost;
+  }
+  if(ids.size===expected){
+   const result={count:ids.size,referenceOnly:true};
+   for(const [k,g] of Object.entries(groups)){
+    const rounded=(g.mills+500n)/1000n;
+    if(rounded>BigInt(Number.MAX_SAFE_INTEGER))throw Error('Stock value exceeds safe bounds.');
+    result[k]={rows:g.rows,missing:g.missing,knownValuePaise:Number(rounded)};
+   }
+   return result;
+  }
+ }
+ throw Error('Stock movement read incomplete.');
+}
+const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
 })(typeof window==='undefined'?globalThis:window);

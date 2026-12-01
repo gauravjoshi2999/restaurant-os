@@ -193,10 +193,12 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const canRoom=A.can('cap:hotel_rooms')&&A.can('perm:folios');
     const canPos=!!scope.restaurantId&&A.can('pos')&&data.rights.owner===true;
     const read=async args=>{try{return await api.reference({...refArgs,...args});}catch{return null;}};
-    const [room,pos,receipts]=await Promise.all([
+    const canStock=!!scope.restaurantId&&data.rights.inventory===true&&data.rights.owner===true&&A.can('cap:inventory');
+    const [room,pos,receipts,stockCost]=await Promise.all([
       canRoom?read({kind:'room',scopeId:scope.propertyId}):null,
       canPos?read({kind:'pos',scopeId:scope.restaurantId}):null,
-      canPos?read({kind:'pos',scopeId:scope.restaurantId,byReceipt:true}):null
+      canPos?read({kind:'pos',scopeId:scope.restaurantId,byReceipt:true}):null,
+      canStock?api.stockEvidence({client:A.ctx.sb,restaurantId:scope.restaurantId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null):null
     ]);
     if(!current())return;
     const reviewRows=[
@@ -205,6 +207,12 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const methods={cash:'Cash',upi:'UPI',bank:'Bank transfer',card:'Card',other:'Other / unclassified'};
     const moneyRows=Object.entries(summary.movement).map(([key,v])=>[E(methods[key]),M(v.in),M(v.out),M(v.in-v.out)]);
     const c=summary.closings;
+    let payroll=null,settlements=null;
+    try{if(A.can('staff')&&data.rights.owner===true)payroll=api.payrollEvidence(data,d.month,cutoff);}catch{}
+    try{settlements=api.settlementEvidence(data,d.month,cutoff);}catch{}
+    const payPanel=payroll?.status==='approvedLines'?detail([['Approved employee lines',E(String(payroll.lines))],['Earned salary',M(payroll.earned)],['Approved bonus',M(payroll.bonus)],['Deductions (review classification)',M(payroll.deduction)],['Advances applied (not new expense)',M(payroll.advanceApplied)],['Allocated salary/bonus paid by month end',M(payroll.paidByEnd)],['Allocated payments after month end',M(payroll.paidAfterEnd)],['Payments without approved employee line',E(String(payroll.unmatchedPayments))]]):A.note(payroll?.status==='notPrepared'?'No payroll closing prepared for this month.':payroll?.status==='notApproved'?'Approved payroll lines are not available.':'Payroll source could not be verified or is not authorized.','warning');
+    const stockRows=stockCost?Object.entries({recipe:'Recipe-linked consumption',waste:'Wastage',otherOut:'Other stock decreases'}).map(([key,label])=>{const g=stockCost[key];return [E(label),E(String(g.rows)),E(String(g.missing)),g.rows===0?'No recorded rows':g.rows===g.missing?'No known cost':M(g.knownValuePaise)+(g.missing?' (partial)':'')];}):[];
+    const settlementPanel=settlements?.status==='recordedBatches'?detail([['Batches ending in month',E(String(settlements.count))],['Owner marked matched',E(String(settlements.matched))],['Pending',E(String(settlements.pending))],['Matched with amount difference',E(String(settlements.matchedDifference))]]):A.note('Provider settlement source could not be verified or is not authorized.','warning');
     const refLine=(title,x,allowed)=>[E(title),!allowed?'Not applicable / not authorized':!x?'Not verified':E(String(x.count))+' · '+M(x.billed)+' billed',x?M(x.received)+' written received'+(x.undatedCount?' · '+E(String(x.undatedCount))+' unknown-date receipt(s)':''):'—'];
     const refs=[refLine('Old hotel stays by departure date',room,canRoom),refLine('Old POS by bill date',pos,canPos),[E('Old POS receipts by actual receipt date'),!canPos?'Not applicable / not authorized':receipts?E(String(receipts.count))+' receipt(s)':'Not verified',receipts?M(receipts.received):'—']];
     A.assertCurrent(scope);
@@ -214,6 +222,10 @@ window.BiteOwnerProfessional.register('operations', function(A){
       A.panel('Recorded money movements',table(['Method','In','Out','Net movement'],moneyRows)+A.note('Movements may include openings, deposits and transfers. They are not verified account balances, net collections or profit. Deposit application is excluded.'))+
       A.panel('Expense bills in selected workspace',detail([['Billed',M(summary.expenses.billed)],['Paid by month end',M(summary.expenses.paidByEnd)],['Unpaid at month end',M(summary.expenses.dueByEnd)]])+A.note('Property bills and the selected restaurant expense register only. Other linked outlets, salary accruals, stock cost and taxes require separate review.'))+
       A.panel('Saved Professional cash closings',detail([['Saved day snapshots',E(c.recorded+' / '+c.days)],['Days without Professional snapshot',E(String(c.withoutProfessionalSnapshot))],['Saved days with variance',E(String(c.varianceDays))],['Month-end counted cash',c.monthEnd?M(c.monthEnd.counted):'Not verified'],['Month-end saved variance',c.monthEnd?M(c.monthEnd.variance):'Not verified']])+A.note('Legacy day locks are not fully checked here. A saved snapshot does not prove bank, physical cash or month reconciliation.'))+
+      A.panel('Salary and advance evidence',payPanel+A.note('Selected outlet approved lines only. Check every employee, unpaid accrual, statutory deduction classification and any separate hotel payroll before P&L. Advance application is not a new salary cost.'))+
+      A.panel('Recorded stock cost evidence',(stockCost?table(['Movement','Rows','Cost missing','Known recorded value'],stockRows):A.note(canStock?'Stock movement source could not be verified.':'Stock cost source is not available for this workspace.','warning'))+A.note('Uses original movement unit costs, not current inventory rates. Partial costs are not total cost of goods sold. Opening and closing valuation, unrecorded consumption and purchases need separate review.'))+
+      A.panel('Settlement evidence',settlementPanel+A.note('Batch end date is not bank receipt date. Owner-marked matching is not independent bank verification.'))+
+      A.panel('GST and profit readiness',A.note('Final P&L unavailable. Hotel GST invoice snapshots, standalone POS tax treatment, online food/commission and refund tax, opening/closing stock valuation and all historical source entries must be reconciled. No zero tax, cost or profit is assumed.','warning'))+
       A.panel('Historical register · reference only',table(['Source','Records / bill amount','Written receipts'],refs)+A.note('Old entries are not added to recorded sales or money movements. Unknown receipt dates, duplicate source evidence and room stays crossing months need review. Room reference uses departure date, not revenue recognition.'))+
       A.note('Before final closing: verify opening balances, source duplicates, every cash day, bank/UPI statements, provider settlements, unpaid bills, approved payroll, tax and inventory costs. Profit & Loss remains unverified.','warning')+
       rowActions(B('वापस','op-close',{},'secondary')+N('Cashbook','cashbook',{},'secondary')+N('Expenses','expenses',{},'secondary'))

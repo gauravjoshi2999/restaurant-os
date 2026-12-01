@@ -40,3 +40,22 @@ test('historical POS receipt query uses actual receipt date rather than bill dat
 test('monthly review is on demand inside existing Reports and has no financial command or posting',()=>{
  const source=fs.readFileSync('assets/owner-pro-operations.js','utf8'),part=source.slice(source.indexOf("A.on('op-month-review'"),source.indexOf("A.on('op-report-preset'"));assert.match(part,/owner_operations_workspace/);assert.match(part,/A\.can\('settings'\)/);assert.match(part,/A\._modalSequence===sequence/);assert.match(part,/PREVIEW ONLY/);assert.doesNotMatch(part,/owner_operations_command|\.insert\(|\.update\(|\.delete\(|A\.mutate\(/);
 });
+
+test('approved payroll separates earned, bonus, deductions and applied advance from actual salary payments',()=>{
+ const d={rights:{payroll:true},payrolls:[{id:'p',month,status:'approved',lines:[{staffId:'e',reviewed:true,earnedPaise:100000,bonusPaise:5000,deductionPaise:2000,advancePaise:10000}],payments:[{id:'a',staffId:'e',day:'2026-11-20',amountPaise:30000},{id:'b',staffId:'e',day:'2026-12-01',amountPaise:63000},{id:'c',staffId:'unmatched',day:'2026-11-20',amountPaise:10}]}]};
+ const p=api.payrollEvidence(d,month,today);assert.deepEqual(p,{status:'approvedLines',lines:1,earned:100000,bonus:5000,deduction:2000,advanceApplied:10000,paidByEnd:30000,paidAfterEnd:63000,unmatchedPayments:1});
+ assert.equal(api.payrollEvidence({rights:{payroll:false}},month,today).status,'unavailable');assert.equal(api.payrollEvidence({rights:{payroll:true},payrolls:[]},month,today).status,'notPrepared');
+ assert.throws(()=>api.payrollEvidence({...d,payrolls:[{...d.payrolls[0],lines:[{...d.payrolls[0].lines[0],reviewed:false}]}]},month,today));
+});
+test('settlement evidence is based on batch end date and does not invent bank verification',()=>{
+ const d={rights:{settlements:true},settlements:[{id:'a',day:'2026-11-15',status:'Matched',receivedPaise:100,netPaise:99},{id:'b',day:'2026-11-30',status:'Pending',receivedPaise:null,netPaise:1000}]};
+ assert.deepEqual(api.settlementEvidence(d,month,today),{status:'recordedBatches',count:2,matched:1,pending:1,matchedDifference:1});
+ assert.throws(()=>api.settlementEvidence({...d,settlements:[{...d.settlements[0],receivedPaise:null}]},month,today));
+});
+test('stock movement evidence uses actual unit cost, exact scaled quantities and leaves missing costs unknown',async()=>{
+ const x={id:'a',restaurant_id:'r',movement_date:'2026-11-30',movement_type:'adjustment_out',quantity:'1.125',unit_cost:'20.01',owner_recipe_use_id:'use1'};
+ const f=fixture([x,{...x,id:'b',quantity:'2.000',unit_cost:null},{...x,id:'c',movement_type:'wastage',owner_recipe_use_id:null,quantity:'0.500',unit_cost:'10.01'},{...x,id:'d',movement_type:'purchase',owner_recipe_use_id:null,quantity:'2.000',unit_cost:'10.00'}]);
+ const v=await api.stockEvidence({client:f.client,restaurantId:'r',month,today});assert.deepEqual(v.recipe,{rows:2,missing:1,knownValuePaise:2251});assert.deepEqual(v.waste,{rows:1,missing:0,knownValuePaise:501});assert.equal(v.otherOut.rows,0);assert.equal(v.referenceOnly,true);
+ assert.doesNotMatch(JSON.stringify(f.calls),/notes|description|owner_unit_cost/);
+ for(const bad of [fixture([{...x,restaurant_id:'other'}]),fixture([x,x]),fixture([x],{count:2}),fixture([{...x,quantity:'0.0001'}])])await assert.rejects(api.stockEvidence({client:bad.client,restaurantId:'r',month,today}));
+});
