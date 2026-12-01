@@ -21,6 +21,32 @@ async function main(){
  const cases=[['op-ledger-detail',{id:fixture.ledger[0].id}],['op-expense-detail',{id:fixture.expenses[0].id}],['op-expense-edit',{}],['op-customer-edit',{id:fixture.customers[0].id}],['op-customer-collect',{id:fixture.customers[0].id}],['op-customer-due',{id:fixture.customers[0].id}],['op-cash-count',{day}],['op-cash-view',{id:fixture.cashClosings[0].id}],['op-cash-reopen',{id:fixture.cashClosings[0].id}],['op-settlement-detail',{id:fixture.settlements[0].id}],['op-supplier-detail',{id:fixture.suppliers[0].id}],['op-supplier-edit',{id:fixture.suppliers[0].id}],['op-supplier-pay',{id:fixture.suppliers[0].id}],['op-purchase-detail',{id:fixture.purchases[0].id}],['op-purchase-edit',{}],['op-stock-edit',{id:fixture.stock[0].id}],['op-stock-count',{id:fixture.stock[0].id}],['op-recipe-detail',{id:fixture.recipes[0].id}],['op-recipe-edit',{id:fixture.recipes[0].id}],['op-recipe-use',{id:fixture.recipes[0].id}],['op-recipe-use-detail',{id:fixture.recipeUses[0].id}],['op-waste-add',{id:fixture.stock[0].id}],['op-waste-detail',{id:fixture.wastes[0].id}],['op-staff-edit',{id:fixture.staff[0].id}],['op-staff-status',{id:fixture.staff[0].id}],['op-advance',{id:fixture.staff[0].id}],['op-attendance',{id:fixture.staff[0].id,day}],['op-leave-add',{}],['op-leave-detail',{id:fixture.leaves[0].id}],['op-report-preset',{}],['op-month-review',{}],['op-bank-review',{}],['op-pnl-review',{}]];
  for(const [action,args]of cases){lastModal=null;await A.actions[action](args);assert(lastModal,action+' missing dialog');assert(!/\bundefined\b|NaN/.test(lastModal.body||''),action+' invalid dialog value');}
  A.view='reports';assert.match(A.routes.reports.render(),/Monthly review/);await A.actions['op-month-review']({});assert.match(lastModal.body,/name="month"/);assert.match(lastModal.body,/Read-only review/);assert.match(A.routes.reports.render(),/Bank \/ UPI statement check/);await A.actions['op-bank-review']({});assert.match(lastModal.body,/name="csv"/);assert.match(lastModal.body,/stay on this device/);assert.match(A.routes.reports.render(),/Profit &amp; Loss draft|Profit & Loss draft/);await A.actions['op-pnl-review']({});assert.match(lastModal.body,/name="roomRevenue"/);assert.match(lastModal.body,/name="closingStock"/);assert.match(lastModal.body,/Nothing is automatically copied/);
+
+ // Exercise the working statement's form, result, edit, export and expired scope,
+ // not only its button/field registry. Restore the fixture UI stubs afterwards.
+ const oldModal=A.modal,oldCurrent=A.current,oldDownload=A.download,oldCsv=A.csv;
+ let workspaceKey='fixture',downloaded=null;
+ A._modalSequence=0;
+ A.current=scope=>scope.key===workspaceKey;
+ A.modal=o=>{lastModal?.onClose?.();A._modalSequence++;lastModal=o;return o;};
+ A.csv=rows=>JSON.stringify(rows);
+ A.download=(name,content)=>{downloaded={name,rows:JSON.parse(content)};};
+ const pnlApi=context.window.BiteMonthReview,pnlMonth=pnlApi.previousMonth(A.businessDay);
+ const reviewed=Object.fromEntries(pnlApi.pnlFields.map(([key])=>[key,'0']));
+ await A.actions['op-pnl-review']({month:pnlMonth});
+ await A.forms['op-pnl-calculate']({...reviewed,month:pnlMonth,roomRevenue:'100.05',payrollCost:'30.05'});
+ assert.equal(lastModal.title,'Profit & Loss draft · '+pnlMonth);
+ assert.match(lastModal.body,/INCOMPLETE REVIEW/);
+ assert.match(lastModal.body,/₹70/);
+ await A.actions['op-pnl-export']({});
+ assert.equal(downloaded.name,'bite-profit-loss-DRAFT-'+pnlMonth+'.csv');
+ assert.ok(downloaded.rows.some(x=>x[0]==='Profit / loss before income tax'&&x[1]==='70.00'));
+ await A.actions['op-pnl-edit']({});assert.match(lastModal.body,/name="roomRevenue" value="100.05"/);
+ await A.forms['op-pnl-calculate']({...reviewed,month:pnlMonth,roomRevenue:'100.05'});
+ workspaceKey='different-tenant';downloaded=null;
+ await assert.rejects(async()=>A.actions['op-pnl-export']({}),/Open the current Profit & Loss draft again/);
+ assert.equal(downloaded,null);
+ lastModal?.onClose?.();A.modal=oldModal;A.current=oldCurrent;A.download=oldDownload;A.csv=oldCsv;
  // Inventory staff need no reporting permission to use their permitted filters.
  A.can=permission=>permission==='cap:inventory';A.view='inventory';
  for(const [action,args]of [['op-filter-inventory',{value:'low'}],['op-export',{kind:'stock'}],['op-quick-period',{value:'today'}]]){lastModal=null;await A.actions[action](args);assert.equal(lastModal,null,action+' incorrectly requires finance');}
