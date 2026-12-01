@@ -205,7 +205,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const methods={cash:'Cash',upi:'UPI',bank:'Bank transfer',card:'Card',other:'Other / unclassified'};
     const moneyRows=Object.entries(summary.movement).map(([key,v])=>[E(methods[key]),M(v.in),M(v.out),M(v.in-v.out)]);
     const c=summary.closings;
-    const refLine=(title,x,allowed)=>[E(title),!allowed?'Not applicable / not authorized':!x?'Not verified':E(String(x.count))+' · '+M(x.billed)+' billed',x?M(x.received)+' written received'+(x.undatedCount?' · '+E(String(x.undatedCount))+' unknown-date receipt(s)'):'—'];
+    const refLine=(title,x,allowed)=>[E(title),!allowed?'Not applicable / not authorized':!x?'Not verified':E(String(x.count))+' · '+M(x.billed)+' billed',x?M(x.received)+' written received'+(x.undatedCount?' · '+E(String(x.undatedCount))+' unknown-date receipt(s)':''):'—'];
     const refs=[refLine('Old hotel stays by departure date',room,canRoom),refLine('Old POS by bill date',pos,canPos),[E('Old POS receipts by actual receipt date'),!canPos?'Not applicable / not authorized':receipts?E(String(receipts.count))+' receipt(s)':'Not verified',receipts?M(receipts.received):'—']];
     A.assertCurrent(scope);
     A.modal({title:'Monthly review · '+d.month,subtitle:r.from+' — '+r.to,body:
