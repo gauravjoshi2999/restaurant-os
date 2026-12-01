@@ -1,0 +1,7 @@
+# P0 historical bulk import candidate
+
+Status: code candidate, isolated QA pending; not deployed or applied to production.
+
+The initial database endpoint accepts up to 100 normalized, owner-confirmed completed overnight room snapshots per atomic transaction. Existing historical-register RLS and overlap triggers remain active. It validates explicit original dates, bill and received amounts, dates/methods for receipts, guest counts and source references. The per-property batch ID is replayable only for the same normalized rows and actor; changed/partial retries and repeated original references are rejected. A database uniqueness index on source namespace and reference adds protection. No current stay, cashbook, receipt, stock, payment provider, invoice or financial ledger posting is created.
+
+Deliberate limits: no same-day stays until the timed migration is approved; no POS summaries as fake line items, no opening-balance postings. Do not expose an import action in production until the UI connects a reviewed exact batch, existing live-stay/register comparison and permission acceptance, restore evidence and approved schema rollout. A possible old manual serial conflict requires human review. CSV data remains private; no real business or guest data in repository. Separate release gate for genuine ledger reconciliation.
