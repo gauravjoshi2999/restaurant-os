@@ -1,8 +1,8 @@
 # Bite master completion tracker
 
-## 1 December 2026 — Historical-only Hotel Command patch
+## 1 December 2026 — Historical same-day re-integration
 
-PR [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) passed 22/22 QA at the previous head. Read-only source comparison found that deployed Hotel Command includes the later legacy cash reopen guard. Replace only the exact reviewed historical_room branch via pg_get_functiondef, with single-match and full before/after equality checks; no wholesale command replacement or ACL changes. The isolated Hotel suite now tests preservation of a synthetic later closing guard plus existing locked-day and historical-stay behavior. The latest main startup improvements are retained. New exact-head QA, production backup/restore evidence and authenticated acceptance remain release gates. No production changes.
+PR #379 re-integrates the existing timed historical-stay candidate onto the latest main without reverting the bank review, expense/payroll preview, or performance changes. Candidate only: both the constraint/overlap migration and exact historical-only Hotel Command patch must be reviewed and applied together before the updated form is released. Existing daily closing and live room/folio guards must remain unchanged. Prior isolated QA passed; current-head QA, recovery evidence, source reconciliation and authenticated acceptance are still required. Same-day historical snapshots are not live bookings or financial postings. No production schema/data writes.
 
 ## 1 December 2026 — Historical CSV preflight candidate
 

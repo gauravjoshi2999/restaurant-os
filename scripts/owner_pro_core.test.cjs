@@ -102,3 +102,32 @@ test('a failed forced refresh cannot turn into a cache hit on retry',async()=>{
  let reads=0;const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['same'],load:async()=>{reads++;if(reads===2)throw Error('Temporary read failure');}})));
  await app.loadModule('shared');await assert.rejects(app.loadModule('shared',true),/Temporary read failure/);await app.loadModule('shared');assert.equal(reads,3);assert.equal(app._errors.shared,undefined);
 });
+
+
+test('partial editor prefetch leaves Home selected and joins the foreground request without reading twice',async()=>{
+ let release,reads=[];const pending=new Promise(resolve=>release=resolve);
+ const {app}=setup(context=>context.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('new-bill',{permission:'pos'},()=>'<div>Editor</div>');
+  A.route('pos-history',{permission:'pos'},()=>'<div>History</div>');
+  return {readKey:r=>[r.view==='new-bill'?'editor':'full'],readCovers:(a,b)=>a[0]==='full'&&b[0]==='editor',readTtlMs:r=>r.view==='new-bill'?30000:10000,load:async(scope,request)=>{reads.push(request.view);if(reads.length===1)await pending;}};
+ }));
+ const pre=app.preloadRoute('new-bill');assert.equal(app.view,'home');assert.equal(reads.length,1);
+ const foreground=app.go('new-bill');await new Promise(resolve=>setImmediate(resolve));assert.equal(app.view,'new-bill');assert.equal(reads.length,1);
+ release();await Promise.all([pre,foreground]);assert.equal(app.ready('restaurant'),true);
+ await app.go('pos-history');assert.deepEqual(reads,['new-bill','pos-history'],'editor cannot satisfy full history');
+ await app.go('new-bill');assert.equal(reads.length,2,'fresh full projection covers editor');
+ app.invalidate('restaurant');await app.go('new-bill');assert.equal(reads.length,3,'writes still invalidate editor');
+});
+test('idle prefetch respects permission, offline state, dialogs and changed property',async()=>{
+ let reads=0,release;
+ const {app,context,access}=setup(c=>c.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('new-bill',{permission:'pos'},()=>'<div>Editor</div>');
+  return {load:async()=>{reads++;await new Promise(resolve=>release=resolve);}};
+ }));
+ context.navigator.onLine=false;assert.equal(await app.preloadRoute('new-bill'),false);
+ context.navigator.onLine=true;access.memberships=[];assert.equal(await app.preloadRoute('new-bill'),false);
+ access.memberships=[{restaurant_id:'restaurant-a',role:'owner'}];
+ app.modalOptions={};assert.equal(await app.preloadRoute('new-bill'),false);app.modalOptions=null;
+ const request=app.preloadRoute('new-bill');assert.equal(reads,1);access.property.id='property-b';release();
+ assert.equal(await request,false);
+});
