@@ -185,3 +185,30 @@ test('editor refresh retains the last complete financial/order projection and re
  await assert.rejects(()=>stale.resource.load(stale.scope,{view:'new-bill',params:{}}),/stale scope/);
  assert.equal(stale.A.s.restaurant.menu.length,0);
 });
+
+
+test('cold online queue avoids POS and finance history, keeps trusted payment evidence and request source records',async()=>{
+ const h=harness(),r=h.A.s.restaurant;
+ await h.resource.load(h.scope,{view:'new-bill',params:{}});
+ const menu=JSON.stringify(r.menu),held=JSON.stringify(r.held),start=h.calls.length;
+ h.A.view='orders';await h.resource.load(h.scope,{view:'orders',params:{}});
+ const reads=h.calls.slice(start),tables=new Set(reads.map(c=>c.table).filter(Boolean));
+ for(const name of ['menu_items','menu_categories','restaurant_pos_drafts','restaurant_order_payments','restaurant_order_refunds','restaurant_tables','restaurant_reviews','bite_owner_historical_entries','bite_folio_entries','bite_owner_room_pos_snapshots'])assert.ok(!tables.has(name),name+' not required for online queue');
+ for(const name of ['orders','order_items','order_financials','order_status_history','bite_order_confirmations','restaurant_customer_order_requests','bite_refund_jobs'])assert.ok(tables.has(name),name+' must be read');
+ assert.ok(reads.some(c=>c.rpc==='bite_owner_order_signals_v1'),'trusted order payment signals remain');
+ assert.equal(JSON.stringify(r.menu),menu);assert.equal(JSON.stringify(r.held),held);
+ assert.equal(r.orders.length,3);assert.equal(r.bills.length,0);
+ assert.match(h.A.routes.orders.render(),/r-order-board/);
+ const queue=h.resource.readKey({view:'orders',params:{}}),known=h.resource.readKey({view:'order-detail',params:{id:r.orders[0].id}}),missing=h.resource.readKey({view:'order-detail',params:{id:randomUUID()}});
+ assert.ok(h.resource.readCovers(queue,known));assert.equal(h.resource.readCovers(queue,missing),false);
+ assert.equal(h.resource.readCovers(queue,h.resource.readKey({view:'new-bill',params:{}})),false);
+ assert.equal(h.resource.readCovers(queue,h.resource.readKey({view:'pos-history',params:{}})),false);
+});
+test('online queue and full receipt history retain distinct coverage; stale online scope never applies rows',async()=>{
+ const h=harness();await h.resource.load(h.scope,{view:'orders',params:{}});
+ await h.resource.load(h.scope,{view:'pos-history',params:{}});assert.equal(h.A.s.restaurant.bills.length,3);
+ const ledger=JSON.stringify(h.A.s.restaurant.ledger);
+ await h.resource.load(h.scope,{view:'orders',params:{}});assert.equal(JSON.stringify(h.A.s.restaurant.ledger),ledger);
+ const stale=harness();stale.setStale();await assert.rejects(()=>stale.resource.load(stale.scope,{view:'orders',params:{}}),/stale scope/);
+ assert.equal(stale.A.s.restaurant.orders.length,0);
+});
