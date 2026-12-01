@@ -1,8 +1,8 @@
 # Bite master completion tracker
 
-## 1 December 2026 — Same-day historical Professional parity
+## 1 December 2026 — Historical-only Hotel Command patch
 
-PR [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) adds Professional actual time validation, details/export, canonical command parity and isolated tests of adjacent/overlapping stays, missing/reversed times, exact retry and unchanged live stay/folio counts. Current main performance changes retained. Previously applied migrations not edited. Production command source drift and recovery evidence require review before coordinated rollout. No real records or DDL changed.
+PR [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) passed 22/22 QA at the previous head. Read-only source comparison found that deployed Hotel Command includes the later legacy cash reopen guard. Replace only the exact reviewed historical_room branch via pg_get_functiondef, with single-match and full before/after equality checks; no wholesale command replacement or ACL changes. The isolated Hotel suite now tests preservation of a synthetic later closing guard plus existing locked-day and historical-stay behavior. The latest main startup improvements are retained. New exact-head QA, production backup/restore evidence and authenticated acceptance remain release gates. No production changes.
 
 ## 1 December 2026 — Historical CSV preflight candidate
 
