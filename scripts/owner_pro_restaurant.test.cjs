@@ -145,3 +145,43 @@ test('response-local restaurant indexes preserve menu options, source order rows
  assert.equal(R.menu.length,13);
  h.resource.clear();assert.equal(R.menu.length,0);assert.equal(R.bills.length,0);assert.equal(R.orders.length,0);
 });
+
+
+test('cold New POS Bill reads only editor data and defers full ledger/history/reviews',async()=>{
+ const h=harness(),request={view:'new-bill',params:{}};
+ h.A.view='new-bill';
+ await h.resource.load(h.scope,request);
+ const names=h.calls.map(c=>c.table).filter(Boolean);
+ assert.deepEqual([...new Set(names)].sort(),['menu_categories','menu_items','menu_option_groups','menu_option_choices','menu_item_option_groups','restaurant_tables','restaurant_pos_drafts','restaurant_customers'].sort());
+ assert.deepEqual(h.calls.filter(c=>c.rpc).map(c=>c.rpc).sort(),['bite_owner_restaurant_contract_v1','bite_room_charge_targets'].sort());
+ assert.equal(h.A.s.restaurant.menu.length,13);
+ assert.equal(h.A.s.restaurant.held.length,2);
+ assert.equal(h.A.s.restaurant.bills.length,0);
+ assert.match(h.A.routes['new-bill'].render(),/r-menu-grid/);
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.startPOS({channel:'takeaway'});
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});
+ assert.equal(h.A.s.restaurant.draft.lines.length,1);
+ assert.ok(h.calls.some(c=>c.rpc==='bite_owner_pos_quote_v1'),'item is still server quoted');
+ await h.A.actions['r-payment']();
+ assert.match(h.A.lastModal.body,/confirmed/);
+ assert.ok(h.calls.filter(c=>c.rpc==='bite_owner_pos_quote_v1').length>=2,'final review requotes');
+ h.A.view='pos-history';await h.resource.load(h.scope,{view:'pos-history',params:{}});
+ assert.equal(h.A.s.restaurant.bills.length,3);assert.ok(h.calls.some(c=>c.table==='restaurant_order_payments'));
+});
+test('a full read covers the POS editor only for matching dates, not the reverse',()=>{
+ const {resource}=harness(),full=resource.readKey({view:'pos',params:{}}),editor=resource.readKey({view:'new-bill',params:{}});
+ assert.equal(resource.readCovers(full,editor),true);
+ assert.equal(resource.readCovers(editor,full),false);
+ assert.equal(resource.readCovers(full,['editor','1900-01-01','1900-01-01']),false);
+ assert.equal(resource.readCovers([...full.slice(0,7),false],editor),false);
+});
+test('editor refresh retains the last complete financial/order projection and refuses stale property responses',async()=>{
+ const h=harness();await h.resource.load(h.scope,{view:'pos',params:{}});
+ const before=JSON.stringify({bills:h.A.s.restaurant.bills,orders:h.A.s.restaurant.orders,ledger:h.A.s.restaurant.ledger});
+ await h.resource.load(h.scope,{view:'new-bill',params:{}});
+ assert.equal(JSON.stringify({bills:h.A.s.restaurant.bills,orders:h.A.s.restaurant.orders,ledger:h.A.s.restaurant.ledger}),before);
+ const stale=harness();stale.setStale();
+ await assert.rejects(()=>stale.resource.load(stale.scope,{view:'new-bill',params:{}}),/stale scope/);
+ assert.equal(stale.A.s.restaurant.menu.length,0);
+});
