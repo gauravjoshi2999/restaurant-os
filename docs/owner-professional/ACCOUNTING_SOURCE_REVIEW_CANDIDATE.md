@@ -15,3 +15,6 @@ Period P&L evidence follow-up: whole-property recorded billed amounts by hotel, 
 
 
 QA correction: the first combined-period run (46615835765) failed in PostgreSQL operations because the billed CTE column `n` collided with the PL/pgSQL variable `n`. Rename the CTE alias to `billed_count` and qualify the three reads; no business logic or production data is changed. Exact-head regression must pass again before release.
+
+
+Latest-main integration: retains #387 startup and indexed authorized workspace reads, includes its independent Accounts index parity tests alongside the accounting tests, and updates the asset version. No production SQL applied. Exact combined head requires fresh QA.

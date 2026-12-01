@@ -6,10 +6,16 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const paise=v=>Math.round(Number(v||0)*100), qty=v=>Math.round(Number(v||0)*1000)/1000;
   const todayTime=()=>new Date().toISOString(), eq=(a,b)=>String(a)===String(b), positive=n=>Number.isFinite(n)&&n>0;
   const O=emptyState();
+  // Index only the current authorized workspace. Rebuild after a confirmed read and
+  // drop all references on clear. Keep first-match and original row-order semantics.
+  const firstBy=(rows,key)=>{const map=new Map();for(const row of rows||[])if(!map.has(row[key]))map.set(row[key],row);return map;};
+  const groupBy=(rows,key)=>{const map=new Map();for(const row of rows||[]){const id=row[key];if(!map.has(id))map.set(id,[]);map.get(id).push(row);}return map;};
+  const indexWorkspace=()=>({expenses:firstBy(O.expenses,'id'),customers:firstBy(O.customers,'id'),suppliers:firstBy(O.suppliers,'id'),stock:firstBy(O.stock,'id'),staff:firstBy(O.staff,'id'),supplierBills:groupBy(O.purchases,'supplierId'),supplierExpenses:groupBy(O.expenses,'supplierId'),supplierPayments:groupBy(O.supplierPayments,'supplierId'),customerLedger:groupBy(O.customerLedger,'customerId'),cashLedger:groupBy(O.ledger,'day')});
+  let I=indexWorkspace();
   const state=key=>(O.filters[key] ||= {q:'',status:'all'}), currentDay=x=>x.day||x.date||DAY;
   const period=()=>A.s.period||{from:BUSINESS_DAY,to:BUSINESS_DAY};
   const inRange=x=>currentDay(x)>=period().from&&currentDay(x)<=period().to;
-  const workspace=x=>{if(A.s.mode==='hybrid')return true;const expense=x.ref?O.expenses.find(e=>e.id===x.ref):null;const scope=x.workspace||expense?.workspace||(x.source==='hotel'?'hotel':['pos','online','supplier'].includes(x.source)?'restaurant':'shared');return scope==='shared'||scope===A.s.mode;};
+  const workspace=x=>{if(A.s.mode==='hybrid')return true;const expense=x.ref?I.expenses.get(x.ref):null;const scope=x.workspace||expense?.workspace||(x.source==='hotel'?'hotel':['pos','online','supplier'].includes(x.source)?'restaurant':'shared');return scope==='shared'||scope===A.s.mode;};
   const ledger=()=>O.ledger.filter(inRange).filter(workspace);
   const moneyAmount=x=>Number(x.amountPaise||0);
   const searchRows=(rows,key,fields)=>{const f=state(key),q=f.q.trim().toLowerCase();return rows.filter(x=>!q||fields.map(k=>typeof k==='function'?k(x):x[k]).join(' ').toLowerCase().includes(q));};
@@ -40,13 +46,13 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const collectionAmount=xs=>sum(xs.filter(x=>x.kind==='collection'),'amountPaise');
   const expenseAmount=x=>sum(x.payments,'amountPaise'),expenseDue=x=>Math.max(0,x.amountPaise-expenseAmount(x));
   const expenseStatus=x=>expenseDue(x)===0?'paid':expenseAmount(x)>0?'partial':'unpaid';
-  const supplier=id=>O.suppliers.find(x=>x.id===id),stock=id=>O.stock.find(x=>x.id===id),staff=id=>O.staff.find(x=>x.id===id);
+  const supplier=id=>I.suppliers.get(id),stock=id=>I.stock.get(id),staff=id=>I.staff.get(id);
   const stockQty=x=>Number(x?.quantity||0);
   const purchaseTotal=x=>x.totalPaise??Math.round(sum(x.lines,l=>l.quantity*l.ratePaise)),purchasePaid=x=>sum(x.payments,'amountPaise'),purchaseDue=x=>x.status==='cancelled'?0:Math.max(0,purchaseTotal(x)-purchasePaid(x));
   const purchaseStatus=x=>x.status==='cancelled'?'cancelled':x.lines.every(l=>l.received>=l.quantity)?'received':x.lines.some(l=>l.received>0)?'partial':'ordered';
-  const supplierBills=id=>O.purchases.filter(x=>x.supplierId===id&&x.status!=='cancelled');
-  const supplierExpenses=id=>O.expenses.filter(x=>x.supplierId===id);
-  const supplierDue=id=>Math.max(0,(supplier(id)?.openingPaise||0)-sum(O.supplierPayments.filter(x=>x.supplierId===id&&x.billId==='opening'),'amountPaise'))+sum(supplierBills(id),purchaseDue)+sum(supplierExpenses(id),expenseDue);
+  const supplierBills=id=>(I.supplierBills.get(id)||[]).filter(x=>x.status!=='cancelled');
+  const supplierExpenses=id=>(I.supplierExpenses.get(id)||[]).slice();
+  const supplierDue=id=>Math.max(0,(supplier(id)?.openingPaise||0)-sum((I.supplierPayments.get(id)||[]).filter(x=>x.billId==='opening'),'amountPaise'))+sum(supplierBills(id),purchaseDue)+sum(supplierExpenses(id),expenseDue);
   const noteReasons=['Physical count','Damage','Entry correction','Other'];
   A.on('op-close',()=>A.close());
   A.on('op-search',({key},el)=>{state(key).q=el.value;const p=el.selectionStart;A.refresh();const next=document.querySelector(`[data-op-search="${key}"]`);if(next){next.focus();next.setSelectionRange(p,p);}});
@@ -56,7 +62,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
 
   // ACCOUNTS: all totals follow posted source events, not independent counters.
   A.route('daily-book',{title:'दिन का हिसाब',subtitle:'बिक्री, मिली रकम और किए गए भुगतान का साफ़ हिसाब।',section:'accounts',icon:'book',permission:'finance'},()=>{
-    const rows=ledger(),sales=salesAmount(rows),collections=collectionAmount(rows),payments=sum(rows.filter(x=>x.kind==='expense'||x.kind==='refund'),'amountPaise'),depositRows=O.ledger.filter(x=>x.day<=period().to).filter(workspace);
+    const rows=ledger(),sales=salesAmount(rows),collections=collectionAmount(rows),payments=sum(rows.filter(x=>x.kind==='expense'||x.kind==='refund'),'amountPaise');
     return tabs('accounts')+dates()+accountingReviewButton()+metrics([['बिक्री',M(sales),'Final hotel bills + standalone POS'],['रकम मिली',M(collections),'Actual collections','green'],['भुगतान / refund',M(payments),'Actual outflows'],['जमा सुरक्षा राशि',M(O.depositHeldPaise),'चुनी हुई अंतिम तारीख तक held']])+A.panel('हर स्रोत का हिसाब',table(['रेफ़रेंस','प्रकार','तरीका','राशि','विवरण'],searchRows(rows,'daily',['ref','description','source']).map(x=>[cell(x.ref||x.id,x.description),E(kindLabel(x.kind)),E(methodLabel(x.method||'—')),M(x.amountPaise),B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),rowActions(search('daily')+B('CSV डाउनलोड','op-export',{kind:'daily'},'secondary','download')))+A.note('बिक्री: अंतिम hotel bill और standalone POS एक बार। Timestamp वाले records का दिन सुबह 11 बजे बदलता है; चुनी हुई accounting dates अपने दिन पर रहती हैं। जमा राशि बिक्री नहीं है।');
   });
   A.route('expenses',{title:'खर्च और भुगतान',subtitle:'बिल, उसकी रसीद और बाकी भुगतान एक जगह।',section:'accounts',icon:'receipt',permission:'finance'},()=>{
@@ -70,8 +76,8 @@ window.BiteOwnerProfessional.register('operations', function(A){
   A.on('op-expense-pay',({id})=>{const x=O.expenses.find(y=>y.id===id);A.modal({title:'खर्च का भुगतान दर्ज करें',subtitle:x.title,body:form('op-expense-payment',A.note(`बाकी ${M(expenseDue(x))}। पहले से किए गए भुगतान की जानकारी दर्ज करें।`)+grid(moneyField('दी गई रकम (₹)','amount',expenseDue(x),{min:.01,max:expenseDue(x)/100})+F('भुगतान की तारीख','day',DAY,{type:'date',required:true})+methodField()+F('रेफ़रेंस / नोट','reference','',{required:true,placeholder:'Cash voucher या bank reference'})),'भुगतान सेव करें',{id,token:token()})});});
 
   // Customer statements retain opening balances, due sources and receipt allocation.
-  const customer=id=>O.customers.find(x=>x.id===id);
-  function customerEntries(id){return O.customerLedger.filter(x=>x.customerId===id).sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id));}
+  const customer=id=>I.customers.get(id);
+  function customerEntries(id){return (I.customerLedger.get(id)||[]).slice().sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id));}
   const customerBalance=id=>customer(id)?.balancePaise||0;
   A.route('khata',{title:'ग्राहक खाता',subtitle:'किसका कितना बाकी है, और किस बिल से आया है।',section:'accounts',icon:'users',permission:'finance'},()=>{const rows=searchRows(O.customers,'khata',['name','id','note']).filter(x=>state('khata').status!=='due'||customerBalance(x.id)>0);return tabs('accounts')+(A.s.mode!=='restaurant'?A.panel('Hotel guest credit',A.note('Hotel की बाकी उसके मूल folio पर सुरक्षित है।')+N('Guest Khata खोलें','guest-bills',{filter:'credit'},'secondary')):'')+metrics([['कुल ग्राहक बाकी',M(sum(O.customers,c=>customerBalance(c.id))),'Opening + credit − collections','orange'],['बाकी वाले ग्राहक',String(O.customers.filter(c=>customerBalance(c.id)>0).length),'Source-linked accounts'],['आज जमा',M(sum(O.customerLedger.filter(l=>l.day===DAY),'credit')),'Receipt date के अनुसार']])+A.panel('ग्राहक सूची',`<div class="toolbar">${search('khata','ग्राहक खोजें')}${filter('khata',[['all','सभी'],['due','रकम बाकी']])}</div>`+table(['ग्राहक','नोट','बाकी','कार्रवाई'],rows.map(x=>[cell(x.name,x.id),E(x.note||'—'),M(customerBalance(x.id)),N('खाता खोलें','customer-ledger',{id:x.id},'ghost')])),B('ग्राहक जोड़ें','op-customer-edit',{},'primary'));});
   A.route('customer-ledger',{title:'ग्राहक का स्टेटमेंट',subtitle:'हर जमा और बाकी का मूल रेफ़रेंस।',section:'accounts',icon:'book',permission:'finance'},()=>{const x=A.p.id?customer(A.p.id):O.customers[0];if(!x)return A.empty('ग्राहक नहीं है','पहले एक ग्राहक जोड़ें',N('ग्राहक सूची','khata'));let running=0;const entries=customerEntries(x.id),brought=sum(entries.filter(e=>e.day<period().from),e=>e.debit-e.credit);const rows=entries.filter(inRange).map(e=>{running+=e.debit-e.credit;return[E(A.date(e.day)),cell(e.ref,e.description),e.debit?M(e.debit):'—',e.credit?M(e.credit):'—',M(brought+running)];});return N('सभी ग्राहक','khata',{},'ghost')+`<div class="op-heading"><div><h2>${E(x.name)}</h2><p>${E(x.note||'')}</p></div><div class="actions">${B('ग्राहक बदलें','op-customer-edit',{id:x.id},'secondary')}${B('बाकी जोड़ें','op-customer-due',{id:x.id},'secondary')}${B('जमा दर्ज करें','op-customer-collect',{id:x.id})}</div></div>`+dates()+metrics([['अभी कुल बाकी',M(customerBalance(x.id)),'सभी तारीखों का balance','orange'],['अवधि से पहले',M(brought),'Brought-forward balance'],['इस अवधि जमा',M(sum(entries.filter(inRange),'credit')),'Actual receipts']])+A.panel('स्टेटमेंट',table(['तारीख','रेफ़रेंस','बाकी +','जमा −','Balance'],rows),B('स्टेटमेंट CSV','op-customer-export',{id:x.id},'secondary'))+A.note('पुरानी बाकी की entry नई बिक्री नहीं बनाती। Hotel checkout की बाकी और POS credit अपनी मूल पहचान रखते हैं।');});
@@ -82,7 +88,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
 
   // Physical drawer: deposits affect custody, never revenue; closing retains a snapshot.
   const cashDirection=x=>x.depositApplied?0:['collection','deposit-in'].includes(x.kind)?1:['expense','refund','deposit-out'].includes(x.kind)?-1:x.kind==='transfer'?(x.direction==='in'?1:-1):0;
-  const cashEntries=day=>O.ledger.filter(x=>x.day===day&&x.method==='cash'&&cashDirection(x)!==0);
+  const cashEntries=day=>(I.cashLedger.get(day)||[]).filter(x=>x.method==='cash'&&cashDirection(x)!==0);
   const cashOpening=day=>Number(O.cashSnapshots?.[day]?.openingPaise||0);
   const cashExpected=day=>cashOpening(day)+sum(cashEntries(day),x=>x.amountPaise*cashDirection(x));
   function cashAllowed(day,method){if(method==='cash'&&O.cashClosings.some(x=>x.day===day&&x.status==='closed')){A.modal({title:'इस दिन का Cash closing सेव है',body:A.note('इस locked दिन पर नया नकद record नहीं जुड़ सकता। किसी खुले दिन पर documented correction करें।')+N('Cashbook खोलें','cashbook')});return false;}return true;}
@@ -393,12 +399,12 @@ window.BiteOwnerProfessional.register('operations', function(A){
       (await A.rpc('owner_operations_request_status',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_action:action,p_request:request}))===true
     )));A.assertCurrent(scope);
     const ui={filters:O.filters,selectedMonth:O.selectedMonth,attendanceDay:O.attendanceDay,cashDay:O.cashDay};
-    Object.assign(O,emptyState(),data,ui,{ready:true});
+    Object.assign(O,emptyState(),data,ui,{ready:true});I=indexWorkspace();
 
   }
   function notices(){
     if(!O.ready||!O.rights.inventory||!A.can('cap:inventory')||A.s.settings.inventory===false)return [];
     return O.stock.filter(x=>x.active!==false&&stockQty(x)<Number(x.min||0)).map(x=>({id:'ops-stock-low:'+x.id,title:x.name+' का stock कम है',body:`उपलब्ध ${stockQty(x)} ${x.unit} · चुनी हुई न्यूनतम मात्रा ${x.min} ${x.unit}`,route:'stock-ledger',params:{id:x.id},kind:'stock'}));
   }
-  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());}};
+  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
 });

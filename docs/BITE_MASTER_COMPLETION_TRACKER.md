@@ -1,8 +1,8 @@
 # Bite master completion tracker
 
-## 1 December 2026 — Accounting period evidence candidate
+## 1 December 2026 — Reconcile accounting review with performance release
 
-[PR #382](https://github.com/gauravjoshi2999/restaurant-os/pull/382) previously passed 22/22 QA for the accounting classification UI, then was reconciled with the current main/merged historical CSV changes. This follow-up adds a combined property income/cost evidence panel with bill-date expense totals, original allocations as of period end, legacy allocation deduplication and full-month approved payroll. It explicitly withholds net profit until source completeness and tax/COGS/historical/accounting reconciliation are verified. New combined head requires QA and coordinated backend/UI release; no production migration or business posting. See [review notes](owner-professional/ACCOUNTING_SOURCE_REVIEW_CANDIDATE.md).
+The existing CSV validation/possible-duplicate release [#380](https://github.com/gauravjoshi2999/restaurant-os/pull/380) passed [Pages verification](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46615868119). PR [#387](https://github.com/gauravjoshi2999/restaurant-os/pull/387) subsequently merged indexed Owner workspace lookups and deferred startup assets. PR [#382](https://github.com/gauravjoshi2999/restaurant-os/pull/382) integrates those performance changes with the corrected read-only period-accounting projection and regression tests. Latest combined head requires QA, production recovery/schema release and authenticated acceptance. New accounting, initial opening and historical bulk RPCs were confirmed absent from the production catalog; none were applied. Historical snapshots are not posted accounting, and profit remains unverified.
 
 ## 1 December 2026 — Historical CSV preflight candidate
 

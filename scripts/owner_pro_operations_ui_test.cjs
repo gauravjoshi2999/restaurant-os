@@ -59,6 +59,32 @@ async function main(){
  A.rpc=async()=>fixture;await opsModule.load(A.scope());
  opsModule.clear();assert.equal(opsModule.notices().length,0);for(const id of expected){A.view=id;assert(A.routes[id].render().length>0);}
  A.rpc=async()=>({version:1,rights:{finance:true,inventory:true,staff:true,payroll:true,customers:true,settlements:true}});await opsModule.load(A.scope());for(const id of expected){A.view=id;assert(A.routes[id].render().length>0,id+' empty state');}
+ // Independent reference calculations for the indexed read-only Accounts snapshot.
+ const sum=(rows,fn)=>rows.reduce((n,x)=>n+fn(x),0);
+ const due=x=>Math.max(0,x.amountPaise-sum(x.payments,p=>p.amountPaise));
+ const purchaseDue=x=>x.status==='cancelled'?0:Math.max(0,(x.totalPaise??Math.round(sum(x.lines,l=>l.quantity*l.ratePaise)))-sum(x.payments,p=>p.amountPaise));
+ const supplierDue=(db,id)=>Math.max(0,(db.suppliers.find(x=>x.id===id)?.openingPaise||0)-sum(db.supplierPayments.filter(x=>x.supplierId===id&&x.billId==='opening'),x=>x.amountPaise))+sum(db.purchases.filter(x=>x.supplierId===id&&x.status!=='cancelled'),purchaseDue)+sum(db.expenses.filter(x=>x.supplierId===id),due);
+ const direction=x=>x.depositApplied?0:['collection','deposit-in'].includes(x.kind)?1:['expense','refund','deposit-out'].includes(x.kind)?-1:x.kind==='transfer'?(x.direction==='in'?1:-1):0;
+ const db=JSON.parse(JSON.stringify(fixture)),supplier=db.suppliers[0],customer=db.customers[0];
+ const otherSupplier={...supplier,id:'synthetic-second-supplier',openingPaise:25000},otherCustomer={...customer,id:'synthetic-second-customer',balancePaise:32000};
+ db.suppliers.push(otherSupplier);db.customers.push(otherCustomer);
+ db.purchases.push({...db.purchases[0],id:'cancelled-test',supplierId:supplier.id,status:'cancelled'});
+ db.expenses.push({...db.expenses[0],id:'other-expense',supplierId:otherSupplier.id,amountPaise:50000,payments:[]});
+ db.supplierPayments.push({id:'other-opening',supplierId:otherSupplier.id,billId:'opening',amountPaise:10000});
+ db.customerLedger.push({id:'second-receipt',customerId:otherCustomer.id,day,debit:0,credit:2500});
+ db.ledger.push({id:'indexed-cash',day,kind:'collection',method:'cash',amountPaise:4500},{id:'not-cash',day,kind:'collection',method:'upi',amountPaise:9000},{id:'deposit-not-new-cash',day,kind:'collection',method:'cash',amountPaise:6000,depositApplied:true});
+ A.rpc=async()=>db;await opsModule.load(A.scope());
+ for(const c of db.customers){
+  assert.equal(A.ops.customerBalance(c.id),c.balancePaise);
+  assert.deepEqual(JSON.parse(JSON.stringify(A.ops.customerEntries(c.id))),db.customerLedger.filter(x=>x.customerId===c.id).sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id)));
+ }
+ for(const s of db.suppliers)assert.equal(A.ops.supplierDue(s.id),supplierDue(db,s.id));
+ for(const d of new Set(db.ledger.map(x=>x.day)))assert.equal(A.ops.cashExpected(d),Number(db.cashSnapshots?.[d]?.openingPaise||0)+sum(db.ledger.filter(x=>x.day===d&&x.method==='cash'),x=>x.amountPaise*direction(x)));
+ // Reload replaces all buckets and clear removes every reference to a previous workspace.
+ A.rpc=async()=>fixture;await opsModule.load(A.scope());
+ assert.equal(A.ops.customerBalance(otherCustomer.id),0);assert.equal(A.ops.customerEntries(otherCustomer.id).length,0);assert.equal(A.ops.supplierDue(otherSupplier.id),0);
+ opsModule.clear();assert.equal(A.ops.customerBalance(customer.id),0);assert.equal(A.ops.customerEntries(customer.id).length,0);assert.equal(A.ops.supplierDue(supplier.id),0);assert.equal(A.ops.cashExpected(day),0);
+ console.log('PASS indexed accounts: customer statements, supplier dues, cash methods, deposit exclusion and scope reset.');
  console.log('PASS operations: 19 routes, 67 actions, 35 forms, 30 detail/editor dialogs, accounting review, empty/loading states.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
