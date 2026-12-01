@@ -1,0 +1,9 @@
+# P0 opening balance candidate — canonical Daily Book
+
+Status: code candidate for disposable PostgreSQL QA only. No live migration, financial posting or real business data changed.
+
+Existing production catalog includes bite_daily_book_entries.kind=opening and the Professional cash closing/ledger functions. An owner-confirmed initial cash/bank baseline can use those canonical source rows; a second persistent accounting ledger is not created. This candidate uses the existing request and audit tables for exact retry and accountability. One atomic baseline per property, 1–20 unique labels, explicit cash balance even if zero, no duplicate bank/UPI labels (UPI is a receipt route into a bank account, not a separate account unless independently evidenced), exact paise, source reference and owner confirmation. Zero rows remain in request evidence rather than creating fictitious cash movements. Only actual balances are entered. No banking transfer or new payment is initiated.
+
+Deliberate gate: initial unused financial workspace only. Existing financial records, folios, orders, expense bills or closing records block the candidate. Maharani Palace's historical cutover must reconcile existing business records, guest/customer/supplier balances, inventory, taxes and capital before any posting. This is NOT a full double-entry journal, not a balance sheet, not profit, and not proof of bank reconciliation.
+
+Before rollout: finish prior PR dependencies, verify release/restore gates, review account identifiers and duplicate protection across legacy opening-entry actions, integrate the confirmed exact batch UI, align initial-day cash close so the opening row is not also entered as opening cash and ensure later first close uses the proper brought-forward amount. Confirm the new RPC in the actual authorized Owner session and review concurrent legacy writes. Do not enable the candidate endpoint in production before these gates.

@@ -13,7 +13,8 @@ async function main(){
  try{
   await c.query(fs.readFileSync(path.join(root,'scripts/owner_pro_operations_pg_fixture.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
-  console.log('PASS schema + additive migration compiled');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_initial_money_opening_candidate.sql'),'utf8'));
+  console.log('PASS schema + additive migration + initial opening candidate compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
   await c.query('insert into auth.users(id)select unnest($1::uuid[])',[[ids.owner,ids.manager,ids.cashier,ids.other]]);
@@ -30,6 +31,41 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  // Run the opening flow on a disposable transaction, leaving all existing fixture checks unchanged.
+  const openingId=randomUUID(), openingRows=[{kind:'cash',label:'Cash drawer',amount:'1500.05'},{kind:'bank',label:'Synthetic bank A',amount:'8000.10'},{kind:'bank',label:'Synthetic bank B',amount:'0'}];
+  const open=async(request=openingId,rows=openingRows,confirm=true,prop=ids.p,rest=ids.r)=>
+   (await c.query('select public.owner_initial_money_opening($1,$2,$3,$4::date,$5::jsonb,$6,$7) result',[prop,rest,request,dates.month,JSON.stringify(rows),'Synthetic count and statement',confirm])).rows[0].result;
+  // Each expected failure uses a savepoint so an error never aborts the surrounding fixture.
+  const rejectedOpening=async(fn,pattern)=>{await c.query('savepoint opening_test');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint opening_test');await c.query('release savepoint opening_test');}};
+  await c.query('begin');
+  try {
+   await rejectedOpening(()=>open(openingId,openingRows,false),/confirm actual balances/);
+   await rejectedOpening(()=>open(openingId,[...openingRows,{kind:'bank',label:'synthetic bank a',amount:'1'}]),/unique cash or bank/);
+   await rejectedOpening(()=>open(openingId,[{kind:'cash',label:'Cash drawer',amount:'1.001'}]),/two decimals/);
+   await rejectedOpening(()=>open(openingId,[{kind:'bank',label:'Bank only',amount:'100'}]),/Include the actual cash/);
+   await rejectedOpening(()=>open(openingId,openingRows,true,ids.p2,ids.r2),/membership|required|permission/i);
+   await sign(c,ids.cashier);await rejectedOpening(()=>open(),/current reporting-enabled property owner/);await sign(c);
+   const result=await open();
+   assert.equal(result.posted_count,2);assert.equal(Number(result.cash_opening),1500.05);assert.equal(Number(result.bank_opening),8000.1);
+   assert.equal(result.balanced_journal_posted,false);assert.equal(result.profit_verified,false);
+   const replay=await open(openingId,[...openingRows].reverse());assert.equal(replay.replayed,true);assert.deepEqual(replay.posted_entries,result.posted_entries);
+   await rejectedOpening(()=>open(openingId,[{...openingRows[0],amount:'1501'},...openingRows.slice(1)]),/already used/);
+   await rejectedOpening(()=>open(randomUUID()),/already recorded/);
+   await c.query('reset role');
+   const saved=(await c.query("select kind,amount::text,method,account_note from bite_daily_book_entries where property_id=$1 order by method",[ids.p])).rows;
+   assert.equal(saved.length,2);assert(saved.every(x=>x.kind==='opening'));assert(saved.some(x=>x.amount==='1500.05'&&x.method==='Cash'));
+   assert(saved.some(x=>x.amount==='8000.10'&&x.method==='Bank Transfer'&&x.account_note==='Synthetic bank A'));
+   assert.equal((await c.query("select count(*)::int n from orders where restaurant_id=$1",[ids.r])).rows[0].n,0);
+  } finally {await c.query('rollback');await sign(c);}
+  await c.query('begin');
+  try {
+   await c.query('reset role');
+   await c.query("insert into bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,'income','Other income','Synthetic existing business record',50,'Cash',$3)",[ids.p,dates.day,ids.owner]);
+   await sign(c);await rejectedOpening(()=>open(),/Existing financial records require a reconciled historical cutover/);
+   await c.query('reset role');assert.equal((await c.query("select count(*)::int n from bite_daily_book_entries where property_id=$1 and kind='opening'",[ids.p])).rows[0].n,0);
+  } finally {await c.query('rollback');await sign(c);}
+  console.log('PASS initial operational cash/bank opening, explicit zero, atomic request, retry, permission and existing-business cutover guard');
+
   const stock=(await call('stock_save',{name:'Synthetic Rice',category:'Pantry',unit:'kg',min:'5',rate:'100',opening:'10',day:dates.day})).id;
   const supplier=(await call('supplier_save',{name:'Synthetic Supplier',category:'Pantry',contact:'',note:'Fixture',opening:'0'})).id;
   const purchase=(await call('purchase_save',{supplierId:supplier,day:dates.day,reference:'SYNTH-PUR-1',note:'Partial delivery test',lines:[{stockId:stock,quantity:10,ratePaise:10000}]})).id;
