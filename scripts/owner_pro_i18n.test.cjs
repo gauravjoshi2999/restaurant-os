@@ -49,3 +49,10 @@ test('English presentation includes ID-card help text without changing guest inp
 test('Hotel POS and operations main actions have English coverage',()=>{const labels={'नई बुकिंग':'New booking','कोई Held बिल नहीं':'No held bills','रिफंड की जाँच':'Review refund','गिनती और मिलान':'Count and reconcile','Ticket वापस खोलें':'Reopen ticket','Screen load नहीं हुई':'Screen failed to load'};for(const [key,value] of Object.entries(labels))assert.equal(locale.translate(key,'en'),value);});
 
 test('common server feedback has English labels',()=>{assert.equal(locale.translate('Server की पुष्टि का इंतज़ार है…','en'),'Waiting for server confirmation…');assert.equal(locale.translate('काम की पुष्टि नहीं हुई। Record refresh करके जाँचें।','en'),'Action not confirmed. Refresh the record and verify.');});
+
+
+test('English Rooms board translates the screenshot-reported labels',()=>{
+ const expected={'कमरे और मेहमान':'Rooms & guests','नया चेक-इन':'New check-in','परिवार / ग्रुप':'Family / group','उपलब्ध कमरे':'Available rooms','रूम सर्विस':'Room service','पक्की बुकिंग':'Confirmed bookings','बिल की जाँच बाकी':'Bill review pending','अगले मेहमान के लिए तैयार':'Ready for the next guest'};
+ for(const [label,en] of Object.entries(expected)){assert.equal(locale.translate(label,'en'),en,label);assert.equal(locale.translate(en,'hi'),label,en);}
+ assert.equal(locale.translate('Synthetic guest name','en'),'Synthetic guest name');
+});
