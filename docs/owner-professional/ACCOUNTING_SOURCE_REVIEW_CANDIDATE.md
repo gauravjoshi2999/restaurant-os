@@ -12,3 +12,6 @@ UI follow-up: one on-demand Accounting Review action inside existing Daily Book 
 
 
 Period P&L evidence follow-up: whole-property recorded billed amounts by hotel, standalone POS and online food; original expense bill-date totals with actual allocations through the selected end date and remaining amount on those same bills. Legacy restaurant/property expenses exclude allocation-linked payment rows. Manual expenses and salary accrual remain separate. Approved payroll gross/bonus/deductions included only for whole calendar-month ranges, never inferred from cash paid. All figures are independent source evidence; no net-profit value until tax, historical postings, platform fees, payroll overlaps and inventory valuation are reconciled. Exact response validation and QA cover unpaid expenses, later payments, allocation deduplication and full-month payroll. No production posting or new persistent ledger.
+
+
+QA correction: the first combined-period run (46615835765) failed in PostgreSQL operations because the billed CTE column `n` collided with the PL/pgSQL variable `n`. Rename the CTE alias to `billed_count` and qualify the three reads; no business logic or production data is changed. Exact-head regression must pass again before release.

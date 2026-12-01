@@ -100,7 +100,7 @@ begin
  with outlets as materialized (
   select distinct restaurant_id from public.bite_property_outlets where property_id=p_property
  ), billed as (
-  select source,count(*) n,sum(amount_paise)::numeric paise
+  select source,count(*) as billed_count,sum(amount_paise)::numeric paise
   from private.owner_ops_ledger(p_property,p_from,p_to)
   where kind in('sale','sale-adjustment') and direction='noncash' and source in('hotel','pos','online')
   group by source
@@ -124,10 +124,10 @@ begin
   where whole_months and c.restaurant_id in(select restaurant_id from outlets)
    and c.period_month between p_from and p_to and c.owner_recalled_at is null
  ), component_rows as (
-  select 'hotel_billed' key,coalesce((select n from billed where source='hotel'),0) count_rows,
+  select 'hotel_billed' key,coalesce((select b.billed_count from billed b where source='hotel'),0) count_rows,
     coalesce((select paise from billed where source='hotel'),0) paise
-  union all select 'pos_billed',coalesce((select n from billed where source='pos'),0),coalesce((select paise from billed where source='pos'),0)
-  union all select 'online_food_billed',coalesce((select n from billed where source='online'),0),coalesce((select paise from billed where source='online'),0)
+  union all select 'pos_billed',coalesce((select b.billed_count from billed b where source='pos'),0),coalesce((select paise from billed where source='pos'),0)
+  union all select 'online_food_billed',coalesce((select b.billed_count from billed b where source='online'),0),coalesce((select paise from billed where source='online'),0)
   union all select 'expense_bills_incurred',count(*),coalesce(sum(amount)*100,0) from bills
   union all select 'selected_bills_paid_asof',count(*) filter(where paid_asof>0),coalesce(sum(paid_asof)*100,0) from bills
   union all select 'selected_bills_due_asof',count(*) filter(where amount>paid_asof),coalesce(sum(greatest(amount-paid_asof,0))*100,0) from bills
