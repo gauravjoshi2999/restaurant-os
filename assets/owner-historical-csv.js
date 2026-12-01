@@ -1,4 +1,4 @@
-/* BITE migration preview. CSV stays on-device; optional scoped read-only historical comparison. No posting or persistence. */
+/* BITE migration preview. CSV stays on-device; optional scoped read-only historical comparison. No automatic posting or local persistence. */
 (function(root){
 'use strict';
 const MAX_BYTES=1048576,MAX_ROWS=5000,MAX_CELL=4000;
@@ -186,6 +186,39 @@ async function compareExisting({client,kind,scopeId,keys,today,isCurrent=()=>tru
  }
  throw Error('Incomplete existing register response.');
 }
-const api={parse,template,validate,comparisonKeys,compareExisting,MAX_BYTES,MAX_ROWS};
+
+// This preparation is local. No automatic submission, storage, or guessed values.
+// Stable identity lets the same normalized source file be safely retried after an uncertain response.
+async function prepareRoomBatch({text,today,propertyId,userId,source,cryptoApi=root.crypto}){
+ const preview=validate('room',text,today);
+ if(!preview.fileValidated||preview.count>100)throw Error('Use a validated CSV with 1-100 completed overnight stays.');
+ if(typeof propertyId!=='string'||!propertyId||typeof userId!=='string'||!userId)throw Error('Current owner and property are required.');
+ const key=String(source??'').trim().toLowerCase();
+ if(!/^[a-z0-9][a-z0-9_-]{0,59}$/.test(key))throw Error('Use a stable source key (1-60 letters, numbers, underscores or hyphens).');
+ const parsed=parse(text),head=parsed.shift().values,decimal=n=>{const v=cents(n);return Math.floor(v/100)+'.'+String(v%100).padStart(2,'0');};
+ const rows=parsed.map(({values})=>{
+  const r=Object.fromEntries(head.map((k,i)=>[k,values[i]||'']));
+  const a=date(r.arrival_date),d=date(r.departure_date);
+  if(d<=a)throw Error('Same-day CSV import is not enabled. Keep those stays in a separate file.');
+  return {source_ref:r.source_ref,arrival_date:a,departure_date:d,arrival_time:r.arrival_time,departure_time:r.departure_time,room_number:r.room_number,guest_name:r.guest_name,guest_count:Number(r.guest_count),bill_amount:decimal(r.bill_amount),received_amount:decimal(r.received_amount),received_date:r.received_date?date(r.received_date):'',payment_method:r.payment_method?methods.get(r.payment_method.toLowerCase()):''};
+ });
+ if(new TextEncoder().encode(JSON.stringify(rows)).length>250000)throw Error('Choose a smaller import file.');
+ if(!cryptoApi?.subtle)throw Error('A secure browser context is required to prepare a repeatable import.');
+ const digest=new Uint8Array(await cryptoApi.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(['bite-room-bulk-v1',propertyId,userId,key,rows])))).slice(0,16);
+ digest[6]=(digest[6]&15)|128;digest[8]=(digest[8]&63)|128;
+ const hex=Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('');
+ const batchId=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+ return {batchId,source:key,rows,count:preview.count,totals:preview.totals};
+}
+function roomBatchReady(data,propertyId){
+ return data?.version===1&&data.property_id===propertyId&&data.ready===true&&data.register_only===true&&data.max_rows===100&&data.same_day===false;
+}
+function confirmRoomBatchResponse(data,batch){
+ function amount(v){if(typeof v!=='number'&&typeof v!=='string')return null;return cents(String(v));}
+ if(!data||data.batch_id!==batch.batchId||data.record_type!=='historical_register_only'||data.count!==batch.count||typeof data.replayed!=='boolean'||amount(data.billed)!==batch.totals.billed||amount(data.written_received)!==batch.totals.received)throw Error('Import result could not be verified. Recheck the same source file and source key; do not create a new batch.');
+ return {batchId:batch.batchId,count:data.count,replayed:data.replayed};
+}
+
+const api={parse,template,validate,comparisonKeys,compareExisting,prepareRoomBatch,roomBatchReady,confirmRoomBatchResponse,MAX_BYTES,MAX_ROWS};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteHistoricalCsv=api;
 })(typeof window==='undefined'?globalThis:window);

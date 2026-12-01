@@ -10,6 +10,10 @@ declare
  b uuid:=gen_random_uuid(); b2 uuid:=gen_random_uuid();
  rows jsonb; changed jsonb; result jsonb; rejected boolean;
 begin
+ result:=public.bite_historical_room_bulk_ready(p);
+ if result->>'ready'<>'true' or result->>'register_only'<>'true' or result->>'same_day'<>'false' then raise exception 'Invalid import capability';end if;
+ rejected:=false;begin perform public.bite_historical_room_bulk_ready(other_p);exception when insufficient_privilege then rejected:=true;end;
+ if not rejected then raise exception 'Cross-property capability accepted';end if;
  rows:=jsonb_build_array(
  jsonb_build_object('source_ref','BULK-QA-01','arrival_date',d-12,'departure_date',d-10,'room_number','BULK-101','guest_name','Synthetic A','guest_count',2,'bill_amount','1000.05','received_amount','500.05','received_date',d-2,'payment_method','UPI'),
  jsonb_build_object('source_ref','BULK-QA-02','arrival_date',d-10,'departure_date',d-9,'room_number','BULK-101','guest_name','Synthetic B','guest_count',1,'bill_amount','700','received_amount','0'));

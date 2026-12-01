@@ -113,4 +113,20 @@ end
 $fn$;
 revoke all on function public.bite_historical_room_bulk_import(uuid,uuid,text,jsonb,boolean) from public,anon,authenticated;
 grant execute on function public.bite_historical_room_bulk_import(uuid,uuid,text,jsonb,boolean) to authenticated;
+
+-- A read-only capability probe for the existing Settings preview. No rows or personal details returned.
+create or replace function public.bite_historical_room_bulk_ready(p_property uuid)
+returns jsonb language plpgsql stable security invoker set search_path='' as $fn$
+begin
+ if auth.uid() is null or p_property is null or not exists(
+  select 1 from public.bite_property_members m where m.property_id=p_property and m.user_id=auth.uid() and m.active and m.role='owner'
+ ) or not coalesce(private.bite_can(p_property,'reservations'),false)
+   or not coalesce(private.bite_can(p_property,'hotel_rooms'),false) then
+  raise exception 'Historical import requires owner and hotel register access' using errcode='42501';
+ end if;
+ return jsonb_build_object('version',1,'property_id',p_property,'ready',true,'register_only',true,'max_rows',100,'same_day',false);
+end
+$fn$;
+revoke all on function public.bite_historical_room_bulk_ready(uuid) from public,anon,authenticated;
+grant execute on function public.bite_historical_room_bulk_ready(uuid) to authenticated;
 commit;

@@ -82,3 +82,31 @@ test('Incomplete, over-limit, stale, duplicate and cross-tenant reads fail close
  assert.equal((await api.compareExisting({...args,client:fixture([]).client})).possibleCount,0);
  assert.throws(()=>api.comparisonKeys('pos',csv('pos',['A,2026-11-30,100,, ,']),now));
 });
+
+test('Room batch preparation normalizes originals and produces a stable exact retry identity',async()=>{
+ const {webcrypto}=require('node:crypto');
+ const input=csv('room',['R1,01/11/2026,2026-11-02,08:00,11:00,101,Guest A,2,100.05,80,02/11/2026,upi']);
+ const args={text:input,today:now,propertyId:'property-a',userId:'owner-a',source:'Paper-2026',cryptoApi:webcrypto};
+ const a=await api.prepareRoomBatch(args),b=await api.prepareRoomBatch({...args,source:' paper-2026 '});
+ assert.deepEqual(a,b);assert.match(a.batchId,/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+ assert.equal(a.rows[0].arrival_date,'2026-11-01');assert.equal(a.rows[0].received_date,'2026-11-02');
+ assert.equal(a.rows[0].payment_method,'UPI');assert.equal(a.rows[0].received_amount,'80.00');
+ assert.equal(a.totals.billed,10005);
+ assert.notEqual((await api.prepareRoomBatch({...args,propertyId:'property-b'})).batchId,a.batchId);
+ assert.notEqual((await api.prepareRoomBatch({...args,source:'another-source'})).batchId,a.batchId);
+ assert.notEqual((await api.prepareRoomBatch({...args,text:input.replace('100.05','101.05')})).batchId,a.batchId);
+ await assert.rejects(api.prepareRoomBatch({...args,source:'bad source'}));
+ await assert.rejects(api.prepareRoomBatch({...args,text:csv('room',['R1,2026-11-01,2026-11-01,08:00,11:00,101,Guest A,1,500,0,,'])}),/Same-day/);
+ await assert.rejects(api.prepareRoomBatch({...args,text:csv('room',Array.from({length:101},(_,i)=>'R'+i+',2026-11-01,2026-11-02,,,ROOM'+i+',Guest,1,500,0,,'))}),/1-100/);
+ const ready={version:1,property_id:'property-a',ready:true,register_only:true,max_rows:100,same_day:false};
+ assert.equal(api.roomBatchReady(ready,'property-a'),true);assert.equal(api.roomBatchReady(ready,'property-b'),false);assert.equal(api.roomBatchReady(null,'property-a'),false);
+ const response={batch_id:a.batchId,record_type:'historical_register_only',count:1,billed:100.05,written_received:'80.00',replayed:false};
+ assert.deepEqual(api.confirmRoomBatchResponse(response,a),{batchId:a.batchId,count:1,replayed:false});
+ assert.equal(api.confirmRoomBatchResponse({...response,replayed:true},a).replayed,true);
+ for(const wrong of [{...response,count:2},{...response,billed:'101.05'},{...response,record_type:'live'},{...response,batch_id:'other'},{...response,replayed:'false'}])assert.throws(()=>api.confirmRoomBatchResponse(wrong,a));
+});
+test('Import UI requires the authorized capability and explicit confirmation; no browser persistence',()=>{
+ const s=fs.readFileSync('assets/owner-pro-settings.js','utf8'),start=s.indexOf('let pendingRoomImport=null;'),end=s.indexOf("changed('data-tools'",start),section=s.slice(start,end);
+ assert.match(section,/A\.confirm\(/);assert.match(section,/p_confirm:true/);assert.match(section,/bite_historical_room_bulk_ready/);assert.match(section,/A\.mutate\('historical-room-bulk'/);
+ assert.match(section,/A\.current\(draft\.scope\)/);assert.doesNotMatch(section,/localStorage|sessionStorage/);
+});
