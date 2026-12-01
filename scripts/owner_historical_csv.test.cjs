@@ -104,7 +104,7 @@ test('Staff payment preview rejects deductions, missing period or employee, futu
 test('New financial previews do not call existing hotel or POS comparison or post to server',()=>{
  const source=fs.readFileSync('assets/owner-pro-settings.js','utf8');
  assert.match(source,/\['opening','expense','payroll'\]\.includes\(kind\)/);
- assert.match(source,/result\.fileValidated&&\['room','pos'\]\.includes\(v\.kind\)/);
+ assert.match(source,/result\.fileValidated&&\['room','pos','pos_items'\]\.includes\(v\.kind\)/);
  assert.match(source,/Legacy comparison is limited/);assert.match(source,/A\.can\('finance'\)/);
  assert.throws(()=>api.comparisonKeys('expense',csv('expense',['E1,2026-11-01,Hotel,Gas,Invoice,10,0,,,']),now));
 });
@@ -141,4 +141,53 @@ test('Legacy financial comparison fails closed on cross-scope, stale, duplicate,
  for(const f of [financialFixture({bite_daily_book_entries:[{...row,property_id:'other'}]}),financialFixture({bite_daily_book_entries:[row,row]}),financialFixture({bite_daily_book_entries:[row]},{short:true}),financialFixture({},{error:true}),financialFixture({},{count:20001})])await assert.rejects(api.compareFinancialExisting({...args,client:f.client}));
  await assert.rejects(api.compareFinancialExisting({...args,client:financialFixture({}).client,isCurrent:()=>false}));
  const empty=financialFixture({});assert.equal((await api.compareFinancialExisting({...args,client:empty.client})).possibleCount,0);assert.ok(!empty.calls.some(x=>x[0]==='from'&&x[1].startsWith('restaurant_')));
+});
+
+test('Room batch preparation normalizes originals and produces a stable exact retry identity',async()=>{
+ const {webcrypto}=require('node:crypto');
+ const input=csv('room',['R1,01/11/2026,2026-11-02,08:00,11:00,101,Guest A,2,100.05,80,02/11/2026,upi']);
+ const args={text:input,today:now,propertyId:'property-a',userId:'owner-a',source:'Paper-2026',cryptoApi:webcrypto};
+ const a=await api.prepareRoomBatch(args),b=await api.prepareRoomBatch({...args,source:' paper-2026 '});
+ assert.deepEqual(a,b);assert.match(a.batchId,/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+ assert.equal(a.rows[0].arrival_date,'2026-11-01');assert.equal(a.rows[0].received_date,'2026-11-02');
+ assert.equal(a.rows[0].payment_method,'UPI');assert.equal(a.rows[0].received_amount,'80.00');
+ assert.equal(a.totals.billed,10005);
+ assert.notEqual((await api.prepareRoomBatch({...args,propertyId:'property-b'})).batchId,a.batchId);
+ assert.notEqual((await api.prepareRoomBatch({...args,source:'another-source'})).batchId,a.batchId);
+ assert.notEqual((await api.prepareRoomBatch({...args,text:input.replace('100.05','101.05')})).batchId,a.batchId);
+ await assert.rejects(api.prepareRoomBatch({...args,source:'bad source'}));
+ await assert.rejects(api.prepareRoomBatch({...args,text:csv('room',['R1,2026-11-01,2026-11-01,08:00,11:00,101,Guest A,1,500,0,,'])}),/Same-day/);
+ await assert.rejects(api.prepareRoomBatch({...args,text:csv('room',Array.from({length:101},(_,i)=>'R'+i+',2026-11-01,2026-11-02,,,ROOM'+i+',Guest,1,500,0,,'))}),/1-100/);
+ const ready={version:1,property_id:'property-a',ready:true,register_only:true,max_rows:100,same_day:false};
+ assert.equal(api.roomBatchReady(ready,'property-a'),true);assert.equal(api.roomBatchReady(ready,'property-b'),false);assert.equal(api.roomBatchReady(null,'property-a'),false);
+ const response={batch_id:a.batchId,record_type:'historical_register_only',count:1,billed:100.05,written_received:'80.00',replayed:false};
+ assert.deepEqual(api.confirmRoomBatchResponse(response,a),{batchId:a.batchId,count:1,replayed:false});
+ assert.equal(api.confirmRoomBatchResponse({...response,replayed:true},a).replayed,true);
+ for(const wrong of [{...response,count:2},{...response,billed:'101.05'},{...response,record_type:'live'},{...response,batch_id:'other'},{...response,replayed:'false'}])assert.throws(()=>api.confirmRoomBatchResponse(wrong,a));
+});
+test('Import UI requires the authorized capability and explicit confirmation; no browser persistence',()=>{
+ const s=fs.readFileSync('assets/owner-pro-settings.js','utf8'),start=s.indexOf("A.form('history-room-prepare'"),end=s.indexOf('const canPosImport=',start),section=s.slice(start,end);
+ assert.ok(start>=0&&end>start,'Room import action source must be present');
+ assert.match(section,/A\.confirm\(/);assert.match(section,/p_confirm:true/);assert.match(section,/bite_historical_room_bulk_ready/);assert.match(section,/A\.mutate\('historical-room-bulk'/);
+ assert.match(section,/A\.current\(draft\.scope\)/);assert.doesNotMatch(section,/localStorage|sessionStorage/);
+});
+
+test('Itemized POS groups original lines and counts the bill once, not per item',async()=>{
+ const head='BILL-01,30/11/2026,Original walk-in,dine_in,2,100.05,80.05,2026-12-01,UPI,';
+ const lines=[head+'1,Tea,2,30',head+'2,Snack,1,40.05'];
+ const text=csv('pos_items',lines),v=api.validate('pos_items',text,now);
+ assert.equal(v.fileValidated,true);assert.equal(v.count,1);assert.equal(v.lineCount,2);assert.equal(v.totals.billed,10005);assert.equal(v.totals.received,8005);
+ assert.deepEqual(api.comparisonKeys('pos_items',text,now),[{line:2,day:'2026-11-30',amount:10005}]);
+ assert.doesNotMatch(JSON.stringify(v),/Original walk-in|Snack/);
+ for(const bad of [[lines[0]],[...lines,lines[1]],[lines[0],lines[1].replace('80.05','70.05')],[lines[0],lines[1].replace(',2,Snack',',3,Snack')],[lines[0],lines[1].replace(',1,40.05',',1,40.06')]])assert.equal(api.validate('pos_items',csv('pos_items',bad),now).fileValidated,false);
+ const args={text,today:now,restaurantId:'restaurant-a',userId:'owner-a',source:'Paper-POS',cryptoApi:require('node:crypto').webcrypto};
+ const a=await api.preparePosBatch(args);assert.deepEqual(a,await api.preparePosBatch({...args,source:' paper-pos '}));assert.equal(a.rows.length,1);assert.equal(a.rows[0].items.length,2);assert.equal(a.rows[0].items[1].unit_price,'40.05');
+ assert.notEqual((await api.preparePosBatch({...args,restaurantId:'restaurant-b'})).batchId,a.batchId);
+ assert.equal(api.posBatchReady({version:1,restaurant_id:'restaurant-a',ready:true,register_only:true,max_rows:100,itemized:true},'restaurant-a'),true);
+ assert.equal(api.posBatchReady(null,'restaurant-a'),false);
+ await assert.rejects(api.preparePosBatch({...args,text:csv('pos_items',[lines[0]])}));
+});
+test('Itemized POS import requires capability, owner confirmation, and verified response',()=>{
+ const s=fs.readFileSync('assets/owner-pro-settings.js','utf8');
+ assert.match(s,/history-pos-prepare/);assert.match(s,/bite_historical_pos_bulk_ready/);assert.match(s,/bite_historical_pos_bulk_import/);assert.match(s,/A\.mutate\('historical-pos-bulk'/);
 });
