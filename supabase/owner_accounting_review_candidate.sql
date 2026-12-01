@@ -7,7 +7,7 @@ create or replace function private.owner_accounting_review(
 language plpgsql stable security definer set search_path='' as $fn$
 declare
  rights jsonb; result jsonb; n bigint; unique_n bigint; bad bigint;
- components jsonb; whole_months boolean;
+ components jsonb; whole_months boolean; supplemental jsonb;
 begin
  if auth.uid() is null or p_property is null then
   raise exception 'Current property membership required' using errcode='42501';
@@ -152,7 +152,74 @@ begin
  if (components->>'invalid_expense_allocations')::bigint>0 then
   raise exception 'Expense allocation exceeds the original bill; review the source' using errcode='22023';
  end if;
- return result||jsonb_build_object('period_components',components);
+
+ -- Read recorded evidence on the original source's date basis, not today's price/rate.
+ -- Null means no usable observations; partial known sums are explicitly not complete totals.
+ with outlets as materialized (
+  select distinct restaurant_id from public.bite_property_outlets where property_id=p_property
+ ), sales as materialized (
+  select l.ref,l.source from private.owner_ops_ledger(p_property,p_from,p_to) l
+   where l.kind in('sale','sale-adjustment') and l.direction='noncash'
+ ), online as (
+  select s.ref,f.tax_amount,f.commission_amount,f.provider_fee_actual,f.refund_amount_actual
+  from sales s left join public.order_financials f on f.order_id::text=s.ref
+   and f.restaurant_id in(select restaurant_id from outlets) and not f.is_demo and f.currency='INR'
+   and f.payment_status in('paid','partially_refunded','refunded')
+  where s.source='online'
+ ), hotel as (
+  select s.ref,case when jsonb_typeof(f.invoice_snapshot->'gst')='array'
+   then f.invoice_snapshot->'gst' end gst
+  from sales s join public.bite_folios f on f.id::text=s.ref and f.property_id=p_property
+   where s.source='hotel'
+ ), hotel_tax as (
+  select h.ref,case when jsonb_array_length(h.gst)>0 and not exists(
+   select 1 from jsonb_array_elements(h.gst) x
+   where jsonb_typeof(x->'cgst') is distinct from 'number' or jsonb_typeof(x->'sgst') is distinct from 'number'
+  ) then (select sum((x->>'cgst')::numeric+(x->>'sgst')::numeric) from jsonb_array_elements(h.gst)x) end amount
+  from hotel h
+ ), stock as (
+  select m.id,m.movement_type,m.quantity,m.unit_cost,
+   exists(select 1 from private.owner_recipe_use_movements lm
+    join private.owner_recipe_uses u on u.id=lm.use_id
+    where lm.movement_id=m.id and lm.item_id=m.inventory_item_id
+     and u.property_id=p_property and u.restaurant_id=m.restaurant_id and u.day=m.movement_date
+     and u.status='applied' and m.owner_recipe_use_id=u.id) recipe
+  from public.restaurant_stock_movements m
+  where m.restaurant_id in(select restaurant_id from outlets) and m.movement_date between p_from and p_to
+ ), settlement as (
+  select s.id,s.commission_total,s.provider_fees_actual,s.net_payable,s.status,s.paid_at,
+   r.received_amount,r.matched,r.review_date,r.expected_net
+  from public.restaurant_settlements s left join private.owner_settlement_reviews r
+   on r.settlement_id=s.id and r.restaurant_id=s.restaurant_id
+  where s.restaurant_id in(select restaurant_id from outlets) and s.currency='INR'
+   and s.period_end between p_from and p_to
+ ), evidence_rows as (
+  select 'hotel_invoice_gst' key,amount from hotel_tax
+  union all select 'standalone_pos_tax_missing',null::numeric from sales where source='pos'
+  union all select 'online_recorded_tax',tax_amount from online
+  union all select 'online_recorded_commission',commission_amount from online
+  union all select 'online_provider_fee',provider_fee_actual from online
+  union all select 'online_provider_refund',refund_amount_actual from online
+  union all select 'recipe_recorded_cost',case when unit_cost>0 and quantity>0 then round(quantity*unit_cost,2) end from stock where recipe and movement_type='adjustment_out'
+  union all select 'waste_recorded_cost',case when unit_cost>0 and quantity>0 then round(quantity*unit_cost,2) end from stock where movement_type='wastage'
+  union all select 'other_stock_out_cost',case when unit_cost>0 and quantity>0 then round(quantity*unit_cost,2) end from stock where movement_type='adjustment_out' and not recipe
+  union all select 'settlement_recorded_commission',commission_total from settlement
+  union all select 'settlement_recorded_provider_fee',provider_fees_actual from settlement
+  union all select 'settlement_expected_net',net_payable from settlement
+  union all select 'settlement_owner_matched_receipt',case when matched and review_date<=p_to and expected_net=net_payable and received_amount=net_payable then received_amount end from settlement
+ ), keys as (
+  select unnest(array['hotel_invoice_gst','standalone_pos_tax_missing','online_recorded_tax','online_recorded_commission','online_provider_fee','online_provider_refund','recipe_recorded_cost','waste_recorded_cost','other_stock_out_cost','settlement_recorded_commission','settlement_recorded_provider_fee','settlement_expected_net','settlement_owner_matched_receipt']) key
+ ), totals as (
+  select k.key,count(e.key) source_count,count(e.amount) filter(where e.amount>=0 and e.amount<=90071992547409.91) known_count,
+   sum(e.amount) filter(where e.amount>=0 and e.amount<=90071992547409.91) amount
+   from keys k left join evidence_rows e on e.key=k.key group by k.key
+ )
+ select jsonb_build_object('basis','recorded_source_evidence_only','rows',
+  jsonb_agg(jsonb_build_object('key',t.key,'count',t.source_count,'known_count',t.known_count,
+    'amount_paise',case when t.known_count>0 then round(t.amount*100,0)::text else null end) order by t.key),
+  'external_ota_reconciled',false,'inventory_valuation_verified',false,'statutory_tax_verified',false,
+  'settlement_historical_asof_verified',false,'profit_verified',false) into supplemental from totals;
+ return result||jsonb_build_object('period_components',components,'supplemental_evidence',supplemental);
 end
 $fn$;
 revoke all on function private.owner_accounting_review(uuid,uuid,date,date) from public,anon,authenticated;

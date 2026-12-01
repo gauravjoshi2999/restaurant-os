@@ -18,3 +18,7 @@ QA correction: the first combined-period run (46615835765) failed in PostgreSQL 
 
 
 Latest-main integration: retains #387 startup and indexed authorized workspace reads, includes its independent Accounts index parity tests alongside the accounting tests, and updates the asset version. No production SQL applied. Exact combined head requires fresh QA.
+
+
+## Recorded GST, stock and settlement evidence
+The same authorized report now separates explicit recorded final-hotel GST snapshot lines, online order tax/commission/actual provider fees/refunds, movement-time recipe/waste/other stock-out costs, and settlement-period expected net/commission/fees/current owner matched receipts. Coverage counts and null unknown values are explicit. No POS tax is invented from current rates; no inventory purchase is treated as COGS; no settlement total is added to order commissions. Current owner review is not an immutable historical as-of bank statement. External FabHotels/Zomato statements, GST liability, FIFO/weighted-average valuation, historical posting and reconciliation remain unverified. New synthetic database and UI tests exercise recorded costs, missing fee, real source amount and coverage. No production change, full profit, or closing claim. Previous exact head passed 22/22; new head requires testing.

@@ -35,6 +35,7 @@ async function main(){
   const accountingReview=async(prop=ids.p,rest=ids.r,from=dates.day,to=dates.day)=> (await c.query(
    'select public.owner_accounting_review($1,$2,$3::date,$4::date) result',[prop,rest,from,to])).rows[0].result;
   const components=review=>Object.fromEntries(review.period_components.rows.map(x=>[x.key,x.amount_paise]));
+  const extra=review=>Object.fromEntries(review.supplemental_evidence.rows.map(x=>[x.key,x]));
   await c.query('begin');
   try {
    await c.query('reset role');
@@ -125,6 +126,13 @@ async function main(){
   const recipe=(await call('recipe_save',{name:'Synthetic recipe',menuId:menu,servings:1,ingredients:[{stockId:stock,quantity:.5}],note:'One ingredient'})).id;
   const useReq=randomUUID();await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);assert.equal((await ws()).stock[0].quantity,16);
   const blocked=await call('recipe_use',{id:recipe,portions:100,reference:'SYNTH-BATCH-SHORT'});assert.equal(blocked.status,'blocked');assert.equal((await ws()).stock[0].quantity,16);
+  const stockEvidence=extra(await accountingReview());
+  assert.equal(stockEvidence.recipe_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.recipe_recorded_cost.count,1);
+  assert.equal(stockEvidence.waste_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.other_stock_out_cost.amount_paise,'20000');
+  assert.equal(stockEvidence.online_provider_fee.amount_paise,null);
+  console.log('PASS original recipe, waste, other stock-out valuation evidence without purchase/opening duplication');
   console.log('PASS physical count stale review, wastage and recipe atomic shortage/replay');
   // Exercise exact deployed staff guard. Only the server-created, transaction-bound
   // authorization marker permits a cashier's canonical recipe consumption.
@@ -200,6 +208,21 @@ async function main(){
   await c.query('reset role');await c.query("update order_financials set payment_status='partially_refunded',refund_amount_actual=100 where order_id=$1",[online]);assert.equal((await ws()).ledger.find(x=>x.id==='sale:'+online).amountPaise,90000,'provider refund cannot erase the verified food basis');
   await c.query('reset role');await c.query("update order_financials set payment_status='pending' where order_id=$1",[online]);assert(!(await ws()).ledger.some(x=>x.id==='sale:'+online));
   await c.query('reset role');await c.query("update order_financials set payment_status='paid',refund_amount_actual=0 where order_id=$1",[online]);await sign(c);
+  let onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_recorded_commission.amount_paise,'9000');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'0');
+  assert.equal(onlineEvidence.online_provider_fee.known_count,0);
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,null);
+  assert.equal(onlineEvidence.settlement_recorded_commission.amount_paise,'5000');
+  assert.equal(onlineEvidence.settlement_owner_matched_receipt.amount_paise,'45000');
+  assert.equal(onlineEvidence.standalone_pos_tax_missing.amount_paise,null);
+  await c.query('reset role');
+  await c.query("update order_financials set provider_fee_actual=12.34,tax_amount=45 where order_id=$1",[online]);
+  await sign(c);onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,'1234');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'4500');
+  assert.equal((await accountingReview()).supplemental_evidence.profit_verified,false);
+  console.log('PASS recorded online tax/commission/actual fees and settlement evidence separated; unknown not zero');
   console.log('PASS online food value excludes delivery/platform payment and keeps provider receipts separate');
   await sign(c,ids.cashier);for(const table of ['order_financials','restaurant_settlements','restaurant_suppliers','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'cashier direct finance denied: '+table);
   await sign(c,ids.manager);for(const table of ['order_financials','restaurant_settlements','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'inventory-only manager finance denied: '+table);

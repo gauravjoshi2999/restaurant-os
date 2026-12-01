@@ -1,8 +1,8 @@
 # Bite master completion tracker
 
-## 1 December 2026 — Reconcile accounting review with performance release
+## 1 December 2026 — Recorded tax, stock and settlement evidence
 
-The existing CSV validation/possible-duplicate release [#380](https://github.com/gauravjoshi2999/restaurant-os/pull/380) passed [Pages verification](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46615868119). PR [#387](https://github.com/gauravjoshi2999/restaurant-os/pull/387) subsequently merged indexed Owner workspace lookups and deferred startup assets. PR [#382](https://github.com/gauravjoshi2999/restaurant-os/pull/382) integrates those performance changes with the corrected read-only period-accounting projection and regression tests. Latest combined head requires QA, production recovery/schema release and authenticated acceptance. New accounting, initial opening and historical bulk RPCs were confirmed absent from the production catalog; none were applied. Historical snapshots are not posted accounting, and profit remains unverified.
+[PR #382](https://github.com/gauravjoshi2999/restaurant-os/pull/382) extends the existing source review with explicit coverage for recorded hotel GST, online tax/commission/fees/refunds, stock movement cost, and settlement-period evidence. Missing amounts stay unknown. No estimate of net profit, GST liability, verified COGS or external OTA reconciliation. Latest startup release retained; new exact-head QA, native acceptance and production recovery gates remain. No production records changed.
 
 ## 1 December 2026 — Historical CSV preflight candidate
 

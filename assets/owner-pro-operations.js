@@ -264,6 +264,48 @@ window.BiteOwnerProfessional.register('operations', function(A){
     A.note(T('लाभ-हानि अभी सत्यापित नहीं है। कर, वास्तविक स्टॉक लागत, प्लेटफॉर्म फीस, ऐतिहासिक डेटा और वेतन/मैन्युअल खर्च का मिलान बाकी है।','Profit and loss is not verified. Tax treatment, actual inventory cost, platform fees, historical records, and overlap between payroll and manual expenses still need reconciliation.'),'warning'));
   }
 
+
+  const supplementalLabels={
+   hotel_invoice_gst:['होटल चालान में दर्ज GST','Hotel invoice recorded GST'],
+   standalone_pos_tax_missing:['अलग POS बिल का टैक्स मिलान बाकी','Standalone POS tax review needed'],
+   online_recorded_tax:['ऑनलाइन ऑर्डर में दर्ज टैक्स','Online recorded tax'],
+   online_recorded_commission:['ऑनलाइन ऑर्डर कमीशन','Online order commission'],
+   online_provider_fee:['दर्ज वास्तविक पेमेंट फीस','Recorded actual provider fees'],
+   online_provider_refund:['दर्ज वास्तविक रिफंड','Recorded provider refunds'],
+   recipe_recorded_cost:['रेसिपी स्टॉक की दर्ज लागत','Recipe usage recorded movement cost'],
+   waste_recorded_cost:['खराब स्टॉक की दर्ज लागत','Wastage recorded movement cost'],
+   other_stock_out_cost:['अन्य स्टॉक निकासी की दर्ज लागत','Other outward stock recorded cost'],
+   settlement_recorded_commission:['सेटलमेंट में दर्ज कमीशन','Settlement recorded commission'],
+   settlement_recorded_provider_fee:['सेटलमेंट में दर्ज पेमेंट फीस','Settlement recorded provider fee'],
+   settlement_expected_net:['सेटलमेंट की अपेक्षित रकम','Settlement expected net'],
+   settlement_owner_matched_receipt:['मालिक द्वारा मिलान की गई रकम','Owner-matched settlement receipt']
+  };
+  function supplementalEvidence(data){
+   const keys=Object.keys(supplementalLabels),seen=new Map();
+   if(!data||data.basis!=='recorded_source_evidence_only'||data.external_ota_reconciled!==false||
+    data.inventory_valuation_verified!==false||data.statutory_tax_verified!==false||
+    data.settlement_historical_asof_verified!==false||data.profit_verified!==false||
+    !Array.isArray(data.rows)||data.rows.length!==keys.length)throw Error('Supplemental source evidence unavailable.');
+   for(const g of data.rows){
+    if(!g||!keys.includes(g.key)||seen.has(g.key)||!Number.isSafeInteger(g.count)||g.count<0||
+     !Number.isSafeInteger(g.known_count)||g.known_count<0||g.known_count>g.count)throw Error('Invalid source evidence coverage.');
+    let amount=null;
+    if(g.known_count===0){if(g.amount_paise!==null)throw Error('Unknown source amount must not be guessed.');}
+    else{
+     if(typeof g.amount_paise!=='string'||!/^(0|[1-9]\d*)$/.test(g.amount_paise))throw Error('Invalid recorded amount.');
+     amount=Number(g.amount_paise);if(!Number.isSafeInteger(amount))throw Error('Recorded amount exceeds supported precision.');
+    }
+    seen.set(g.key,{...g,amount});
+   }
+   return A.panel(T('टैक्स, स्टॉक और प्लेटफॉर्म मिलान','Tax, stock and settlement evidence'),
+    A.note(T('केवल दर्ज मूल रकम। ऑर्डर और सेटलमेंट में वही कमीशन दो बार दिख सकता है; इन रकम को जोड़ें नहीं।','Recorded source amounts only. Order and settlement commissions can overlap; never add these amounts together.'))+
+    table([T('स्रोत','Source'),T('उपलब्ध रिकॉर्ड','Known / total'),T('दर्ज रकम','Known amount')],keys.map(key=>{
+     const g=seen.get(key),coverage=g.count===0?T('कोई रिकॉर्ड नहीं','No records'):g.known_count+' / '+g.count;
+     return [E(T(...supplementalLabels[key])),E(coverage),g.amount===null?E(T('उपलब्ध नहीं','Not available')):M(g.amount)+(g.known_count<g.count?' · '+E(T('आंशिक','Partial')):'')];
+    }))+
+    A.note(T('स्टॉक लागत movement में दर्ज दर पर है, अंतिम COGS नहीं। FabHotels/Zomato का स्वतंत्र स्टेटमेंट, पुराने GST बिल और बैंक मिलान अभी सत्यापित नहीं हैं।','Movement costs are not final COGS. FabHotels/Zomato statements, historical GST bills and bank reconciliation are not verified.'),'warning'));
+  }
+
   function accountingReviewButton(){
    return O.ready&&O.rights.finance===true&&A.can('finance')?A.panel(T('रकम का वर्गीकरण','Accounting review'),
     A.note(T('बिक्री, दर्ज ग्राहक भुगतान, एडवांस, जमा, ट्रांसफर और शुरुआती शेष अलग-अलग देखें।','Review income and cost evidence, recorded receipts, advances, deposits, transfers and opening balances separately.'))+
@@ -280,7 +322,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const data=await A.rpc('owner_accounting_review',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:selected.from,p_to:selected.to});
     if(!current())return;
     const reviewed=reviewGroups(data,selected.from,selected.to);
-    const evidence=periodEvidence(data.period_components);
+    const evidence=periodEvidence(data.period_components)+supplementalEvidence(data.supplemental_evidence);
     const body=evidence+A.note(T('यह दर्ज स्रोतों की समीक्षा है, न कि प्रमाणित मुनाफा या बैंक मिलान। पुराने रजिस्टर और दर्ज न हुए शुरुआती शेष इसमें अपने आप नहीं जुड़ते।','This reviews recorded sources, not verified profit or bank reconciliation. Historical register-only entries and unposted opening balances are not automatically included.'))+
      '<p>'+E(T('जाँचे गए रिकॉर्ड','Records reviewed')+': '+reviewed.count)+'</p>'+
      (reviewed.unknown?A.note(T('कुछ रकम की जाँच बाकी है। इसे प्रमाणित बिक्री या खर्च न मानें।','Some movements need source review. Do not treat them as verified sales or expenses.')+' ('+reviewed.unknown+')','warning'):'')+
