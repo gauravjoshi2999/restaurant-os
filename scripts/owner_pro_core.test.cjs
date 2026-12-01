@@ -94,3 +94,8 @@ test('expired shared data refreshes instead of reusing a stale read',async()=>{
  let reads=0;const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['same'],readTtlMs:0,load:async()=>{reads++;}})));
  await app.loadModule('shared');await app.loadModule('shared');assert.equal(reads,2);
 });
+
+test('a failed forced refresh cannot turn into a cache hit on retry',async()=>{
+ let reads=0;const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['same'],load:async()=>{reads++;if(reads===2)throw Error('Temporary read failure');}})));
+ await app.loadModule('shared');await assert.rejects(app.loadModule('shared',true),/Temporary read failure/);await app.loadModule('shared');assert.equal(reads,3);assert.equal(app._errors.shared,undefined);
+});

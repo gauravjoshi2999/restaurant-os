@@ -140,6 +140,31 @@ def main():
                 page.evaluate('async () => { await window.qaOwner.app.go("settings"); }')
                 assert 'होटल की जानकारी' in page.locator('#main').inner_text()
                 assert not [c for c in page.evaluate('window.qaOwner.calls') if c['name'] in ['bite_owner_subscription_catalog','bite_property_trial_usage','bite_owner_subscription_history']], 'Home must not wait for plan or billing reports'
+                # Measure actual synthetic server reads across compatible Owner screens,
+                # rather than merely checking whether a loading animation is visible.
+                workspace_reads = page.evaluate('''async () => {
+                    const q=window.qaOwner,a=q.app,counts={};
+                    for(const [module,rpc,routes] of [
+                      ['hotel','bite_owner_pro_hotel_workspace',['hotel','reservations','guest-register']],
+                      ['operations','owner_operations_workspace',['daily-book','expenses','cashbook']],
+                      ['restaurant','bite_owner_restaurant_contract_v1',['pos','menu','held-bills']],
+                      ['shell','bite_owner_professional_preferences',['home','more','language-settings']]
+                    ]){
+                      a.invalidate(module);
+                      const before=q.calls.filter(c=>c.name===rpc).length;
+                      for(const route of routes){
+                        await a.go(route);
+                        if(a.view!==route||a._errors[module]||!a.ready(module))throw Error('Workspace not ready: '+route);
+                      }
+                      const shared=q.calls.filter(c=>c.name===rpc).length-before;
+                      await a.reload(module);
+                      const forced=q.calls.filter(c=>c.name===rpc).length-before;
+                      counts[module]={shared,forced};
+                    }
+                    return counts;
+                }''')
+                assert all(v == {'shared': 1, 'forced': 2} for v in workspace_reads.values()), workspace_reads
+                print('PASS shared workspace read counts (3 pages, one shared read, one forced refresh):', workspace_reads, flush=True)
                 host_checks = check_legacy_host_layout(page, artifacts)
                 print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:

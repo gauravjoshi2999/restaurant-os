@@ -43,8 +43,10 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       await A.recoverRequest('restaurant-cover',async id=>r.cover_image_path===scope.restaurantId+'/covers/'+id+'.webp');
     });
     if(scope.restaurantId&&!quick)task('delivery-zones',async()=>{
-      const zones=await query(A.ctx.sb.from('restaurant_delivery_zones').select('id,restaurant_id,name,delivery_fee,minimum_order_amount,is_active,updated_at').eq('restaurant_id',scope.restaurantId).order('name'),scope);
-      const pins=await query(A.ctx.sb.from('restaurant_delivery_zone_pincodes').select('zone_id,restaurant_id,postal_code').eq('restaurant_id',scope.restaurantId),scope);
+      const [zones,pins]=await Promise.all([
+        query(A.ctx.sb.from('restaurant_delivery_zones').select('id,restaurant_id,name,delivery_fee,minimum_order_amount,is_active,updated_at').eq('restaurant_id',scope.restaurantId).order('name'),scope),
+        query(A.ctx.sb.from('restaurant_delivery_zone_pincodes').select('zone_id,restaurant_id,postal_code').eq('restaurant_id',scope.restaurantId),scope)
+      ]);
       const projected=zones.map(z=>({...z,postal_codes:pins.filter(p=>p.zone_id===z.id).map(p=>p.postal_code).sort()}));
       await A.recoverRequest('delivery-zone',async id=>!!(await query(A.ctx.sb.from('bite_owner_delivery_zone_requests').select('request_id').eq('property_id',p.id).eq('restaurant_id',scope.restaurantId).eq('actor_id',scope.userId).eq('request_id',id).maybeSingle(),scope)));
       S.zones=projected;

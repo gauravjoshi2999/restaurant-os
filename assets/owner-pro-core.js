@@ -69,7 +69,7 @@
   function makeApp(shadow) {
     const resources=new Map(),locks=new Set(),invalid=new Set();
     const readKey=(resource,request)=>JSON.stringify(resource.readKey?resource.readKey(request):[request.view,request.params||{}]);
-    const fresh=(name,resource,scope,request)=>!invalid.has(name)&&resource.key===scope.key&&resource.routeKey===readKey(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(resource.readTtlMs??30000);
+    const fresh=(name,resource,scope,request)=>!resource.readFailed&&!invalid.has(name)&&resource.key===scope.key&&resource.routeKey===readKey(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(resource.readTtlMs??30000);
     const A={ctx,dom:domFacade(shadow),s:initialState(ctx),routes:{},actions:{},forms:{},p:{},view:'home',trail:[],issues:[],version:'1.0-production',today:localDay(),businessDay:root.BiteOwner?.businessDay?.()||businessDay(),_module:'shell',_navigationSequence:0,_modalSequence:0,_loading:false,_errors:{},_destroyed:false};
     Object.assign(A,{
 e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
@@ -148,8 +148,8 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         if(!force&&fresh(name,resource,scope,request))return false;
         resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;this.refresh();
         resource.promise=(async()=>{
-          try{await resource.load(scope,request);this.assertCurrent(scope);resource.key=scope.key;resource.routeKey=routeKey;resource.loadedAt=Date.now();if((resource.readRevision||0)===revision)invalid.delete(name);delete this._errors[name];}
-          catch(error){if(this.current(scope))this._errors[name]=error.message||'Records load नहीं हुए।';throw error;}
+          try{await resource.load(scope,request);this.assertCurrent(scope);resource.key=scope.key;resource.routeKey=routeKey;resource.loadedAt=Date.now();resource.readFailed=false;if((resource.readRevision||0)===revision)invalid.delete(name);delete this._errors[name];}
+          catch(error){if(this.current(scope)){resource.readFailed=true;this._errors[name]=error.message||'Records load नहीं हुए।';}throw error;}
           finally{resource.promise=null;if(this.loading)this.loading[name]=false;}
         })();
         return resource.promise;

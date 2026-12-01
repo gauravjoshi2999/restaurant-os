@@ -201,7 +201,8 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  const requestedView=request.view,requestedId=request.params?.id;
  if(!scope.restaurantId){clear();R.loaded=true;return;}
  const oldKey=R.scopeKey;if(oldKey&&oldKey!==scope.key)clear();R.scopeKey=scope.key;
- let features={};try{features=await A.rpc('bite_owner_restaurant_contract_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId});}catch(error){if(error.code!=='PGRST202'&&error.code!=='42883')throw error;}
+ // Contract and base table reads are independent. Start them together.
+ const featureRead=A.rpc('bite_owner_restaurant_contract_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId}).catch(error=>{if(error.code==='PGRST202'||error.code==='42883')return {};throw error;});
  const reporting=requestedView==='restaurant-reports',from=(reporting?R.filters.reportFrom:R.filters.billFrom)||(reporting?businessDay():new Date(Date.now()-30*864e5).toISOString().slice(0,10)),to=(reporting?R.filters.reportTo:R.filters.billTo)||(reporting?businessDay():today());
  const canPos=A.can('pos'),canOrders=A.can('orders'),canMenu=A.can('menu')||canPos||requestedView==='qr-menu',canFinance=A.can('finance');
  const tasks={};const add=(key,p)=>tasks[key]=p;
@@ -213,7 +214,7 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  if(canOrders){add('reviews',rows('restaurant_reviews',scope));add('confirmations',rows('bite_order_confirmations',scope));add('customerRequests',rows('restaurant_customer_order_requests',scope));}
  if(canPos||canFinance)add('archive',rows('bite_owner_historical_entries',scope,{eq:{entry_kind:'pos'}}));
  if(A.can('cap:charge_to_room')&&(canPos||A.can('perm:room_charge')))add('rooms',A.rpc('bite_room_charge_targets',{p_property:scope.propertyId}));
- const raw={};await Promise.all(Object.entries(tasks).map(async([k,p])=>raw[k]=await p));A.assertCurrent(scope);
+ const raw={};const [features]=await Promise.all([featureRead,Promise.all(Object.entries(tasks).map(async([k,p])=>raw[k]=await p))]);A.assertCurrent(scope);
  raw.orders=[...new Map([...(raw.orders||[]),...(raw.activeOrders||[]),...(raw.todayOrders||[])].map(o=>[o.id,o])).values()].sort((a,b)=>String(b.order_date).localeCompare(a.order_date));
  const detailId=['bill-detail','order-detail'].includes(requestedView)?requestedId:null;
  const extraIds=[...new Set([detailId,...(raw.customerRequests||[]).map(x=>x.order_id),...(raw.paymentsInRange||[]).map(x=>x.order_id),...(raw.refundsInRange||[]).map(x=>x.order_id),...(raw.onlineRefundsInRange||[]).map(x=>x.order_id)].filter(id=>id&&!raw.orders.some(o=>o.id===id)))];
