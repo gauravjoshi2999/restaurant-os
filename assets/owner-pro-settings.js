@@ -18,13 +18,15 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   function readPending(){try{return JSON.parse(root.localStorage.getItem(pendingKey())||'null');}catch{throw Error('Saved payment reference पढ़ा नहीं जा रहा। नया payment शुरू न करें।');}}
   function rememberPending(value){if(value)root.localStorage.setItem(pendingKey(),JSON.stringify(value));else root.localStorage.removeItem(pendingKey());S.pendingCheckout=value;}
   async function subscriptionCall(name,action,fields={}){const scope=A.scope(),result=await A.ctx.sb.functions.invoke(name,{body:{action,property_id:scope.propertyId,...fields}});A.assertCurrent(scope);if(result.error)throw Error('Subscription service से पुष्टि नहीं मिली।');if(result.data?.environment!=='production')throw Error('Production subscription response उपलब्ध नहीं है।');return result.data;}
-  async function load(scope){
+  const quickViews=new Set(['home','more','settings','language-settings','account-settings','property-profile','business-modules','hotel-settings','billing-settings','notification-settings','integrations','data-tools']);
+  const settingsReadKey=request=>quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
+  async function load(scope,request={view:A.view,params:A.p}){
     const p=property();A.s.mode=p.business_type;A.s.role=p.role;A.s.property.id=p.id;A.s.property.name=p.name;A.s.property.address=p.address||'';A.s.property.phone=p.phone||'';
     A.s.settings.checkinTime=String(p.checkin_time||'12:00').slice(0,5);A.s.settings.checkoutTime=String(p.checkout_time||'11:00').slice(0,5);
     A.s.settings.roomService=(p.capabilities||[]).includes('room_service');A.s.settings.tables=(p.capabilities||[]).includes('dine_in');A.s.settings.inventory=(p.capabilities||[]).includes('inventory');
     // Home/More only need property settings. Defer finance, support and plan requests
     // until a feature page is opened; no business command or mutation is deferred.
-    const quick=['home','more','settings','language-settings','account-settings','property-profile','business-modules','hotel-settings','billing-settings','notification-settings','integrations','data-tools'].includes(A.view);
+    const quick=quickViews.has(request.view);
     const jobs=[];
     function task(key,operation){jobs.push((async()=>{try{await operation();delete S.errors[key];}catch(error){A.assertCurrent(scope);S.errors[key]=error.message||'Current records उपलब्ध नहीं हैं।';}})());}
     task('preferences',async()=>{
@@ -66,7 +68,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       }
       task('support',async()=>{let q=A.ctx.sb.from('owner_support_tickets').select('id,property_id,restaurant_id,owner_id,category,subject,message,status,admin_response,created_at,updated_at').eq('owner_id',scope.userId);q=scope.restaurantId?q.or('property_id.eq.'+p.id+',restaurant_id.eq.'+scope.restaurantId):q.eq('property_id',p.id);S.tickets=await query(q.order('created_at',{ascending:false}).limit(100),scope);A.s.supportTickets=S.tickets.map(x=>({id:x.id,subject:x.subject,date:x.created_at,status:x.status,module:x.category}));await A.recoverRequest('support-create',async id=>S.tickets.some(t=>t.id===id));});
     }
-    await Promise.all(jobs);A.assertCurrent(scope);if(A.view==='notifications'){const names=[A.can('cap:hotel_rooms')?'hotel':null,A.can('orders')?'restaurant':null,A.can('cap:inventory')?'operations':null].filter(Boolean);const results=await Promise.allSettled(names.map(name=>A.loadModule(name,true)));results.forEach((result,index)=>{if(result.status==='rejected')S.errors['inbox-'+names[index]]=result.reason.message;else delete S.errors['inbox-'+names[index]];});}A.assertCurrent(scope);S.loaded=true;
+    await Promise.all(jobs);A.assertCurrent(scope);if(request.view==='notifications'){const names=[A.can('cap:hotel_rooms')?'hotel':null,A.can('orders')?'restaurant':null,A.can('cap:inventory')?'operations':null].filter(Boolean);const results=await Promise.allSettled(names.map(name=>A.loadModule(name,true)));results.forEach((result,index)=>{if(result.status==='rejected')S.errors['inbox-'+names[index]]=result.reason.message;else delete S.errors['inbox-'+names[index]];});}A.assertCurrent(scope);S.loaded=true;
     A.s.inbox=(root.BiteOwnerSubscription?.notices?.()||[]).map(x=>({id:x.id,title:x.title,body:x.subtitle||'',route:'subscription',kind:'subscription',read:(S.preferences?.preferences.notificationReads||[]).includes(x.id)}));
   }
   async function savePreferences(changes){
@@ -388,6 +390,6 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     D.documentElement.lang=A.s.uiLanguage;
     root.document.title=(reference.routeName?reference.routeName(A.view,r.title):r.title)+' · BITE Owner';if(A.busy)A.setPending(true);
   };
-  return {load,leave(from,to){if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;}};
+  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;}};
 };
 })(window);

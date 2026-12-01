@@ -389,7 +389,7 @@ function notices(){
  }
  return out;
 }
-return {load,clear,notices,leave(from,to){if(from==='guest-id'&&to!=='guest-id')clearIdentity();}};
+return {load,readKey:()=>['hotel-workspace',A.today,A.businessDay],readTtlMs:30000,clear,notices,leave(from,to){if(from==='guest-id'&&to!=='guest-id')clearIdentity();}};
 
 });
 })(window);

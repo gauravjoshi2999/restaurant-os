@@ -190,6 +190,13 @@ async function rows(table,scope,{select='*',eq={},from,to,column='order_date',id
 function nextDay(date){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);}
 function lineFromRecord(x){const opts=x.selected_options_snapshot?.length?x.selected_options_snapshot:x.option_choices_snapshot||[];return{id:x.id,menuId:x.menu_item_id,name:x.item_name,qty:Number(x.quantity),unitPricePaise:fromMoney(x.unit_price),totalPaise:fromMoney(x.line_total),basePaise:fromMoney(x.base_unit_price_snapshot??x.base_unit_price??x.unit_price),variant:opts.filter(o=>/size|serving|variant/i.test(o.group_name||'')).map(o=>o.name).join(', ')||'Regular',variantId:'',addons:opts.map(o=>({id:o.choice_id,name:o.name,pricePaise:fromMoney(o.price_delta)})),optionChoiceIds:opts.map(o=>o.choice_id),note:x.cooking_request_snapshot||x.cooking_request||''};}
 function lineFromQuote(x){return{id:A.uid(),menuId:x.menu_item_id,name:x.item_name,qty:Number(x.quantity),unitPricePaise:fromMoney(x.unit_price),totalPaise:fromMoney(x.line_total),basePaise:fromMoney(x.base_unit_price),variant:(x.options||[]).filter(o=>o.group_id===product(x.menu_item_id)?.variantGroupId).map(o=>o.name).join(', ')||'Regular',variantId:(x.options||[]).find(o=>o.group_id===product(x.menu_item_id)?.variantGroupId)?.choice_id||'base',addons:(x.options||[]).filter(o=>o.group_id!==product(x.menu_item_id)?.variantGroupId).map(o=>({id:o.choice_id,name:o.name,pricePaise:fromMoney(o.price_delta)})),optionChoiceIds:(x.options||[]).map(o=>o.choice_id),note:x.note||''};}
+// The read key mirrors every route-dependent query parameter. Detail screens and
+// report ranges remain distinct; only identical datasets are reused.
+function restaurantReadKey(request){
+ const reporting=request.view==='restaurant-reports',from=(reporting?R.filters.reportFrom:R.filters.billFrom)||(reporting?businessDay():new Date(Date.now()-30*864e5).toISOString().slice(0,10)),to=(reporting?R.filters.reportTo:R.filters.billTo)||(reporting?businessDay():today());
+ const detailId=['bill-detail','order-detail'].includes(request.view)?request.params?.id||null:null;
+ return [reporting,from,to,today(),businessDay(),detailId,A.can('menu')||A.can('pos')||request.view==='qr-menu'];
+}
 async function load(scope,request={view:A.view,params:{...A.p}}){
  const requestedView=request.view,requestedId=request.params?.id;
  if(!scope.restaurantId){clear();R.loaded=true;return;}
@@ -426,6 +433,6 @@ const activeTableBills=id=>R.bills.filter(b=>b.tableId===id&&!['Completed','Reje
 function notices(){return A.can('orders')&&R.loaded&&R.scopeKey===A.scope().key?[...R.orders.filter(o=>o.paid&&o.status==='new').map(o=>({id:'restaurant-paid:'+o.id,title:'Paid online order · '+(o.code||o.id),body:o.guest+' · स्वीकार करने की जाँच बाकी',route:'order-detail',params:{id:o.id},kind:'order'})),...R.customerRequests.filter(r=>r.status==='Pending').map(r=>({id:'restaurant-customer-request:'+r.id,title:customerRequestType(r)+' · '+r.code,body:'ग्राहक का अनुरोध पढ़ें और वर्तमान भूमिका के अनुसार निर्णय लें।',route:'orders',params:{requestId:r.id},kind:'customer-request'}))]:[];}
 
 A.restaurantInventory={routes,actions,forms};
-return {load,clear,notices};
+return {load,readKey:restaurantReadKey,readTtlMs:10000,clear,notices};
 });
 })(window);

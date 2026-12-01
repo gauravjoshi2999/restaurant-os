@@ -253,8 +253,10 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const routeRights={'inventory':'inventory','stock-ledger':'inventory','recipes':'inventory','wastage':'inventory','suppliers':'inventory','purchases':'inventory','khata':'customers','customer-ledger':'customers','staff':'staff','staff-profile':'staff','attendance':'staff','leave':'staff','payroll':'payroll','settlements':'settlements'};
   for(const id of Object.keys(A.routes).filter(id=>A.routes[id].module==='operations')){const render=A.routes[id].render;A.routes[id].render=()=>!O.ready?A.panel('रिकॉर्ड लोड हो रहे हैं',A.note('Current property के server records की पुष्टि हो रही है।')):id==='khata'&&A.s.mode==='hotel'?A.panel('Hotel guest credit',A.note('हर unpaid hotel bill अपने folio पर सुरक्षित है।')+N('Guest Khata खोलें','guest-bills',{filter:'credit'})):routeRights[id]&&!O.rights[routeRights[id]]?A.empty('इस हिस्से की अनुमति नहीं है','इस property और restaurant की सही membership चाहिए।',N('सभी काम','more')):render();}
   A.ops={customerBalance,customerEntries,stockQty,supplierDue,cashOpening,cashExpected,cashAllowed,purchaseTotal,purchaseDue,expenseDue,reportRows};
+  const operationsReadKey=()=>[period().from,period().to,O.cashDay||BUSINESS_DAY,O.attendanceDay||DAY,O.selectedMonth+'-01'];
   async function load(scope){
-    const data=await A.rpc('owner_operations_workspace',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:period().from,p_to:period().to,p_cash_day:O.cashDay||BUSINESS_DAY,p_attendance_day:O.attendanceDay||DAY,p_month:O.selectedMonth+'-01'});A.assertCurrent(scope);
+    const [from,to,cashDay,attendanceDay,month]=operationsReadKey();
+    const data=await A.rpc('owner_operations_workspace',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:from,p_to:to,p_cash_day:cashDay,p_attendance_day:attendanceDay,p_month:month});A.assertCurrent(scope);
     if(!data||data.version!==1)throw Error('Operations backend का compatible version उपलब्ध नहीं है।');
     await Promise.all([...new Set([...Object.values(commandNames),'payroll_prepare','recipe_retry','legacy_cash_reopen'])].map(action=>A.recoverRequest('operations:'+action,async request=>
       (await A.rpc('owner_operations_request_status',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_action:action,p_request:request}))===true
@@ -267,5 +269,5 @@ window.BiteOwnerProfessional.register('operations', function(A){
     if(!O.ready||!O.rights.inventory||!A.can('cap:inventory')||A.s.settings.inventory===false)return [];
     return O.stock.filter(x=>x.active!==false&&stockQty(x)<Number(x.min||0)).map(x=>({id:'ops-stock-low:'+x.id,title:x.name+' का stock कम है',body:`उपलब्ध ${stockQty(x)} ${x.unit} · चुनी हुई न्यूनतम मात्रा ${x.min} ${x.unit}`,route:'stock-ledger',params:{id:x.id},kind:'stock'}));
   }
-  return {load,notices,clear(){Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());}};
+  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());}};
 });

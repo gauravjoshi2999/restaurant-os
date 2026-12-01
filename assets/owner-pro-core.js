@@ -68,6 +68,8 @@
   }
   function makeApp(shadow) {
     const resources=new Map(),locks=new Set(),invalid=new Set();
+    const readKey=(resource,request)=>JSON.stringify(resource.readKey?resource.readKey(request):[request.view,request.params||{}]);
+    const fresh=(name,resource,scope,request)=>!invalid.has(name)&&resource.key===scope.key&&resource.routeKey===readKey(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(resource.readTtlMs??30000);
     const A={ctx,dom:domFacade(shadow),s:initialState(ctx),routes:{},actions:{},forms:{},p:{},view:'home',trail:[],issues:[],version:'1.0-production',today:localDay(),businessDay:root.BiteOwner?.businessDay?.()||businessDay(),_module:'shell',_navigationSequence:0,_modalSequence:0,_loading:false,_errors:{},_destroyed:false};
     Object.assign(A,{
 e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
@@ -102,7 +104,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       on(id,callback,required){this.actions[id]=callback;(this._actionMeta||={})[id]={required,module:this._module};},
       form(id,callback,required){this.forms[id]=callback;(this._formMeta||={})[id]={required,module:this._module};},
       allowed(id){const r=this.routes[id];return !!r&&(!r.permission||this.can(r.permission));},
-      ready(name){const resource=resources.get(name);return !resource?.load||!!resource.loadedAt&&resource.key===signature(ctx)&&resource.routeKey===JSON.stringify([this.view,this.p||{}]);},
+      ready(name){const resource=resources.get(name);return !resource?.load||!!resource.loadedAt&&resource.key===signature(ctx)&&resource.routeKey===readKey(resource,{view:this.view,params:this.p||{}});},
       refresh(){
         if(this._destroyed||!this.render)return;
         const active=shadow.activeElement,editable=active&&['INPUT','TEXTAREA','SELECT'].includes(active.tagName)&&active.closest?.('#app');
@@ -122,28 +124,37 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         this.view=id;this.p=params;this.close(true);this._pageError='';
         const method=options.replace?'replaceState':'pushState';
         try{root.history[method]({biteOwnerProfessional:true,id,params},'','#owner/'+id);}catch{}
+        const module=this.routes[id].module,resource=resources.get(module);
+        // Reuse only a current, successfully read shared workspace. Expired or invalidated
+        // snapshots must be re-read before presenting another screen as current.
+        if(resource?.readKey&&!fresh(module,resource,scope,{view:id,params}))resource.loadedAt=0;
         this.refresh();root.scrollTo?.({top:0,behavior:'instant'});
         if(!this.allowed(id))return;
-        const module=this.routes[id].module;
-        try{await this.loadModule(module);}catch(error){if(error.code!=='BITE_STALE_SCOPE')this._pageError=error.message;}
-        if(this.view===id)this.refresh();
+        let changed=true;
+        try{changed=(await this.loadModule(module))!==false;}catch(error){if(navigation===this._navigationSequence&&this.current(scope)&&error.code!=='BITE_STALE_SCOPE')this._pageError=error.message;}
+        if(changed&&navigation===this._navigationSequence&&this.current(scope)&&this.view===id)this.refresh();
       },
       async back(){const previous=this.trail.pop()||{id:'home',p:{}};return this.go(previous.id,previous.p,{replace:true});},
       async loadModule(name,force=false){
         const resource=resources.get(name);if(!resource?.load)return;
-        const scope=this.scope(),routeKey=JSON.stringify([this.view,this.p||{}]),promiseKey=scope.key+':'+routeKey;
-        if(!force&&!invalid.has(name)&&resource.key===scope.key&&resource.routeKey===routeKey&&resource.loadedAt&&Date.now()-resource.loadedAt<30000)return;
-        if(resource.promise){if(resource.promiseKey===promiseKey)return resource.promise;try{await resource.promise;}catch(error){if(!this.current(scope))throw error;}this.assertCurrent(scope);return this.loadModule(name,force);}
-        if(!this.can())throw Error('Owner session required.');
-        resource.promiseKey=promiseKey;(this.loading||={})[name]=true;this.refresh();
+        const scope=this.scope(),request={view:this.view,params:structuredClone(this.p||{})};
+        this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');
+        const routeKey=readKey(resource,request),promiseKey=scope.key+':'+routeKey,revision=resource.readRevision||0;
+        if(resource.promise){
+          if(resource.promiseKey===promiseKey&&resource.promiseRevision===revision)return resource.promise;
+          try{await resource.promise;}catch(error){if(!this.current(scope))throw error;}
+          this.assertCurrent(scope);return this.loadModule(name,force);
+        }
+        if(!force&&fresh(name,resource,scope,request))return false;
+        resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;this.refresh();
         resource.promise=(async()=>{
-          try{await resource.load(scope,{view:this.view,params:structuredClone(this.p||{})});this.assertCurrent(scope);resource.key=scope.key;resource.routeKey=routeKey;resource.loadedAt=Date.now();invalid.delete(name);delete this._errors[name];}
+          try{await resource.load(scope,request);this.assertCurrent(scope);resource.key=scope.key;resource.routeKey=routeKey;resource.loadedAt=Date.now();if((resource.readRevision||0)===revision)invalid.delete(name);delete this._errors[name];}
           catch(error){if(this.current(scope))this._errors[name]=error.message||'Records load नहीं हुए।';throw error;}
           finally{resource.promise=null;if(this.loading)this.loading[name]=false;}
         })();
         return resource.promise;
       },
-      invalidate(...names){for(const name of names.flat())invalid.add(name);},
+      invalidate(...names){for(const name of names.flat()){invalid.add(name);const resource=resources.get(name);if(resource)resource.readRevision=(resource.readRevision||0)+1;}},
       notices(){const rows=[];for(const resource of resources.values())if(resource.key===signature(ctx)&&resource.loadedAt&&typeof resource.notices==='function')rows.push(...resource.notices());return [...new Map(rows.map(row=>[row.id,row])).values()];},
       async reload(name){const names=name?(Array.isArray(name)?name:[name]):[this.routes[this.view]?.module||'shell'];for(const n of [...new Set(names)])await this.loadModule(n,true);this._pageError='';this.refresh();},
       async rpc(name,args){const scope=this.scope();this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');const response=await ctx.sb.rpc(name,args);this.assertCurrent(scope);if(response.error)throw response.error;return response.data;},
