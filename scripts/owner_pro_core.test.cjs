@@ -73,11 +73,14 @@ test('unknown money remains unknown, and CSV neutralizes spreadsheet formulas',(
 
 
 test('shared workspace navigation reuses reads but respects scope, expiry and invalidation',async()=>{
- const calls=[];const {app,access}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['workspace'],readTtlMs:30000,load:async(scope,request)=>calls.push({key:scope.key,view:request.view})})));
- app.route('rooms',{module:'shared'},()=>'<div>Rooms</div>');app.route('bookings',{module:'shared'},()=>'<div>Bookings</div>');app.route('guests',{module:'shared'},()=>'<div>Guests</div>');
- await app.go('rooms');await app.go('bookings');await app.go('guests');assert.equal(calls.length,1,'three screens share one read');assert.equal(app.ready('shared'),true);
- app.invalidate('shared');await app.go('rooms');assert.equal(calls.length,2,'mutation invalidation reloads');await app.reload('shared');assert.equal(calls.length,3,'explicit refresh reloads');
- access.property.permissions.push('expense_entry');assert.equal(app.ready('shared'),false);await app.go('guests');assert.equal(calls.length,4,'permissions changed, no cached reuse');
+ const calls=[];const {app,access}=setup(context=>context.BiteOwnerProfessional.register('shared',A=>{
+  A.route('fixture-rooms',{},()=>'<div>Rooms</div>');A.route('fixture-bookings',{},()=>'<div>Bookings</div>');A.route('fixture-guests',{},()=>'<div>Guests</div>');
+  return {readKey:()=>['workspace'],readTtlMs:30000,load:async(scope,request)=>calls.push({key:scope.key,view:request.view})};
+ }));
+ assert.equal(app.routes['fixture-rooms'].module,'shared');
+ await app.go('fixture-rooms');await app.go('fixture-bookings');await app.go('fixture-guests');assert.equal(calls.length,1,'three screens share one read');assert.equal(app.ready('shared'),true);
+ app.invalidate('shared');await app.go('fixture-rooms');assert.equal(calls.length,2,'mutation invalidation reloads');await app.reload('shared');assert.equal(calls.length,3,'explicit refresh reloads');
+ access.property.permissions.push('expense_entry');assert.equal(app.ready('shared'),false);await app.go('fixture-guests');assert.equal(calls.length,4,'permissions changed, no cached reuse');
 });
 test('shared read keys preserve different ranges and record scopes',async()=>{
  const calls=[];const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:request=>[request.params.from,request.params.id],load:async(scope,request)=>calls.push(request)})));
