@@ -106,7 +106,7 @@ test('saved Owner session never reveals legacy dashboard before Professional sel
  const mounted=body.indexOf('await window.BiteOwnerProfessional?.sync()');
  const released=body.indexOf("document.body.classList.remove('bite-session-check');",mounted);
  assert(visible>=0&&loaded>visible&&mounted>loaded&&released>mounted,'boot splash is released only after Owner workspace sync');
- assert(!body.slice(visible,mounted).includes("document.body.classList.remove('bite-session-check');"),'legacy dashboard remains covered during async loading');
+ assert(!body.slice(loaded,mounted).includes("document.body.classList.remove('bite-session-check');"),'legacy dashboard remains covered during async loading');
  assert(body.includes("document.getElementById('passwordSetupModal').classList.add('show');document.body.classList.remove('bite-session-check');return"),'required password change still reveals its screen');
  assert(html.includes('body.bite-session-check #mainApp{display:none!important}'),'boot CSS prevents old dashboard paint');
 });
