@@ -194,6 +194,15 @@ async function main(){
   await c.query('reset role');
   summary.checks.push('historical unpaid bills: canonical atomic import, no cash, exact replay, source conflicts, scope and legacy lock');
   console.log('PASS canonical historical unpaid expense posting, atomic rejection, replay, and no cash movement');
+  await c.query(fs.readFileSync(path.join(root,'supabase/historical_import_pause_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/historical_import_pause_candidate.sql'),'utf8'));
+  const pausePrivileges=(await c.query("select has_function_privilege('authenticated','public.owner_historical_unpaid_expenses(uuid,uuid,uuid,text,jsonb,boolean)','execute') as write_allowed,has_function_privilege('authenticated','public.owner_historical_unpaid_expenses_ready(uuid,uuid)','execute') as ready_allowed,has_function_privilege('authenticated','private.owner_historical_unpaid_expenses(uuid,uuid,uuid,text,jsonb,boolean)','execute') as private_write_allowed")).rows[0];
+  assert.deepEqual(pausePrivileges,{write_allowed:false,ready_allowed:false,private_write_allowed:false});
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_bills where id=any($1::uuid[])',[imported.bill_ids])).rows[0].n,2);
+  await sign(c);await reject(()=>importExpenses([billRow('AFTER-PAUSE','99.01')]),/permission denied/);await c.query('reset role');
+  summary.checks.push('historical release pause retains posted expense bills and revokes both direct private and public import execution');
+  console.log('PASS unpaid expense posting paused without deleting canonical bills');
+
 
   fs.writeFileSync(path.join(root,'docs/owner-professional/operations-test-evidence.json'),JSON.stringify(summary,null,2)+'\n');
 

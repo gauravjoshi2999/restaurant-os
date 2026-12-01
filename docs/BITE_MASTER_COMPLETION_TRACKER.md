@@ -1,5 +1,13 @@
 # Bite master completion tracker
 
+## 1 December 2026 — Historical release convergence and recovery gate
+
+The joined P&L draft, monthly closing preflight and bulk import frontend release has passed production QA and Pages deployment with public guest browser checks. Unpaid-expense posting candidate #396 also passed all 22 exact-head jobs after the native container retry and merged; its readiness gate remains closed pending backend release. Timed room import #379 is now integrated over these changes. Latest production read-only catalog checks found the exact historical-only Hotel Command patch anchor once, existing restrictive financial RLS and enabled historical overlap trigger, no incompatible historical scope rows and no duplicate candidate unique-index keys. The live bulk/expense readiness RPCs remain absent. Those checks are not a backup/restore test or proof of safe concurrency. Do not activate posting or migration until recovery evidence, coordinated QA and authenticated Owner acceptance are available. No production rows or schema were changed.
+
+## 1 December 2026 — Same-day historical stay and bulk import convergence
+
+PR #379 now integrates the previously QA-passed timed single-entry candidate with current main's bulk room/POS import, bank review, Profit & Loss and performance improvements. Room bulk import uses actual arrival and departure times; overlapping or invalid durations fail the server transaction. The bulk readiness RPC reports same-day capability only when the deployed timed constraint and enabled overlap trigger are detected; the browser rechecks this before submission. Overnight import remains compatible. Candidate CI applies timed constraint/guard before bulk tests. The isolated timed Hotel Command patch retains existing cash closing guards. No production DDL or data changes. Coordinated schema release, recovery proof and authenticated Owner acceptance still required.
+
 ## 1 December 2026 — Historical CSV preflight candidate
 
 Follow-up on the same review branch: CSV stays local; authorized, exact-count, bounded reads of existing historical room/POS snapshots return potential conflicts by room/date intersection or bill date/amount. No guest names/phone/ID details are selected for matching. Existing historical POS rows have no authoritative original invoice reference; these results are candidates, not proven duplicates, and do not cover live orders/stays. No automatic skips or data writes; actual bulk import remains blocked on source identity, line details, atomic server validation, permissions and reconciliation.

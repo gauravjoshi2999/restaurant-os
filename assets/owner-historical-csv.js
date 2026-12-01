@@ -385,7 +385,7 @@ async function compareFinancialExisting({client,kind,propertyId,restaurantId,key
 }
 // This preparation is local. No automatic submission, storage, or guessed values.
 // Stable identity lets the same normalized source file be safely retried after an uncertain response.
-async function prepareRoomBatch({text,today,propertyId,userId,source,cryptoApi=root.crypto}){
+async function prepareRoomBatch({text,today,propertyId,userId,source,sameDay=false,cryptoApi=root.crypto}){
  const preview=validate('room',text,today);
  if(!preview.fileValidated||preview.count>100)throw Error('Use a validated CSV with 1-100 completed overnight stays.');
  if(typeof propertyId!=='string'||!propertyId||typeof userId!=='string'||!userId)throw Error('Current owner and property are required.');
@@ -395,7 +395,7 @@ async function prepareRoomBatch({text,today,propertyId,userId,source,cryptoApi=r
  const rows=parsed.map(({values})=>{
   const r=Object.fromEntries(head.map((k,i)=>[k,values[i]||'']));
   const a=date(r.arrival_date),d=date(r.departure_date);
-  if(d<=a)throw Error('Same-day CSV import is not enabled. Keep those stays in a separate file.');
+  if(d===a&&sameDay!==true)throw Error('Same-day CSV import is not enabled. Keep those stays in a separate file.');
   return {source_ref:r.source_ref,arrival_date:a,departure_date:d,arrival_time:r.arrival_time,departure_time:r.departure_time,room_number:r.room_number,guest_name:r.guest_name,guest_count:Number(r.guest_count),bill_amount:decimal(r.bill_amount),received_amount:decimal(r.received_amount),received_date:r.received_date?date(r.received_date):'',payment_method:r.payment_method?methods.get(r.payment_method.toLowerCase()):''};
  });
  if(new TextEncoder().encode(JSON.stringify(rows)).length>250000)throw Error('Choose a smaller import file.');
@@ -407,7 +407,7 @@ async function prepareRoomBatch({text,today,propertyId,userId,source,cryptoApi=r
  return {batchId,source:key,rows,count:preview.count,totals:preview.totals};
 }
 function roomBatchReady(data,propertyId){
- return data?.version===1&&data.property_id===propertyId&&data.ready===true&&data.register_only===true&&data.max_rows===100&&data.same_day===false;
+ return data?.version===1&&data.property_id===propertyId&&data.ready===true&&data.register_only===true&&data.max_rows===100&&typeof data.same_day==='boolean';
 }
 function confirmRoomBatchResponse(data,batch){
  function amount(v){if(typeof v!=='number'&&typeof v!=='string')return null;return cents(String(v));}
