@@ -24,7 +24,7 @@ fixtures="""async () => {
  const restaurant='262aaba7-f48b-4fa5-9ff6-b334ededca84';
  const rows=[{id:'synthetic-oct',restaurant_id:restaurant,record_date:'2026-10-01',
   recorded_at:'2026-11-18T06:00:00Z',customer_name:'Synthetic guest',
-  amount:160,received_amount:160,payment_method:'Cash',visit_type:'dine_in',guest_count:2}];
+  amount:160,received_amount:160,received_date:'2026-10-02',payment_method:'Cash',visit_type:'dine_in',guest_count:2}];
  const builder={
   select(){return this},eq(){return this},gte(){return this},lte(){return this},order(){return this},
   range(a,b){return Promise.resolve({data:rows.slice(a,b+1),error:null,count:rows.length})}
@@ -50,7 +50,9 @@ with sync_playwright() as pw:
   rendered=panel.inner_text()
   assert '160' in rendered, f'Old POS visible text: {rendered!r} · HTML: {panel.inner_html()[:800]!r}'
   assert 'NOT a newly collected' in panel.inner_text()
-  posted=panel.locator('.v3-history-posted').inner_text()
+  posted=panel.locator('.v3-history-posted').filter(has_text='Existing Daily Book POS receipts').inner_text()
+  assert 'Old POS receipts by original receipt date' in rendered
+  assert 'Receipt 2026-10-02' in rendered
   assert '50' in posted and 'not matched' in posted, f'Posted receipts must remain separately labelled: {posted!r}'
   assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),f'Overflow at {width}px'
   page.get_by_role('button',name='View date in POS').click()

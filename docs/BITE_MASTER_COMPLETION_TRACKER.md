@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 1 December 2026 — Historical accounting P0
+
+[PR #377](https://github.com/gauravjoshi2999/restaurant-os/pull/377) merged as `907198eff9b0e9377b800eaf455d1e5cdee4752f` after [22/22 exact-head QA jobs](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46606233509) passed. It captures explicit original POS receipt dates and methods rather than defaulting to live payment fields. No legacy dates were invented and no production business rows were changed. Main QA/Pages deployment and real Owner acceptance remain pending at this checkpoint.
+
+Next P0 candidate: read-only historical POS reconciliation by original receipt date independent of billed period, with a separate unknown-date warning and no live journal postings. Historical same-day room records require a reviewed database/overlap migration; opening balances, import validation, combined accounts, backup/restore evidence and real source-data reconciliation remain open. See [H01](owner-professional/HISTORICAL_ACCOUNTING_P0_H01.md).
+
 ## 30 November 2026 — Language accessibility release candidate
 
 [PR #369](https://github.com/gauravjoshi2999/restaurant-os/pull/369) **merged** to main as `36686233b29b82f5a0c9a73f3574159ba30bb942`. [Exact-head QA run 46465596227](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46465596227) completed **success, 22/22 jobs**, including native Auth/Storage, PostgreSQL and static suites. The patch translates exact-match `aria-label` and `title` presentation strings on interactive Owner controls, preserving typed field values and business identifiers; a dedicated regression test was added.
