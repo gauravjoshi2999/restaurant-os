@@ -5,7 +5,10 @@ const MAX_BYTES=1048576,MAX_ROWS=5000,MAX_CELL=4000;
 const columns={
  room:['source_ref','arrival_date','departure_date','arrival_time','departure_time','room_number','guest_name','guest_count','bill_amount','received_amount','received_date','payment_method'],
  pos:['source_ref','bill_date','bill_amount','received_amount','received_date','payment_method'],
- opening:['account_ref','account_name','as_of_date','debit_amount','credit_amount']
+ opening:['account_ref','account_name','as_of_date','debit_amount','credit_amount'],
+ expense:['source_ref','bill_date','category','description','bill_amount','paid_amount','paid_date','payment_method','payment_account'],
+ payroll:['source_ref','employee_ref','salary_month','earned_amount','paid_amount','paid_date','payment_method','payment_account'],
+ advance:['source_ref','employee_ref','paid_amount','paid_date','payment_method','payment_account']
 };
 const methods=new Map(['Cash','UPI','Card','Bank Transfer','Other'].map(x=>[x.toLowerCase(),x]));
 function date(v){
@@ -46,11 +49,63 @@ function template(kind){
  if(!Object.hasOwn(columns,kind))throw Error('Unknown template.');
  return '\uFEFF'+columns[kind].join(',')+'\r\n';
 }
+const financialKinds=new Set(['expense','payroll','advance']);
+// Preview source facts only. An employee advance is a cash outflow, not a second salary expense.
+// The actual payout date is independent of the expense or salary period.
+function validateFinancial(kind,rows,head,today){
+ const expected=columns[kind],errors=new Map(),refs=new Map(),salaryPeriods=new Map(),valid=[];
+ const add=(line,message)=>{const a=errors.get(line)||[];if(!a.includes(message))a.push(message);errors.set(line,a);};
+ const key=v=>v.normalize('NFKC').trim().toLowerCase();
+ const unique=(map,k,line,message)=>{if(map.has(k)){add(map.get(k),message);add(line,message);}else map.set(k,line);};
+ for(const {line,values} of rows){
+  const r=Object.fromEntries(head.map((k,i)=>[k,values[i]||'']));
+  if(values.length!==expected.length)add(line,'Wrong number of columns.');
+  if(!r.source_ref||r.source_ref.length>120)add(line,'Original reference required (max 120 characters).');
+  else unique(refs,key(r.source_ref),line,'Duplicate original reference in this file.');
+  let accrued=0,period=null;
+  if(kind==='expense'){
+   const d=date(r.bill_date);if(!d||d>=today)add(line,'Original expense bill date must be before today.');else period=d.slice(0,7);
+   if(!r.category||r.category.length>120||!r.description||r.description.length>500)add(line,'Original expense category and description required (max 120 and 500 characters).');
+   accrued=cents(r.bill_amount);
+  }else{
+   if(!r.employee_ref||r.employee_ref.length>120)add(line,'Original employee reference required (max 120 characters).');
+   if(kind==='payroll'){
+    const first=date(r.salary_month+'-01');
+    if(!/^\d{4}-\d{2}$/.test(r.salary_month)||!first||r.salary_month>=today.slice(0,7))add(line,'Use a completed salary month in YYYY-MM format.');
+    else{period=r.salary_month;if(r.employee_ref&&r.employee_ref.length<=120)unique(salaryPeriods,JSON.stringify([key(r.employee_ref),period]),line,'More than one salary accrual for this employee and month; review original payroll.');}
+    accrued=cents(r.earned_amount);
+   }
+  }
+  if(accrued===null)add(line,'Enter the original accrued amount, with at most two decimals; explicit zero is required.');
+  if(kind==='expense'&&accrued===0)add(line,'An original expense bill must have a positive amount.');
+  const paid=cents(r.paid_amount);
+  if(paid===null)add(line,'Enter the actual paid amount with at most two decimals; explicit zero is required.');
+  else if(kind==='advance'&&paid===0)add(line,'A staff advance must have an actual positive payment.');
+  else if(kind!=='advance'&&accrued!==null&&paid>accrued)add(line,'Paid amount exceeds the documented accrued amount; review advances or other adjustments separately.');
+  let paidPeriod=null;
+  if(paid>0){
+   const d=date(r.paid_date);
+   if(!d||d>today)add(line,'Actual payment date is missing, invalid or in the future.');
+   else paidPeriod=d.slice(0,7);
+   if(!methods.has(r.payment_method.toLowerCase()))add(line,'Select Cash, UPI, Card, Bank Transfer or Other.');
+   if(!r.payment_account||r.payment_account.length>120)add(line,'Original cash drawer or payment account required (max 120 characters).');
+  }else if(paid===0&&(r.paid_date||r.payment_method||r.payment_account))add(line,'Unpaid records must leave payment date, method and account blank.');
+  valid.push({line,accrued,paid,period,paidPeriod});
+ }
+ const totals={accrued:0,paid:0},months=new Map();
+ const sum=(obj,k,n)=>{obj[k]+=n;if(!Number.isSafeInteger(obj[k]))throw Error('Amount total exceeds safe bounds.');};
+ const monthly=(month,k,n)=>{if(!month)return;const v=months.get(month)||{month,accrued:0,paid:0};sum(v,k,n);months.set(month,v);};
+ let validCount=0;
+ for(const r of valid){if(errors.has(r.line))continue;validCount++;sum(totals,'accrued',r.accrued);sum(totals,'paid',r.paid);monthly(r.period,'accrued',r.accrued);monthly(r.paidPeriod,'paid',r.paid);}
+ const issues=[...errors].sort((a,b)=>a[0]-b[0]).map(([line,errors])=>({line,errors}));
+ return {kind,count:rows.length,validCount,issueCount:issues.length,totals,months:[...months.values()].sort((a,b)=>a.month.localeCompare(b.month)),issues:issues.slice(0,100),fileValidated:issues.length===0,previewOnly:true};
+}
 function validate(kind,text,today){
  if(!Object.hasOwn(columns,kind)||date(today)!==today)throw Error('Invalid preview type or current date.');
  const rows=parse(text),head=rows.shift(),expected=columns[kind];
  if(!head||head.values.length!==expected.length||new Set(head.values).size!==expected.length||expected.some(k=>!head.values.includes(k)))throw Error('Use the matching BITE CSV template. Required column names must be unchanged.');
  if(!rows.length)throw Error('CSV has no data rows.');
+ if(financialKinds.has(kind))return validateFinancial(kind,rows,head.values,today);
  const issues=[],valid=[],seen=new Map(),roomGroups=new Map(),openingDates=new Set();
  const refKey=v=>v.toLowerCase().normalize('NFKC');
  for(const {line,values} of rows){
