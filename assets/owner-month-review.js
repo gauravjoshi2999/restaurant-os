@@ -307,5 +307,98 @@ function bankStatementPreview({text,parse,openingBalance,closingBalance,data,ope
  comparison.rows=comparison.rows.slice(0,100);
  return {statement:statementTotals,comparison,previewOnly:true};
 }
-const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
+// Owner-entered reconciled accounting totals, not inferred from cash or incomplete registers.
+const pnlFields=Object.freeze([
+ ['roomRevenue','Room and lodging revenue (net of GST)','revenue'],
+ ['restaurantRevenue','Standalone restaurant / POS revenue (net of GST)','revenue'],
+ ['onlineRevenue','Online food revenue (net of GST, before platform fees)','revenue'],
+ ['otherRevenue','Other business income (excluding capital, deposits and transfers)','revenue'],
+ ['openingStock','Opening inventory at cost','stock'],
+ ['netPurchases','Net inventory purchases / direct materials','stock'],
+ ['closingStock','Closing inventory at cost','stock'],
+ ['payrollCost','Earned salary and bonus expense','expense'],
+ ['operatingExpense','Other operating expenses','expense'],
+ ['platformFees','Platform commission and payment provider fees','expense'],
+ ['depreciation','Depreciation / amortization','expense'],
+ ['financeExpense','Interest and other non-operating expense','expense']
+].map(x=>Object.freeze(x)));
+const pnlChecks=Object.freeze([
+ ['salesReviewed','Sales and refunds reconciled; room-service sales counted once.'],
+ ['taxReviewed','GST treatment checked; recoverable tax excluded and nonrecoverable tax classified.'],
+ ['stockReviewed','Opening, net purchases and closing stock valued consistently; waste not counted twice.'],
+ ['payrollReviewed','Earned salary, bonus and accruals reviewed; advances and payroll payments not counted twice.'],
+ ['costsReviewed','Expense categories, fees, depreciation and finance costs checked for duplicates and missing bills.'],
+ ['balancesReviewed','Cash, bank, UPI, credit balances and provider settlements reviewed.'],
+ ['historyReviewed','Old registers reconciled with posted entries; no duplicate revenue or missing source evidence.']
+].map(x=>Object.freeze(x)));
+function profitDraft({month,today,values}){
+ const r=range(month,today);
+ if(!values||typeof values!=='object'||Array.isArray(values))throw Error('Enter reviewed accounting totals.');
+ const inputs={};let revenue=0,operatingCost=0;
+ for(const [key,label,group] of pnlFields){
+  if(typeof values[key]!=='string'||!values[key].trim())throw Error('Enter '+label+'; use explicit 0 only if verified.');
+  let n;try{n=group==='revenue'?signedMoney(values[key].trim()):amount(values[key].trim());}catch{throw Error('Invalid INR amount for '+label+'. Use at most two decimals, without commas.');}
+  inputs[key]=n;
+  if(group==='revenue')revenue=add(revenue,n);
+  if(group==='expense'&&!['depreciation','financeExpense'].includes(key))operatingCost=add(operatingCost,n);
+ }
+ const availableStock=add(inputs.openingStock,inputs.netPurchases);
+ if(inputs.closingStock>availableStock)throw Error('Closing inventory exceeds opening inventory plus net purchases. Review inventory adjustments before calculating.');
+ const cogs=add(availableStock,-inputs.closingStock),grossProfit=add(revenue,-cogs),operatingBeforeDepreciation=add(grossProfit,-operatingCost),operatingProfit=add(operatingBeforeDepreciation,-inputs.depreciation),profitBeforeTax=add(operatingProfit,-inputs.financeExpense);
+ const checks=Object.fromEntries(pnlChecks.map(([key])=>[key,values[key]===true||values[key]==='on']));
+ const unchecked=pnlChecks.filter(([key])=>!checks[key]).map(([key])=>key);
+ return {month,...r,inputs,checks,unchecked,revenue,cogs,grossProfit,operatingCost,operatingBeforeDepreciation,operatingProfit,profitBeforeTax,ownerChecklistComplete:unchecked.length===0,draftOnly:true};
+}
+const formatPaise=n=>{integer(n,true);const v=Math.abs(n);return (n<0?'-':'')+Math.floor(v/100)+'.'+String(v%100).padStart(2,'0');};
+function profitCsvRows(report){
+ if(report?.draftOnly!==true)throw Error('Invalid draft report.');
+ const rows=[['Status','Owner-entered draft; not certified or locked'],['Month',report.month],['Period',report.from+' to '+report.to],['Basis','INR; reviewed accrual totals; profit before income tax'],['Owner checklist',report.ownerChecklistComplete?'All owner checks marked':'Incomplete'],['',''],['Accounting inputs','INR']];
+ for(const [key,label] of pnlFields)rows.push([label,formatPaise(report.inputs[key])]);
+ rows.push(['',''],['Total revenue',formatPaise(report.revenue)],['Cost of goods sold',formatPaise(report.cogs)],['Gross profit / loss',formatPaise(report.grossProfit)],['Operating costs before depreciation',formatPaise(report.operatingCost)],['Operating result before depreciation',formatPaise(report.operatingBeforeDepreciation)],['Operating profit / loss',formatPaise(report.operatingProfit)],['Profit / loss before income tax',formatPaise(report.profitBeforeTax)],['',''],['Owner evidence checklist','Review status']);
+ for(const [key,label] of pnlChecks)rows.push([label,report.checks[key]?'Owner marked reviewed':'Not reviewed']);
+ return rows;
+}
+// A monthly close preflight is deliberately not a month lock. Saved source IDs
+// can detect additions/removals, but do not prove unchanged values or a fresh source hash.
+function closingPreflight(data,month,today){
+ const summary=summarize(data,month,today),r=range(month,today),byDay=new Map(),snapshots=new Map(),reopened=new Set();
+ for(const row of data.ledger){
+  if(!byDay.has(row.day))byDay.set(row.day,new Set());
+  byDay.get(row.day).add(row.id);
+ }
+ for(const c of data.cashClosings){
+  if(!inMonth(c.day,r))continue;
+  if(c.status==='closed')snapshots.set(c.day,c);else if(c.status==='reopened')reopened.add(c.day);
+ }
+ const result={month,days:r.days,missing:0,reopened:0,varianceDays:0,changedSourceIds:0,unverifiableIds:0,rows:[],monthLockAvailable:false,preflightOnly:true};
+ for(let d=r.from;d<=r.to;d=shiftDay(d,1)){
+  const current=byDay.get(d)||new Set(),c=snapshots.get(d);
+  const row={day:d,currentCount:current.size,savedCount:null,variancePaise:null,issues:[]};
+  if(!c){
+   result.missing++;
+   if(reopened.has(d)){result.reopened++;row.issues.push('Reopened; no active Professional closing');}
+   else row.issues.push('No active Professional closing');
+  }else{
+   row.variancePaise=c.variancePaise;
+   if(c.variancePaise!==0){result.varianceDays++;row.issues.push('Saved cash variance');}
+   if(!Array.isArray(c.entryIds)||c.entryIds.some(id=>typeof id!=='string'||!id)||new Set(c.entryIds).size!==c.entryIds.length){
+    result.unverifiableIds++;row.issues.push('Saved source IDs unavailable or invalid');
+   }else{
+    row.savedCount=c.entryIds.length;
+    const ids=new Set(c.entryIds);
+    if(ids.size!==current.size||[...ids].some(id=>!current.has(id))){
+     result.changedSourceIds++;row.issues.push('Saved and current source IDs differ');
+    }
+   }
+  }
+  if(!row.issues.length)row.issues.push('ID membership agrees; amounts and other sources unverified');
+  result.rows.push(row);
+ }
+ // Every day must still be independently reviewed; zero apparent exceptions
+ // must never imply that a financial month can be locked.
+ result.apparentExceptions=result.rows.filter(x=>x.issues[0]!=='ID membership agrees; amounts and other sources unverified').length;
+ result.blockers=['No enforced property-wide monthly lock exists','Saved ID membership does not verify amounts, status, or current source hash','Legacy closures and reopened versions require reconciliation','Historical import/posting, account mapping, bank evidence, tax, payroll and inventory completeness require verification'];
+ return result;
+}
+const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview,pnlFields,pnlChecks,profitDraft,profitCsvRows,closingPreflight};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
 })(typeof window==='undefined'?globalThis:window);

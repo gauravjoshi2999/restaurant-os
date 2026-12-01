@@ -111,3 +111,45 @@ test('bank statement read path never sends file content or saves financial event
  const s=fs.readFileSync('assets/owner-pro-operations.js','utf8'),p=s.slice(s.indexOf("const bankReviewAllowed"),s.indexOf("A.on('op-report-preset'"));
  assert.match(p,/A\.can\('settings'\)/);assert.match(p,/A\._modalSequence===sequence/);assert.match(p,/owner_operations_workspace/);assert.doesNotMatch(p,/owner_operations_command|\.insert\(|\.update\(|\.delete\(|A\.mutate\(|localStorage/);
 });
+
+const pnlInput=()=>Object.fromEntries(api.pnlFields.map(([key])=>[key,'0']));
+test('P&L calculates accrual revenue and cost of goods sold in exact paise, not bank movements',()=>{
+ const v={...pnlInput(),roomRevenue:'1000.05',restaurantRevenue:'500.25',onlineRevenue:'200',otherRevenue:'10',openingStock:'100',netPurchases:'250',closingStock:'50',payrollCost:'200',operatingExpense:'100',platformFees:'10',depreciation:'50',financeExpense:'5'};
+ const r=api.profitDraft({month,today,values:v});assert.equal(r.revenue,171030);assert.equal(r.cogs,30000);assert.equal(r.grossProfit,141030);assert.equal(r.operatingCost,31000);assert.equal(r.operatingBeforeDepreciation,110030);assert.equal(r.operatingProfit,105030);assert.equal(r.profitBeforeTax,104530);assert.equal(r.draftOnly,true);assert.equal(r.ownerChecklistComplete,false);
+});
+test('P&L cannot assume missing amounts are zero or accept invalid inventory/costs',()=>{
+ for(const bad of [{...pnlInput(),roomRevenue:''},{...pnlInput(),closingStock:'1'},{...pnlInput(),payrollCost:'-1'},{...pnlInput(),onlineRevenue:'1.001'},{...pnlInput(),platformFees:'1,000'}])assert.throws(()=>api.profitDraft({month,today,values:bad}));
+ assert.throws(()=>api.profitDraft({month:'2026-12',today,values:pnlInput()}));
+});
+test('P&L keeps loss and negative net revenue visible and never certifies a checked draft',()=>{
+ const v={...pnlInput(),roomRevenue:'-10.05',payrollCost:'20.10',...Object.fromEntries(api.pnlChecks.map(([k])=>[k,'on']))};
+ const r=api.profitDraft({month,today,values:v});assert.equal(r.profitBeforeTax,-3015);assert.equal(r.ownerChecklistComplete,true);assert.equal(r.draftOnly,true);assert.equal(r.unchecked.length,0);
+ const csv=api.profitCsvRows(r);assert.ok(csv.some(x=>x[0]==='Profit / loss before income tax'&&x[1]==='-30.15'));assert.ok(csv.some(x=>/not certified or locked/.test(x[1])));
+});
+test('P&L export preserves exact input values and explicit owner evidence status',()=>{
+ const r=api.profitDraft({month,today,values:{...pnlInput(),roomRevenue:'0.01',salesReviewed:true}});
+ const csv=api.profitCsvRows(r);assert.ok(csv.some(x=>x[0]==='Total revenue'&&x[1]==='0.01'));assert.ok(csv.some(x=>x[1]==='Not reviewed'));assert.ok(csv.some(x=>x[1]==='Owner marked reviewed'));
+});
+test('P&L uses scoped transient drafts, never posts or locks financial records',()=>{
+ const s=fs.readFileSync('assets/owner-pro-operations.js','utf8'),p=s.slice(s.indexOf('const pnlAllowed'),s.indexOf("A.on('op-report-preset'"));
+ assert.match(p,/A\.can\('settings'\)/);assert.match(p,/A\.current\(pnlResult.scope\)/);assert.match(p,/A\._modalSequence!==pnlResult.sequence/);assert.match(p,/onClose:/);assert.doesNotMatch(p,/owner_operations_command|A\.rpc\(|\.insert\(|\.update\(|\.delete\(|A\.mutate\(|localStorage|sessionStorage/);
+});
+
+test('closing preflight distinguishes changed source membership, missing days, reopened and saved variance',()=>{
+ const d=base();d.ledger=[row('live','collection','manual',100,'in','cash')];d.cashClosings=[
+ {id:'old',day:'2026-11-30',status:'reopened'},
+ {id:'c',day:'2026-11-30',status:'closed',countedPaise:90,expectedPaise:100,variancePaise:-10,entryIds:['old-source']},
+ {id:'r',day:'2026-11-29',status:'reopened'},
+ {id:'x',day:'2026-11-28',status:'closed',countedPaise:0,expectedPaise:0,variancePaise:0,entryIds:['a','a']}
+ ];
+ const v=api.closingPreflight(d,month,today);assert.equal(v.missing,28);assert.equal(v.reopened,1);assert.equal(v.varianceDays,1);assert.equal(v.changedSourceIds,1);assert.equal(v.unverifiableIds,1);assert.equal(v.rows.length,30);assert.equal(v.monthLockAvailable,false);assert.equal(v.preflightOnly,true);
+ assert.equal(v.rows[29].currentCount,1);assert.equal(v.rows[29].savedCount,1);
+});
+test('all daily snapshot IDs can agree without implying certified amounts or a month lock',()=>{
+ const d=base();d.cashClosings=Array.from({length:30},(_,i)=>({id:'c'+i,day:'2026-11-'+String(i+1).padStart(2,'0'),status:'closed',countedPaise:0,expectedPaise:0,variancePaise:0,entryIds:[]}));
+ const v=api.closingPreflight(d,month,today);assert.equal(v.apparentExceptions,0);assert.equal(v.monthLockAvailable,false);assert.match(v.rows[0].issues[0],/amounts and other sources unverified/);
+});
+test('month closing preflight does not post a closure or assume missing source IDs are empty',()=>{
+ const d=base();d.cashClosings=[{id:'c',day:'2026-11-30',status:'closed',countedPaise:0,expectedPaise:0,variancePaise:0}];
+ const v=api.closingPreflight(d,month,today);assert.equal(v.unverifiableIds,1);assert.equal(v.rows[29].savedCount,null);assert.equal(v.monthLockAvailable,false);
+});
