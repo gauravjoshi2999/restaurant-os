@@ -307,5 +307,56 @@ function bankStatementPreview({text,parse,openingBalance,closingBalance,data,ope
  comparison.rows=comparison.rows.slice(0,100);
  return {statement:statementTotals,comparison,previewOnly:true};
 }
-const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
+// Owner-entered reconciled accounting totals, not inferred from cash or incomplete registers.
+const pnlFields=Object.freeze([
+ ['roomRevenue','Room and lodging revenue (net of GST)','revenue'],
+ ['restaurantRevenue','Standalone restaurant / POS revenue (net of GST)','revenue'],
+ ['onlineRevenue','Online food revenue (net of GST, before platform fees)','revenue'],
+ ['otherRevenue','Other business income (excluding capital, deposits and transfers)','revenue'],
+ ['openingStock','Opening inventory at cost','stock'],
+ ['netPurchases','Net inventory purchases / direct materials','stock'],
+ ['closingStock','Closing inventory at cost','stock'],
+ ['payrollCost','Earned salary and bonus expense','expense'],
+ ['operatingExpense','Other operating expenses','expense'],
+ ['platformFees','Platform commission and payment provider fees','expense'],
+ ['depreciation','Depreciation / amortization','expense'],
+ ['financeExpense','Interest and other non-operating expense','expense']
+].map(x=>Object.freeze(x)));
+const pnlChecks=Object.freeze([
+ ['salesReviewed','Sales and refunds reconciled; room-service sales counted once.'],
+ ['taxReviewed','GST treatment checked; recoverable tax excluded and nonrecoverable tax classified.'],
+ ['stockReviewed','Opening, net purchases and closing stock valued consistently; waste not counted twice.'],
+ ['payrollReviewed','Earned salary, bonus and accruals reviewed; advances and payroll payments not counted twice.'],
+ ['costsReviewed','Expense categories, fees, depreciation and finance costs checked for duplicates and missing bills.'],
+ ['balancesReviewed','Cash, bank, UPI, credit balances and provider settlements reviewed.'],
+ ['historyReviewed','Old registers reconciled with posted entries; no duplicate revenue or missing source evidence.']
+].map(x=>Object.freeze(x)));
+function profitDraft({month,today,values}){
+ const r=range(month,today);
+ if(!values||typeof values!=='object'||Array.isArray(values))throw Error('Enter reviewed accounting totals.');
+ const inputs={};let revenue=0,operatingCost=0;
+ for(const [key,label,group] of pnlFields){
+  if(typeof values[key]!=='string'||!values[key].trim())throw Error('Enter '+label+'; use explicit 0 only if verified.');
+  let n;try{n=group==='revenue'?signedMoney(values[key].trim()):amount(values[key].trim());}catch{throw Error('Invalid INR amount for '+label+'. Use at most two decimals, without commas.');}
+  inputs[key]=n;
+  if(group==='revenue')revenue=add(revenue,n);
+  if(group==='expense'&&!['depreciation','financeExpense'].includes(key))operatingCost=add(operatingCost,n);
+ }
+ const availableStock=add(inputs.openingStock,inputs.netPurchases);
+ if(inputs.closingStock>availableStock)throw Error('Closing inventory exceeds opening inventory plus net purchases. Review inventory adjustments before calculating.');
+ const cogs=add(availableStock,-inputs.closingStock),grossProfit=add(revenue,-cogs),operatingBeforeDepreciation=add(grossProfit,-operatingCost),operatingProfit=add(operatingBeforeDepreciation,-inputs.depreciation),profitBeforeTax=add(operatingProfit,-inputs.financeExpense);
+ const checks=Object.fromEntries(pnlChecks.map(([key])=>[key,values[key]===true||values[key]==='on']));
+ const unchecked=pnlChecks.filter(([key])=>!checks[key]).map(([key])=>key);
+ return {month,...r,inputs,checks,unchecked,revenue,cogs,grossProfit,operatingCost,operatingBeforeDepreciation,operatingProfit,profitBeforeTax,ownerChecklistComplete:unchecked.length===0,draftOnly:true};
+}
+const formatPaise=n=>{integer(n,true);const v=Math.abs(n);return (n<0?'-':'')+Math.floor(v/100)+'.'+String(v%100).padStart(2,'0');};
+function profitCsvRows(report){
+ if(report?.draftOnly!==true)throw Error('Invalid draft report.');
+ const rows=[['Status','Owner-entered draft; not certified or locked'],['Month',report.month],['Period',report.from+' to '+report.to],['Basis','INR; reviewed accrual totals; profit before income tax'],['Owner checklist',report.ownerChecklistComplete?'All owner checks marked':'Incomplete'],['',''],['Accounting inputs','INR']];
+ for(const [key,label] of pnlFields)rows.push([label,formatPaise(report.inputs[key])]);
+ rows.push(['',''],['Total revenue',formatPaise(report.revenue)],['Cost of goods sold',formatPaise(report.cogs)],['Gross profit / loss',formatPaise(report.grossProfit)],['Operating costs before depreciation',formatPaise(report.operatingCost)],['Operating result before depreciation',formatPaise(report.operatingBeforeDepreciation)],['Operating profit / loss',formatPaise(report.operatingProfit)],['Profit / loss before income tax',formatPaise(report.profitBeforeTax)],['',''],['Owner evidence checklist','Review status']);
+ for(const [key,label] of pnlChecks)rows.push([label,report.checks[key]?'Owner marked reviewed':'Not reviewed']);
+ return rows;
+}
+const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview,pnlFields,pnlChecks,profitDraft,profitCsvRows};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
 })(typeof window==='undefined'?globalThis:window);
