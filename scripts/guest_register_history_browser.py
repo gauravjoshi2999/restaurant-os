@@ -60,10 +60,10 @@ try:
    p.locator('[data-gr-action=choose-period]').click()
    period=p.locator('#guests [data-bv3-period-form]')
    period.wait_for(state='visible')
-   # This fixture has November 2026 records; do not depend on the runner's current month.
+   # The sample register belongs to November 2026; do not assume today's month.
    period.locator('[name=month]').fill('2026-11')
    period.locator('button[type=submit]').click()
-   check(table.locator('tbody tr').count()==2,'H06 November fixture shows both current-month entries')
+   check(table.locator('tbody tr').count()==2,'H06 month filter shows the two November synthetic entries')
    p.locator('#guests [data-bv3-period-toggle]').click()
    period=p.locator('#guests [data-bv3-period-form]')
    period.wait_for(state='visible')
