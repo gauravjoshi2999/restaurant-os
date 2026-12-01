@@ -121,6 +121,21 @@ def main():
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
                 page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
                 assert 'Today’s work' in page.locator('.home-welcome').inner_text()
+                # Reproduce the reported English Rooms screen at phone width.
+                # This region contains only system-generated UI, not guest names or room notes.
+                page.set_viewport_size({'width': 390, 'height': 900})
+                page.evaluate('async () => { await window.qaOwner.app.go("hotel"); }')
+                english_board = ' '.join(page.locator('.h-nav, .h-command, .metrics, .h-filters').all_inner_texts())
+                for label in ['Rooms & guests', 'Room service', 'New check-in', 'Family / group',
+                              'Available rooms', 'Occupied rooms', 'Ready for check-in', 'Arrivals today',
+                              'Checkouts today', 'occupied', 'available', 'arriving today']:
+                    assert label in english_board, (label, english_board)
+                assert not any('\u0900' <= char <= '\u097f' for char in english_board), english_board
+                assert page.locator('.h-room .h-room-meta').count() > 0
+                for label in page.locator('.h-room .h-room-meta').all_inner_texts():
+                    assert not any('\u0900' <= char <= '\u097f' for char in label), label
+                page.screenshot(path=str(artifacts / 'english-rooms-390.png'))
+                page.set_viewport_size({'width': 1440, 'height': 1000})
                 page.evaluate('async () => { await window.qaOwner.app.go("checkin"); }')
                 assert page.locator('label').filter(has_text='Guest name').count() > 0
                 assert 'Guest & ID' in page.locator('.h-stepper').inner_text()
@@ -137,6 +152,9 @@ def main():
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "hi"')
                 page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
                 assert 'आज का काम' in page.locator('.home-welcome').inner_text()
+                page.evaluate('async () => { await window.qaOwner.app.go("hotel"); }')
+                hindi_board = page.locator('.h-command').inner_text()
+                assert 'कमरे और मेहमान' in hindi_board and 'कमरे भरे' in hindi_board and 'नया चेक-इन' in hindi_board, hindi_board
                 page.evaluate('async () => { await window.qaOwner.app.go("settings"); }')
                 assert 'होटल की जानकारी' in page.locator('#main').inner_text()
                 assert not [c for c in page.evaluate('window.qaOwner.calls') if c['name'] in ['bite_owner_subscription_catalog','bite_property_trial_usage','bite_owner_subscription_history']], 'Home must not wait for plan or billing reports'
