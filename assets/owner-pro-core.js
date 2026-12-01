@@ -139,6 +139,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         if(resource?.readKey&&!fresh(module,resource,scope,{view:id,params}))for(const entry of entries(resource))if(matchesRead(resource,{view:id,params},entry))entry.loadedAt=0;
         delete this._errors[module];const alreadyReady=this.ready(module);
         this.refresh();root.scrollTo?.({top:0,behavior:'instant'});
+        options.onRender?.();
         if(!this.allowed(id))return;
         let changed=true;
         try{changed=(await this.loadModule(module,false,{view:id,params}))!==false;}catch(error){if(navigation===this._navigationSequence&&this.current(scope)&&error.code!=='BITE_STALE_SCOPE')this._pageError=error.message;}
@@ -307,7 +308,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     // Absent migration or denied preference leaves the stable Owner app available.
     return !result.error&&result.data?.owner_workspace==='professional';
   }
-  async function sync(){
+  async function sync(options={}){
     const request=++syncRequest,a=ctx?.getAccess?.(),user=ctx?.getUser?.(),scopeKey=signature(ctx);
     if(!user?.id||a?.role!=='owner'||a?.isPlatformAdmin||!a?.property?.id||user.app_metadata?.must_change_password===true){clear();return false;}
     if(app&&app.scope().key===app._mountedKey)return true;
@@ -323,7 +324,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     app=makeApp(shadow);app._mountedKey=app.scope().key;
     const id=root.location.hash.replace(/^#(?:owner\/)?/,'');
     const mounted=app;
-    await mounted.go(mounted.routes[id]?id:'home',{}, {replace:true});return app===mounted&&signature(ctx)===scopeKey;
+    await mounted.go(mounted.routes[id]?id:'home',{}, {replace:true,onRender:()=>{if(app===mounted&&request===syncRequest&&signature(ctx)===scopeKey)options.onRender?.();}});return app===mounted&&signature(ctx)===scopeKey;
   }
   function clear(increment=true){if(increment)syncRequest++;generation++;app?.destroy();app=null;host?.remove();host=null;realDocument?.body.classList.remove('bite-owner-professional');const main=realDocument?.getElementById('mainApp');if(main)delete main.dataset.ownerProfessional;}
   const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},preloadPOS(){const target=app;if(!target||target.view!=='home'||!target.allowed('new-bill'))return;const scope=target.scope();const run=()=>{if(app===target&&target.current(scope)&&target.view==='home'&&realDocument?.visibilityState!=='hidden')void target.preloadRoute('new-bill');};if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:1500});else root.setTimeout(run,250);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
