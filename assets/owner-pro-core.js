@@ -157,8 +157,9 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       },
       async preloadRoute(id){
         if(this._destroyed||this.busy||this.modalOptions||this.view!=='home'||!this.routes[id]||!this.allowed(id)||root.navigator?.onLine===false)return false;
-        const scope=this.scope();
-        try{await this.loadModule(this.routes[id].module,false,{view:id,params:{}});return this.current(scope);}catch(error){return false;}
+        const scope=this.scope(),name=this.routes[id].module;
+        if(resources.get(name)?.promise)return false;
+        try{await this.loadModule(name,false,{view:id,params:{}});return this.current(scope);}catch(error){return false;}
       },
       invalidate(...names){for(const name of names.flat()){invalid.add(name);const resource=resources.get(name);if(resource)resource.readRevision=(resource.readRevision||0)+1;}},
       notices(){const rows=[];for(const resource of resources.values())if(resource.key===signature(ctx)&&resource.loadedAt&&typeof resource.notices==='function')rows.push(...resource.notices());return [...new Map(rows.map(row=>[row.id,row])).values()];},
