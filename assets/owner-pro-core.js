@@ -69,7 +69,8 @@
   function makeApp(shadow) {
     const resources=new Map(),locks=new Set(),invalid=new Set();
     const readKey=(resource,request)=>JSON.stringify(resource.readKey?resource.readKey(request):[request.view,request.params||{}]);
-    const fresh=(name,resource,scope,request)=>!resource.readFailed&&!invalid.has(name)&&resource.key===scope.key&&resource.routeKey===readKey(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(resource.readTtlMs??30000);
+    const matchesRead=(resource,request)=>{const requested=readKey(resource,request);return resource.routeKey===requested||!!(resource.routeKey&&resource.readCovers?.(JSON.parse(resource.routeKey),JSON.parse(requested)));};
+    const fresh=(name,resource,scope,request)=>!resource.readFailed&&!invalid.has(name)&&resource.key===scope.key&&matchesRead(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(resource.readTtlMs??30000);
     const A={ctx,dom:domFacade(shadow),s:initialState(ctx),routes:{},actions:{},forms:{},p:{},view:'home',trail:[],issues:[],version:'1.0-production',today:localDay(),businessDay:root.BiteOwner?.businessDay?.()||businessDay(),_module:'shell',_navigationSequence:0,_modalSequence:0,_loading:false,_errors:{},_destroyed:false};
     Object.assign(A,{
 e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
@@ -104,7 +105,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       on(id,callback,required){this.actions[id]=callback;(this._actionMeta||={})[id]={required,module:this._module};},
       form(id,callback,required){this.forms[id]=callback;(this._formMeta||={})[id]={required,module:this._module};},
       allowed(id){const r=this.routes[id];return !!r&&(!r.permission||this.can(r.permission));},
-      ready(name){const resource=resources.get(name);return !resource?.load||!!resource.loadedAt&&resource.key===signature(ctx)&&resource.routeKey===readKey(resource,{view:this.view,params:this.p||{}});},
+      ready(name){const resource=resources.get(name);return !resource?.load||!!resource.loadedAt&&resource.key===signature(ctx)&&matchesRead(resource,{view:this.view,params:this.p||{}});},
       refresh(){
         if(this._destroyed||!this.render)return;
         const active=shadow.activeElement,editable=active&&['INPUT','TEXTAREA','SELECT'].includes(active.tagName)&&active.closest?.('#app');
