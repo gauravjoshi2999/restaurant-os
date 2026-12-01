@@ -56,3 +56,10 @@ test('English Rooms board translates the screenshot-reported labels',()=>{
  for(const [label,en] of Object.entries(expected)){assert.equal(locale.translate(label,'en'),en,label);assert.equal(locale.translate(label,'hi'),label,label);}
  assert.equal(locale.translate('Synthetic guest name','en'),'Synthetic guest name');
 });
+
+
+test('English operational forms cover hotel, POS, accounts, settings and timeout feedback',()=>{
+ const pairs={"जानकारी समय पर नहीं मिली। इंटरनेट जाँचकर फिर कोशिश करें।":"Records did not load in time. Check your connection and retry.","कमरा अभी उपलब्ध नहीं है":"Room is currently unavailable","Stay date से":"Stay date from","हाउसकीपिंग बंद है":"Housekeeping is disabled","कमरे के बिल में जोड़ें":"Charge to room","रिपोर्ट की तारीख":"Report date","खर्च का भुगतान दर्ज करें":"Record expense payment","Preferences सेव करें":"Save preferences"};
+ for(const [key,value] of Object.entries(pairs))assert.equal(locale.translate(key,'en'),value,key);
+ assert.equal(locale.translate('महारानी पैलेस','en'),'महारानी पैलेस');
+});

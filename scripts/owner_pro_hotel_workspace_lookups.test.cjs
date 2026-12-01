@@ -63,3 +63,13 @@ test('Hotel lookup buckets are rebuilt after reload and removed on scope clear',
  h.module.clear();assert.equal(h.A.s.hotel.rooms.length,0);
  assert.equal(h.A.hotelRooms().length,0);
 });
+
+
+test('hotel read deadline releases stalled navigation, ignores late rows and permits a fresh retry',async()=>{
+ const db=structuredClone(fixture),h=harness(db);let late,timer,cleared=0;
+ const original=h.A.rpc;h.A.rpc=()=>new Promise(resolve=>{late=resolve;});
+ h.context.setTimeout=fn=>{timer=fn;return 7;};h.context.clearTimeout=()=>{cleared++;};
+ const pending=h.module.load(h.A.scope());const rejected=assert.rejects(pending,{code:'BITE_READ_TIMEOUT'});timer();await rejected;
+ late(db);await Promise.resolve();assert.equal(h.A.s.hotel.rooms.length,0);assert.equal(cleared,1);
+ h.A.rpc=original;await h.module.load(h.A.scope());assert.equal(h.A.s.hotel.rooms.length,db.rooms.filter(r=>r.active!==false).length);
+});
