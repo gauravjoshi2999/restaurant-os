@@ -70,3 +70,35 @@ test('offline mutation sends nothing and server-confirmed refresh failure is not
 test('unknown money remains unknown, and CSV neutralizes spreadsheet formulas',()=>{
  const {app}=setup();assert.equal(app.money(null),'—');assert.equal(app.moneyPaise(undefined),'—');assert.equal(app.moneyPaise(0),'₹0');assert.match(app.csv([['=HYPERLINK("x")','@SUM(1)',-125]]),/"'=HYPERLINK/);assert.match(app.csv([[-125]]),/"-125"/);
 });
+
+
+test('shared workspace navigation reuses reads but respects scope, expiry and invalidation',async()=>{
+ const calls=[];const {app,access}=setup(context=>context.BiteOwnerProfessional.register('shared',A=>{
+  A.route('fixture-rooms',{},()=>'<div>Rooms</div>');A.route('fixture-bookings',{},()=>'<div>Bookings</div>');A.route('fixture-guests',{},()=>'<div>Guests</div>');
+  return {readKey:()=>['workspace'],readTtlMs:30000,load:async(scope,request)=>calls.push({key:scope.key,view:request.view})};
+ }));
+ assert.equal(app.routes['fixture-rooms'].module,'shared');
+ await app.go('fixture-rooms');await app.go('fixture-bookings');await app.go('fixture-guests');assert.equal(calls.length,1,'three screens share one read');assert.equal(app.ready('shared'),true);
+ app.invalidate('shared');await app.go('fixture-rooms');assert.equal(calls.length,2,'mutation invalidation reloads');await app.reload('shared');assert.equal(calls.length,3,'explicit refresh reloads');
+ access.property.permissions.push('expense_entry');assert.equal(app.ready('shared'),false);await app.go('fixture-guests');assert.equal(calls.length,4,'permissions changed, no cached reuse');
+});
+test('shared read keys preserve different ranges and record scopes',async()=>{
+ const calls=[];const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:request=>[request.params.from,request.params.id],load:async(scope,request)=>calls.push(request)})));
+ app.p={from:'2026-11-01',id:'one'};await app.loadModule('shared');app.view='other';await app.loadModule('shared');assert.equal(calls.length,1);
+ app.p={from:'2026-12-01',id:'one'};assert.equal(app.ready('shared'),false);await app.loadModule('shared');assert.equal(calls.length,2);
+ app.p={from:'2026-12-01',id:'two'};await app.loadModule('shared');assert.equal(calls.length,3);
+});
+test('an in-flight read started before invalidation cannot swallow a required refresh',async()=>{
+ let release,calls=0;const pending=new Promise(resolve=>release=resolve);
+ const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['same'],load:async()=>{calls++;if(calls===1)await pending;}})));
+ const first=app.loadModule('shared');app.invalidate('shared');const second=app.loadModule('shared');assert.equal(calls,1);release();await Promise.all([first,second]);assert.equal(calls,2);await app.loadModule('shared');assert.equal(calls,2);
+});
+test('expired shared data refreshes instead of reusing a stale read',async()=>{
+ let reads=0;const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['same'],readTtlMs:0,load:async()=>{reads++;}})));
+ await app.loadModule('shared');await app.loadModule('shared');assert.equal(reads,2);
+});
+
+test('a failed forced refresh cannot turn into a cache hit on retry',async()=>{
+ let reads=0;const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['same'],load:async()=>{reads++;if(reads===2)throw Error('Temporary read failure');}})));
+ await app.loadModule('shared');await assert.rejects(app.loadModule('shared',true),/Temporary read failure/);await app.loadModule('shared');assert.equal(reads,3);assert.equal(app._errors.shared,undefined);
+});
