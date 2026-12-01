@@ -105,6 +105,40 @@ test('New financial previews do not call existing hotel or POS comparison or pos
  const source=fs.readFileSync('assets/owner-pro-settings.js','utf8');
  assert.match(source,/\['opening','expense','payroll'\]\.includes\(kind\)/);
  assert.match(source,/result\.fileValidated&&\['room','pos'\]\.includes\(v\.kind\)/);
- assert.match(source,/Existing payment records have not been matched/);
+ assert.match(source,/Legacy comparison is limited/);assert.match(source,/A\.can\('finance'\)/);
  assert.throws(()=>api.comparisonKeys('expense',csv('expense',['E1,2026-11-01,Hotel,Gas,Invoice,10,0,,,']),now));
+});
+
+function financialFixture(tables,options={}){
+ const calls=[];
+ return {calls,client:{from(table){
+  calls.push(['from',table]);return {
+   select(...a){calls.push(['select',...a]);return this},
+   eq(...a){calls.push(['eq',...a]);return this},
+   gte(...a){calls.push(['gte',...a]);return this},
+   lte(...a){calls.push(['lte',...a]);return this},
+   order(...a){calls.push(['order',...a]);return this},
+   range(a,b){const rows=tables[table]||[];return Promise.resolve({data:options.short?[]:rows.slice(a,b+1),count:options.count??rows.length,error:options.error?Error('denied'):null});}
+  };
+ }}};}
+test('Expense comparison checks original bill amount and actual payment across property and restaurant legacy sources without source identity',async()=>{
+ const keys=api.financialComparisonKeys('expense',csv('expense',['SECRET1,2026-11-30,Hotel,Gas,Private note,100,80,2026-12-01,UPI,Private account','SECRET2,2026-11-29,Shared,Gas,Private note,200,0,,,']),now);
+ const f=financialFixture({bite_daily_book_entries:[{id:'a',property_id:'p',entry_date:'2026-12-01',amount:'80',kind:'expense'}],restaurant_expenses:[{id:'b',restaurant_id:'r',expense_date:'2026-11-30',amount:'100',is_demo:false},{id:'c',restaurant_id:'r',expense_date:'2026-11-29',amount:'200',is_demo:true}]});
+ const r=await api.compareFinancialExisting({client:f.client,kind:'expense',propertyId:'p',restaurantId:'r',keys,today:now});
+ assert.equal(r.possibleCount,1);assert.deepEqual(r.issues[0].sources,['bite_daily_book_entries','restaurant_expenses']);assert.equal(r.legacyOnly,true);
+ assert.doesNotMatch(JSON.stringify([keys,f.calls,r]),/SECRET|Private note|Private account|staff_name|employee_id/);
+ assert.ok(f.calls.some(x=>x[0]==='eq'&&x[1]==='property_id'&&x[2]==='p'));assert.ok(f.calls.some(x=>x[0]==='eq'&&x[1]==='restaurant_id'&&x[2]==='r'));
+});
+test('Payroll comparison separates advance from salary cost and accepts possible cashbook outflow only',async()=>{
+ const keys=api.financialComparisonKeys('payroll',csv('payroll',['P1,EMP1,Salary,2026-11-01,2026-11-30,100,Cash,Drawer','P2,EMP1,Advance,,2026-11-30,100,Cash,Drawer','P3,EMP1,Bonus,2026-11-01,2026-11-30,200,Cash,Drawer']),now);
+ const f=financialFixture({bite_daily_book_entries:[{id:'a',property_id:'p',entry_date:'2026-11-30',amount:100,kind:'staff_advance'},{id:'b',property_id:'p',entry_date:'2026-11-30',amount:200,kind:'salary_expense'}],restaurant_cashbook_manual_entries:[{id:'c',restaurant_id:'r',entry_date:'2026-11-30',amount:200,direction:'in'}]});
+ const r=await api.compareFinancialExisting({client:f.client,kind:'payroll',propertyId:'p',restaurantId:'r',keys,today:now});
+ assert.equal(r.possibleCount,1);assert.equal(r.issues[0].line,3);assert.doesNotMatch(JSON.stringify([keys,f.calls,r]),/EMP1|Drawer/);
+});
+test('Legacy financial comparison fails closed on cross-scope, stale, duplicate, missing and oversized pages',async()=>{
+ const keys=api.financialComparisonKeys('expense',csv('expense',['E1,2026-11-30,Hotel,Gas,Invoice,100,0,,,']),now),row={id:'a',property_id:'p',entry_date:'2026-11-30',amount:100,kind:'expense'};
+ const args={kind:'expense',propertyId:'p',restaurantId:null,keys,today:now};
+ for(const f of [financialFixture({bite_daily_book_entries:[{...row,property_id:'other'}]}),financialFixture({bite_daily_book_entries:[row,row]}),financialFixture({bite_daily_book_entries:[row]},{short:true}),financialFixture({},{error:true}),financialFixture({},{count:20001})])await assert.rejects(api.compareFinancialExisting({...args,client:f.client}));
+ await assert.rejects(api.compareFinancialExisting({...args,client:financialFixture({}).client,isCurrent:()=>false}));
+ const empty=financialFixture({});assert.equal((await api.compareFinancialExisting({...args,client:empty.client})).possibleCount,0);assert.ok(!empty.calls.some(x=>x[0]==='from'&&x[1].startsWith('restaurant_')));
 });
