@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 1 December 2026 — Historical CSV preflight candidate
+
+Follow-up on the same review branch: CSV stays local; authorized, exact-count, bounded reads of existing historical room/POS snapshots return potential conflicts by room/date intersection or bill date/amount. No guest names/phone/ID details are selected for matching. Existing historical POS rows have no authoritative original invoice reference; these results are candidates, not proven duplicates, and do not cover live orders/stays. No automatic skips or data writes; actual bulk import remains blocked on source identity, line details, atomic server validation, permissions and reconciliation.
+
+P0 migration workspace: existing Owner Professional Data tools gains local-only CSV templates and preview validation for completed room stays, POS bill summaries and opening-balance debit/credit lists. No server upload, import, posting or account mapping. Exact source reference duplicates within the file, original date/receipt validation, room overlap and opening-balance equality checks are covered by synthetic tests. Limit 5,000 data rows / 1 MB. POS line items, tax/discounts, existing database duplicate matching, verified ledger posting and safe import lifecycle are future gates. Keep production data unchanged. Historical same-day candidate [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) remains gated on compatible RPC, isolated tests and recovery evidence. No authenticated acceptance is claimed.
+
 ## 1 December 2026 — Historical accounting P0
 
 [PR #377](https://github.com/gauravjoshi2999/restaurant-os/pull/377) merged as `907198eff9b0e9377b800eaf455d1e5cdee4752f` after [22/22 exact-head QA jobs](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46606233509) passed. It captures explicit original POS receipt dates and methods rather than defaulting to live payment fields. No legacy dates were invented and no production business rows were changed. Main QA/Pages deployment and real Owner acceptance remain pending at this checkpoint.
