@@ -74,6 +74,7 @@ begin
 
  -- Serialize bulk calls per property; row insert trigger also locks and checks individual room histories.
  perform pg_advisory_xact_lock(hashtextextended('bite-history-bulk:'||p_property::text,0));
+ if not exists(select 1 from public.bite_property_members m where m.property_id=p_property and m.user_id=actor and m.active and m.role='owner') or not coalesce(private.bite_can(p_property,'reservations'),false) or not coalesce(private.bite_can(p_property,'hotel_rooms'),false) then raise exception 'Historical import permission changed' using errcode='42501';end if;
  select count(*) into existing_count from public.bite_owner_historical_entries h
   where h.property_id=p_property and h.entry_kind='room' and h.guest_details->>'import_batch'=p_batch::text;
  if existing_count>0 and existing_count<>n then raise exception 'Batch ID already used for different rows' using errcode='22023';end if;

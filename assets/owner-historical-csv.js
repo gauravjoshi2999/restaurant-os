@@ -6,7 +6,9 @@ const columns={
  room:['source_ref','arrival_date','departure_date','arrival_time','departure_time','room_number','guest_name','guest_count','bill_amount','received_amount','received_date','payment_method'],
  pos:['source_ref','bill_date','bill_amount','received_amount','received_date','payment_method'],
  pos_items:['source_ref','bill_date','customer_name','visit_type','guest_count','bill_amount','received_amount','received_date','payment_method','line_no','item_name','quantity','unit_price'],
- opening:['account_ref','account_name','as_of_date','debit_amount','credit_amount']
+ opening:['account_ref','account_name','as_of_date','debit_amount','credit_amount'],
+ expense:['source_ref','expense_date','department','category','description','expense_amount','paid_amount','paid_date','payment_method','account_ref'],
+ payroll:['source_ref','employee_ref','payment_type','period_month','payment_date','amount','payment_method','account_ref']
 };
 const methods=new Map(['Cash','UPI','Card','Bank Transfer','Other'].map(x=>[x.toLowerCase(),x]));
 function date(v){
@@ -47,12 +49,60 @@ function template(kind){
  if(!Object.hasOwn(columns,kind))throw Error('Unknown template.');
  return '\uFEFF'+columns[kind].join(',')+'\r\n';
 }
+// These two previews preserve original dates and evidence without making a journal entry.
+function validateFinancial(kind,rows,head,today){
+ const issues=[],seen=new Map();
+ const totals=kind==='expense'?{expense:0,paid:0,unpaid:0}:{salaryBonusPaid:0,advancePaid:0};
+ let validCount=0;
+ for(const {line,values} of rows){
+  const errors=[],add=v=>errors.push(v);
+  const r=Object.fromEntries(head.values.map((k,i)=>[k,values[i]||'']));
+  if(values.length!==head.values.length)add('Wrong number of columns.');
+  const key=r.source_ref.normalize('NFKC').toLowerCase();
+  if(!key||r.source_ref.length>120)add('Original reference is required (max 120 characters).');
+  else if(seen.has(key))add('Duplicate reference in this file (first at line '+seen.get(key)+').');
+  else seen.set(key,line);
+  const evidence=()=>{
+   if(!methods.has(r.payment_method.toLowerCase()))add('Select Cash, UPI, Card, Bank Transfer or Other.');
+   if(!r.account_ref||r.account_ref.length>80)add('Original cash or payment account reference is required (max 80 characters).');
+  };
+  let amounts;
+  if(kind==='expense'){
+   const d=date(r.expense_date),p=date(r.paid_date);
+   const expense=cents(r.expense_amount),paid=cents(r.paid_amount);
+   if(!d||d>=today)add('Original expense date must be before today.');
+   if(!['hotel','restaurant','shared'].includes(r.department.toLowerCase()))add('Department must be Hotel, Restaurant or Shared.');
+   if(!r.category||r.category.length>80)add('Expense category is required (max 80 characters).');
+   if(!r.description||r.description.length>250)add('Description is required (max 250 characters).');
+   if(expense===null||expense===0||paid===null||paid>expense)add('Enter positive expense and explicit paid amount (0 to expense amount), with at most two decimals.');
+   if(paid>0){
+    if(!p||p>today||d&&p<d)add('Payment date must be the actual date, not future or before the expense. Record prepayments separately.');
+    evidence();
+   }else if(paid===0&&(r.paid_date||r.payment_method||r.account_ref))add('Unpaid expense must leave payment date, method and account blank.');
+   amounts={expense,paid,unpaid:expense-paid};
+  }else{
+   const type=r.payment_type.toLowerCase(),period=date(r.period_month),pd=date(r.payment_date),amount=cents(r.amount);
+   if(!r.employee_ref||r.employee_ref.length>120)add('Original employee reference is required (max 120 characters).');
+   if(!['salary','bonus','advance'].includes(type))add('Payment type must be Salary, Bonus or Advance. Deductions and adjustments are not cash payments.');
+   if(type!=='advance'&&!r.period_month||r.period_month&&(!period||period.slice(8)!=='01'||period>today))add('Enter salary month as the first day of the actual month. Advance may leave an unknown allocation blank.');
+   if(!pd||pd>today)add('Original payment date is missing, invalid or in the future.');
+   if(amount===null||amount===0)add('Enter a positive payment amount with at most two decimals.');
+   evidence();
+   amounts={salaryBonusPaid:type==='salary'||type==='bonus'?amount:0,advancePaid:type==='advance'?amount:0};
+  }
+  if(errors.length){issues.push({line,errors});continue;}
+  validCount++;
+  for(const k of Object.keys(totals)){totals[k]+=amounts[k];if(!Number.isSafeInteger(totals[k]))throw Error('Amount total exceeds safe bounds.');}
+ }
+ return {kind,count:rows.length,validCount,issueCount:issues.length,totals,issues:issues.slice(0,100),fileValidated:issues.length===0,previewOnly:true};
+}
 function validate(kind,text,today){
  if(kind==='pos_items')return detailedPos(text,today).report;
  if(!Object.hasOwn(columns,kind)||date(today)!==today)throw Error('Invalid preview type or current date.');
  const rows=parse(text),head=rows.shift(),expected=columns[kind];
  if(!head||head.values.length!==expected.length||new Set(head.values).size!==expected.length||expected.some(k=>!head.values.includes(k)))throw Error('Use the matching BITE CSV template. Required column names must be unchanged.');
  if(!rows.length)throw Error('CSV has no data rows.');
+ if(kind==='expense'||kind==='payroll')return validateFinancial(kind,rows,head,today);
  const issues=[],valid=[],seen=new Map(),roomGroups=new Map(),openingDates=new Set();
  const refKey=v=>v.toLowerCase().normalize('NFKC');
  for(const {line,values} of rows){
@@ -115,7 +165,6 @@ function validate(kind,text,today){
  issues.sort((a,b)=>a.line-b.line);
  return {kind,count:rows.length,validCount,issueCount:issues.length,totals,issues:issues.slice(0,100),fileValidated:issues.length===0,previewOnly:true};
 }
-
 // Each CSV row is an original bill item. Bill headers repeat unchanged across its lines.
 // Never fabricate a menu item or infer tax, discount, split tender or an anonymous guest.
 function detailedPos(text,today){
@@ -193,6 +242,7 @@ const MAX_EXISTING=20000,PAGE=500;
 const normal=v=>String(v??'').trim().normalize('NFKC').toLowerCase();
 function comparisonKeys(kind,text,today){
  if(kind==='pos_items'){const {valid,report}=detailedPos(text,today);if(!report.fileValidated)throw Error('Validate the complete itemized file first.');return valid.map(r=>({line:r.line,day:r.bill_date,amount:r.bill_amount}));}
+
  const report=validate(kind,text,today);
  if(!report.fileValidated||!['room','pos'].includes(kind))throw Error('Validate a hotel or POS CSV without file issues first.');
  const rows=parse(text),head=rows.shift().values;
@@ -263,7 +313,76 @@ async function compareExisting({client,kind,scopeId,keys,today,isCurrent=()=>tru
  }
  throw Error('Incomplete existing register response.');
 }
-
+// Legacy register comparison only. No reference, employee name, note or raw CSV is sent.
+function financialComparisonKeys(kind,text,today){
+ if(!['expense','payroll'].includes(kind)||!validate(kind,text,today).fileValidated)throw Error('Validate a financial CSV first.');
+ const rows=parse(text),head=rows.shift().values;
+ return rows.map(({line,values})=>{
+  const r=Object.fromEntries(head.map((k,i)=>[k,values[i]||'']));
+  if(kind==='expense'){
+   const paid=cents(r.paid_amount);
+   return {line,day:date(r.expense_date),amount:cents(r.expense_amount),paidDay:paid>0?date(r.paid_date):null,paid};
+  }
+  return {line,day:date(r.payment_date),amount:cents(r.amount),type:r.payment_type.toLowerCase()};
+ });
+}
+async function compareFinancialExisting({client,kind,propertyId,restaurantId,keys,today,isCurrent=()=>true}){
+ if(!['expense','payroll'].includes(kind)||!client?.from||typeof propertyId!=='string'||!propertyId||restaurantId!=null&&(typeof restaurantId!=='string'||!restaurantId)||date(today)!==today||!Array.isArray(keys)||!keys.length||keys.length>MAX_ROWS)throw Error('Invalid financial comparison scope.');
+ const lines=new Set(),days=[];
+ for(const k of keys){
+  if(!Number.isSafeInteger(k?.line)||k.line<2||lines.has(k.line)||date(k.day)!==k.day||k.day>today||!Number.isSafeInteger(k.amount)||k.amount<=0||k.amount>999999999999)throw Error('Invalid financial comparison key.');
+  lines.add(k.line);days.push(k.day);
+  if(kind==='expense'){
+   if(k.day>=today||!Number.isSafeInteger(k.paid)||k.paid<0||k.paid>k.amount||k.paid>0&&(date(k.paidDay)!==k.paidDay||k.paidDay<k.day||k.paidDay>today)||k.paid===0&&k.paidDay!==null)throw Error('Invalid expense payment key.');
+   if(k.paidDay)days.push(k.paidDay);
+  }else if(!['salary','bonus','advance'].includes(k.type))throw Error('Invalid staff payment type.');
+ }
+ days.sort();const from=days[0],to=days[days.length-1];
+ const definitions=[
+  {table:'bite_daily_book_entries',scope:'property_id',id:propertyId,day:'entry_date',extra:'kind',classify:r=>kind==='expense'?r.kind==='expense'?'outflow':null:r.kind==='staff_advance'?'advance':r.kind==='salary_payment'?'salaryBonus':null},
+  ...(kind==='expense'?[{table:'bite_property_expenses',scope:'property_id',id:propertyId,day:'expense_date',extra:null,classify:()=> 'outflow'}]:[]),
+  ...(restaurantId&&kind==='expense'?[{table:'restaurant_expenses',scope:'restaurant_id',id:restaurantId,day:'expense_date',extra:'is_demo',classify:r=>r.is_demo===false?'outflow':null}]:[]),
+  ...(restaurantId&&kind==='payroll'?[{table:'restaurant_employee_payments',scope:'restaurant_id',id:restaurantId,day:'payment_date',extra:'payment_type',classify:r=>r.payment_type==='Advance'?'advance':['Salary','Bonus'].includes(r.payment_type)?'salaryBonus':null}]:[]),
+  ...(restaurantId?[{table:'restaurant_cashbook_manual_entries',scope:'restaurant_id',id:restaurantId,day:'entry_date',extra:'direction',classify:r=>r.direction==='out'?'outflow':null}]:[])
+ ];
+ const matches=new Map();
+ for(const def of definitions){
+  const ids=new Set();let expected=null;
+  for(let start=0;start<MAX_EXISTING;start+=PAGE){
+   if(!isCurrent())throw Error('Property or account changed.');
+   const fields=['id',def.scope,def.day,'amount',def.extra].filter(Boolean).join(',');
+   const {data,error,count}=await client.from(def.table).select(fields,{count:'exact'}).eq(def.scope,def.id).gte(def.day,from).lte(def.day,to).order(def.day,{ascending:true}).order('id',{ascending:true}).range(start,start+PAGE-1);
+   if(!isCurrent())throw Error('Property or account changed.');
+   if(error)throw Error('Existing financial register could not be read.');
+   if(!Number.isSafeInteger(count)||count<0||count>MAX_EXISTING||expected!==null&&expected!==count)throw Error('Existing register count unavailable or changed. Try a smaller date range.');
+   expected=count;
+   if(!Array.isArray(data)||data.length!==Math.min(PAGE,expected-start))throw Error('Incomplete existing register response.');
+   for(const r of data){
+    if(!r?.id||ids.has(r.id)||r[def.scope]!==def.id||date(r[def.day])!==r[def.day]||r[def.day]<from||r[def.day]>to)throw Error('Inconsistent existing financial register response.');
+    ids.add(r.id);const amount=cents(String(r.amount??''));
+    if(amount===null||amount<=0)throw Error('Invalid existing financial amount.');
+    const classification=def.classify(r);if(!classification)continue;
+    const key=r[def.day]+'|'+amount+'|'+classification;
+    const sources=matches.get(key)||new Set();sources.add(def.table);matches.set(key,sources);
+   }
+   if(ids.size===expected)break;
+  }
+  if(ids.size!==expected)throw Error('Incomplete existing financial register response.');
+ }
+ const issues=[];
+ for(const k of keys){
+  const sources=new Set(),collect=(d,a,type)=>{for(const s of matches.get(d+'|'+a+'|'+type)||[])sources.add(s);};
+  if(kind==='expense'){
+   collect(k.day,k.amount,'outflow');
+   if(k.paid>0)collect(k.paidDay,k.paid,'outflow');
+  }else{
+   collect(k.day,k.amount,k.type==='advance'?'advance':'salaryBonus');
+   collect(k.day,k.amount,'outflow');
+  }
+  if(sources.size)issues.push({line:k.line,reason:'Possible existing legacy entry: same date and amount. Review original evidence before posting.',sources:[...sources].sort()});
+ }
+ return {checked:true,checkedRows:keys.length,possibleCount:issues.length,issues:issues.slice(0,100),legacyOnly:true};
+}
 // This preparation is local. No automatic submission, storage, or guessed values.
 // Stable identity lets the same normalized source file be safely retried after an uncertain response.
 async function prepareRoomBatch({text,today,propertyId,userId,source,cryptoApi=root.crypto}){
@@ -296,6 +415,6 @@ function confirmRoomBatchResponse(data,batch){
  return {batchId:batch.batchId,count:data.count,replayed:data.replayed};
 }
 
-const api={parse,template,validate,comparisonKeys,compareExisting,prepareRoomBatch,roomBatchReady,preparePosBatch,posBatchReady,confirmRoomBatchResponse,MAX_BYTES,MAX_ROWS};
+const api={parse,template,validate,comparisonKeys,compareExisting,financialComparisonKeys,compareFinancialExisting,prepareRoomBatch,roomBatchReady,preparePosBatch,posBatchReady,confirmRoomBatchResponse,MAX_BYTES,MAX_ROWS};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteHistoricalCsv=api;
 })(typeof window==='undefined'?globalThis:window);
