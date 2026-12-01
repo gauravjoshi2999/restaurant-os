@@ -181,10 +181,17 @@ const actualRPC=(name,payload,extra={})=>{const s=A.scope();return request(name,
 const commit=(name,operation,success,options={})=>A.mutate('restaurant:'+name,operation,{reload:'restaurant',success,close:true,...options});
 const paymentParts=b=>(b.payments||[]).reduce((sum,p)=>sum+p.amountPaise,0);
 function clear(){for(const key of ['menu','addons','optionGroups','customers','held','bills','tables','orders','customerRequests','refunds','reviews','archive','rooms','ledger','sales'])R[key]=[];if(R.photoURL)URL.revokeObjectURL(R.photoURL);R.photoURL=null;R.draft=null;R.raw={};R.loaded=false;R.features={};R.filters={};R.quote=null;R.dirty=false;menuEditor=null;}
+// Bound only read operations. A late response is ignored; payment, save and
+// other business commands retain their existing idempotent verification.
+function readDeadline(value){
+ if(typeof root.setTimeout!=='function')return Promise.resolve(value);
+ let timer;const timeout=new Promise((_,reject)=>{timer=root.setTimeout(()=>{const error=Error(T('जानकारी समय पर नहीं मिली। इंटरनेट जाँचकर फिर कोशिश करें।','Records did not load in time. Check your connection and retry.'));error.code='BITE_READ_TIMEOUT';reject(error);},12000);});
+ return Promise.race([Promise.resolve(value),timeout]).finally(()=>root.clearTimeout(timer));
+}
 async function rows(table,scope,{select='*',eq={},from,to,column='order_date',ids,idColumn='id',tenant=true,limit=10000}={}){
  if(ids?.length>200){const result=[];for(let i=0;i<ids.length;i+=200)result.push(...await rows(table,scope,{select,eq,from,to,column,ids:ids.slice(i,i+200),idColumn,tenant,limit}));return result;}
  const result=[];
- for(let offset=0;offset<limit;offset+=500){let q=A.ctx.sb.from(table).select(select);if(tenant)q=q.eq('restaurant_id',scope.restaurantId);for(const[k,v]of Object.entries(eq))q=q.eq(k,v);if(from)q=q.gte(column,from);if(to)q=q.lt(column,to);if(ids){if(!ids.length)return [];q=q.in(idColumn,ids);}const orderKeys={menu_item_option_groups:['menu_item_id','option_group_id'],restaurant_order_payment_summaries:['order_id'],restaurant_pos_visit_details:['order_id'],bite_pos_bill_service:['order_id'],bite_owner_pos_issue_details:['order_id'],bite_owner_room_pos_snapshots:['order_id'],bite_owner_order_preparation:['order_id'],bite_owner_review_drafts:['review_id','actor_id'],bite_order_confirmations:['intent_id']}[table]||['id'];for(const key of orderKeys)q=q.order(key);q=q.range(offset,offset+499);const r=await q;A.assertCurrent(scope);if(r.error)throw r.error;if(!Array.isArray(r.data))throw Error(table+': पूरा record पढ़ा नहीं गया।');if(tenant&&r.data.some(x=>x.restaurant_id&&x.restaurant_id!==scope.restaurantId))throw Error('Record scope mismatch');result.push(...r.data);if(r.data.length<500)return result;}
+ for(let offset=0;offset<limit;offset+=500){let q=A.ctx.sb.from(table).select(select);if(tenant)q=q.eq('restaurant_id',scope.restaurantId);for(const[k,v]of Object.entries(eq))q=q.eq(k,v);if(from)q=q.gte(column,from);if(to)q=q.lt(column,to);if(ids){if(!ids.length)return [];q=q.in(idColumn,ids);}const orderKeys={menu_item_option_groups:['menu_item_id','option_group_id'],restaurant_order_payment_summaries:['order_id'],restaurant_pos_visit_details:['order_id'],bite_pos_bill_service:['order_id'],bite_owner_pos_issue_details:['order_id'],bite_owner_room_pos_snapshots:['order_id'],bite_owner_order_preparation:['order_id'],bite_owner_review_drafts:['review_id','actor_id'],bite_order_confirmations:['intent_id']}[table]||['id'];for(const key of orderKeys)q=q.order(key);q=q.range(offset,offset+499);const r=await readDeadline(q);A.assertCurrent(scope);if(r.error)throw r.error;if(!Array.isArray(r.data))throw Error(table+': पूरा record पढ़ा नहीं गया।');if(tenant&&r.data.some(x=>x.restaurant_id&&x.restaurant_id!==scope.restaurantId))throw Error('Record scope mismatch');result.push(...r.data);if(r.data.length<500)return result;}
  throw Error('यह date range बहुत बड़ा है। छोटी तारीख सीमा चुनें; अधूरी रिपोर्ट नहीं दिखाई जाएगी।');
 }
 function nextDay(date){const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10);}
@@ -248,7 +255,7 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  if(!scope.restaurantId){clear();R.loaded=true;return;}
  const oldKey=R.scopeKey;if(oldKey&&oldKey!==scope.key)clear();R.scopeKey=scope.key;
  // Contract and base table reads are independent. Start them together.
- const featureRead=A.rpc('bite_owner_restaurant_contract_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId}).catch(error=>{if(error.code==='PGRST202'||error.code==='42883')return {};throw error;});
+ const featureRead=readDeadline(A.rpc('bite_owner_restaurant_contract_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId})).catch(error=>{if(error.code==='PGRST202'||error.code==='42883')return {};throw error;});
  const reporting=requestedView==='restaurant-reports',from=(reporting?R.filters.reportFrom:R.filters.billFrom)||(reporting?businessDay():new Date(Date.now()-30*864e5).toISOString().slice(0,10)),to=(reporting?R.filters.reportTo:R.filters.billTo)||(reporting?businessDay():today());
  const canPos=A.can('pos'),canOrders=A.can('orders'),canMenu=A.can('menu')||canPos||requestedView==='qr-menu',canFinance=A.can('finance');
  const tasks={};const add=(key,p)=>tasks[key]=p;
@@ -262,7 +269,7 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  if(canOrders){if(!ordersOnly)add('reviews',rows('restaurant_reviews',scope));add('confirmations',rows('bite_order_confirmations',scope));add('customerRequests',rows('restaurant_customer_order_requests',scope));}
  if(!ordersOnly&&(canPos||canFinance))add('archive',rows('bite_owner_historical_entries',scope,{eq:{entry_kind:'pos'}}));
  }
- if(!ordersOnly&&A.can('cap:charge_to_room')&&(canPos||A.can('perm:room_charge')))add('rooms',A.rpc('bite_room_charge_targets',{p_property:scope.propertyId}));
+ if(!ordersOnly&&A.can('cap:charge_to_room')&&(canPos||A.can('perm:room_charge')))add('rooms',readDeadline(A.rpc('bite_room_charge_targets',{p_property:scope.propertyId})));
  const raw={};const [features]=await Promise.all([featureRead,Promise.all(Object.entries(tasks).map(async([k,p])=>raw[k]=await p))]);A.assertCurrent(scope);
  if(editorOnly){
   applyEditorRows(raw);R.features=features;R.loaded=true;reconcileHeldDraft();
@@ -276,7 +283,7 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  if(extraIds.length)raw.orders.push(...await rows('orders',scope,{eq:{is_demo:false},ids:extraIds}));A.assertCurrent(scope);
  const orderIds=raw.orders.filter(o=>!ordersOnly||o.channel==='Own Platform').map(o=>o.id);const dependent={};
  if(orderIds.length){dependent.items=rows('order_items',scope,{tenant:false,ids:orderIds,idColumn:'order_id'});dependent.history=rows('order_status_history',scope,{ids:orderIds,idColumn:'order_id'});dependent.financials=rows('order_financials',scope,{ids:orderIds,idColumn:'order_id'});if(!ordersOnly&&(canPos||canFinance)){dependent.payments=rows('restaurant_order_payments',scope,{ids:orderIds,idColumn:'order_id'});dependent.summaries=rows('restaurant_order_payment_summaries',scope,{ids:orderIds,idColumn:'order_id'});dependent.refunds=rows('restaurant_order_refunds',scope,{ids:orderIds,idColumn:'order_id'});dependent.visits=rows('restaurant_pos_visit_details',scope,{ids:orderIds,idColumn:'order_id'});dependent.service=rows('bite_pos_bill_service',scope,{ids:orderIds,idColumn:'order_id'});if(A.can('cap:charge_to_room')&&A.can('perm:folios'))dependent.roomLinks=rows('bite_folio_entries',scope,{tenant:false,eq:{property_id:scope.propertyId},ids:orderIds,idColumn:'source_order_id'});}if(canOrders||canFinance)dependent.onlineRefunds=rows('bite_refund_jobs',scope,{ids:orderIds,idColumn:'order_id'});}
- if(features.order_signals&&canOrders&&orderIds.length)dependent.paymentSignals=A.rpc('bite_owner_order_signals_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId,p_order_ids:orderIds});
+ if(features.order_signals&&canOrders&&orderIds.length)dependent.paymentSignals=readDeadline(A.rpc('bite_owner_order_signals_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId,p_order_ids:orderIds}));
  if(features.version){if(!ordersOnly&&canPos){dependent.issueDetails=rows('bite_owner_pos_issue_details',scope,{ids:orderIds,idColumn:'order_id'});dependent.refundRequests=rows('bite_owner_refund_requests',scope);dependent.roomSnapshots=rows('bite_owner_room_pos_snapshots',scope,{ids:orderIds,idColumn:'order_id'});}if(canOrders){dependent.preparation=rows('bite_owner_order_preparation',scope,{ids:orderIds,idColumn:'order_id'});if(!ordersOnly&&isOwner())dependent.reviewDrafts=rows('bite_owner_review_drafts',scope,{eq:{actor_id:scope.userId}});}}
  await Promise.all(Object.entries(dependent).map(async([k,p])=>raw[k]=await p));A.assertCurrent(scope);
  for(const [key,extra]of [['payments','paymentsInRange'],['refunds','refundsInRange'],['onlineRefunds','onlineRefundsInRange']])raw[key]=[...new Map([...(raw[key]||[]),...(raw[extra]||[])].map(x=>[x.id,x])).values()];
