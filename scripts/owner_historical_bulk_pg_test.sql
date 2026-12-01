@@ -11,7 +11,7 @@ declare
  rows jsonb; changed jsonb; result jsonb; rejected boolean;
 begin
  result:=public.bite_historical_room_bulk_ready(p);
- if result->>'ready'<>'true' or result->>'register_only'<>'true' or result->>'same_day'<>'false' then raise exception 'Invalid import capability';end if;
+ if result->>'ready'<>'true' or result->>'register_only'<>'true' or result->>'same_day'<>'true' then raise exception 'Invalid import capability';end if;
  rejected:=false;begin perform public.bite_historical_room_bulk_ready(other_p);exception when insufficient_privilege then rejected:=true;end;
  if not rejected then raise exception 'Cross-property capability accepted';end if;
  rows:=jsonb_build_array(
@@ -56,7 +56,23 @@ begin
  if (result->>'count')::int<>1 then raise exception 'Foreign canonical stay affected owner import';end if;
 
  if (select count(*) from public.bite_owner_historical_entries where property_id=p and guest_details->>'import_batch'=b::text)<>2 then raise exception 'Retry duplicated rows';end if;
- raise notice 'PASS atomic historical room import, exact retry, changed/partial replay, duplicate reference, rollback, money validation, confirmation and tenant isolation';
+ -- Completed timed stays may meet on the same calendar date but cannot overlap.
+ rows:=jsonb_build_array(
+ jsonb_build_object('source_ref','TIMED-QA-01','arrival_date',d-6,'departure_date',d-6,'arrival_time','08:00','departure_time','10:30','room_number','TIMED-101','guest_name','Synthetic timed A','guest_count',1,'bill_amount','200','received_amount','0'),
+ jsonb_build_object('source_ref','TIMED-QA-02','arrival_date',d-6,'departure_date',d-6,'arrival_time','10:30','departure_time','12:00','room_number','TIMED-101','guest_name','Synthetic timed B','guest_count',2,'bill_amount','300','received_amount','0'));
+ b:=gen_random_uuid();b2:=gen_random_uuid();
+ result:=public.bite_historical_room_bulk_import(p,b,'paper-timed',rows,true);
+ if (result->>'count')::int<>2 or (result->>'billed')::numeric<>500 then raise exception 'Timed batch summary mismatch';end if;
+ result:=public.bite_historical_room_bulk_import(p,b,'paper-timed',rows,true);
+ if result->>'replayed'<>'true' then raise exception 'Timed batch replay failed';end if;
+ changed:=jsonb_build_array(jsonb_set(jsonb_set(rows->0,'{source_ref}','"TIMED-QA-03"'),'{departure_time}','"08:00"'));
+ rejected:=false;begin perform public.bite_historical_room_bulk_import(p,b2,'paper-timed',changed,true);exception when invalid_parameter_value then rejected:=true;end;
+ if not rejected then raise exception 'Zero duration stay accepted';end if;
+ changed:=jsonb_build_array(jsonb_set(jsonb_set(rows->0,'{source_ref}','"TIMED-QA-04"'),'{arrival_time}','"09:00"'));
+ rejected:=false;begin perform public.bite_historical_room_bulk_import(p,b2,'paper-timed',changed,true);exception when sqlstate 'P0001' then if sqlerrm like 'H15_ROOM_OVERLAP:%' then rejected:=true;else raise;end if;end;
+ if not rejected then raise exception 'Overlapping timed stay accepted';end if;
+ if exists(select 1 from public.bite_owner_historical_entries where property_id=p and guest_details->>'import_batch'=b2::text) then raise exception 'Timed invalid batch survived';end if;
+ raise notice 'PASS atomic historical room import, exact retry, changed/partial replay, duplicate reference, rollback, money validation, confirmation, tenant isolation and timed same-day stays';
 end$$;
 reset role;
 rollback;

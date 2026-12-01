@@ -124,7 +124,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   A.form('history-room-prepare',async v=>{
     const draft=pendingRoomImport;
     if(!draft||v.token!==draft.token||!canRoomImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence)throw Error('Reopen the CSV preview for this property.');
-    const batch=await root.BiteHistoricalCsv.prepareRoomBatch({text:draft.content,today:A.today,propertyId:draft.scope.propertyId,userId:draft.scope.userId,source:v.source});
+    const batch=await root.BiteHistoricalCsv.prepareRoomBatch({text:draft.content,today:A.today,propertyId:draft.scope.propertyId,userId:draft.scope.userId,source:v.source,sameDay:draft.sameDay===true});
     if(!canRoomImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence||pendingRoomImport!==draft)return false;
     A.confirm({title:T('पुराना होटल रजिस्टर सेव करें?','Save historical hotel register?'),label:T('पुष्टि करके सेव करें','Confirm and save'),body:A.note(T('केवल पुराने रजिस्टर की प्रतियाँ बनेंगी। नई booking, invoice, receipt, cashbook या stock entry नहीं बनेगी।','Only historical register snapshots will be saved. No new booking, invoice, receipt, cashbook or stock posting will be created.'))+
      '<p>'+E(T('रिकॉर्ड','Records')+': '+batch.count+' · '+T('मूल बिल','Original bills')+': '+A.moneyPaise(batch.totals.billed)+' · '+T('मूल प्राप्ति','Written receipts')+': '+A.moneyPaise(batch.totals.received))+'</p>'+
@@ -136,7 +136,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       const result=await A.mutate('historical-room-bulk',async()=>{
        const ready=await A.rpc('bite_historical_room_bulk_ready',{p_property:draft.scope.propertyId});
        A.assertCurrent(draft.scope);
-       if(!root.BiteHistoricalCsv.roomBatchReady(ready,draft.scope.propertyId)||!canRoomImport())throw Error('Historical import is not available for this property.');
+       if(!root.BiteHistoricalCsv.roomBatchReady(ready,draft.scope.propertyId)||!canRoomImport()||(batch.rows.some(r=>r.arrival_date===r.departure_date)&&ready.same_day!==true))throw Error('Historical import is not available for this property or stay type.');
        const response=await A.rpc('bite_historical_room_bulk_import',{p_property:draft.scope.propertyId,p_batch:batch.batchId,p_source:batch.source,p_rows:batch.rows,p_confirm:true});
        return root.BiteHistoricalCsv.confirmRoomBatchResponse(response,batch);
       },{permission:'settings',invalidate:['hotel','operations','shell']});
@@ -230,13 +230,14 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
      }else comparisonError=true;
     }
     const comparisonHtml=comparison?A.note((comparison.legacyOnly?T('पुराने Cashbook / Staff records का संभावित मिलान: ','Legacy cashbook / staff comparison: '):T('पुराने register का मिलान: ','Historical register comparison: '))+comparison.possibleCount+T(' संभावित मिलान। यह निश्चित duplicate नहीं है।',' possible matches. These are not confirmed duplicates.'),comparison.possibleCount?'warning':'info')+(comparison.issues.length?'<ul>'+comparison.issues.map(x=>'<li>'+E('Line '+x.line+': '+x.reason)+'</li>').join('')+'</ul>':'')+(comparison.possibleCount>comparison.issues.length?'<p>'+E(T('पहले 100 संभावित मिलान दिखाए गए हैं।','First 100 possible matches shown.'))+'</p>':''):comparisonError?A.note(T('पुराने database records की जाँच नहीं हो सकी। कोई मिलान प्रमाणित नहीं हुआ।','Existing historical records could not be checked. No duplicate status is verified.'),'warning'):'';
-    let importAvailable=false;
+    let importAvailable=false,sameDayAvailable=false;
     if(v.kind==='room'&&result.fileValidated&&result.count<=100&&comparison?.checked===true&&canRoomImport()){
       try{
        const ready=await A.rpc('bite_historical_room_bulk_ready',{p_property:scope.propertyId});
        importAvailable=root.BiteHistoricalCsv.roomBatchReady(ready,scope.propertyId);
-       if(importAvailable){
-        // Same-day files remain preview-only until the coordinated timed migration is released.
+       sameDayAvailable=importAvailable&&ready.same_day===true;
+       if(importAvailable&&!sameDayAvailable){
+        // Keep same-day import disabled unless the server confirms the timed constraint and overlap guard.
         const parsed=root.BiteHistoricalCsv.parse(content),header=parsed.shift().values;
         const ai=header.indexOf('arrival_date'),di=header.indexOf('departure_date');
         const normalizeDate=x=>x.includes('/')?x.split('/').reverse().join('-'):x;
@@ -265,7 +266,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     const importHtml=importAvailable?'<form data-form="history-room-prepare"><input type="hidden" name="token" value="'+E(token)+'">'+A.note(T('इस file को मूल Hotel Register में सुरक्षित करने के लिए source key लिखें। वही file फिर भेजने पर यही key इस्तेमाल करें।','Enter a stable source key to prepare these original hotel-register records. Reuse the key for identical retries.'))+F(T('मूल स्रोत की पहचान','Stable source key'),'source','',{required:true,maxlength:60,placeholder:'paper-register-2026',pattern:'[A-Za-z0-9][A-Za-z0-9_-]{0,59}'})+'<button type="submit" class="btn primary">'+E(T('Import की पुष्टि खोलें','Review import'))+'</button></form>':'';
     const amounts=v.kind==='expense'?T('कुल खर्च','Expense amount')+' '+m(result.totals.expense)+' · '+T('भुगतान','Paid')+' '+m(result.totals.paid)+' · '+T('बकाया','Unpaid')+' '+m(result.totals.unpaid):v.kind==='payroll'?T('सैलरी / बोनस भुगतान','Salary / bonus paid')+' '+m(result.totals.salaryBonusPaid)+' · '+T('स्टाफ एडवांस','Staff advance paid')+' '+m(result.totals.advancePaid):v.kind==='opening'?T('Debit','Debit')+' '+m(result.totals.debit)+' · Credit '+m(result.totals.credit):T('बिल','Bills')+' '+m(result.totals.billed)+' · '+T('मिली रकम','Written received')+' '+m(result.totals.received);
     A.modal({title:T('CSV जाँच परिणाम','CSV validation result'),onClose:()=>{if(pendingRoomImport?.token===token)pendingRoomImport=null;if(pendingPosImport?.token===token)pendingPosImport=null;if(pendingUnpaidExpense?.token===token)pendingUnpaidExpense=null;},body:A.note(result.fileValidated?T('फाइल की स्थानीय जाँच सफल। अभी database import नहीं हुआ है।','File checks passed. Nothing has been imported.'):T('कुछ समस्याएँ मिलीं। मूल फाइल ठीक करके दोबारा जाँचें।','Issues found. Correct the source file and validate again.'),result.fileValidated?'success':'warning')+'<p>'+E((v.kind==='pos_items'?T('कुल बिल','Total bills'):T('कुल rows','Total rows'))+': '+result.count+' · '+(v.kind==='pos_items'?T('मान्य बिल','Valid bills'):T('मान्य rows','Valid rows'))+': '+result.validCount+' · '+T('समस्या वाले entries','Issue entries')+': '+result.issueCount)+'</p><p>'+E(T('केवल मान्य rows का योग','Valid rows only')+': '+amounts)+'</p>'+A.note(T('यह केवल preview है। Live orders/stays, POS items, tax, account mapping और अंतिम reconciliation अलग से सत्यापित होंगे।','Preview only. Live orders/stays, POS line items, tax, account mapping and final reconciliation still require verification.'))+(['expense','payroll'].includes(v.kind)?A.note(T('ये केवल फाइल के योग हैं। पुराने Cashbook और Staff का मिलान सीमित है; निजी Owner Professional खर्च, किस्तें, कर्मचारी और खाते अभी सत्यापित नहीं हैं। एडवांस सैलरी खर्च नहीं है। सैलरी भुगतान से मासिक खर्च तय नहीं होता।','These are file totals only. Legacy comparison is limited; private Owner Professional expense bills, allocations, employee and account mapping remain unverified. Advances are not salary expense. Payments do not establish monthly payroll expense.'),'warning'):'')+comparisonHtml+(result.issues.length?'<ul>'+result.issues.map(x=>'<li>'+E((x.line?'Line '+x.line+': ':'File: ')+x.errors.join(' '))+'</li>').join('')+'</ul>':'')+(result.issueCount>result.issues.length?'<p>'+E(T('पहली 100 समस्याएँ दिखाई गई हैं।','First 100 issue entries shown.'))+'</p>':'')+importHtml+posHtml+unpaidHtml+(v.kind==='pos_items'?A.note(T('एक row में एक मूल item। हर item में वही bill header दोहराएँ; line_no 1 से शुरू करें। अलग GST, discount और split payment का हिसाब अभी import नहीं होता।','One original item per row; repeat the identical bill header and start line_no at 1. Separate GST, discount and split tenders are not imported by this format.')):'' )});
-    if(importAvailable)pendingRoomImport={token,content,scope,sequence:A._modalSequence,possibleCount:comparison.possibleCount};
+    if(importAvailable)pendingRoomImport={token,content,scope,sequence:A._modalSequence,possibleCount:comparison.possibleCount,sameDay:sameDayAvailable};
     if(posAvailable)pendingPosImport={token,content,scope,sequence:A._modalSequence,possibleCount:comparison.possibleCount};
     if(unpaidAvailable)pendingUnpaidExpense={token,content,scope,sequence:A._modalSequence};
   },'settings');

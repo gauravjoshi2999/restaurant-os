@@ -46,11 +46,15 @@ begin
   if coalesce(r->>'arrival_date','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' or coalesce(r->>'departure_date','') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
    then raise exception 'Use original ISO stay dates at import row %',i using errcode='22023';end if;
   a:=(r->>'arrival_date')::date;d:=(r->>'departure_date')::date;
-  if a<'2000-01-01'::date or a>=today or d<=a or d>today then
-   raise exception 'Only completed overnight stays are supported by this candidate (row %)',i using errcode='22023';end if;
+  if a<'2000-01-01'::date or a>=today or d<a or d>today then
+   raise exception 'Only completed past stays are supported (row %)',i using errcode='22023';end if;
   atime:=btrim(coalesce(r->>'arrival_time',''));dtime:=btrim(coalesce(r->>'departure_time',''));
   if (atime<>'' and atime !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') or (dtime<>'' and dtime !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$') then
    raise exception 'Invalid original time at import row %',i using errcode='22023';end if;
+  if a=d then
+   if (public.bite_historical_room_bulk_ready(p_property)->>'same_day') is distinct from 'true' then raise exception 'Same-day import requires the timed historical guard' using errcode='22023';end if;
+   if atime !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or dtime !~ '^([01][0-9]|2[0-3]):[0-5][0-9]$' or dtime<=atime then raise exception 'Same-day stay requires actual arrival and later departure times at row %',i using errcode='22023';end if;
+  end if;
   if coalesce(r->>'guest_count','') !~ '^[0-9]{1,3}$' then raise exception 'Original guest count required at row %',i using errcode='22023';end if;
   people:=(r->>'guest_count')::integer;
   if people not between 1 and 200 then raise exception 'Guest count out of range at row %',i using errcode='22023';end if;
@@ -125,7 +129,14 @@ begin
    or not coalesce(private.bite_can(p_property,'hotel_rooms'),false) then
   raise exception 'Historical import requires owner and hotel register access' using errcode='42501';
  end if;
- return jsonb_build_object('version',1,'property_id',p_property,'ready',true,'register_only',true,'max_rows',100,'same_day',false);
+ return jsonb_build_object('version',1,'property_id',p_property,'ready',true,'register_only',true,'max_rows',100,'same_day',
+  exists(select 1 from pg_catalog.pg_constraint c
+    where c.conrelid='public.bite_owner_historical_entries'::regclass and c.conname='bite_historical_scope'
+      and pg_catalog.pg_get_constraintdef(c.oid) like '%departure_time%' and pg_catalog.pg_get_constraintdef(c.oid) like '%arrival_time%')
+  and exists(select 1 from pg_catalog.pg_trigger t join pg_catalog.pg_proc f on f.oid=t.tgfoid
+    where t.tgrelid='public.bite_owner_historical_entries'::regclass and not t.tgisinternal and t.tgenabled in ('O','A')
+      and f.oid=to_regprocedure('public.bite_historical_room_overlap_guard()')
+      and pg_catalog.pg_get_functiondef(f.oid) like '%Two explicitly timed same-day records%'));
 end
 $fn$;
 revoke all on function public.bite_historical_room_bulk_ready(uuid) from public,anon,authenticated;

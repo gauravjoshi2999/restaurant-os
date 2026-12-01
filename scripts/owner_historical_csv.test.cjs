@@ -159,7 +159,7 @@ test('Room batch preparation normalizes originals and produces a stable exact re
  await assert.rejects(api.prepareRoomBatch({...args,text:csv('room',['R1,2026-11-01,2026-11-01,08:00,11:00,101,Guest A,1,500,0,,'])}),/Same-day/);
  await assert.rejects(api.prepareRoomBatch({...args,text:csv('room',Array.from({length:101},(_,i)=>'R'+i+',2026-11-01,2026-11-02,,,ROOM'+i+',Guest,1,500,0,,'))}),/1-100/);
  const ready={version:1,property_id:'property-a',ready:true,register_only:true,max_rows:100,same_day:false};
- assert.equal(api.roomBatchReady(ready,'property-a'),true);assert.equal(api.roomBatchReady(ready,'property-b'),false);assert.equal(api.roomBatchReady(null,'property-a'),false);
+ assert.equal(api.roomBatchReady(ready,'property-a'),true);assert.equal(api.roomBatchReady({...ready,same_day:true},'property-a'),true);assert.equal(api.roomBatchReady({...ready,same_day:undefined},'property-a'),false);assert.equal(api.roomBatchReady(ready,'property-b'),false);assert.equal(api.roomBatchReady(null,'property-a'),false);
  const response={batch_id:a.batchId,record_type:'historical_register_only',count:1,billed:100.05,written_received:'80.00',replayed:false};
  assert.deepEqual(api.confirmRoomBatchResponse(response,a),{batchId:a.batchId,count:1,replayed:false});
  assert.equal(api.confirmRoomBatchResponse({...response,replayed:true},a).replayed,true);
@@ -209,4 +209,14 @@ test('unpaid expense batch retains original dates, exact paise and stable sorted
 test('unpaid expense posting requires reviewed owner confirmation and live capability',()=>{
  const s=fs.readFileSync('assets/owner-pro-settings.js','utf8'),part=s.slice(s.indexOf('const canUnpaidExpenseImport'),s.indexOf("A.on('history-csv-template'"));
  assert.match(part,/A\.can\('perm:expenses'\)/);assert.match(part,/A\.confirm\(/);assert.match(part,/p_confirm:true/);assert.match(part,/owner_historical_unpaid_expenses_ready/);assert.match(part,/A\.current\(draft\.scope\)/);assert.doesNotMatch(part,/localStorage|sessionStorage/);
+});
+
+test('timed same-day room batch requires explicit server capability and preserves original times',async()=>{
+ const {webcrypto}=require('node:crypto');
+ const text=csv('room',['R1,2026-11-01,2026-11-01,08:00,10:30,101,Guest A,1,500,0,,','R2,2026-11-01,2026-11-01,10:30,12:00,101,Guest B,1,400,0,,']);
+ const args={text,today:now,propertyId:'property-a',userId:'owner-a',source:'Paper-2026',cryptoApi:webcrypto};
+ await assert.rejects(api.prepareRoomBatch(args),/Same-day/);
+ const result=await api.prepareRoomBatch({...args,sameDay:true});
+ assert.equal(result.count,2);assert.equal(result.rows[0].arrival_time,'08:00');assert.equal(result.rows[1].departure_time,'12:00');assert.equal(result.totals.billed,90000);
+ await assert.rejects(api.prepareRoomBatch({...args,sameDay:true,text:text.replace('10:30,12:00','09:30,12:00')}),/validated/);
 });
