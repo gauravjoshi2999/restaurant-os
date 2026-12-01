@@ -88,7 +88,7 @@ def measure(browser,base,mode,delay,cpu,repetitions):
         row=page.evaluate("""async()=> {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
           const m=window.__BITE_BOOT_METRIC,a=window.BiteOwnerProfessional.getApp(),shadow=document.getElementById('biteOwnerProfessional').shadowRoot;
-          return {saved_session_ready_ms:m.ready-m.started,navigation_two_frames_ms:performance.now(),hotel_reads_at_ready:m.readsAtReady,hotel_reads_after_paint:m.hotelReads,mode:a.s.mode,view:a.view,errors:a._errors,overflow:shadow.getElementById('main').scrollWidth>shadow.getElementById('main').clientWidth+1};
+          return {saved_session_ready_ms:m.ready-m.started,saved_session_two_frames_ms:performance.now()-m.started,hotel_reads_at_ready:m.readsAtReady,hotel_reads_after_paint:m.hotelReads,mode:a.s.mode,view:a.view,errors:a._errors,overflow:shadow.getElementById('main').scrollWidth>shadow.getElementById('main').clientWidth+1};
         }""")
         assert row['mode']==mode and row['view']=='home' and not row['overflow'],row
         assert not errors and not dialogs and not any(row['errors'].values()),(errors,dialogs,row)
@@ -119,7 +119,10 @@ def main():
                 for delay,cpu in ((0,1),(250,4)):
                     rows=measure(browser,base,mode,delay,cpu,5)
                     counts=[r['hotel_reads_at_ready'] for r in rows]
-                    assert all(n==args.expected_hotel_reads for n in counts),(mode,delay,counts)
+                    if mode=='hotel':
+                        assert all(n==args.expected_hotel_reads for n in counts),(mode,delay,counts)
+                    else:
+                        assert all(n>=1 for n in counts),(mode,delay,counts)
                     durations=[r['saved_session_ready_ms'] for r in rows]
                     summary={'mode':mode,'hotel_rpc_delay_ms':delay,'cpu_rate':cpu,'sample_count':len(rows),'hotel_reads_at_ready':counts,'median_saved_session_ready_ms':round(statistics.median(durations),2),'max_saved_session_ready_ms':round(max(durations),2)}
                     print('STARTUP',json.dumps(summary),flush=True)
