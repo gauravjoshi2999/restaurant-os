@@ -70,7 +70,7 @@ const subnav=active=>`<div class="r-tab-bar">${[['pos',T('बिलिंग','B
 
 const tableName=id=>R.tables.find(x=>x.id===id)?.name||'टेबल चुनें';
 
-const art=p=>p.photo?`<div class="r-item-art"><img src="${e(p.photo)}" alt="${e(p.name)}"></div>`:`<div class="r-item-art"><svg viewBox="0 0 100 80" aria-hidden="true"><ellipse cx="50" cy="65" rx="35" ry="8" fill="#dce6d9"/><path d="M18 36h64c-4 23-15 30-32 30S22 59 18 36Z" fill="#fffdf6" stroke="#a8bca5" stroke-width="1.6"/><ellipse cx="50" cy="36" rx="32" ry="11" fill="${p.category==='Beverages'||p.category==='Room essentials'?'#bf9364':'#dca66c'}"/><path d="M50 35c-9-12-18-7-11-1 4 3 8 3 11 1Zm1 0c2-14 13-13 10-5-2 4-6 6-10 5" fill="#527c4e"/><path d="M39 20c-4-5 4-7 0-12m12 12c-4-5 4-7 0-12m11 12c-4-5 4-7 0-12" fill="none" stroke="#9eb6a1" stroke-width="1.6" stroke-linecap="round"/></svg></div>`;
+const art=p=>p.photo?`<div class="r-item-art"><img src="${e(p.photo)}" alt="${e(p.name)}" loading="lazy" decoding="async"></div>`:`<div class="r-item-art"><svg viewBox="0 0 100 80" aria-hidden="true"><ellipse cx="50" cy="65" rx="35" ry="8" fill="#dce6d9"/><path d="M18 36h64c-4 23-15 30-32 30S22 59 18 36Z" fill="#fffdf6" stroke="#a8bca5" stroke-width="1.6"/><ellipse cx="50" cy="36" rx="32" ry="11" fill="${p.category==='Beverages'||p.category==='Room essentials'?'#bf9364':'#dca66c'}"/><path d="M50 35c-9-12-18-7-11-1 4 3 8 3 11 1Zm1 0c2-14 13-13 10-5-2 4-6 6-10 5" fill="#527c4e"/><path d="M39 20c-4-5 4-7 0-12m12 12c-4-5 4-7 0-12m11 12c-4-5 4-7 0-12" fill="none" stroke="#9eb6a1" stroke-width="1.6" stroke-linecap="round"/></svg></div>`;
 
 const savedBills=()=>R.bills.filter(b=>b.businessDay===businessDay());
 
@@ -464,6 +464,6 @@ const activeTableBills=id=>R.bills.filter(b=>b.tableId===id&&!['Completed','Reje
 function notices(){return A.can('orders')&&R.loaded&&R.scopeKey===A.scope().key?[...R.orders.filter(o=>o.paid&&o.status==='new').map(o=>({id:'restaurant-paid:'+o.id,title:'Paid online order · '+(o.code||o.id),body:o.guest+' · स्वीकार करने की जाँच बाकी',route:'order-detail',params:{id:o.id},kind:'order'})),...R.customerRequests.filter(r=>r.status==='Pending').map(r=>({id:'restaurant-customer-request:'+r.id,title:customerRequestType(r)+' · '+r.code,body:'ग्राहक का अनुरोध पढ़ें और वर्तमान भूमिका के अनुसार निर्णय लें।',route:'orders',params:{requestId:r.id},kind:'customer-request'}))]:[];}
 
 A.restaurantInventory={routes,actions,forms};
-return {load,readKey:restaurantReadKey,readCovers:restaurantReadCovers,readTtlMs:10000,clear,notices};
+return {load,readKey:restaurantReadKey,readCovers:restaurantReadCovers,readTtlMs:request=>request.view==='new-bill'?30000:10000,clear,notices};
 });
 })(window);
