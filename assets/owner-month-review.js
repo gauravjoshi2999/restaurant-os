@@ -225,7 +225,7 @@ async function openingEvidence({client,propertyId,month,today,isCurrent=()=>true
    ids.add(x.id);const n=amount(x.amount);if(n<=0)throw Error('Invalid recorded opening amount.');
    const key=({Cash:'cash',UPI:'upi','Bank Transfer':'bank',Card:'card'})[x.method]||'other';out[key]=add(out[key],n);
   }
-  if(ids.size===expected){out.count=ids.size;return out;}
+  if(ids.size===expected){out.count=ids.size;out.ledgerIds=[...ids].map(id=>'daybook:'+id);return out;}
  }
  throw Error('Opening evidence read incomplete.');
 }
@@ -241,5 +241,71 @@ function cashContinuity(data,summary,opening){
  const expected=add(start,add(summary.movement.cash.in,-summary.movement.cash.out));
  return {status:'comparison',start,end,expected,difference:add(end,-expected)};
 }
-const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
+// Statement bytes, references and balances stay on the device; matching is advisory.
+const BANK_COLUMNS=['transaction_date','statement_ref','credit_amount','debit_amount'];
+const bankTemplate=()=>'\uFEFF'+BANK_COLUMNS.join(',')+'\r\n';
+function bankDate(v){
+ if(/^\d{2}\/\d{2}\/\d{4}$/.test(v)){const [d,m,y]=v.split('/');v=y+'-'+m+'-'+d;}
+ return day(v)?v:null;
+}
+const shiftDay=(d,n)=>new Date(Date.parse(d+'T00:00:00Z')+n*86400000).toISOString().slice(0,10);
+function bankStatementPreview({text,parse,openingBalance,closingBalance,data,opening,month,today}){
+ const r=range(month,today);
+ if(typeof parse!=='function'||typeof text!=='string'||text.length>1048576)throw Error('Choose a CSV up to 1 MB.');
+ const start=signedMoney(String(openingBalance??'').trim()),end=signedMoney(String(closingBalance??'').trim());
+ const rows=parse(text),head=rows.shift();
+ if(!head||head.values.length!==BANK_COLUMNS.length||new Set(head.values).size!==BANK_COLUMNS.length||BANK_COLUMNS.some(c=>!head.values.includes(c))||rows.length>5000)throw Error('Use the BITE bank statement CSV template.');
+ const statement=[],duplicates=new Set(),seenLines=new Set();let credit=0,debit=0;
+ for(const {line,values} of rows){
+  if(!Number.isSafeInteger(line)||line<2||seenLines.has(line)||values.length!==BANK_COLUMNS.length)throw Error('Invalid bank statement row.');
+  seenLines.add(line);
+  const x=Object.fromEntries(head.values.map((k,i)=>[k,values[i]])),d=bankDate(x.transaction_date),ref=String(x.statement_ref||'').normalize('NFKC').toLowerCase();
+  let c,b;try{c=amount(x.credit_amount);b=amount(x.debit_amount);}catch{throw Error('Enter both amounts with explicit 0 and at most two decimals at CSV line '+line+'.');}
+  if(!inMonth(d,r)||!ref||ref.length>120||(c>0)===(b>0))throw Error('Invalid date, reference or credit/debit at CSV line '+line+'.');
+  const signature=JSON.stringify([d,ref,c,b]);
+  if(duplicates.has(signature))throw Error('Duplicate statement entry at CSV line '+line+'.');
+  duplicates.add(signature);
+  credit=add(credit,c);debit=add(debit,b);statement.push({line,day:d,direction:c>0?'in':'out',amountPaise:c||b});
+ }
+ const expected=add(start,add(credit,-debit)),balanceDifference=add(end,-expected);
+ const statementTotals={opening:start,credit,debit,expected,closing:end,difference:balanceDifference,count:statement.length};
+ // A statement can still be checked arithmetically if the ledger read is unavailable.
+ const unavailable=()=>({statement:statementTotals,comparison:{status:'unavailable'},previewOnly:true});
+ if(!data||!opening)return unavailable();
+ if(data.version!==1||data.rights?.finance!==true||data.businessDayCutoff!=='11:00 Asia/Kolkata'||!Array.isArray(data.ledger)||data.ledger.length>25000||opening.referenceOnly!==true||!Array.isArray(opening.ledgerIds)||opening.ledgerIds.length!==opening.count)return unavailable();
+ const exclusions=new Set(opening.ledgerIds),ids=new Set(),ledgerBuckets=new Map(),bankBuckets=new Map();
+ if(exclusions.size!==opening.ledgerIds.length||[...exclusions].some(id=>typeof id!=='string'||!id.startsWith('daybook:')))throw Error('Invalid opening evidence.');
+ const key=(d,x)=>d+'|'+x.direction+'|'+x.amountPaise;
+ function put(map,x){const k=key(x.day,x),v=map.get(k);if(v){v.count++;}else map.set(k,{count:1,first:x});}
+ for(const row of data.ledger){
+  if(!row?.id||ids.has(row.id)||!inMonth(row.day,r)||!['in','out','noncash'].includes(row.direction)||typeof row.depositApplied!=='boolean')throw Error('Unexpected or duplicate monthly ledger row.');
+  ids.add(row.id);integer(row.amountPaise,row.kind==='sale-adjustment');
+  if(exclusions.has(row.id)||row.depositApplied||row.direction==='noncash'||!['upi','bank','card'].includes(row.method)||row.amountPaise===0)continue;
+  if(row.amountPaise<0)throw Error('Invalid digital money movement.');
+  put(ledgerBuckets,{day:row.day,direction:row.direction,amountPaise:row.amountPaise,method:row.method});
+ }
+ if([...exclusions].some(id=>!ids.has(id)))return unavailable();
+ for(const x of statement)put(bankBuckets,x);
+ // Bounded amount/date buckets, not an O(n*m) cross-product. A candidate is unique
+ // only when it is the sole candidate in both directions across the +/- 1-day window.
+ function nearby(map,x){
+  let count=0,first=null;
+  for(const offset of [-1,0,1]){
+   const b=map.get(key(shiftDay(x.day,offset),x));if(!b)continue;count+=b.count;if(!first)first=b.first;
+  }
+  return {count,first};
+ }
+ const comparison={status:'candidates',sameDay:0,adjacentDay:0,ambiguous:0,unmatched:0,rows:[]};
+ for(const x of statement){
+  const v=nearby(ledgerBuckets,x),unique=v.count===1&&nearby(bankBuckets,v.first).count===1;
+  const status=v.count===0?'unmatched':!unique?'ambiguous':v.first.day===x.day?'sameDay':'adjacentDay';
+  comparison[status]++;
+  comparison.rows.push({...x,status,candidateCount:v.count, ...(unique?{candidateDay:v.first.day,method:v.first.method}:{})});
+ }
+ const priority={unmatched:0,ambiguous:1,adjacentDay:2,sameDay:3};
+ comparison.rows.sort((a,b)=>priority[a.status]-priority[b.status]||a.line-b.line);
+ comparison.rows=comparison.rows.slice(0,100);
+ return {statement:statementTotals,comparison,previewOnly:true};
+}
+const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
 })(typeof window==='undefined'?globalThis:window);
