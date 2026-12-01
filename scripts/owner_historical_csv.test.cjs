@@ -82,3 +82,63 @@ test('Incomplete, over-limit, stale, duplicate and cross-tenant reads fail close
  assert.equal((await api.compareExisting({...args,client:fixture([]).client})).possibleCount,0);
  assert.throws(()=>api.comparisonKeys('pos',csv('pos',['A,2026-11-30,100,, ,']),now));
 });
+
+test('Historical expense preview separates expense date and payment date with exact paise and explicit unpaid balance',()=>{
+ const r=api.validate('expense',csv('expense',['EX1,30/11/2026,Hotel,Gas,Invoice A,100.05,80.05,2026-12-01,UPI,UPI-1','EX2,2026-11-15,Shared,Electricity,Invoice B,200,0,,,']),now);
+ assert.equal(r.fileValidated,true);assert.deepEqual(r.totals,{expense:30005,paid:8005,unpaid:22000});
+ assert.equal(JSON.stringify(r).includes('Invoice A'),false);
+});
+test('Historical expense preview rejects duplicate references, bad dates, unknown payment account, prepayments and overpayments',()=>{
+ const r=api.validate('expense',csv('expense',['E1,2026-11-01,Hotel,Gas,Invoice,10,0,,,','e1,2026-11-01,Hotel,Gas,Invoice,10,0,,,','E2,2026-11-01,Hotel,Gas,Invoice,10,11,2026-11-01,Cash,Drawer','E3,2026-11-02,Hotel,Gas,Invoice,10,10,2026-11-01,Cash,Drawer','E4,2026-11-01,Hotel,Gas,Invoice,10,10,2026-12-02,UPI,UPI-1','E5,2026-11-01,Hotel,Gas,Invoice,10,10,2026-11-01,UPI,','E6,2026-11-01,Hotel,Gas,Invoice,10,0,,Cash,','E7,2026-12-01,Hotel,Gas,Invoice,10,0,,,','E8,2026-11-01,Unknown,Gas,Invoice,10,0,,,']),now);
+ assert.equal(r.validCount,1);assert.equal(r.issueCount,8);assert.equal(r.fileValidated,false);
+});
+test('Staff payments preserve salary period separately from payment date and separate advances',()=>{
+ const r=api.validate('payroll',csv('payroll',['P1,EMP1,Salary,2026-11-01,2026-12-01,1000.05,Bank Transfer,Bank-A','P2,EMP1,Advance,,2026-11-04,100,UPI,UPI-A','P3,EMP1,Bonus,2026-11-01,2026-11-20,50,Cash,Drawer']),now);
+ assert.equal(r.fileValidated,true);assert.deepEqual(r.totals,{salaryBonusPaid:105005,advancePaid:10000});
+ assert.equal(JSON.stringify(r).includes('EMP1'),false);
+});
+test('Staff payment preview rejects deductions, missing period or employee, future payments, ambiguous accounts and duplicate references',()=>{
+ const r=api.validate('payroll',csv('payroll',['P1,E1,Salary,2026-11-01,2026-11-30,100,Cash,Drawer','p1,E1,Advance,,2026-11-01,100,Cash,Drawer','P2,E1,Deduction,2026-11-01,2026-11-30,10,Cash,Drawer','P3,E1,Salary,,2026-11-30,100,Cash,Drawer','P4,E1,Salary,2026-11-02,2026-11-30,100,Cash,Drawer','P5,,Advance,,2026-11-30,100,Cash,Drawer','P6,E1,Advance,,2026-12-02,100,Cash,Drawer','P7,E1,Advance,,2026-11-30,100,UPI,','P8,E1,Bonus,2027-01-01,2026-11-30,100,Cash,Drawer','P9,E1,Advance,,2026-11-30,0,Cash,Drawer']),now);
+ assert.equal(r.validCount,1);assert.equal(r.issueCount,9);
+});
+test('New financial previews do not call existing hotel or POS comparison or post to server',()=>{
+ const source=fs.readFileSync('assets/owner-pro-settings.js','utf8');
+ assert.match(source,/\['opening','expense','payroll'\]\.includes\(kind\)/);
+ assert.match(source,/result\.fileValidated&&\['room','pos'\]\.includes\(v\.kind\)/);
+ assert.match(source,/Legacy comparison is limited/);assert.match(source,/A\.can\('finance'\)/);
+ assert.throws(()=>api.comparisonKeys('expense',csv('expense',['E1,2026-11-01,Hotel,Gas,Invoice,10,0,,,']),now));
+});
+
+function financialFixture(tables,options={}){
+ const calls=[];
+ return {calls,client:{from(table){
+  calls.push(['from',table]);return {
+   select(...a){calls.push(['select',...a]);return this},
+   eq(...a){calls.push(['eq',...a]);return this},
+   gte(...a){calls.push(['gte',...a]);return this},
+   lte(...a){calls.push(['lte',...a]);return this},
+   order(...a){calls.push(['order',...a]);return this},
+   range(a,b){const rows=tables[table]||[];return Promise.resolve({data:options.short?[]:rows.slice(a,b+1),count:options.count??rows.length,error:options.error?Error('denied'):null});}
+  };
+ }}};}
+test('Expense comparison checks original bill amount and actual payment across property and restaurant legacy sources without source identity',async()=>{
+ const keys=api.financialComparisonKeys('expense',csv('expense',['SECRET1,2026-11-30,Hotel,Gas,Private note,100,80,2026-12-01,UPI,Private account','SECRET2,2026-11-29,Shared,Gas,Private note,200,0,,,']),now);
+ const f=financialFixture({bite_daily_book_entries:[{id:'a',property_id:'p',entry_date:'2026-12-01',amount:'80',kind:'expense'}],restaurant_expenses:[{id:'b',restaurant_id:'r',expense_date:'2026-11-30',amount:'100',is_demo:false},{id:'c',restaurant_id:'r',expense_date:'2026-11-29',amount:'200',is_demo:true}]});
+ const r=await api.compareFinancialExisting({client:f.client,kind:'expense',propertyId:'p',restaurantId:'r',keys,today:now});
+ assert.equal(r.possibleCount,1);assert.deepEqual(r.issues[0].sources,['bite_daily_book_entries','restaurant_expenses']);assert.equal(r.legacyOnly,true);
+ assert.doesNotMatch(JSON.stringify([keys,f.calls,r]),/SECRET|Private note|Private account|staff_name|employee_id/);
+ assert.ok(f.calls.some(x=>x[0]==='eq'&&x[1]==='property_id'&&x[2]==='p'));assert.ok(f.calls.some(x=>x[0]==='eq'&&x[1]==='restaurant_id'&&x[2]==='r'));
+});
+test('Payroll comparison separates advance from salary cost and accepts possible cashbook outflow only',async()=>{
+ const keys=api.financialComparisonKeys('payroll',csv('payroll',['P1,EMP1,Salary,2026-11-01,2026-11-30,100,Cash,Drawer','P2,EMP1,Advance,,2026-11-30,100,Cash,Drawer','P3,EMP1,Bonus,2026-11-01,2026-11-30,200,Cash,Drawer']),now);
+ const f=financialFixture({bite_daily_book_entries:[{id:'a',property_id:'p',entry_date:'2026-11-30',amount:100,kind:'staff_advance'},{id:'b',property_id:'p',entry_date:'2026-11-30',amount:200,kind:'salary_expense'}],restaurant_cashbook_manual_entries:[{id:'c',restaurant_id:'r',entry_date:'2026-11-30',amount:200,direction:'in'}]});
+ const r=await api.compareFinancialExisting({client:f.client,kind:'payroll',propertyId:'p',restaurantId:'r',keys,today:now});
+ assert.equal(r.possibleCount,1);assert.equal(r.issues[0].line,3);assert.doesNotMatch(JSON.stringify([keys,f.calls,r]),/EMP1|Drawer/);
+});
+test('Legacy financial comparison fails closed on cross-scope, stale, duplicate, missing and oversized pages',async()=>{
+ const keys=api.financialComparisonKeys('expense',csv('expense',['E1,2026-11-30,Hotel,Gas,Invoice,100,0,,,']),now),row={id:'a',property_id:'p',entry_date:'2026-11-30',amount:100,kind:'expense'};
+ const args={kind:'expense',propertyId:'p',restaurantId:null,keys,today:now};
+ for(const f of [financialFixture({bite_daily_book_entries:[{...row,property_id:'other'}]}),financialFixture({bite_daily_book_entries:[row,row]}),financialFixture({bite_daily_book_entries:[row]},{short:true}),financialFixture({},{error:true}),financialFixture({},{count:20001})])await assert.rejects(api.compareFinancialExisting({...args,client:f.client}));
+ await assert.rejects(api.compareFinancialExisting({...args,client:financialFixture({}).client,isCurrent:()=>false}));
+ const empty=financialFixture({});assert.equal((await api.compareFinancialExisting({...args,client:empty.client})).possibleCount,0);assert.ok(!empty.calls.some(x=>x[0]==='from'&&x[1].startsWith('restaurant_')));
+});
