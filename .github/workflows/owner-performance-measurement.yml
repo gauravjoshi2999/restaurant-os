@@ -1,0 +1,42 @@
+name: Owner performance measurement
+on:
+  pull_request:
+    branches:
+      - fix/owner-startup-defer-admin-map-20261201
+    paths:
+      - scripts/owner_performance_benchmark.py
+      - .github/workflows/owner-performance-measurement.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 80aad7299aa55dbbcb63ae485235191956f41578
+          path: comparison-base
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser runner
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Measure previous and candidate runtime on the same runner
+        run: |
+          python scripts/owner_performance_benchmark.py --root comparison-base --out artifacts/owner-performance/baseline.json
+          python scripts/owner_performance_benchmark.py --root . --out artifacts/owner-performance/candidate.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-performance-measurements
+          path: artifacts/owner-performance/
+          if-no-files-found: warn
+          retention-days: 14
