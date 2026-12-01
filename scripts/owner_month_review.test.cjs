@@ -80,3 +80,34 @@ test('opening entries are evidence only and cash continuity avoids adding an ope
  const d=base();d.ledger=[row('a','collection','manual',5000,'in','cash')];d.cashClosings=[{id:'p',day:'2026-10-31',status:'closed',countedPaise:10000,expectedPaise:10000,variancePaise:0},{id:'e',day:'2026-11-30',status:'closed',countedPaise:14000,expectedPaise:15000,variancePaise:-1000}];const summary=api.summarize(d,month,today);
  assert.equal(api.cashContinuity(d,summary,opening).status,'openingOverlap');assert.deepEqual(api.cashContinuity(d,summary,{...opening,cash:0}),{status:'comparison',start:10000,end:14000,expected:15000,difference:-1000});assert.equal(api.cashContinuity(d,summary,null).status,'unavailable');
 });
+
+const bankParser=require('../assets/owner-historical-csv.js').parse;
+const bankCsv=rows=>api.bankTemplate()+rows.join('\n');
+const bankOpening={referenceOnly:true,count:0,ledgerIds:[]};
+const bankArgs={parse:bankParser,month,today,openingBalance:'100.00',closingBalance:'100.00'};
+test('bank statement checks exact paise with negative balances and no ledger read',()=>{
+ const v=api.bankStatementPreview({...bankArgs,text:bankCsv(['01/11/2026,SENSITIVE_REF,20.05,0','2026-11-02,SENSITIVE_REF2,0,10.01']),openingBalance:'-100',closingBalance:'-89.96'});
+ assert.deepEqual(v.statement,{opening:-10000,credit:2005,debit:1001,expected:-8996,closing:-8996,difference:0,count:2});assert.equal(v.comparison.status,'unavailable');assert.doesNotMatch(JSON.stringify(v),/SENSITIVE_REF/);
+ const empty=api.bankStatementPreview({...bankArgs,text:bankCsv([])});assert.equal(empty.statement.count,0);assert.equal(empty.statement.difference,0);
+});
+test('bank statement rejects duplicate rows, invalid dates and missing or simultaneous amount sides',()=>{
+ for(const lines of [['2026-11-01,R,10,0','2026-11-01,r,10,0'],['2026-12-01,R,10,0'],['2026-11-01,R,10,10'],['2026-11-01,R,0,0'],['2026-11-01,R,10,'],['2026-11-01,R,1.001,0'],['2026-11-31,R,10,0']])assert.throws(()=>api.bankStatementPreview({...bankArgs,text:bankCsv(lines)}));
+ assert.throws(()=>api.bankStatementPreview({...bankArgs,text:bankCsv([]),openingBalance:''}));
+});
+test('bank candidates exclude opening, applied deposit, noncash and cash; reciprocal ambiguity is never matched',()=>{
+ const data=base();const r=(id,day,amountPaise,method='upi',direction='in',depositApplied=false)=>({id,day,amountPaise,method,direction,kind:'collection',depositApplied});
+ data.ledger=[r('a','2026-11-04',1000),r('b','2026-11-05',2000),r('c','2026-11-08',3000),r('daybook:opening','2026-11-12',4000),r('d','2026-11-12',4000,'cash'),r('e','2026-11-12',4000,'upi','in',true),r('f','2026-11-12',4000,'bank','noncash')];
+ const opening={referenceOnly:true,count:1,ledgerIds:['daybook:opening']};
+ const v=api.bankStatementPreview({...bankArgs,text:bankCsv(['2026-11-04,R1,10,0','2026-11-06,R2,20,0','2026-11-08,R3,30,0','2026-11-09,R4,30,0','2026-11-12,R5,40,0']),data,opening});
+ assert.equal(v.comparison.sameDay,1);assert.equal(v.comparison.adjacentDay,1);assert.equal(v.comparison.ambiguous,2);assert.equal(v.comparison.unmatched,1);assert.equal(v.previewOnly,true);assert.doesNotMatch(JSON.stringify(v),/daybook:opening|R[1-5]/);
+ assert.equal(api.bankStatementPreview({...bankArgs,text:bankCsv([]),data,opening:{referenceOnly:true,count:1,ledgerIds:['daybook:missing']}}).comparison.status,'unavailable');
+});
+test('bank comparison remains unavailable without finance rights or complete opening read',()=>{
+ const data=base();data.rights.finance=false;
+ assert.equal(api.bankStatementPreview({...bankArgs,text:bankCsv([]),data,opening:bankOpening}).comparison.status,'unavailable');
+ assert.equal(api.bankStatementPreview({...bankArgs,text:bankCsv([]),data:base()}).comparison.status,'unavailable');
+});
+test('bank statement read path never sends file content or saves financial events',()=>{
+ const s=fs.readFileSync('assets/owner-pro-operations.js','utf8'),p=s.slice(s.indexOf("const bankReviewAllowed"),s.indexOf("A.on('op-report-preset'"));
+ assert.match(p,/A\.can\('settings'\)/);assert.match(p,/A\._modalSequence===sequence/);assert.match(p,/owner_operations_workspace/);assert.doesNotMatch(p,/owner_operations_command|\.insert\(|\.update\(|\.delete\(|A\.mutate\(|localStorage/);
+});
