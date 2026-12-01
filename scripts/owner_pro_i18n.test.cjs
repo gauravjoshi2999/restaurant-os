@@ -45,3 +45,5 @@ test('English presentation includes ID-card help text without changing guest inp
  locale.apply(root,'en');
  assert.deepEqual(nodes.map(n=>n.nodeValue),['Saved securely','Take photo']);
 });
+
+test('Hotel POS and operations main actions have English coverage',()=>{const labels={'नई बुकिंग':'New booking','कोई Held बिल नहीं':'No held bills','रिफंड की जाँच':'Review refund','गिनती और मिलान':'Count and reconcile','Ticket वापस खोलें':'Reopen ticket','Screen load नहीं हुई':'Screen failed to load'};for(const [key,value] of Object.entries(labels))assert.equal(locale.translate(key,'en'),value);});
