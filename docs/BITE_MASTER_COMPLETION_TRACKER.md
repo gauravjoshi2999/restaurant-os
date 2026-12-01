@@ -1,8 +1,8 @@
 # Bite master completion tracker
 
-## 1 December 2026 — Historical room QA branch reconciliation
+## 1 December 2026 — Same-day historical Professional parity
 
-PR [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) previously passed all 22 isolated QA jobs. Its candidate branch now incorporates the merged CSV preview and duplicate review without reverting the live release. Same-day historical dates require actual ordered times and room conflict checks. This is still a draft candidate: the Professional hotel command/form currently rejects same-day snapshots, and compatible coordinated backend/frontend rollout, recovery evidence and new combined QA remain mandatory. Do not apply production DDL or enable an incomplete historical save path.
+PR [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) adds Professional actual time validation, details/export, canonical command parity and isolated tests of adjacent/overlapping stays, missing/reversed times, exact retry and unchanged live stay/folio counts. Current main performance changes retained. Previously applied migrations not edited. Production command source drift and recovery evidence require review before coordinated rollout. No real records or DDL changed.
 
 ## 1 December 2026 — Historical CSV preflight candidate
 
