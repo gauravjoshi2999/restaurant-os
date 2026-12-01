@@ -23,6 +23,9 @@ begin
  if actor is null or p_property is null or not exists(
   select 1 from public.bite_property_members m where m.property_id=p_property and m.user_id=actor and m.active and m.role='owner'
  ) then raise exception 'Historical import requires current property owner access' using errcode='42501';end if;
+ if not coalesce(private.bite_can(p_property,'reservations'),false)
+    or not coalesce(private.bite_can(p_property,'hotel_rooms'),false) then
+  raise exception 'Historical import requires complete hotel stay and room review access' using errcode='42501';end if;
  if p_confirm is distinct from true or p_batch is null then raise exception 'Review and confirm this import batch first' using errcode='22023';end if;
  if source_key !~ '^[a-z0-9][a-z0-9_-]{0,59}$' then raise exception 'Use a stable source key of 1-60 letters, numbers, underscores or hyphens' using errcode='22023';end if;
  if jsonb_typeof(p_rows) is distinct from 'array' then raise exception 'Choose valid historical rows' using errcode='22023';end if;
@@ -89,6 +92,15 @@ begin
     then raise exception 'Batch ID already used for different details' using errcode='22023';end if;
    continue;
   end if;
+  -- Existing canonical stays are a separate source; historical copies must never duplicate
+  -- an already-recorded stay. Use an inclusive date boundary for conservative review,
+  -- including canceled records whose original financial history may still exist.
+  if exists(
+   select 1 from public.bite_stays s
+   join public.bite_rooms rm on rm.id=s.room_id and rm.property_id=s.property_id
+   where s.property_id=p_property and lower(btrim(rm.number))=lower(btrim(room_name))
+     and s.arrival<=d and s.departure>=a
+  ) then raise exception 'H15_CANONICAL_STAY_CONFLICT: Review the existing hotel stay before import' using errcode='P0001';end if;
   -- Old manual serials may have no source namespace. Conservative block pending original-register review.
   if exists(select 1 from public.bite_owner_historical_entries h where h.entry_kind='room' and h.property_id=p_property
     and lower(btrim(coalesce(h.guest_details->>'original_serial','')))=lower(details->>'original_serial'))

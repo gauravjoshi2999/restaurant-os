@@ -117,3 +117,31 @@ test('unconfirmed or failed customer request response preserves pending record a
   assert.equal(h.A.s.restaurant.customerRequests[0].status,'Pending');assert(h.A.lastModal);assert.equal(h.A.s.restaurant.customerRequests[0].response,'');
  }
 });
+
+test('response-local restaurant indexes preserve menu options, source order rows and dated payments',async()=>{
+ const h=harness();await h.resource.load(h.scope);
+ const R=h.A.s.restaurant,raw=R.raw,cents=v=>Math.round(Number(v)*100);
+ for(const m of R.menu){
+  const original=raw.menu.find(x=>x.id===m.id);
+  const linked=(raw.groups||[]).filter(g=>(raw.links||[]).some(l=>l.menu_item_id===m.id&&l.option_group_id===g.id&&l.is_available));
+  const variant=linked.find(g=>g.id===original.owner_variant_group_id);
+  assert.equal(m.pricePaise,cents(original.price));
+  assert.equal(m.variantGroupId,variant?.id);
+  assert.deepEqual(copy(m.optionGroups.map(g=>g.id)),copy(linked.filter(g=>g.id!==variant?.id).map(g=>g.id)));
+  for(const g of m.optionGroups)assert.deepEqual(copy(g.choices.map(x=>x.id)),copy(raw.choices.filter(x=>x.option_group_id===g.id).map(x=>x.id)));
+ }
+ for(const bill of R.bills){
+  const receiptRows=(raw.payments||[]).filter(x=>x.order_id===bill.id);
+  assert.deepEqual(copy(bill.payments.map(p=>[p.id,p.amountPaise,p.date])),copy(receiptRows.map(x=>[x.id,cents(x.amount),x.payment_date])));
+  assert.equal(bill.refundPaise,(raw.refunds||[]).filter(x=>x.order_id===bill.id).reduce((n,x)=>n+cents(x.refund_amount),0));
+  const snapshot=(raw.roomSnapshots||[]).find(x=>x.order_id===bill.id);
+  const lines=snapshot?(snapshot.quote?.lines||[]):(raw.items||[]).filter(x=>x.order_id===bill.id);
+  assert.deepEqual(copy(bill.lines.map(x=>[x.menuId,x.qty,x.unitPricePaise])),copy(lines.map(x=>[x.menu_item_id,Number(x.quantity),cents(x.unit_price)])));
+ }
+ for(const order of R.orders){
+  const history=(raw.history||[]).filter(x=>x.order_id===order.id).sort((a,b)=>String(a.changed_at).localeCompare(b.changed_at));
+  assert.deepEqual(copy(order.history.map(x=>x.text)),copy(history.map(x=>x.to_status+(x.note?' · '+x.note:''))));
+ }
+ assert.equal(R.menu.length,13);
+ h.resource.clear();assert.equal(R.menu.length,0);assert.equal(R.bills.length,0);assert.equal(R.orders.length,0);
+});

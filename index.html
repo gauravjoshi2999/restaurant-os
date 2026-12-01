@@ -412,7 +412,7 @@ body[data-role="owner"] #mainApp #cashbook :is(#cashbookCloseBtn,#cashbookReview
  #cashbook .book-entries td:nth-child(3),#cashbook .book-entries td:nth-child(6){grid-column:1/-1}
 }
 </style>
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<!-- Admin map CSS and JavaScript load only when the map is requested. -->
 <style>#restaurantLocationMap{height:260px;width:100%;border:1px solid var(--line);border-radius:12px;margin-top:9px;z-index:1}.restaurant-map-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.restaurant-map-actions button{flex:1;min-width:150px}/* Platform restaurant manager */
 .platform-restaurant-manager{background:#fff;border:1px solid #e7eaf0;border-radius:16px;padding:18px;margin:0 0 16px;box-shadow:0 5px 18px #17203308}
 .platform-manager-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.platform-manager-kicker{font-size:9px;font-weight:900;letter-spacing:1.4px;color:#778397}.platform-manager-head h2{font-size:19px;margin:4px 0}.platform-manager-head p{font-size:11px;color:#7b8492;margin:0;line-height:1.5}
@@ -1511,7 +1511,7 @@ window.addEventListener('unhandledrejection', function(e) {
 window.retryActiveWorkspace=async function(){await loadCloudData();const el=document.getElementById('workspaceRuntimeNotice');if(el)el.style.display='none'};
 window.addEventListener('error',function(ev){const app=document.getElementById('mainApp');if(!app||app.style.display==='none')return;const el=document.getElementById('workspaceRuntimeNotice');if(el){el.textContent='Runtime error: '+(ev.message||'JavaScript error');el.style.display='block'}console.error('[Bite runtime]',ev.error||ev.message)});
 </script>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" onerror="this.onerror=null;this.src='https://unpkg.com/@supabase/supabase-js@2.119.0/dist/umd/supabase.js';"></script>
 <link rel="stylesheet" href="assets/super-admin-workspace.css?v=20261118-sa1"><link rel="stylesheet" href="assets/super-admin-pilot-readiness.css?v=20261129-pilot2"><script src="assets/super-admin-pilot-readiness.js?v=20261129-pilot2"></script><script src="assets/super-admin-workspace.js?v=20261129-pilot2"></script>
 <script src="assets/owner-core.js"></script>
@@ -1537,15 +1537,16 @@ window.addEventListener('error',function(ev){const app=document.getElementById('
 <script src="assets/owner-historical-entries.js?v=20261201-receipt-date1"></script>
 <script src="assets/owner-pro-i18n.js?v=20261201-room-board4"></script>
 <script src="assets/owner-pro-core.js?v=20261201-room-language-perf1"></script>
-<script src="assets/owner-pro-hotel.js?v=20261201-room-language-perf1"></script>
-<script src="assets/owner-pro-restaurant.js?v=20261201-shared-reads1"></script>
-<script src="assets/owner-pro-operations.js?v=20261201-shared-reads1"></script>
+<script src="assets/owner-pro-hotel.js?v=20261201-workspace-lookups1"></script>
+<script src="assets/owner-pro-restaurant.js?v=20261201-workspace-lookups1"></script>
+<script src="assets/owner-pro-operations.js?v=20261201-workspace-lookups1"></script>
 <script src="assets/owner-pro-device.js?v=20261130-professional1"></script>
-<script src="assets/owner-pro-settings.js?v=20261201-shared-reads1"></script>
+<script src="assets/owner-historical-csv.js?v=20261201-existing-review1"></script>
+<script src="assets/owner-pro-settings.js?v=20261201-existing-review1"></script>
 <!-- Internal design research is not part of the Owner production UI. -->
 <script src="assets/owner-pro-shell.js?v=20261130-professional1"></script>
 <script>
-let restaurantLocationMap=null,restaurantLocationMarker=null;
+let restaurantLocationMap=null,restaurantLocationMarker=null,restaurantMapAssetsPromise=null;
 const SUPABASE_URL='https://wedbgpybbgsszcmffoha.supabase.co';
 const SUPABASE_KEY='sb_publishable_9rvWwRCJ86dz13perbmcSg_SE4iFnXn';
 if(!window.supabase || typeof window.supabase.createClient!=='function'){showAuthError('Login library start nahi hui. Page ko refresh karein; agar error rahe to support ko screenshot bhejein.');throw new Error('Supabase UMD library did not expose createClient');}
@@ -3998,9 +3999,47 @@ function renderPosReview(total,paid){
 function updateOrderTotal(){let total=0;document.querySelectorAll('#orderItemRows .order-item-row').forEach(row=>{const q=Number(row.querySelector('.item-quantity').value),p=Number(row.querySelector('.item-price').value);if(q>0&&p>=0)total+=Math.round(q*p*100)/100});document.getElementById('orderGrandTotal').textContent=money(total);const receivedEl=document.getElementById('posPaidAmount'),received=Number(receivedEl?.value||0),details=document.getElementById('posPaymentDetails');if(receivedEl){receivedEl.max=total.toFixed(2);if(received>total)receivedEl.setCustomValidity('Received amount bill total se zyada nahi ho sakta.');else receivedEl.setCustomValidity('')}if(details)details.style.display=received>0?'grid':'none';const remaining=Math.max(0,Math.round((total-(Number.isFinite(received)?received:0))*100)/100),due=document.getElementById('posBalanceDue'),actionFields=document.getElementById('posBalanceActionFields');if(due)due.value=money(remaining);if(actionFields)actionFields.style.display=remaining>0?'block':'none';renderPosReview(total,received);}
 function closeModal(id){if(id==='menuItemModal'&&globalThis.BiteOwnerMenuEditor?.beforeClose()===false)return;const el=document.getElementById(id);if(!el)return;el.classList.remove('show');if(id==='resetPasswordResultModal'){el.style.display='none';el.style.visibility='hidden';const input=document.getElementById('resetPasswordValue');if(input)input.value=''}if(id==='resetPasswordLoadingModal'){el.style.display='none';el.style.visibility='hidden'}}
 function setRestaurantPin(lat,lon){const f=document.getElementById('restaurantForm');f.elements.latitude.value=Number(lat).toFixed(7);f.elements.longitude.value=Number(lon).toFixed(7);const p=[Number(lat),Number(lon)];if(restaurantLocationMap){if(!restaurantLocationMarker)restaurantLocationMarker=L.marker(p,{draggable:true}).addTo(restaurantLocationMap).on('dragend',()=>{const q=restaurantLocationMarker.getLatLng();setRestaurantPin(q.lat,q.lng)});else restaurantLocationMarker.setLatLng(p);restaurantLocationMap.setView(p,16)}document.getElementById('restaurantLocationHint').textContent='Restaurant pin saved in form: '+Number(lat).toFixed(5)+', '+Number(lon).toFixed(5);}
-function openRestaurantLocationMap(){const box=document.getElementById('restaurantLocationMap');box.style.display='block';if(!window.L){document.getElementById('restaurantLocationHint').textContent='Map load nahi hua. Internet check karein.';return}const f=document.getElementById('restaurantForm'),lat=Number(f.elements.latitude.value),lon=Number(f.elements.longitude.value),has=Number.isFinite(lat)&&Number.isFinite(lon)&&f.elements.latitude.value!==''&&f.elements.longitude.value!=='';if(!restaurantLocationMap){restaurantLocationMap=L.map('restaurantLocationMap').setView(has?[lat,lon]:[25.07,73.88],has?16:6);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(restaurantLocationMap);restaurantLocationMap.on('click',e=>setRestaurantPin(e.latlng.lat,e.latlng.lng));}setTimeout(()=>restaurantLocationMap.invalidateSize(),120);if(has)setRestaurantPin(lat,lon);document.getElementById('restaurantLocationHint').textContent='Map par restaurant ki exact jagah tap karein ya pin drag karein.';}
+function loadRestaurantMapAssets(){
+ if(restaurantMapAssetsPromise)return restaurantMapAssetsPromise;
+ const nodes=[];
+ const load=(tag,attrs)=>new Promise((resolve,reject)=>{
+  const node=document.createElement(tag);nodes.push(node);
+  for(const [key,value]of Object.entries(attrs))node.setAttribute(key,value);
+  const finish=error=>{clearTimeout(timer);node.onload=node.onerror=null;error?reject(error):resolve();};
+  const timer=setTimeout(()=>finish(Error('Map asset timed out')),12000);
+  node.onload=()=>finish();node.onerror=()=>finish(Error('Map asset failed'));
+  document.head.append(node);
+ });
+ restaurantMapAssetsPromise=load('link',{rel:'stylesheet',href:'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',integrity:'sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=',crossorigin:''}).then(()=>window.L?null:load('script',{src:'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',integrity:'sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=',crossorigin:''})).then(()=>{
+  if(typeof window.L?.map!=='function')throw Error('Map library unavailable');
+  return window.L;
+ }).catch(error=>{for(const node of nodes)node.remove();restaurantMapAssetsPromise=null;throw error;});
+ return restaurantMapAssetsPromise;
+}
+function currentRestaurantMapForm(userId,restaurantId){
+ return !!userId&&access.isPlatformAdmin===true&&currentUser?.id===userId&&document.getElementById('restaurantForm').elements.id.value===restaurantId;
+}
+async function openRestaurantLocationMap(){
+ const f=document.getElementById('restaurantForm'),userId=currentUser?.id,restaurantId=f.elements.id.value;
+ if(!currentRestaurantMapForm(userId,restaurantId))return false;
+ const box=document.getElementById('restaurantLocationMap'),hint=document.getElementById('restaurantLocationHint');box.style.display='block';
+ if(!restaurantLocationMap)hint.textContent='Loading map…';
+ try{
+  const L=await loadRestaurantMapAssets();
+  if(!currentRestaurantMapForm(userId,restaurantId))return false;
+  const lat=Number(f.elements.latitude.value),lon=Number(f.elements.longitude.value),has=Number.isFinite(lat)&&Number.isFinite(lon)&&f.elements.latitude.value!==''&&f.elements.longitude.value!=='';
+  if(!restaurantLocationMap){restaurantLocationMap=L.map('restaurantLocationMap').setView(has?[lat,lon]:[25.07,73.88],has?16:6);L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'}).addTo(restaurantLocationMap);restaurantLocationMap.on('click',e=>{if(access.isPlatformAdmin===true)setRestaurantPin(e.latlng.lat,e.latlng.lng);});}
+  setTimeout(()=>restaurantLocationMap?.invalidateSize(),120);if(has)setRestaurantPin(lat,lon);
+  hint.textContent='Map par restaurant ki exact jagah tap karein ya pin drag karein.';return true;
+ }catch(error){if(currentRestaurantMapForm(userId,restaurantId))hint.textContent='Map load nahi hua. Internet check karke map dobara kholen.';return false;}
+}
 document.getElementById('restaurantPickMap').addEventListener('click',openRestaurantLocationMap);
-document.getElementById('restaurantUseLocation').addEventListener('click',()=>{if(!navigator.geolocation){alert('Location support nahi hai. Map par pin karein.');return}navigator.geolocation.getCurrentPosition(p=>{openRestaurantLocationMap();setTimeout(()=>setRestaurantPin(p.coords.latitude,p.coords.longitude),180)},()=>alert('Location permission allow karein ya map par manually pin karein.'),{enableHighAccuracy:true,timeout:12000});});
+document.getElementById('restaurantUseLocation').addEventListener('click',()=>{
+ const f=document.getElementById('restaurantForm'),userId=currentUser?.id,restaurantId=f.elements.id.value;
+ if(!currentRestaurantMapForm(userId,restaurantId))return;
+ if(!navigator.geolocation){alert('Location support nahi hai. Map par pin karein.');return;}
+ navigator.geolocation.getCurrentPosition(p=>{if(!currentRestaurantMapForm(userId,restaurantId))return;setRestaurantPin(p.coords.latitude,p.coords.longitude);void openRestaurantLocationMap();},()=>{if(currentRestaurantMapForm(userId,restaurantId))alert('Location permission allow karein ya map par manually pin karein.');},{enableHighAccuracy:true,timeout:12000});
+});
 document.getElementById('restaurantForm').addEventListener('submit',async e=>{e.preventDefault();if(!access.isPlatformAdmin){alert('Only Super Admin can save onboarding records.');return}const f=new FormData(e.target),btn=e.submitter,id=f.get('id');btn.disabled=true;try{const status=String(f.get('status')||''),restaurant=state.restaurants.find(r=>r.id===id),requestedPublish=f.get('is_published')==='on';const publish=requestedPublish&&status==='Active'&&!!restaurant&&restaurant.onboardingStatus==='approved';if(requestedPublish&&!publish)throw new Error('Publish karne ke liye pehle restaurant ko Admin se Approve karein aur status Active rakhein.');if(publish&&id&&!restaurant.is_published){const {count,error:menuCheckError}=await sb.from('menu_items').select('id',{count:'exact',head:true}).eq('restaurant_id',id).eq('is_available',true);if(menuCheckError)throw menuCheckError;if(!count)throw new Error('Publish karne se pehle kam se kam ek available menu item add karein.');}else if(publish&&!id){throw new Error('Pehle restaurant save karein, phir menu item add karke publish karein.');}const payload={name:String(f.get('name')||'').trim(),contact_person:String(f.get('contact_person')||'').trim()||null,phone:String(f.get('phone')||'').trim()||null,email:String(f.get('email')||'').trim()||null,city:String(f.get('city')||'Rajsamand').trim()||'Rajsamand',status,address:String(f.get('address')||'').trim()||null,latitude:f.get('latitude')?Number(f.get('latitude')):null,longitude:f.get('longitude')?Number(f.get('longitude')):null,notes:String(f.get('notes')||'').trim()||null,is_published:publish,updated_at:new Date().toISOString()};let result;if(id){/* Admin may publish and edit onboarding, but operational fields are owner-only. */delete payload.city;delete payload.latitude;delete payload.longitude;result=await sb.from('restaurants').update(payload).eq('id',id)}else{payload.created_by=currentUser.id;result=await sb.from('restaurants').insert(payload)}if(result.error)throw result.error;e.target.reset();closeModal('restaurantModal');await loadCloudData()}catch(err){alert('Restaurant save nahi hua: '+err.message)}finally{btn.disabled=false}});
 document.getElementById('orderChannel').addEventListener('change',()=>{togglePosPaymentFields();refreshOrderTableOptions()});document.getElementById('posPaidAmount').addEventListener('input',updateOrderTotal);document.getElementById('posBalanceAction').addEventListener('change',updateOrderTotal);document.getElementById('orderForm').addEventListener('change',event=>{if(event.target.name==='bite_tender')updateOrderTotal()});document.getElementById('posPickerItemName').addEventListener('input',syncPosPickerMenuPrice);document.getElementById('posPickerItemName').addEventListener('keydown',handlePosMenuSearchKeydown);document.getElementById('posSearchWrap').addEventListener('focusout',event=>{if(!event.currentTarget.contains(event.relatedTarget))hidePosMenuSuggestions()});document.addEventListener('pointerdown',event=>{if(!event.target.closest('#posSearchWrap'))hidePosMenuSuggestions()});
 function showPosWhatsAppBillDialog(payload){

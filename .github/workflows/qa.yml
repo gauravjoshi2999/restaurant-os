@@ -338,6 +338,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_receipt_dates_pg_test.sql
           psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_overlap_guard.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_overlap_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_bulk_live_fixture.sql
           psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_bulk_candidate.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_bulk_pg_test.sql
 

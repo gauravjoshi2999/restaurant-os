@@ -39,6 +39,18 @@ begin
  if not rejected then raise exception 'Unconfirmed batch accepted';end if;
  rejected:=false;begin perform public.bite_historical_room_bulk_import(other_p,b2,'paper-2026',rows,true);exception when insufficient_privilege then rejected:=true;end;
  if not rejected then raise exception 'Cross property import accepted';end if;
+ -- A canonical stay touches the requested arrival day. Do not create a historical duplicate.
+ changed:=jsonb_build_array(
+ jsonb_set(jsonb_set(rows->0,'{source_ref}','"BULK-QA-LIVE-OK"'),'{room_number}','"BULK-000"'),
+ jsonb_set(jsonb_set(rows->0,'{source_ref}','"BULK-QA-LIVE-CONFLICT"'),'{room_number}','" bulk-live-1 "'));
+ rejected:=false;begin perform public.bite_historical_room_bulk_import(p,b2,'paper-2026',changed,true);
+ exception when sqlstate 'P0001' then if sqlerrm like 'H15_CANONICAL_STAY_CONFLICT:%' then rejected:=true;else raise;end if;end;
+ if not rejected then raise exception 'Canonical stay conflict accepted';end if;
+ if exists(select 1 from public.bite_owner_historical_entries where property_id=p and guest_details->>'import_batch'=b2::text) then raise exception 'Partial canonical conflict batch survived';end if;
+ -- A different property has a matching room number/date but cannot block this owner's batch.
+ result:=public.bite_historical_room_bulk_import(p,b2,'paper-2026',jsonb_build_array(changed->0),true);
+ if (result->>'count')::int<>1 then raise exception 'Foreign canonical stay affected owner import';end if;
+
  if (select count(*) from public.bite_owner_historical_entries where property_id=p and guest_details->>'import_batch'=b::text)<>2 then raise exception 'Retry duplicated rows';end if;
  raise notice 'PASS atomic historical room import, exact retry, changed/partial replay, duplicate reference, rollback, money validation, confirmation and tenant isolation';
 end$$;
