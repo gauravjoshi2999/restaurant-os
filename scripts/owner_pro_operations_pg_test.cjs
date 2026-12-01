@@ -168,6 +168,7 @@ async function main(){
   await c.query('reset role');
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_historical_unpaid_expenses_candidate.sql'),'utf8'));
   await sign(c);
+  const readyResult=(await c.query('select public.owner_historical_unpaid_expenses_ready($1,$2) result',[ids.p,ids.r])).rows[0].result;assert.equal(readyResult.ready,true);assert.equal(readyResult.unpaid_only,true);
   const source='synthetic-2020',historicDate='2020-01-10',batch=randomUUID();
   const billRow=(ref,amount='25.05',date=historicDate)=>({source_ref:ref,expense_date:date,department:'restaurant',category:'Other',description:'Synthetic historical service',expense_amount:amount,paid_amount:'0'});
   const importExpenses=async(rows,request=randomUUID(),confirm=true,property=ids.p,outlet=ids.r)=>(await c.query('select public.owner_historical_unpaid_expenses($1,$2,$3,$4,$5::jsonb,$6) result',[property,outlet,request,source,JSON.stringify(rows),confirm])).rows[0].result;
