@@ -131,3 +131,29 @@ test('idle prefetch respects permission, offline state, dialogs and changed prop
  const request=app.preloadRoute('new-bill');assert.equal(reads,1);access.property.id='property-b';release();
  assert.equal(await request,false);
 });
+
+
+test('independent editor and online cache slots survive switching; full route always requires its own complete snapshot',async()=>{
+ const calls=[];
+ const {app,access}=setup(context=>context.BiteOwnerProfessional.register('restaurant',A=>{
+  for(const id of ['new-bill','orders','pos-history'])A.route(id,{},()=>id);
+  const part=r=>r.view==='new-bill'?'editor':r.view==='orders'?'online':'full';
+  return {readPartition:part,readKey:r=>[part(r)],readCovers:(a,b)=>a[0]==='full'&&b[0]!=='full',load:async(scope,request)=>calls.push(request.view)};
+ }));
+ await app.go('new-bill');await app.go('orders');await app.go('new-bill');await app.go('orders');
+ assert.deepEqual(calls,['new-bill','orders']);assert.equal(app.ready('restaurant'),true);
+ await app.go('pos-history');assert.deepEqual(calls,['new-bill','orders','pos-history']);
+ await app.go('new-bill');await app.go('orders');assert.equal(calls.length,3,'complete snapshot covers both narrow routes');
+ app.invalidate('restaurant');await app.go('orders');await app.go('new-bill');assert.equal(calls.length,5);
+ await app.go('orders');assert.equal(calls.length,5,'partial refresh keeps the other partial slot');
+ access.property.permissions.push('expense_entry');await app.go('orders');assert.equal(calls.length,6,'permissions are part of every cache key');
+});
+test('failed background editor read does not replace a verified online page with its error',async()=>{
+ let release;const {app}=setup(context=>context.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('new-bill',{},()=>'<div>Editor</div>');A.route('orders',{},()=>'<div>Orders</div>');
+  return {readPartition:r=>r.view,readKey:r=>[r.view],load:async(scope,r)=>{if(r.view==='new-bill'){await new Promise(resolve=>release=resolve);throw Error('Editor temporarily unavailable');}}};
+ }));
+ await app.go('orders');await app.go('home');const pref=app.preloadRoute('new-bill');
+ const online=app.go('orders');await new Promise(resolve=>setImmediate(resolve));release();
+ await Promise.all([pref,online]);assert.equal(app.view,'orders');assert.equal(app.ready('restaurant'),true);assert.equal(app._errors.restaurant,undefined);
+});
