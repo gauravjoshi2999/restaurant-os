@@ -183,6 +183,34 @@ def main():
                 }''')
                 assert all(v == {'shared': 1, 'forced': 2} for v in workspace_reads.values()), workspace_reads
                 print('PASS shared workspace read counts (3 pages, one shared read, one forced refresh):', workspace_reads, flush=True)
+                # Exercise the exact reported route sequence in actual Chromium.
+                # The data transport is synthetic and read-only; no order is issued.
+                fast_switch = page.evaluate('''async () => {
+                    const q=window.qaOwner,a=q.app,rpc='bite_owner_restaurant_contract_v1';
+                    const count=()=>q.calls.filter(c=>c.name===rpc).length;
+                    const main=()=>document.getElementById('biteOwnerProfessional').shadowRoot.getElementById('main');
+                    const open=async(id,p={})=>{
+                        await a.go(id,p);
+                        if(a.view!==id||!a.ready('restaurant')||a._errors.restaurant||a._pageError||main().querySelector('.state-skeleton'))throw Error('Route not usable: '+id);
+                    };
+                    a.invalidate('restaurant');const initial=count();
+                    await open('new-bill');
+                    if(!main().querySelector('.r-menu-grid button[data-act="r-item"]'))throw Error('POS menu missing');
+                    await open('orders');
+                    if(!main().querySelector('.r-order-board'))throw Error('Online queue missing');
+                    const cold=count()-initial;
+                    await open('new-bill');await open('orders');
+                    const warm=count()-initial;
+                    const id=a.s.restaurant.orders[0]?.id;if(!id)throw Error('Expected synthetic order');
+                    await open('order-detail',{id});await open('orders');
+                    const detail=count()-initial;
+                    await open('pos-history');const full=count()-initial;
+                    if(!a.s.restaurant.bills.length)throw Error('Full ledger missing');
+                    await open('new-bill');await open('orders');const covered=count()-initial;
+                    return {cold,warm,detail,full,covered};
+                }''')
+                assert fast_switch == {'cold':2,'warm':2,'detail':2,'full':3,'covered':3}, fast_switch
+                print('PASS independent New POS Bill and Bite orders read reuse, cached detail and complete receipt history:',fast_switch,flush=True)
                 host_checks = check_legacy_host_layout(page, artifacts)
                 print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:

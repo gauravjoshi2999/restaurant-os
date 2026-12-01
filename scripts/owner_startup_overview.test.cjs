@@ -11,7 +11,7 @@ function harness({role='owner',property=true,professional=true,modulePresent=tru
  const document={body,getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},querySelector(){return null;},querySelectorAll(){return [];}};
  const location={search,hash:''},access={role,isPlatformAdmin:role==='super_admin',property:property?{id:'synthetic-property',capabilities:['restaurant_pos']}:null,restaurantId:'synthetic-outlet',needsProperty:false};
  const window={location,scrollTo(){},matchMedia:()=>({matches:true}),BiteHospitality:{applyShell(){}},BiteCapabilities:{has:()=>true}};
- if(modulePresent)window.BiteOwnerProfessional={clear(){calls.push('clear');},async sync(){calls.push('professional');return professional;},preloadPOS(){calls.push('preload');}};
+ if(modulePresent)window.BiteOwnerProfessional={clear(){calls.push('clear');},async sync(options={}){calls.push('professional');if(professional)options.onRender?.();return professional;},preloadPOS(){calls.push('preload');}};
  const c={window,document,location,access,URLSearchParams,currentUser:null,ownerReviewScope:null,ownerPushHealthRequest:0,ownerPushHealthBusy:false,BiteOwner:{activatePage(){calls.push('activate-page');}},async loadAccessContext(){calls.push('access');},async loadCloudData(){calls.push('cloud');},async showPage(id){calls.push('page:'+id);},startRealtimeOrderUpdates(){calls.push('realtime');},startOwnerCancellationAlerts(){calls.push('cancellations');},async syncOwnerPushToken(){calls.push('push');},async handlePendingNativeOwnerAction(){},async handlePendingNativeApprovalOpen(){},showAuthError(message){calls.push('auth-error:'+message);}};
  vm.createContext(c);vm.runInContext(source,c);
  return {c,calls,run:()=>c.activateSession({id:'synthetic-user',app_metadata:{must_change_password:password}})};
@@ -41,15 +41,34 @@ test('Do not load legacy overview when a late rollout reply belongs to a differe
  const h=harness();h.c.window.BiteOwnerProfessional.sync=async()=>{h.c.access.property={id:'changed-property'};return false;};await h.run();assert.ok(!h.calls.includes('page:overview'));
 });
 
-test('restored Professional startup overlaps the independent reads but keeps the boot guard and alerts until both finish',async()=>{
- const h=harness();let finishCloud;
+test('restored Professional startup reveals only the verified shell without waiting for hidden legacy data',async()=>{
+ const h=harness();let finishCloud,render;
  h.c.loadCloudData=async()=>{h.calls.push('cloud');await new Promise(resolve=>finishCloud=resolve);h.calls.push('cloud-complete');};
+ h.c.window.BiteOwnerProfessional.sync=async(options)=>{h.calls.push('professional');await new Promise(resolve=>render=()=>{options.onRender?.();resolve();});return true;};
  const run=h.run();await new Promise(resolve=>setImmediate(resolve));
- assert.ok(h.calls.includes('professional'),'Professional read must start before the legacy read completes');
- assert.ok(!h.calls.includes('splash:bite-session-check'));assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
+ assert.ok(h.calls.includes('professional'),'Professional read starts before legacy completes');
+ assert.ok(!h.calls.includes('splash:bite-session-check'),'guard still covers unverified shell');
+ render();await new Promise(resolve=>setImmediate(resolve));
+ assert.ok(h.calls.includes('splash:bite-session-check'),'verified shell visible before hidden legacy data finishes');
+ assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
  finishCloud();await run;
- assert.ok(h.calls.indexOf('cloud-complete')<h.calls.indexOf('splash:bite-session-check'));
+ assert.ok(h.calls.indexOf('splash:bite-session-check')<h.calls.indexOf('cloud-complete'));
+ assert.ok(h.calls.indexOf('cloud-complete')<h.calls.indexOf('realtime'));
  assert.ok(h.calls.indexOf('realtime')<h.calls.indexOf('preload'));
+});
+test('late rollout callback after property change cannot reveal or start the old session',async()=>{
+ const h=harness();let render;
+ h.c.window.BiteOwnerProfessional.sync=async(options)=>{await new Promise(resolve=>render=()=>{options.onRender?.();resolve();});return false;};
+ const run=h.run();await new Promise(resolve=>setImmediate(resolve));h.c.access.property={id:'other-property'};render();await run;
+ assert.ok(!h.calls.includes('splash:bite-session-check'));assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
+});
+test('restored recovery and legacy rollout fallback keep the boot guard until initialization completes',async()=>{
+ for(const opts of [{professional:false},{search:'?type=recovery'},{search:'?bite_page=pos'}]){
+  const h=harness(opts);let finish;
+  h.c.loadCloudData=async()=>{await new Promise(resolve=>finish=resolve);};
+  const run=h.run();await new Promise(resolve=>setImmediate(resolve));assert.ok(!h.calls.includes('splash:bite-session-check'));
+  finish();await run;assert.ok(h.calls.includes('splash:bite-session-check'));
+ }
 });
 test('interactive login keeps the previous sequential initialization; recovery/password flow does not preload',async()=>{
  const h=harness({restored:false});let finish;
