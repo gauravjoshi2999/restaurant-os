@@ -85,7 +85,7 @@ e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 money(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2});},
 moneyPaise(n){return this.money((Number(n)||0)/100);},
 localize(v){return globalThis.BiteOwnerLocale?.translate(v,this.s.uiLanguage)??v;},
-localizeDOM(el){globalThis.BiteOwnerLocale?.apply(el,this.s.uiLanguage);},
+localizeDOM(el){if(host){host.lang=this.s.uiLanguage;const skip=host.shadowRoot?.querySelector('.skip');if(skip)skip.textContent=this.s.uiLanguage==='en'?'Skip to main content':'मुख्य स्क्रीन पर जाएँ';}globalThis.BiteOwnerLocale?.apply(el,this.s.uiLanguage);},
 date(v){if(!v)return '—';const d=new Date(String(v).slice(0,10)+'T12:00:00');return isNaN(d)?String(v):d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});},
 icon(n){return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[n]||icons.document)+'</svg>';},
 btn(label,act,args={},kind='primary',ic=''){return '<button type="button" class="btn '+this.e(kind)+'" data-act="'+this.e(act)+'" data-args="'+this.e(JSON.stringify(args))+'">'+(ic?this.icon(ic):'')+'<span>'+this.e(this.localize(label))+'</span></button>';},
@@ -321,7 +321,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     for(const file of ['owner-pro.css','owner-pro-hotel.css','owner-pro-restaurant.css','owner-pro-operations.css']){const link=realDocument.createElement('link');link.rel='stylesheet';link.href=new URL(file,assetBase).href;shadow.append(link);}
     const shell=realDocument.createElement('div');shell.innerHTML='<a href="#main" class="skip">मुख्य स्क्रीन पर जाएँ</a><div id="app"></div><dialog id="dialog" aria-labelledby="modal-title"></dialog><div id="request-status" class="request-status" role="status" hidden></div><div class="toast" id="toast" role="status" aria-live="polite"></div>';shadow.append(shell);
     const main=realDocument.getElementById('mainApp');main.append(host);main.dataset.ownerProfessional='true';realDocument.body.classList.add('bite-owner-professional');
-    app=makeApp(shadow);app._mountedKey=app.scope().key;
+    app=makeApp(shadow);app._mountedKey=app.scope().key;const language=app.s.uiLanguage;try{root.localStorage.setItem('bite_owner_boot_language',language);}catch{}root.biteSetOwnerBootLanguage?.(language);
     const id=root.location.hash.replace(/^#(?:owner\/)?/,'');
     const mounted=app;
     await mounted.go(mounted.routes[id]?id:'home',{}, {replace:true,onRender:()=>{if(app===mounted&&request===syncRequest&&signature(ctx)===scopeKey)options.onRender?.();}});return app===mounted&&signature(ctx)===scopeKey;

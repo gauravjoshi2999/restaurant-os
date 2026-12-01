@@ -798,13 +798,26 @@ body.bite-session-check #biteSessionSplash{
 <body data-bite-app="workspace" class="bite-session-check">
 <div id="biteSessionSplash" role="status" aria-live="polite">
  <div class="bite-spin" data-bite-boot-loading aria-hidden="true"></div>
- <span data-bite-boot-loading>Bite workspace khul raha hai…</span>
+ <span id="biteBootMessage" data-bite-boot-loading>Opening your Bite workspace…</span>
  <div id="biteBootRecovery" hidden>
-  <strong>Connection check delayed</strong>
-  <p>Workspace connect nahi ho paya. Saved login clear nahi hua hai. Internet check karke dobara kholen.</p>
-  <button type="button" class="btn" onclick="location.reload()">Retry connection</button>
+  <strong id="biteBootRecoveryTitle">Connection check delayed</strong>
+  <p id="biteBootRecoveryNote">Your saved login is safe. Check your connection and retry.</p>
+  <button id="biteBootRetry" type="button" class="btn" onclick="location.reload()">Retry connection</button>
  </div>
 </div>
+<script>
+/* Language-only hint for the pre-auth splash. Never grants access or selects a property. */
+(function(){
+ window.biteSetOwnerBootLanguage=function(language){
+  const hi=language==='hi';
+  const labels={biteBootMessage:hi?'Bite खोल रहे हैं…':'Opening your Bite workspace…',biteBootRecoveryTitle:hi?'कनेक्शन में देरी':'Connection check delayed',biteBootRecoveryNote:hi?'आपका लॉगिन सुरक्षित है। इंटरनेट जाँचकर फिर कोशिश करें।':'Your saved login is safe. Check your connection and retry.',biteBootRetry:hi?'फिर कोशिश करें':'Retry connection'};
+  for(const [id,label] of Object.entries(labels)){const el=document.getElementById(id);if(el)el.textContent=label;}
+  const splash=document.getElementById('biteSessionSplash');if(splash)splash.lang=hi?'hi':'en';
+ };
+ let hint='en';try{if(localStorage.getItem('bite_owner_boot_language')==='hi')hint='hi';}catch{}
+ window.biteSetOwnerBootLanguage(hint);
+})();
+</script>
 <script src="assets/owner-session-recovery.js?v=20261124-session1"></script>
 <div class="auth-screen" id="authScreen"><div class="auth-card"><div class="auth-brand">Bite</div><div class="small">Eat. Repeat.</div><h1 id="authTitle">Login to your account</h1><div class="small" id="authSubtitle">Sign in to access your cloud data.</div><form method="post" id="authForm"><div class="field" id="fullNameField" style="display:none"><label>Your name</label><input id="authName" autocomplete="name" placeholder="Full name"></div><div class="field"><label>Mobile number / Email</label><input id="authEmail" type="text" autocomplete="username" required placeholder="10-digit mobile number or email"></div><div class="field"><label>Password</label><input id="authPassword" type="password" autocomplete="current-password" minlength="6" required placeholder="At least 6 characters"></div><button class="btn" id="authSubmit" type="button">Login</button><button type="button" id="forgotPasswordBtn" style="border:0;background:none;color:#c64f35;cursor:pointer;padding:12px 0;font-weight:700;text-align:left">Forgot password?</button></form><div id="recoveryRequestPanel" style="display:none;margin-top:20px"><label for="recoveryEmail" style="display:block;font-weight:700;margin-bottom:9px">Registered Email Address</label><input id="recoveryEmail" type="email" autocomplete="email" placeholder="you@example.com" style="width:100%;padding:15px;border:1px solid #d1d5db;border-radius:10px;font:inherit"><button class="btn" type="button" id="sendRecoveryBtn" style="width:100%;margin-top:18px">Send reset link</button><button type="button" id="backToLoginBtn" style="display:block;margin:16px auto;border:0;background:transparent;color:#c64f35;font-weight:700;cursor:pointer">Back to login</button></div><div id="recoveryPanel" style="display:none;padding:15px;border:1px solid #e5e7eb;border-radius:12px;margin-top:12px"><h3 style="margin:0 0 10px">Set new password</h3><label for="recoveryPassword">New password (minimum 8 characters)</label><input id="recoveryPassword" type="password" minlength="8" autocomplete="new-password" style="width:100%;padding:12px;margin:8px 0;border:1px solid #d1d5db;border-radius:8px"><button class="btn" type="button" id="saveRecoveryPassword">Save new password</button><p id="recoveryStatus" role="status" style="font-size:13px"></p></div><div class="auth-error" id="authError"></div><button id="authSessionRetry" type="button" class="btn secondary" style="margin-top:10px" hidden onclick="retrySavedOwnerSession()">Reconnect saved login</button><div class="auth-actions"><span class="small" id="authSwitchLabel">New to Bite?</span><button type="button" id="authSwitch">Create account</button></div><div class="auth-help">Apne restaurant ka menu, orders aur roz ka hisaab ek jagah sambhalein. Owner login ke liye registered mobile number aur password use karein.</div></div></div><div class="app" id="mainApp" style="display:none">
 <aside class="side"><div class="brand bite-dashboard-brand"><img src="assets/bite-selected-wordmark.webp" alt="Bite — Eat. Repeat." style="width:160px;max-width:100%;height:auto;display:block"></div><div class="sub">FOR YOUR EVERYDAY BUSINESS</div><div class="od-sidebar-outlet" data-owner-only><span class="od-outlet-icon">B</span><div><strong id="ownerSidebarRestaurant">Your restaurant</strong><small>Owner workspace</small></div></div>
@@ -1535,15 +1548,15 @@ window.addEventListener('error',function(ev){const app=document.getElementById('
 <script src="assets/owner-v3-settlements.js?v=20261124-provider-not-initiated1"></script><script src="assets/owner-hotel-accounts.js?v=20261126-past-form1-continuity2-register-contract1-daybook2-launch1-guest-entry1-checkin1129-checkout-time1"></script><script src="assets/owner-v3-collections.js?v=20261122-a03-daily-coverage1-receiving-accounts1"></script><script src="assets/owner-v3-inventory.js?v=20261122-a07-verified1"></script><script src="assets/owner-v3-historical-reconcile.js?v=20261201-receipt-period1"></script><script src="assets/owner-family-checkin.js?v=20261121-h08preview2-deposit1"></script><script src="assets/owner-access-controls.js?v=20261118-guest-controls1-expense-entry1-guest-entry1"></script>
 <script src="assets/owner-hospitality.js?v=20261119-h11-reservation-filter1-uat002-custom1-continuity2-register-contract1-launch1-expense-entry1-guest-entry1-trial2-checkin1129-desk1-checkout-time1-subscription1"></script><script src="assets/owner-operations.js?v=20261117-register1-checkin1129"></script>
 <script src="assets/owner-historical-entries.js?v=20261201-receipt-date1"></script>
-<script src="assets/owner-pro-i18n.js?v=20261201-room-board4"></script>
-<script src="assets/owner-pro-core.js?v=20261201-fast-workspace3"></script>
-<script src="assets/owner-pro-hotel.js?v=20261201-workspace-lookups1"></script>
+<script src="assets/owner-pro-i18n.js?v=20261201-english-recovery1"></script>
+<script src="assets/owner-pro-core.js?v=20261201-english-recovery1"></script>
+<script src="assets/owner-pro-hotel.js?v=20261201-english-recovery1"></script>
 <script src="assets/owner-pro-restaurant.js?v=20261201-fast-workspace3"></script>
 <script src="assets/owner-month-review.js?v=20261201-close-preflight1"></script>
 <script src="assets/owner-pro-operations.js?v=20261201-close-preflight1"></script>
 <script src="assets/owner-pro-device.js?v=20261130-professional1"></script>
 <script src="assets/owner-historical-csv.js?v=20261201-unpaid-expense1"></script>
-<script src="assets/owner-pro-settings.js?v=20261201-unpaid-expense1"></script>
+<script src="assets/owner-pro-settings.js?v=20261201-english-recovery1"></script>
 <!-- Internal design research is not part of the Owner production UI. -->
 <script src="assets/owner-pro-shell.js?v=20261130-professional1"></script>
 <script>
