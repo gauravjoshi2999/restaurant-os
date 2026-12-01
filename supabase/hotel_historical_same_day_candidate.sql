@@ -49,4 +49,26 @@ begin
 end
 $fn$;
 revoke all on function public.bite_historical_room_overlap_guard() from public,anon,authenticated;
+
+-- A scope-bound read-only capability, not an authorization bypass or write endpoint.
+create or replace function public.bite_historical_same_day_ready(p_property uuid)
+returns jsonb language plpgsql stable security invoker set search_path='' as $fn$
+declare t boolean; cmd regprocedure;
+begin
+ if auth.uid() is null or p_property is null or not exists(
+  select 1 from public.bite_property_members m where m.property_id=p_property and m.user_id=auth.uid() and m.active and m.role in ('owner','manager')
+ ) then raise exception 'Historical register access denied' using errcode='42501';end if;
+ t:=exists(select 1 from pg_catalog.pg_constraint c
+    where c.conrelid='public.bite_owner_historical_entries'::regclass and c.conname='bite_historical_scope'
+      and pg_catalog.pg_get_constraintdef(c.oid) like '%departure_time%' and pg_catalog.pg_get_constraintdef(c.oid) like '%arrival_time%')
+   and exists(select 1 from pg_catalog.pg_trigger t join pg_catalog.pg_proc f on f.oid=t.tgfoid
+    where t.tgrelid='public.bite_owner_historical_entries'::regclass and not t.tgisinternal and t.tgenabled in ('O','A')
+      and f.oid=to_regprocedure('public.bite_historical_room_overlap_guard()')
+      and pg_catalog.pg_get_functiondef(f.oid) like '%Two explicitly timed same-day records%');
+ cmd:=to_regprocedure('private.bite_owner_pro_hotel_command(uuid,text,jsonb,uuid)');
+ return jsonb_build_object('version',1,'property_id',p_property,'same_day',t,'professional_ready',t and coalesce(pg_catalog.pg_get_functiondef(cmd) like '%Same-day historical stay requires actual arrival and later departure times%',false));
+end
+$fn$;
+revoke all on function public.bite_historical_same_day_ready(uuid) from public,anon,authenticated;
+grant execute on function public.bite_historical_same_day_ready(uuid) to authenticated;
 commit;

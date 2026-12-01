@@ -100,3 +100,10 @@ test('H15 completed historical same-day requires exact increasing original times
  assert.equal(valid(now,now,now,'08:30','11:00'),false);
  assert.equal(valid(day,'2026-10-03',now),true);
 });
+
+test('same-day entry paths check server capability before writing and keep original dates unchanged',()=>{
+ const legacy=source.slice(source.indexOf('async function save(form,kind)'),source.indexOf("const pendingKey='bite_historical_request:"));
+ const hotel=fs.readFileSync('assets/owner-pro-hotel.js','utf8');const action=hotel.slice(hotel.indexOf("formHotel('h-history-save'"),hotel.indexOf("actionHotel('h-history-export'"));
+ assert.match(legacy,/if\(date===departure\)/);assert.match(legacy,/bite_historical_same_day_ready/);assert.match(legacy,/ready\.property_id!==id/);assert.match(legacy,/Keep the original dates unchanged/);
+ assert.match(action,/bite_historical_same_day_ready/);assert.match(action,/professional_ready!==true/);assert.match(action,/A\.assertCurrent\(scope\)/);assert.match(action,/A\._modalSequence!==sequence/);assert.ok(action.indexOf('bite_historical_same_day_ready')<action.indexOf('confirmHotel('));
+});

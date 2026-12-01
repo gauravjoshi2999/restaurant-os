@@ -4,8 +4,10 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 do $$
 declare p uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';d date:=(now() at time zone 'Asia/Kolkata')::date-10;
-  first_id uuid:=gen_random_uuid();failed boolean; bad jsonb;
+  first_id uuid:=gen_random_uuid();failed boolean; bad jsonb; ready jsonb;
 begin
+ ready:=public.bite_historical_same_day_ready(p);
+ if ready->>'same_day' is distinct from 'true' or ready->>'property_id' is distinct from p::text or ready->>'version' is distinct from '1' then raise exception 'Missing timed readiness capability';end if;
  insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,room_number,amount,guest_details)
  values(first_id,'room',p,d,d,'Synthetic day use morning','QA-DAY-1',500,'{"arrival_time":"08:00","departure_time":"11:00"}'),
  (gen_random_uuid(),'room',p,d,d,'Synthetic adjacent day use',' qa-day-1 ',500,'{"arrival_time":"11:00","departure_time":"14:00"}'),
@@ -52,6 +54,8 @@ begin
   values(gen_random_uuid(),'room',p,d,d,'Cross property','QA-DAY-1',1,'{"arrival_time":"14:00","departure_time":"15:00"}');
  exception when insufficient_privilege then failed:=true;end;
  if not failed then raise exception 'Cross property room write accepted';end if;
+ failed:=false;begin perform public.bite_historical_same_day_ready(p);exception when insufficient_privilege then failed:=true;end;
+ if not failed then raise exception 'Cross property timed readiness accepted';end if;
  raise notice 'PASS same-day original times, adjacent use, overlap, invalid times, ambiguous boundary, idempotency and tenant isolation';
 end$$;
 reset role;

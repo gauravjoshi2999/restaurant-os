@@ -171,6 +171,7 @@
    const departure=getField(form,'departure')?.value;
    const arrivalTime=getField(form,'arrival_time')?.value||'',departureTime=getField(form,'departure_time')?.value||'';
    if(!validCompletedStay(date,departure,today(),arrivalTime,departureTime))throw new Error('Choose completed past stay dates. For same-day stays, enter actual arrival and later departure times.');
+   if(date===departure){const session=ctx;let ready;try{const result=await session.sb.rpc('bite_historical_same_day_ready',{p_property:id});if(result.error)throw result.error;ready=result.data;}catch{throw Error('Same-day historical save is not available on this server yet. Keep the original dates unchanged.');}if(ctx!==session||ctx.getUser?.()?.id!==user||scope(kind)!==id||currentDate(form)!==date||getField(form,'departure')?.value!==departure||!form.isConnected)throw Error('The historical form or workspace changed. Reopen the original record.');if(ready?.version!==1||ready.property_id!==id||ready.same_day!==true)throw Error('Same-day historical save is not available on this server yet. Keep the original dates unchanged.');}
    const rId=getField(form,'room_id')?.value;
    const room=root.BiteHospitality?.getWorkspace?.()?.rooms?.find(r=>r.id===rId);
    const roomNumber=String(getField(form,'history_room_number')?.value||room?.number||'').trim();
