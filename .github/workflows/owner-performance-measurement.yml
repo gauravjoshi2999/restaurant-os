@@ -5,6 +5,7 @@ on:
       - fix/owner-startup-defer-admin-map-20261201
     paths:
       - scripts/owner_performance_benchmark.py
+      - scripts/owner_saved_session_benchmark.py
       - .github/workflows/owner-performance-measurement.yml
   workflow_dispatch:
 permissions:
@@ -38,5 +39,40 @@ jobs:
         with:
           name: owner-performance-measurements
           path: artifacts/owner-performance/
+          if-no-files-found: warn
+          retention-days: 14
+  saved-session-startup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 76ce77d6b775de40e2a2e8f89043b521def6efb9
+          path: startup-before
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2134e482917d4253a9f1900fe2a6c4cb17c72a83
+          path: startup-after
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser runner
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: Compare deployed Owner saved-session startup before and after optimization
+        run: |
+          python scripts/owner_saved_session_benchmark.py --root startup-before --out artifacts/startup/before.json --expected-hotel-reads 2
+          python scripts/owner_saved_session_benchmark.py --root startup-after --out artifacts/startup/after.json --expected-hotel-reads 1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-saved-session-startup
+          path: artifacts/startup/
           if-no-files-found: warn
           retention-days: 14
