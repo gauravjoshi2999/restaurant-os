@@ -192,13 +192,41 @@ function lineFromRecord(x){const opts=x.selected_options_snapshot?.length?x.sele
 function lineFromQuote(x){return{id:A.uid(),menuId:x.menu_item_id,name:x.item_name,qty:Number(x.quantity),unitPricePaise:fromMoney(x.unit_price),totalPaise:fromMoney(x.line_total),basePaise:fromMoney(x.base_unit_price),variant:(x.options||[]).filter(o=>o.group_id===product(x.menu_item_id)?.variantGroupId).map(o=>o.name).join(', ')||'Regular',variantId:(x.options||[]).find(o=>o.group_id===product(x.menu_item_id)?.variantGroupId)?.choice_id||'base',addons:(x.options||[]).filter(o=>o.group_id!==product(x.menu_item_id)?.variantGroupId).map(o=>({id:o.choice_id,name:o.name,pricePaise:fromMoney(o.price_delta)})),optionChoiceIds:(x.options||[]).map(o=>o.choice_id),note:x.note||''};}
 // The read key mirrors every route-dependent query parameter. Detail screens and
 // report ranges remain distinct; only identical datasets are reused.
+// A new-bill editor needs the current catalogue, choices, tables, drafts,
+// customers, room targets and feature contract, not the full order ledger.
 function restaurantReadKey(request){
+ if(request.view==='new-bill')return ['editor',today(),businessDay()];
  const reporting=request.view==='restaurant-reports',from=(reporting?R.filters.reportFrom:R.filters.billFrom)||(reporting?businessDay():new Date(Date.now()-30*864e5).toISOString().slice(0,10)),to=(reporting?R.filters.reportTo:R.filters.billTo)||(reporting?businessDay():today());
  const detailId=['bill-detail','order-detail'].includes(request.view)?request.params?.id||null:null;
- return [reporting,from,to,today(),businessDay(),detailId,A.can('menu')||A.can('pos')||request.view==='qr-menu'];
+ return ['full',reporting,from,to,today(),businessDay(),detailId,A.can('menu')||A.can('pos')||request.view==='qr-menu'];
+}
+const by=(list,key)=>{const map=new Map();for(const row of list||[]){const id=row[key];if(!map.has(id))map.set(id,[]);map.get(id).push(row);}return map;};
+function applyEditorRows(raw){
+ // Response-local indexes avoid rescanning all menu and order records per row.
+ // Buckets retain server row order; they do not alter permissions, prices or receipt dates.
+
+ const choicesByGroup=by(raw.choices,'option_group_id'),linksByItem=by(raw.links,'menu_item_id');
+ const cat=new Map((raw.categories||[]).map(c=>[c.id,c.name]));
+ const groups=(raw.groups||[]).map(g=>({...g,choices:choicesByGroup.get(g.id)||[]}));
+ const groupsById=by(groups,'id'),variantGroups=new Set(groups.filter(g=>g.owner_kind==='variant').map(g=>g.id));
+ R.addons=(raw.choices||[]).filter(c=>!variantGroups.has(c.option_group_id)).map(c=>({id:c.id,name:c.name,pricePaise:fromMoney(c.price_delta),available:c.is_available&&groupsById.get(c.option_group_id)?.[0]?.is_available,groupId:c.option_group_id,revision:c.owner_revision||0}));
+ R.menu=(raw.menu||[]).map(m=>{const linkedIds=new Set((linksByItem.get(m.id)||[]).filter(l=>l.is_available).map(l=>l.option_group_id));const linked=groups.filter(g=>linkedIds.has(g.id));const vg=linked.find(g=>g.id===m.owner_variant_group_id);const base=fromMoney(m.price);return{id:m.id,code:m.owner_code||'',name:m.name,category:cat.get(m.category_id)||'बिना कैटेगरी',categoryId:m.category_id,description:m.description||'',pricePaise:base,dietary:m.dietary_type||(m.is_vegetarian?'veg':'non_veg'),available:m.is_available,photo:m.image_url||'',favourite:!!m.owner_favourite,revision:m.owner_revision||0,variantGroupId:vg?.id,variantRevision:vg?.owner_revision||0,variants:vg?vg.choices.filter(c=>c.is_available).map(c=>({id:c.id,name:c.name,pricePaise:base+fromMoney(c.price_delta)})):[{id:'base',name:'Regular',pricePaise:base}],addonIds:linked.filter(g=>g.id!==vg?.id).flatMap(g=>g.choices.map(c=>c.id)),optionGroups:linked.filter(g=>g.id!==vg?.id),channels:{pos:m.owner_pos!==false,online:m.owner_online!==false,qr:m.owner_qr!==false,room:m.owner_room!==false}};});
+ R.optionGroups=groups;R.customers=(raw.customers||[]).map(c=>({id:c.id,name:c.full_name,phone:c.phone,status:c.status}));
+ R.tables=(raw.tables||[]).map(t=>({id:t.id,name:t.table_name,seats:t.seats,area:t.area||'',reserved:!!t.owner_reserved,revision:t.owner_revision||0}));
+ R.rooms=(Array.isArray(raw.rooms)?raw.rooms:[]).map(r=>({id:r.room_id||r.id,roomId:r.room_id||r.id,folioId:r.folio_id,stayId:r.stay_id,label:'कमरा '+r.room,guestName:r.guest||''}));
+ R.held=(raw.drafts||[]).map(d=>{let p=d.payload||{},legacy=!Array.isArray(p.lines);return{...p,id:d.id,heldId:d.id,revision:d.owner_revision||0,name:p.name||p.customer_name||'Saved bill',guest:p.guest||p.customer_name||'Walk-in',service:p.service||(p.visitType==='dine_in'?'dine-in':'takeaway'),tableId:p.tableId||'',roomId:p.roomId||'',guestCount:p.guestCount||p.guest_count||1,discountPaise:p.discountPaise||0,discountReason:p.discountReason||'',note:p.note||'',lines:legacy?(p.items||[]).map((l,i)=>({id:'legacy-'+i,menuId:l.menuItemId||'',name:l.name,qty:Number(l.quantity),unitPricePaise:fromMoney(l.unit_price),basePaise:fromMoney(l.unit_price),variant:'Regular',variantId:'base',addons:[],optionChoiceIds:[],note:''})):p.lines,status:d.owner_status||'held',updated:new Date(d.updated_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),legacy};});
+
+}
+function reconcileHeldDraft(){
+ if(R.draft?.heldId&&!R.dirty){const current=R.held.find(d=>d.id===R.draft.heldId&&d.status==='held');R.draft=current?copy(current):null;}
+}
+function restaurantReadCovers(loaded,requested){
+ // A full restaurant read already contains the complete editor projection.
+ // Never allow a partial editor read to stand in for a full ledger read.
+ return Array.isArray(loaded)&&Array.isArray(requested)&&loaded[0]==='full'&&requested[0]==='editor'&&loaded[4]===requested[1]&&loaded[5]===requested[2]&&loaded[7]===true;
 }
 async function load(scope,request={view:A.view,params:{...A.p}}){
- const requestedView=request.view,requestedId=request.params?.id;
+ const requestedView=request.view,requestedId=request.params?.id,editorOnly=requestedView==='new-bill';
  if(!scope.restaurantId){clear();R.loaded=true;return;}
  const oldKey=R.scopeKey;if(oldKey&&oldKey!==scope.key)clear();R.scopeKey=scope.key;
  // Contract and base table reads are independent. Start them together.
@@ -208,13 +236,21 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  const tasks={};const add=(key,p)=>tasks[key]=p;
  if(canMenu){add('categories',rows('menu_categories',scope));add('menu',rows('menu_items',scope));add('groups',rows('menu_option_groups',scope));add('choices',rows('menu_option_choices',scope));add('links',rows('menu_item_option_groups',scope));}
  if(canPos){add('tables',rows('restaurant_tables',scope,{eq:{is_active:true}}));if(isOwner())add('drafts',rows('restaurant_pos_drafts',scope,{eq:{created_by:scope.userId}}));add('customers',rows('restaurant_customers',scope,{eq:{status:'Active'}}));}
+ if(!editorOnly){
  if(canPos||canOrders||canFinance){add('orders',rows('orders',scope,{eq:{is_demo:false},from:from+(reporting?'T11:00:00+05:30':'T00:00:00+05:30'),to:nextDay(to)+(reporting?'T11:00:00+05:30':'T00:00:00+05:30')}));if(today()<from||today()>to)add('todayOrders',rows('orders',scope,{eq:{is_demo:false},from:today()+'T00:00:00+05:30',to:nextDay(today())+'T00:00:00+05:30'}));add('activeOrders',rows('orders',scope,{eq:{is_demo:false},ids:['Received','Accepted','Preparing','Ready','Handed Over'],idColumn:'status'}));}
  if(canPos||canFinance){add('paymentsInRange',rows('restaurant_order_payments',scope,{column:'payment_date',from,to:nextDay(to)}));add('refundsInRange',rows('restaurant_order_refunds',scope,{column:'refund_date',from,to:nextDay(to)}));}
  if(canOrders||canFinance)add('onlineRefundsInRange',rows('bite_refund_jobs',scope,{column:'provider_checked_at',from:from+(reporting?'T11:00:00+05:30':'T00:00:00+05:30'),to:nextDay(to)+(reporting?'T11:00:00+05:30':'T00:00:00+05:30')}));
  if(canOrders){add('reviews',rows('restaurant_reviews',scope));add('confirmations',rows('bite_order_confirmations',scope));add('customerRequests',rows('restaurant_customer_order_requests',scope));}
  if(canPos||canFinance)add('archive',rows('bite_owner_historical_entries',scope,{eq:{entry_kind:'pos'}}));
+ }
  if(A.can('cap:charge_to_room')&&(canPos||A.can('perm:room_charge')))add('rooms',A.rpc('bite_room_charge_targets',{p_property:scope.propertyId}));
  const raw={};const [features]=await Promise.all([featureRead,Promise.all(Object.entries(tasks).map(async([k,p])=>raw[k]=await p))]);A.assertCurrent(scope);
+ if(editorOnly){
+  applyEditorRows(raw);R.features=features;R.loaded=true;reconcileHeldDraft();
+  // Leave the last complete ledger/notices intact. The distinct editor cache
+  // key cannot certify a history, orders, reports or other full-data route.
+  return;
+ }
  raw.orders=[...new Map([...(raw.orders||[]),...(raw.activeOrders||[]),...(raw.todayOrders||[])].map(o=>[o.id,o])).values()].sort((a,b)=>String(b.order_date).localeCompare(a.order_date));
  const detailId=['bill-detail','order-detail'].includes(requestedView)?requestedId:null;
  const extraIds=[...new Set([detailId,...(raw.customerRequests||[]).map(x=>x.order_id),...(raw.paymentsInRange||[]).map(x=>x.order_id),...(raw.refundsInRange||[]).map(x=>x.order_id),...(raw.onlineRefundsInRange||[]).map(x=>x.order_id)].filter(id=>id&&!raw.orders.some(o=>o.id===id)))];
@@ -226,19 +262,7 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  await Promise.all(Object.entries(dependent).map(async([k,p])=>raw[k]=await p));A.assertCurrent(scope);
  for(const [key,extra]of [['payments','paymentsInRange'],['refunds','refundsInRange'],['onlineRefunds','onlineRefundsInRange']])raw[key]=[...new Map([...(raw[key]||[]),...(raw[extra]||[])].map(x=>[x.id,x])).values()];
  if(raw.roomLinks?.length){raw.roomFolios=await rows('bite_folios',scope,{tenant:false,eq:{property_id:scope.propertyId},ids:[...new Set(raw.roomLinks.map(x=>x.folio_id))]});const stayIds=[...new Set(raw.roomFolios.map(f=>f.stay_id).filter(Boolean))];raw.roomStays=stayIds.length?await rows('bite_stays',scope,{tenant:false,eq:{property_id:scope.propertyId},ids:stayIds}):[];}A.assertCurrent(scope);
- // Response-local indexes avoid rescanning all menu and order records per row.
- // Buckets retain server row order; they do not alter permissions, prices or receipt dates.
- const by=(list,key)=>{const map=new Map();for(const row of list||[]){const id=row[key];if(!map.has(id))map.set(id,[]);map.get(id).push(row);}return map;};
- const choicesByGroup=by(raw.choices,'option_group_id'),linksByItem=by(raw.links,'menu_item_id');
- const cat=new Map((raw.categories||[]).map(c=>[c.id,c.name]));
- const groups=(raw.groups||[]).map(g=>({...g,choices:choicesByGroup.get(g.id)||[]}));
- const groupsById=by(groups,'id'),variantGroups=new Set(groups.filter(g=>g.owner_kind==='variant').map(g=>g.id));
- R.addons=(raw.choices||[]).filter(c=>!variantGroups.has(c.option_group_id)).map(c=>({id:c.id,name:c.name,pricePaise:fromMoney(c.price_delta),available:c.is_available&&groupsById.get(c.option_group_id)?.[0]?.is_available,groupId:c.option_group_id,revision:c.owner_revision||0}));
- R.menu=(raw.menu||[]).map(m=>{const linkedIds=new Set((linksByItem.get(m.id)||[]).filter(l=>l.is_available).map(l=>l.option_group_id));const linked=groups.filter(g=>linkedIds.has(g.id));const vg=linked.find(g=>g.id===m.owner_variant_group_id);const base=fromMoney(m.price);return{id:m.id,code:m.owner_code||'',name:m.name,category:cat.get(m.category_id)||'बिना कैटेगरी',categoryId:m.category_id,description:m.description||'',pricePaise:base,dietary:m.dietary_type||(m.is_vegetarian?'veg':'non_veg'),available:m.is_available,photo:m.image_url||'',favourite:!!m.owner_favourite,revision:m.owner_revision||0,variantGroupId:vg?.id,variantRevision:vg?.owner_revision||0,variants:vg?vg.choices.filter(c=>c.is_available).map(c=>({id:c.id,name:c.name,pricePaise:base+fromMoney(c.price_delta)})):[{id:'base',name:'Regular',pricePaise:base}],addonIds:linked.filter(g=>g.id!==vg?.id).flatMap(g=>g.choices.map(c=>c.id)),optionGroups:linked.filter(g=>g.id!==vg?.id),channels:{pos:m.owner_pos!==false,online:m.owner_online!==false,qr:m.owner_qr!==false,room:m.owner_room!==false}};});
- R.optionGroups=groups;R.customers=(raw.customers||[]).map(c=>({id:c.id,name:c.full_name,phone:c.phone,status:c.status}));
- R.tables=(raw.tables||[]).map(t=>({id:t.id,name:t.table_name,seats:t.seats,area:t.area||'',reserved:!!t.owner_reserved,revision:t.owner_revision||0}));
- R.rooms=(Array.isArray(raw.rooms)?raw.rooms:[]).map(r=>({id:r.room_id||r.id,roomId:r.room_id||r.id,folioId:r.folio_id,stayId:r.stay_id,label:'कमरा '+r.room,guestName:r.guest||''}));
- R.held=(raw.drafts||[]).map(d=>{let p=d.payload||{},legacy=!Array.isArray(p.lines);return{...p,id:d.id,heldId:d.id,revision:d.owner_revision||0,name:p.name||p.customer_name||'Saved bill',guest:p.guest||p.customer_name||'Walk-in',service:p.service||(p.visitType==='dine_in'?'dine-in':'takeaway'),tableId:p.tableId||'',roomId:p.roomId||'',guestCount:p.guestCount||p.guest_count||1,discountPaise:p.discountPaise||0,discountReason:p.discountReason||'',note:p.note||'',lines:legacy?(p.items||[]).map((l,i)=>({id:'legacy-'+i,menuId:l.menuItemId||'',name:l.name,qty:Number(l.quantity),unitPricePaise:fromMoney(l.unit_price),basePaise:fromMoney(l.unit_price),variant:'Regular',variantId:'base',addons:[],optionChoiceIds:[],note:''})):p.lines,status:d.owner_status||'held',updated:new Date(d.updated_at).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}),legacy};});
+ applyEditorRows(raw);
  const itemsByOrder=by(raw.items,'order_id'),paymentsByOrder=by(raw.payments,'order_id'),refundsByOrder=by(raw.refunds,'order_id'),historyByOrder=by(raw.history,'order_id'),snapshotsByOrder=by(raw.roomSnapshots,'order_id'),issueByOrder=by(raw.issueDetails,'order_id'),serviceByOrder=by(raw.service,'order_id'),visitsByOrder=by(raw.visits,'order_id'),summariesByOrder=by(raw.summaries,'order_id'),roomLinksByOrder=by(raw.roomLinks,'source_order_id'),foliosById=by(raw.roomFolios,'id'),staysById=by(raw.roomStays,'id'),signalsByOrder=by(raw.paymentSignals,'order_id'),preparationByOrder=by(raw.preparation,'order_id'),ordersById=by(raw.orders,'id'),draftsByReview=by(raw.reviewDrafts,'review_id');
  const rawFinancial=new Map((raw.financials||[]).map(f=>[f.order_id,f]));const canonicalLines=o=>{const snap=snapshotsByOrder.get(o.id)?.[0];return snap?(snap.quote?.lines||[]).map(lineFromQuote):(itemsByOrder.get(o.id)||[]).map(lineFromRecord);};
  R.bills=raw.orders.filter(o=>o.channel?.startsWith('POS - ')).map(o=>{const details=issueByOrder.get(o.id)?.[0],visit=serviceByOrder.get(o.id)?.[0]||visitsByOrder.get(o.id)?.[0],summary=summariesByOrder.get(o.id)?.[0],payments=(paymentsByOrder.get(o.id)||[]).map(x=>({id:x.id,amountPaise:fromMoney(x.amount),method:String(x.payment_method).toLowerCase().replace('bank transfer','bank'),date:x.payment_date,reference:x.reference||''})),refund=(refundsByOrder.get(o.id)||[]).reduce((n,x)=>n+fromMoney(x.refund_amount),0),snapshot=snapshotsByOrder.get(o.id)?.[0],roomLink=(roomLinksByOrder.get(o.id)||[]).find(x=>x.kind==='charge'&&x.category==='food'),folio=foliosById.get(roomLink?.folio_id)?.[0],stay=staysById.get(folio?.stay_id)?.[0],gross=fromMoney(o.amount),discount=fromMoney(o.waived_off_amount??0),total=gross===null?null:gross-discount,paid=payments.reduce((n,x)=>n+x.amountPaise,0),due=(snapshot||roomLink)?0:details?fromMoney(details.due_at_issue):summary?fromMoney(summary.balance_amount):Math.max(0,total-paid);return{id:o.id,code:o.order_code,day:localDay(o.order_date),businessDay:businessDay(o.order_date),service:snapshot||roomLink?'room-service':(visit?.service_type||visit?.visit_type)==='dine_in'||o.channel==='POS - Dine-in'?'dine-in':'takeaway',guest:o.customer_name||'Walk-in',customerId:o.restaurant_customer_id||'',tableId:o.table_id||'',roomId:snapshot?.room_id||stay?.room_id||'',stayId:snapshot?.stay_id||folio?.stay_id||'',folioId:snapshot?.folio_id||roomLink?.folio_id||'',lines:canonicalLines(o),subtotalPaise:gross,discountPaise:discount,discountReason:details?.discount_reason||'',taxPaise:null,totalPaise:total,payments,duePaise:due,dueKnown:!!details||!!summary,dueAtIssueKnown:!!details,refundPaise:refund,status:['Rejected','Cancelled'].includes(o.status)?'cancelled':(snapshot||roomLink)?'room':refund>=paid&&paid>0?'refunded':refund>0?'partial':due>0?'due':'paid',orderStatus:o.status,original:o};});
@@ -248,7 +272,7 @@ async function load(scope,request={view:A.view,params:{...A.p}}){
  R.archive=(raw.archive||[]).map(x=>({id:x.id,day:x.record_date,guest:x.customer_name||'',amountPaise:fromMoney(x.amount),source:x.notes||'Historical register',items:x.items,receivedPaise:fromMoney(x.received_amount)}));
  R.customerRequests=(raw.customerRequests||[]).map(r=>{const o=ordersById.get(r.order_id)?.[0];return{id:r.id,restaurantId:r.restaurant_id,orderId:r.order_id,type:r.request_type,status:r.status,message:r.message,response:r.response||'',createdAt:r.created_at,respondedAt:r.responded_at||null,code:o?.order_code||r.order_id,guest:o?.customer_name||'Customer',orderStatus:o?.status||'',orderChannel:o?.channel||'',orderLoaded:!!o};}).sort((a,b)=>String(b.createdAt).localeCompare(a.createdAt));
  R.confirmations=raw.confirmations||[];R.raw=raw;R.features=features;R.loaded=true;buildReportFacts();
- if(R.draft?.heldId&&!R.dirty){const current=R.held.find(d=>d.id===R.draft.heldId&&d.status==='held');R.draft=current?copy(current):null;}
+ reconcileHeldDraft();
 }
 function buildReportFacts(){
  const facts=[],sales=[],unknown=[];
@@ -440,6 +464,6 @@ const activeTableBills=id=>R.bills.filter(b=>b.tableId===id&&!['Completed','Reje
 function notices(){return A.can('orders')&&R.loaded&&R.scopeKey===A.scope().key?[...R.orders.filter(o=>o.paid&&o.status==='new').map(o=>({id:'restaurant-paid:'+o.id,title:'Paid online order · '+(o.code||o.id),body:o.guest+' · स्वीकार करने की जाँच बाकी',route:'order-detail',params:{id:o.id},kind:'order'})),...R.customerRequests.filter(r=>r.status==='Pending').map(r=>({id:'restaurant-customer-request:'+r.id,title:customerRequestType(r)+' · '+r.code,body:'ग्राहक का अनुरोध पढ़ें और वर्तमान भूमिका के अनुसार निर्णय लें।',route:'orders',params:{requestId:r.id},kind:'customer-request'}))]:[];}
 
 A.restaurantInventory={routes,actions,forms};
-return {load,readKey:restaurantReadKey,readTtlMs:10000,clear,notices};
+return {load,readKey:restaurantReadKey,readCovers:restaurantReadCovers,readTtlMs:10000,clear,notices};
 });
 })(window);
