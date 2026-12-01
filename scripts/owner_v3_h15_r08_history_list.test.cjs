@@ -88,3 +88,15 @@ test('H15 original guest receipt date is independent of bill date and requires a
  assert.equal(h(0,'','', '2026-11-20').received_date,null);
  for(const [date,method] of [['','Cash'],['2026-11-21','Cash'],['2026-02-30','Cash'],['2026-10-05','']])assert.throws(()=>h(3000,date,method,'2026-11-20'));
 });
+
+test('H15 completed historical same-day requires exact increasing original times',()=>{
+ const valid=setup().api.validCompletedStay,day='2026-10-02',now='2026-11-20';
+ assert.equal(valid(day,day,now,'08:30','11:00'),true);
+ assert.equal(valid(day,day,now,'11:00','11:00'),false);
+ assert.equal(valid(day,day,now,'12:00','11:00'),false);
+ assert.equal(valid(day,day,now,'','11:00'),false);
+ assert.equal(valid(day,day,now,'24:00','23:59'),false);
+ assert.equal(valid(day,day,now,'8:00','11:00'),false);
+ assert.equal(valid(now,now,now,'08:30','11:00'),false);
+ assert.equal(valid(day,'2026-10-03',now),true);
+});

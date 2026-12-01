@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 1 December 2026 — Historical P0 follow-up
+
+[PR #377](https://github.com/gauravjoshi2999/restaurant-os/pull/377) deployed after [successful main QA and live Pages verification](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46610765516). [PR #378](https://github.com/gauravjoshi2999/restaurant-os/pull/378) merged as `39b9ee3e9d2f4c073687462a562144007dcc47e2` after [22/22 QA jobs passed](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46609462266). It separates historical POS receipt period from billing period without posting cash. Second deployed SHA and actual owner acceptance are pending at this checkpoint.
+
+New draft candidate: isolated SQL and legacy past-register form accept historical same-day stays only with actual ordered times, prevent overlapping timed uses and conservatively reject ambiguous overnight boundary conflicts. No existing records or production DDL changed. Do not merge UI or apply production candidate until isolation tests, recovery/restore evidence, approved migration, and compatible Owner Professional RPC/form follow-up are ready. Existing old rows are immutable; no guessing checkout times. Cross-check against original register and live history before any future ledger migration. Excel import and opening balances remain independent next batches.
+
 ## 1 December 2026 — Historical accounting P0
 
 [PR #377](https://github.com/gauravjoshi2999/restaurant-os/pull/377) merged as `907198eff9b0e9377b800eaf455d1e5cdee4752f` after [22/22 exact-head QA jobs](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46606233509) passed. It captures explicit original POS receipt dates and methods rather than defaulting to live payment fields. No legacy dates were invented and no production business rows were changed. Main QA/Pages deployment and real Owner acceptance remain pending at this checkpoint.
