@@ -69,7 +69,8 @@
   function makeApp(shadow) {
     const resources=new Map(),locks=new Set(),invalid=new Set();
     const readKey=(resource,request)=>JSON.stringify(resource.readKey?resource.readKey(request):[request.view,request.params||{}]);
-    const fresh=(name,resource,scope,request)=>!resource.readFailed&&!invalid.has(name)&&resource.key===scope.key&&resource.routeKey===readKey(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(resource.readTtlMs??30000);
+    const matchesRead=(resource,request)=>{const requested=readKey(resource,request);return resource.routeKey===requested||!!(resource.routeKey&&resource.readCovers?.(JSON.parse(resource.routeKey),JSON.parse(requested)));};
+    const fresh=(name,resource,scope,request)=>!resource.readFailed&&!invalid.has(name)&&resource.key===scope.key&&matchesRead(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(typeof resource.readTtlMs==='function'?resource.readTtlMs(request):(resource.readTtlMs??30000));
     const A={ctx,dom:domFacade(shadow),s:initialState(ctx),routes:{},actions:{},forms:{},p:{},view:'home',trail:[],issues:[],version:'1.0-production',today:localDay(),businessDay:root.BiteOwner?.businessDay?.()||businessDay(),_module:'shell',_navigationSequence:0,_modalSequence:0,_loading:false,_errors:{},_destroyed:false};
     Object.assign(A,{
 e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
@@ -104,7 +105,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       on(id,callback,required){this.actions[id]=callback;(this._actionMeta||={})[id]={required,module:this._module};},
       form(id,callback,required){this.forms[id]=callback;(this._formMeta||={})[id]={required,module:this._module};},
       allowed(id){const r=this.routes[id];return !!r&&(!r.permission||this.can(r.permission));},
-      ready(name){const resource=resources.get(name);return !resource?.load||!!resource.loadedAt&&resource.key===signature(ctx)&&resource.routeKey===readKey(resource,{view:this.view,params:this.p||{}});},
+      ready(name){const resource=resources.get(name);return !resource?.load||!!resource.loadedAt&&resource.key===signature(ctx)&&matchesRead(resource,{view:this.view,params:this.p||{}});},
       refresh(){
         if(this._destroyed||!this.render)return;
         const active=shadow.activeElement,editable=active&&['INPUT','TEXTAREA','SELECT'].includes(active.tagName)&&active.closest?.('#app');
@@ -135,24 +136,30 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         if(changed&&navigation===this._navigationSequence&&this.current(scope)&&this.view===id)this.refresh();
       },
       async back(){const previous=this.trail.pop()||{id:'home',p:{}};return this.go(previous.id,previous.p,{replace:true});},
-      async loadModule(name,force=false){
+      async loadModule(name,force=false,explicitRequest=null){
         const resource=resources.get(name);if(!resource?.load)return;
-        const scope=this.scope(),request={view:this.view,params:structuredClone(this.p||{})};
+        const scope=this.scope(),request=explicitRequest?{view:explicitRequest.view,params:structuredClone(explicitRequest.params||{})}:{view:this.view,params:structuredClone(this.p||{})};
         this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');
         const routeKey=readKey(resource,request),promiseKey=scope.key+':'+routeKey,revision=resource.readRevision||0;
         if(resource.promise){
           if(resource.promiseKey===promiseKey&&resource.promiseRevision===revision)return resource.promise;
           try{await resource.promise;}catch(error){if(!this.current(scope))throw error;}
-          this.assertCurrent(scope);return this.loadModule(name,force);
+          this.assertCurrent(scope);return this.loadModule(name,force,explicitRequest);
         }
         if(!force&&fresh(name,resource,scope,request))return false;
-        resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;this.refresh();
+        resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;if(!explicitRequest||this.routes[this.view]?.module===name)this.refresh();
         resource.promise=(async()=>{
           try{await resource.load(scope,request);this.assertCurrent(scope);resource.key=scope.key;resource.routeKey=routeKey;resource.loadedAt=Date.now();resource.readFailed=false;if((resource.readRevision||0)===revision)invalid.delete(name);delete this._errors[name];}
           catch(error){if(this.current(scope)){resource.readFailed=true;this._errors[name]=error.message||'Records load नहीं हुए।';}throw error;}
           finally{resource.promise=null;if(this.loading)this.loading[name]=false;}
         })();
         return resource.promise;
+      },
+      async preloadRoute(id){
+        if(this._destroyed||this.busy||this.modalOptions||this.view!=='home'||!this.routes[id]||!this.allowed(id)||root.navigator?.onLine===false)return false;
+        const scope=this.scope(),name=this.routes[id].module;
+        if(resources.get(name)?.promise)return false;
+        try{await this.loadModule(name,false,{view:id,params:{}});return this.current(scope);}catch(error){return false;}
       },
       invalidate(...names){for(const name of names.flat()){invalid.add(name);const resource=resources.get(name);if(resource)resource.readRevision=(resource.readRevision||0)+1;}},
       notices(){const rows=[];for(const resource of resources.values())if(resource.key===signature(ctx)&&resource.loadedAt&&typeof resource.notices==='function')rows.push(...resource.notices());return [...new Map(rows.map(row=>[row.id,row])).values()];},
@@ -291,12 +298,12 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     return !result.error&&result.data?.owner_workspace==='professional';
   }
   async function sync(){
-    const request=++syncRequest,a=ctx?.getAccess?.(),user=ctx?.getUser?.();
+    const request=++syncRequest,a=ctx?.getAccess?.(),user=ctx?.getUser?.(),scopeKey=signature(ctx);
     if(!user?.id||a?.role!=='owner'||a?.isPlatformAdmin||!a?.property?.id||user.app_metadata?.must_change_password===true){clear();return false;}
     if(app&&app.scope().key===app._mountedKey)return true;
     // Erase the previous account/property before awaiting the new pilot preference.
     if(app)clear(false);
-    if(!(await rolloutEnabled(ctx,request))||request!==syncRequest)return false;
+    if(!(await rolloutEnabled(ctx,request))||request!==syncRequest||signature(ctx)!==scopeKey)return false;
     clear(false);generation++;
     host=realDocument.createElement('div');host.id='biteOwnerProfessional';host.lang='hi';host.className='bite-owner-professional-host';
     const shadow=host.attachShadow({mode:'open'});
@@ -305,10 +312,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     const main=realDocument.getElementById('mainApp');main.append(host);main.dataset.ownerProfessional='true';realDocument.body.classList.add('bite-owner-professional');
     app=makeApp(shadow);app._mountedKey=app.scope().key;
     const id=root.location.hash.replace(/^#(?:owner\/)?/,'');
-    await app.go(app.routes[id]?id:'home',{}, {replace:true});return true;
+    const mounted=app;
+    await mounted.go(mounted.routes[id]?id:'home',{}, {replace:true});return app===mounted&&signature(ctx)===scopeKey;
   }
   function clear(increment=true){if(increment)syncRequest++;generation++;app?.destroy();app=null;host?.remove();host=null;realDocument?.body.classList.remove('bite-owner-professional');const main=realDocument?.getElementById('mainApp');if(main)delete main.dataset.ownerProfessional;}
-  const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
+  const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},preloadPOS(){const target=app;if(!target||target.view!=='home'||!target.allowed('new-bill'))return;const scope=target.scope();const run=()=>{if(app===target&&target.current(scope)&&target.view==='home'&&realDocument?.visibilityState!=='hidden')void target.preloadRoute('new-bill');};if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:1500});else root.setTimeout(run,250);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
   root.BiteOwnerProfessional=api;
   root.addEventListener?.('popstate',event=>{if(app&&event.state?.biteOwnerProfessional)void app.go(event.state.id,event.state.params||{},{replace:true});});
   root.addEventListener?.('bite:owner-summary',()=>api.refresh());
