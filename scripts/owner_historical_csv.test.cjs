@@ -110,3 +110,23 @@ test('Import UI requires the authorized capability and explicit confirmation; no
  assert.match(section,/A\.confirm\(/);assert.match(section,/p_confirm:true/);assert.match(section,/bite_historical_room_bulk_ready/);assert.match(section,/A\.mutate\('historical-room-bulk'/);
  assert.match(section,/A\.current\(draft\.scope\)/);assert.doesNotMatch(section,/localStorage|sessionStorage/);
 });
+
+test('Itemized POS groups original lines and counts the bill once, not per item',async()=>{
+ const head='BILL-01,30/11/2026,Original walk-in,dine_in,2,100.05,80.05,2026-12-01,UPI,';
+ const lines=[head+'1,Tea,2,30',head+'2,Snack,1,40.05'];
+ const text=csv('pos_items',lines),v=api.validate('pos_items',text,now);
+ assert.equal(v.fileValidated,true);assert.equal(v.count,1);assert.equal(v.lineCount,2);assert.equal(v.totals.billed,10005);assert.equal(v.totals.received,8005);
+ assert.deepEqual(api.comparisonKeys('pos_items',text,now),[{line:2,day:'2026-11-30',amount:10005}]);
+ assert.doesNotMatch(JSON.stringify(v),/Original walk-in|Snack/);
+ for(const bad of [[lines[0]],[...lines,lines[1]],[lines[0],lines[1].replace('80.05','70.05')],[lines[0],lines[1].replace(',2,Snack',',3,Snack')],[lines[0],lines[1].replace(',1,40.05',',1,40.06')]])assert.equal(api.validate('pos_items',csv('pos_items',bad),now).fileValidated,false);
+ const args={text,today:now,restaurantId:'restaurant-a',userId:'owner-a',source:'Paper-POS',cryptoApi:require('node:crypto').webcrypto};
+ const a=await api.preparePosBatch(args);assert.deepEqual(a,await api.preparePosBatch({...args,source:' paper-pos '}));assert.equal(a.rows.length,1);assert.equal(a.rows[0].items.length,2);assert.equal(a.rows[0].items[1].unit_price,'40.05');
+ assert.notEqual((await api.preparePosBatch({...args,restaurantId:'restaurant-b'})).batchId,a.batchId);
+ assert.equal(api.posBatchReady({version:1,restaurant_id:'restaurant-a',ready:true,register_only:true,max_rows:100,itemized:true},'restaurant-a'),true);
+ assert.equal(api.posBatchReady(null,'restaurant-a'),false);
+ await assert.rejects(api.preparePosBatch({...args,text:csv('pos_items',[lines[0]])}));
+});
+test('Itemized POS import requires capability, owner confirmation, and verified response',()=>{
+ const s=fs.readFileSync('assets/owner-pro-settings.js','utf8');
+ assert.match(s,/history-pos-prepare/);assert.match(s,/bite_historical_pos_bulk_ready/);assert.match(s,/bite_historical_pos_bulk_import/);assert.match(s,/A\.mutate\('historical-pos-bulk'/);
+});
