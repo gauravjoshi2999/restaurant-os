@@ -19,6 +19,7 @@ async function main(){
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_initial_money_opening_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_delete_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_manual_cashbook_correction_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_payment_correction_candidate.sql'),'utf8'));
   console.log('PASS schema + additive migration + initial opening and expense correction candidates compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
@@ -169,6 +170,44 @@ async function main(){
    assert.equal(original.length,2);assert(original.some(x=>x.action==='owner_pro_manual_cashbook_edit'&&Number(x.detail.before.amount)!==345.09));assert(original.some(x=>x.action==='owner_pro_manual_cashbook_delete'&&Number(x.detail.before.amount)===345.09));await sign(c);
   }
   console.log('PASS both manual cashbook sources: audited edit/delete, canonical ledger recalculation, closed-day/tenant/stale rejection and exact retry');
+  // Disposable recorded-payment correction, rolled back to preserve the other fixtures.
+  await c.query('begin');
+  try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint payment_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint payment_deny');await c.query('release savepoint payment_deny');}};
+   for(const dept of ['restaurant','hotel']){
+    const correctedBill=(await call('expense_save',{title:'Synthetic erroneous payment '+dept,amount:'200',day:dates.yesterday,category:'Other',workspace:dept,supplierId:dept==='restaurant'?supplier:'',initialMethod:'unpaid'})).id;
+    const payReq=randomUUID(),old=(await call('expense_payment',{id:correctedBill,amount:'50',day:dates.yesterday,method:'cash',reference:'Synthetic incorrect payment'},payReq)).paymentId;
+    let current=await ws(),row=current.expensePaymentCorrectionRows.find(x=>x.id===old);
+    assert.equal(current.expensePaymentCorrectionVersion,1);assert(row);
+    const beforeDue=current.expenses.find(x=>x.id===correctedBill);assert.equal(beforeDue.payments[0].amountPaise,5000);
+    const edit={id:correctedBill,paymentId:old,correctionKind:'edit',expectedVersion:row.version,reason:'Synthetic incorrect recorded payment',reviewed:'on',mistakenRecord:'on',day:dates.yesterday,amount:'35.05',method:'bank',reference:'Actual synthetic payment'};
+    await deny(()=>call('expense_payment_correct',{...edit,mistakenRecord:'off'}),/incorrectly recorded/);
+    await deny(()=>call('expense_payment_correct',{...edit,amount:'201'}),/exceeds remaining/);
+    await deny(()=>call('expense_payment_correct',{...edit,expectedVersion:'stale'}),/Payment changed/);
+    await sign(c,ids.manager);await deny(()=>call('expense_payment_correct',edit),/owner required|permission denied/i);await sign(c);
+    await c.query('reset role');
+    await c.query("insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)",[ids.r,dates.yesterday,ids.owner]);await sign(c);
+    await deny(()=>call('expense_payment_correct',edit),/open business days|locked/);
+    await c.query('reset role');await c.query("delete from restaurant_cashbook_closings where restaurant_id=$1 and close_date=$2",[ids.r,dates.yesterday]);await sign(c);
+    const correctionReq=randomUUID(),corrected=await call('expense_payment_correct',edit,correctionReq);
+    assert.equal(corrected.original_retained,true);assert.equal(corrected.payment_changed,false);assert(corrected.replacementPaymentId);assert.notEqual(corrected.replacementPaymentId,old);
+    assert.deepEqual(await call('expense_payment_correct',edit,correctionReq),corrected);
+    current=await ws();const updated=current.expenses.find(x=>x.id===correctedBill);assert.equal(updated.payments.length,1);assert.equal(updated.payments[0].amountPaise,3505);assert.equal(updated.payments[0].method,'bank');
+    assert(!current.expensePaymentCorrectionRows.some(x=>x.id===old));row=current.expensePaymentCorrectionRows.find(x=>x.id===corrected.replacementPaymentId);assert(row);
+    // A retry of the original recording cannot recreate an already corrected source.
+    assert.equal((await call('expense_payment',{id:correctedBill,amount:'50',day:dates.yesterday,method:'cash',reference:'Synthetic incorrect payment'},payReq)).paymentId,old);
+    const remove={id:correctedBill,paymentId:row.id,correctionKind:'void',expectedVersion:row.version,reason:'Synthetic duplicate paid record',reviewed:'on',mistakenRecord:'on'};
+    const voidReq=randomUUID(),voided=await call('expense_payment_correct',remove,voidReq);assert.equal(voided.replacementPaymentId,null);assert.deepEqual(await call('expense_payment_correct',remove,voidReq),voided);
+    assert.equal((await ws()).expenses.find(x=>x.id===correctedBill).payments.length,0);
+    await c.query('reset role');const audit=(await c.query("select before_record,after_record,replacement_allocation_id from private.owner_expense_payment_corrections where bill_id=$1 order by created_at",[correctedBill])).rows;
+    assert.equal(audit.length,2);assert(audit.some(x=>Number(x.before_record.allocation.amount)===50&&Number(x.after_record.allocation.amount)===35.05));
+    assert(audit.some(x=>Number(x.before_record.allocation.amount)===35.05&&x.after_record===null));
+    assert.equal((await c.query('select count(*)::int n from private.owner_expense_allocations where bill_id=$1',[correctedBill])).rows[0].n,0);
+    for(const a of audit){const sid=a.before_record.source.id;const table=dept==='restaurant'?'restaurant_expenses':'bite_property_expenses';assert.equal((await c.query('select count(*)::int n from public.'+table+' where id=$1',[sid])).rows[0].n,0);}
+    await sign(c);
+   }
+   console.log('PASS recorded expense payment correction for both source tables; retained originals, actual payable recalculation, stale/permission/closing/overpayment denial and replay');
+  }finally{await c.query('rollback');await sign(c);}
   const countReq=randomUUID();await call('stock_count',{id:stock,before:20,after:18,day:dates.day,reason:'Physical count',note:'Two kg count difference'},countReq);await reject(()=>call('stock_count',{id:stock,before:20,after:19,day:dates.day,reason:'Physical count',note:'Stale review input'}),/Stock changed/);
   await call('stock_waste',{stockId:stock,expected:18,quantity:1,day:dates.day,reason:'Damage',note:'Bag damage confirmed'});assert.equal((await ws()).stock[0].quantity,17);
   await c.query('reset role');const menu=randomUUID();await c.query("insert into menu_items(id,restaurant_id,name,price)values($1,$2,'Synthetic dish',200)",[menu,ids.r]);await sign(c);
