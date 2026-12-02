@@ -527,6 +527,39 @@
   if(base+(remainder?1n:0n)>999999999999n)throw Error('Package nightly rent exceeds the allowed limit.');
   return roomIds.map((id,index)=>({room_id:id,nightly_rate:Number(base+(BigInt(index)<remainder?1n:0n))/100}));
  }
+ // Find an exactly representable inclusive package using only authoritative, read-only quotes.
+ // No tax slab is assumed, no amount is rounded or booked without a matching server total.
+ async function inclusivePackageQuote(raw,arrival,departure,roomIds,quoteRates){
+  const cents=value=>{
+   const m=/^(\d+)(?:\.(\d{1,2}))?$/.exec(String(value).trim());
+   if(!m||m[1].length>12)throw Error('Invalid package or server amount.');
+   const n=Number(BigInt(m[1]+(m[2]||'').padEnd(2,'0')));
+   if(!Number.isSafeInteger(n))throw Error('Amount exceeds safe calculation range.');
+   return n;
+  };
+  const target=cents(raw);
+  packageRoomRates('0',arrival,departure,roomIds);
+  if(typeof quoteRates!=='function')throw Error('Server quote is unavailable.');
+  const nights=(Date.parse(departure)-Date.parse(arrival))/86400000;
+  const max=Math.min(Math.floor(target/nights),999999999999*roomIds.length);
+  let lo=0,hi=max,probe=max;
+  const seen=new Set();
+  for(let attempt=0;attempt<12&&lo<=hi;attempt++){
+   if(seen.has(probe))break;
+   seen.add(probe);
+   const rent=(BigInt(probe)*BigInt(nights)).toString().padStart(3,'0');
+   const rates=packageRoomRates(rent.slice(0,-2)+'.'+rent.slice(-2),arrival,departure,roomIds);
+   const quote=await quoteRates(rates);
+   if(!quote||typeof quote.hash!=='string'||!quote.hash)throw Error('Verified booking quote unavailable.');
+   const total=cents(quote.total);
+   if(total===target)return {rates,quote};
+   if(total<target)lo=probe+1;else hi=probe-1;
+   if(lo>hi)break;
+   const guess=total>0?Number(BigInt(probe)*BigInt(target)/BigInt(total)):hi;
+   probe=guess>=lo&&guess<=hi&&!seen.has(guess)?guess:lo+Math.floor((hi-lo)/2);
+  }
+  throw Error('The exact inclusive package could not be verified with equal nightly allocation. Review another package amount or individual room rates. No booking was saved.');
+ }
  function reservationAdvanceRoom(stayId){
   if(!has('reservations')||!has('folios')||root.BiteOwnerAccess?.can('payment_entry')===false||!['owner','manager'].includes(prop()?.role))throw Error('Booking payment access required.');
   const room=reservationReceipt(data,prop(),stayId,true).rooms.find(r=>r.stayId===stayId);
@@ -1475,6 +1508,6 @@
  }
  function clear(){root.BiteOwnerSubscription?.clear();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
  async function refreshContext(switchOutlet=false){const id=prop()?.id;await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===id)||null;applyShell();if(switchOutlet)await ctx.switchProperty(id)}
- root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,reservationDocumentGuest,packageRoomRates,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
+ root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,reservationDocumentGuest,packageRoomRates,inclusivePackageQuote,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
   getTabs:()=>C.tabs(prop(),restaurantAccess()).filter(t=>t.page==='more'||allowed()?.includes(t.page)),getMore:()=>[...C.hotel,...C.restaurant,...C.common,['settings','Settings','membership']].filter(r=>allowed()?.includes(r[0])).map(([page,label])=>[page,page==='expenses'&&expenseOnly()?'Record expense':label,'Open '+label,'›'])};
 })(typeof window!=='undefined'?window:globalThis);
