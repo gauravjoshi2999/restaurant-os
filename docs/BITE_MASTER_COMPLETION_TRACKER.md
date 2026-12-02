@@ -1,5 +1,13 @@
 # Bite master completion tracker
 
+## 2 December 2026 — Consolidated Owner, booking and historical release checklist
+
+- [x] Reconcile the three active handoffs with the live Pages marker, current main, open PRs, and Supabase migration inventory. GitHub Pages is the production host. The private Sites project is a workflow review.
+- [x] Owner English and slow-navigation fixes from [#407](https://github.com/gauravjoshi2999/restaurant-os/pull/407) passed the branch QA and merged. [Main QA](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46837271623) and the matching Pages marker must also be checked. Signed-in language persistence, mobile timings and the full real Owner route walk remain open.
+- [ ] [Booking #414](https://github.com/gauravjoshi2999/restaurant-os/pull/414) integrates multi-room allocation, canonical advance receipt, exact GST-inclusive quote verification, manual location message and reservation-to-check-in. Reconcile branch with current main, run exact-head QA and verify production release. Check partial room confirmations and synthetic cashbook/ID access in the authorized tenant. Existing case receipt verified separately, with no production match in the scoped reservation query.
+- [ ] Scheduled pre-arrival delivery is gated on an approved messaging provider, consent, template and a test destination. Public customer hotel booking and the legacy reservation document attachment flow need separate acceptance.
+- [ ] Historical corrections [#415](https://github.com/gauravjoshi2999/restaurant-os/pull/415) and staff payments [#413](https://github.com/gauravjoshi2999/restaurant-os/pull/413) need integrated exact-head QA and deployment verification. Cashbook/paid/settled corrections, historical import and monthly locks require coordinated backend release, private recovery evidence and authenticated acceptance where applicable. Preserve canonical posting and reconciliation guards.
+
 ## 2 December 2026 — Owner record corrections combined release candidate
 
 Independent exact-head QA runs for #405 (unpaid manual expense delete), #406 (manual historical room/POS reference edit and void) and #403 (local encrypted backup helper) completed successfully. This branch combines their source changes with the current Owner wide-language and scoped-read release. Combined exact-head CI is required before merge. The SQL files remain explicit candidates outside production migrations. No production record deletion, posting, dump/restore, payment or schema changes are claimed. Historical import, canonical paid-entry reversals, cashbook correction and month-wide lock remain distinct unfinished work. Recovery and actual Owner acceptance remain release gates.
