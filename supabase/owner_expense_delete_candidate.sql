@@ -22,7 +22,7 @@ revoke all on function private.owner_expense_delete_allowed(uuid,uuid,uuid) from
 do $patch$
 declare
  f regprocedure:=to_regprocedure('public.owner_operations_command(uuid,uuid,text,jsonb,uuid)');
- w regprocedure:=to_regprocedure('public.owner_operations_workspace(uuid,uuid,date,date,date,date)');
+ w regprocedure:=to_regprocedure('public.owner_operations_workspace(uuid,uuid,date,date,date,date,date)');
  s text; t text; a text; z text;
 begin
  if f is null or w is null then raise exception 'Required Owner operations functions missing';end if;
