@@ -91,3 +91,17 @@ test('rendered English audit system labels are translated and business examples 
  assert.equal(locale.translate('Language / भाषा','en'),'Language');
  for(const value of ['गुलाब जामुन','तंदूरी रोटी','मसाला कम रखें।','टेबल 01','अतिरिक्त पनीर · ₹50'])assert.equal(locale.translate(value,'en'),value);
 });
+
+test('booking labels translate in both directions and preserve the agreed amount',()=>{
+ for(const [english,hindi] of [
+  ['Group booking','ग्रुप बुकिंग'],
+  ['Agreed package amount (all rooms and nights)','सभी कमरों और रातों की तय कुल रकम'],
+  ['Final amount including applicable GST','लागू GST सहित कुल रकम'],
+  ['Booking advance receipt','बुकिंग एडवांस की रसीद'],
+  ['Welcome message','स्वागत संदेश'],
+ ]){
+  assert.equal(locale.translate(english,'hi'),hindi);
+  assert.equal(locale.translate(hindi,'en'),english);
+ }
+ assert.equal(locale.translate('₹14,000','hi'),'₹14,000');
+});
