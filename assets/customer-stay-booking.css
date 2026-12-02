@@ -69,3 +69,22 @@
   overflow-wrap: anywhere;
 }
 .bite-stay-open { margin: .65rem 0; }
+
+.bite-stay-entry { display: flex; justify-content: flex-end; }
+.bite-stay-open[hidden], .bite-stay-entry:empty { display: none; }
+.bite-stay-entry .bite-stay-open {
+  display: inline-flex; align-items: center; gap: .4rem;
+  margin: .25rem 0; border-radius: .75rem; font-size: .875rem;
+}
+.bite-stay-entry .bite-stay-open[hidden] { display: none; }
+#biteStayBooking { overscroll-behavior: contain; box-sizing: border-box; }
+#biteStayBooking [data-stay-search] button { width: 100%; }
+#biteStayBooking [data-stay-filter] { margin-top: 1rem; }
+#biteStayBooking [data-stay-support] { margin-top: .75rem; }
+@media (max-width: 600px) {
+  #biteStayBooking {
+    width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh;
+    margin: 0; border: 0; border-radius: 0;
+    padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  }
+}

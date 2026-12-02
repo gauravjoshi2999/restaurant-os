@@ -2,12 +2,15 @@
   'use strict';
 
   const dialog = document.getElementById('biteStayBooking');
+  if (dialog?.dataset.rollout !== 'enabled' || typeof dialog.showModal !== 'function' || typeof sb === 'undefined' || !sb) return;
   const client = sb;
-  if (!dialog) return;
 
   const searchForm = dialog.querySelector('[data-stay-search]');
   const requestForm = dialog.querySelector('[data-stay-request]');
   const results = dialog.querySelector('[data-stay-results]');
+  const destination = dialog.querySelector('[name="stayDestination"]');
+  const destinationField = dialog.querySelector('[data-stay-filter]');
+  const noMatch = dialog.querySelector('[data-stay-filter-empty]');
   const history = dialog.querySelector('[data-stay-history]');
   const status = dialog.querySelector('[data-stay-status]');
   const selection = dialog.querySelector('[data-stay-selection]');
@@ -65,13 +68,14 @@
   async function refreshHistory() {
     const version = ++historyVersion;
     history.replaceChildren();
-    const { data } = await client.auth.getSession();
-    if (version !== historyVersion || !dialog.open) return;
-    if (!data.session) {
-      history.append(button('Sign in to see your requests', requestSignIn));
-      return;
-    }
     try {
+      const { data, error } = await client.auth.getSession();
+      if (error) throw error;
+      if (version !== historyVersion || !dialog.open) return;
+      if (!data.session) {
+        history.append(button('Sign in to see your requests', requestSignIn));
+        return;
+      }
       const items = await rpc('bite_customer_stay_requests');
       if (version !== historyVersion || !dialog.open) return;
       if (!items.length) history.append(element('p', 'No hotel booking requests yet.'));
@@ -214,11 +218,29 @@
     if (!departure.value || departure.value < minimum || departure.value > maximum) departure.value = minimum;
   }
 
+  function resetResults() {
+    results.replaceChildren();
+    destination.value = '';
+    destinationField.hidden = true;
+    noMatch.hidden = true;
+  }
+
+  destination.addEventListener('input', () => {
+    clearSelection();
+    const term = destination.value.trim().toLocaleLowerCase();
+    let count = 0;
+    for (const card of results.children) {
+      card.hidden = !card.dataset.location.includes(term);
+      if (!card.hidden) count++;
+    }
+    noMatch.hidden = count > 0;
+  });
+
   searchForm.addEventListener('input', event => {
     if (event.target.name === 'arrival') updateDeparture();
     searchVersion++;
     clearSelection();
-    results.replaceChildren();
+    resetResults();
     setStatus('');
   });
 
@@ -226,7 +248,7 @@
     event.preventDefault();
     const version = ++searchVersion;
     clearSelection();
-    results.replaceChildren();
+    resetResults();
     setStatus('Checking availability…');
     const fields = new FormData(searchForm);
     const query = {
@@ -237,8 +259,10 @@
       const offers = await rpc('bite_public_stay_availability', query);
       if (version !== searchVersion || !dialog.open) return;
       setStatus(offers.length ? '' : 'No rooms are available for these dates and guest counts.');
+      destinationField.hidden = !offers.length;
       for (const offer of offers) {
         const card = element('article', '');
+        card.dataset.location = [offer.name, offer.address].filter(Boolean).join(' ').toLocaleLowerCase();
         card.append(
           element('strong', offer.name + ' · ' + offer.room_type),
           element('p', money.format(offer.nightly_rate) + ' per night, plus GST if applicable')
@@ -275,7 +299,10 @@
       if (!data.session) return requestSignIn();
       const fingerprint = JSON.stringify([data.session.user.id, args]);
       if (retryRequest?.fingerprint !== fingerprint) retryRequest = { fingerprint, id: crypto.randomUUID() };
-      await rpc('bite_customer_stay_request', { ...args, p_request: retryRequest.id });
+      const receipt = await rpc('bite_customer_stay_request', { ...args, p_request: retryRequest.id });
+      if (typeof receipt !== 'string' || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(receipt)) {
+        throw Error('Booking request receipt missing.');
+      }
       retryRequest = null;
       if (version !== searchVersion || !dialog.open) return;
       clearSelection();
@@ -290,7 +317,7 @@
     }
   });
 
-  document.querySelectorAll('[data-open-stay-booking]').forEach(control => control.addEventListener('click', () => {
+  function openBooking() {
     searchForm.elements.arrival.min = indianDate();
     searchForm.elements.arrival.max = indianDate(365);
     if (searchForm.elements.arrival.value < indianDate()) searchForm.elements.arrival.value = indianDate();
@@ -298,7 +325,11 @@
     dialog.showModal();
     window.syncBiteBodyLock?.();
     void refreshHistory();
-  }));
+  }
+  dialog.querySelector('[data-stay-support]').addEventListener('click', () => {
+    dialog.close();
+    void openAccountView('support');
+  });
   dialog.querySelector('[data-close-stay-booking]').addEventListener('click', () => dialog.close());
   dialog.querySelector('[data-refresh-stay-history]').addEventListener('click', refreshHistory);
   dialog.addEventListener('close', () => {
@@ -306,7 +337,7 @@
     historyVersion++;
     clearSelection();
     history.replaceChildren();
-    results.replaceChildren();
+    resetResults();
     setStatus('');
     window.syncBiteBodyLock?.();
   });
@@ -316,4 +347,8 @@
       if (dialog.open) dialog.close();
     }
   });
+  for (const control of document.querySelectorAll('[data-open-stay-booking]')) {
+    control.addEventListener('click', openBooking);
+    control.hidden = false;
+  }
 })();

@@ -68,6 +68,7 @@
   }
   function makeApp(shadow) {
     const resources=new Map(),locks=new Set(),invalid=new Set();
+    let orderPoll=null;
     const readKey=(resource,request)=>JSON.stringify(resource.readKey?resource.readKey(request):[request.view,request.params||{}]);
     // Partitioned reads are opt-in: each partial projection must update disjoint
     // data. A complete projection supersedes the partial slots; any partial
@@ -131,6 +132,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         for(const resource of resources.values()){if(await resource.leave?.(this.view,id)===false)return;this.assertCurrent(scope);if(navigation!==this._navigationSequence)return;}
         if(!options.replace&&(this.view!==id||JSON.stringify(this.p)!==JSON.stringify(params)))this.trail.push({id:this.view,p:this.p});
         this.view=id;this.p=params;this.close(true);this._pageError='';
+        root.clearInterval?.(orderPoll);
+        orderPoll=null;
+        if(['orders','order-detail'].includes(id)&&this.allowed(id)){
+          orderPoll=root.setInterval?.(()=>void this.refreshOpenOrderQueue(),30000);
+        }
         const method=options.replace?'replaceState':'pushState';
         try{root.history[method]({biteOwnerProfessional:true,id,params},'','#owner/'+id);}catch{}
         const module=this.routes[id].module,resource=resources.get(module);
@@ -165,6 +171,20 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
           finally{resource.promise=null;if(this.loading)this.loading[name]=false;}
         })();
         return resource.promise;
+      },
+      async refreshOpenOrderQueue(){
+        const view=this.view;
+        if(!['orders','order-detail'].includes(view)||!this.allowed(view)||!this.current(this.scope())||
+           this.busy||this.modalOptions||this.loading?.restaurant||root.navigator?.onLine===false||
+           realDocument?.visibilityState==='hidden')return;
+        const scope=this.scope(),navigation=this._navigationSequence;
+        try{
+          await this.loadModule('restaurant',true,{view,params:this.p},{initialRenderDone:true});
+        }catch(error){
+          if(error.code==='BITE_STALE_SCOPE')return;
+          // loadModule records the read failure and exposes the existing Retry action.
+        }
+        if(this.current(scope)&&this._navigationSequence===navigation&&!this.modalOptions&&!this.busy)this.refresh();
       },
       async preloadRoute(id){
         if(this._destroyed||this.busy||this.modalOptions||this.view!=='home'||!this.routes[id]||!this.allowed(id)||root.navigator?.onLine===false)return false;
@@ -307,7 +327,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     shadow.addEventListener('submit',event=>{const form=event.target;if(!form.matches?.('form[data-form]'))return;event.preventDefault();if(locks.size)return;if(form.reportValidity())void A.dispatch('form',form.dataset.form,A.values(form),form);});
     shadow.getElementById('dialog').addEventListener('cancel',event=>{event.preventDefault();A.close();});
     shadow.getElementById('dialog').addEventListener('click',event=>{const dialog=event.target;if(dialog.id!=='dialog')return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)A.close();});
-    A.destroy=()=>{A._destroyed=true;A.close(true);clearTimeout(A._toastTimer);for(const resource of resources.values())resource.clear?.();for(const key of Object.keys(A.s))delete A.s[key];};
+    A.destroy=()=>{root.clearInterval?.(orderPoll);A._destroyed=true;A.close(true);clearTimeout(A._toastTimer);for(const resource of resources.values())resource.clear?.();for(const key of Object.keys(A.s))delete A.s[key];};
     return A;
   }
   function isLocalPreview(){return ['localhost','127.0.0.1','[::1]'].includes(root.location?.hostname);}
@@ -339,6 +359,20 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
   }
   function clear(increment=true){if(increment)syncRequest++;generation++;app?.destroy();app=null;host?.remove();host=null;realDocument?.body.classList.remove('bite-owner-professional');const main=realDocument?.getElementById('mainApp');if(main)delete main.dataset.ownerProfessional;}
   const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},preloadPOS(){const target=app;if(!target||target.view!=='home'||!target.allowed('new-bill'))return;const scope=target.scope();const run=()=>{if(app===target&&target.current(scope)&&target.view==='home'&&realDocument?.visibilityState!=='hidden')void target.preloadRoute('new-bill');};if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:1500});else root.setTimeout(run,250);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
+  // The open professional queue has its own projection. Refresh it from canonical
+  // records even when the Android notification or a Realtime event was missed.
+  let orderRefreshTimer;
+  function scheduleQueueRead(){
+    const target=app;
+    if(!target||!['orders','order-detail'].includes(target.view)||orderRefreshTimer)return;
+    orderRefreshTimer=root.setTimeout(()=>{
+      orderRefreshTimer=null;
+      if(target===app)void target.refreshOpenOrderQueue();
+    },250);
+  }
+  root.addEventListener?.('bite:order-queue-changed',scheduleQueueRead);
+  root.addEventListener?.('online',scheduleQueueRead);
+  realDocument?.addEventListener?.('visibilitychange',()=>{if(realDocument.visibilityState==='visible')scheduleQueueRead();});
   root.BiteOwnerProfessional=api;
   root.addEventListener?.('popstate',event=>{if(app&&event.state?.biteOwnerProfessional)void app.go(event.state.id,event.state.params||{},{replace:true});});
   root.addEventListener?.('bite:owner-summary',()=>api.refresh());
