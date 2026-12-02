@@ -288,26 +288,31 @@ formHotel('h-booking-save','reservation_entry',async v=>{const existing=v.id?req
    guestFields({})+
    '<div class="form-grid">'+field('Check-in','arrival',day,{type:'date',required:true})+field('Check-out','departure',addDays(day,1),{type:'date',required:true})+
    field('Arrival time','arrivalTime','12:00',{type:'time',required:true})+field('Departure time','departureTime','11:00',{type:'time',required:true})+
-   field('Package rent before GST (all rooms and nights)','packageRent','',{type:'number',min:0,step:'0.01',required:true})+'</div>'+
+   field('Agreed package amount (all rooms and nights)','packageRent','',{type:'number',min:0,step:'0.01',required:true})+field('Tax treatment','packageTax','inclusive',{type:'select',options:[{value:'inclusive',label:'Final amount including applicable GST'},{value:'exclusive',label:'Rent before applicable GST'}]})+'</div>'+
    '<h3>Select rooms</h3>'+options.map(r=>'<section class="h-form-section"><label class="check-row"><input type="checkbox" name="rooms" value="'+e(r.id)+'"> Room '+e(r.number||r.id)+' · '+e(r.type)+'</label><div class="form-grid">'+field('Adults','adults_'+r.id,1,{type:'number',min:1,max:r.adults??20})+field('Children','children_'+r.id,0,{type:'number',min:0,max:r.children??20})+'</div></section>').join('')+
    (finance?'<div class="form-grid">'+field('Advance received (₹)','advance',0,{type:'number',min:0,step:'0.01'})+field('Payment method','method','cash',{type:'select',options:methodOptions()})+field('Payment reference','reference','')+paymentVerificationFields('select',{})+'</div>':'')+
-   field('Notes','notes','',{maxlength:250})+A.note('The pre-tax package rent is allocated exactly in paise. GST and room availability are reviewed on the server. No room is reserved until confirmation.'),{},'Review booking',true);
+   field('Notes','notes','',{maxlength:250})+A.note('The agreed total is checked on the server. An inclusive amount is never silently increased or rounded. No room is reserved until confirmation.'),{},'Review booking',true);
  });
  formHotel('h-group-booking-save','reservation_entry',async(v,form,scope)=>{
   permission('guest_entry');validateGuest(v);
   if(v.arrival<day||v.departure<=v.arrival)throw Error('Select future or current arrival and a later departure date.');
   const ids=list(v.rooms);
   if(ids.length<2||ids.length>15||ids.some(id=>!room(id)))throw Error('Select 2 to 15 distinct rooms.');
-  const allocate=root.BiteHospitality?.packageRoomRates;if(!allocate)throw Error('Package calculator is unavailable. Reload.');
-  const units=allocate(v.packageRent,v.arrival,v.departure,ids).map(u=>({...u,adults:Number(v['adults_'+u.room_id]),children:Number(v['children_'+u.room_id]||0)}));
-  if(units.some(u=>!Number.isInteger(u.adults)||u.adults<1||u.adults>20||!Number.isInteger(u.children)||u.children<0||u.children>20))throw Error('Check guest counts in each selected room.');
-  const spec={mode:'reserve',arrival:v.arrival,departure:v.departure,arrival_time:v.arrivalTime,departure_time:v.departureTime,rooms:units};
-  const quote=await reviewQuote(spec);A.assertCurrent(scope);
+  const h=root.BiteHospitality;if(!h?.packageRoomRates||!h?.inclusivePackageQuote)throw Error('Package calculator is unavailable. Reload.');
+  const counts=ids.map(id=>({room_id:id,adults:Number(v['adults_'+id]),children:Number(v['children_'+id]||0)}));
+  if(counts.some(u=>!Number.isInteger(u.adults)||u.adults<1||u.adults>20||!Number.isInteger(u.children)||u.children<0||u.children>20))throw Error('Check guest counts in each selected room.');
+  const makeSpec=rates=>({mode:'reserve',arrival:v.arrival,departure:v.departure,arrival_time:v.arrivalTime,departure_time:v.departureTime,rooms:rates.map(u=>({...u,...counts.find(x=>x.room_id===u.room_id)}))});
+  const getQuote=async rates=>{A.assertCurrent(scope);const q=await reviewQuote(makeSpec(rates));A.assertCurrent(scope);return q;};
+  const inclusive=v.packageTax!=='exclusive';
+  const priced=inclusive?await h.inclusivePackageQuote(v.packageRent,v.arrival,v.departure,ids,getQuote):null;
+  const rates=priced?.rates||h.packageRoomRates(v.packageRent,v.arrival,v.departure,ids);
+  const spec=makeSpec(rates),units=spec.rooms,quote=priced?.quote||await getQuote(rates);A.assertCurrent(scope);
+  if(moneyCents(quote.total)===null||(inclusive&&moneyCents(quote.total)!==moneyCents(v.packageRent)))throw Error('The exact agreed total was not verified. Booking not saved.');
   const finance=canHotelFinance()&&A.can('perm:payment_entry'),advance=finance?amountInput(v.advance):0;
   if(advance>Number(quote.total))throw Error('Advance exceeds the reviewed booking total.');
   const receipt=finance?verifyValues(v):{method:'Cash',verified:false};
   let savedGuestId='';
-  return confirmHotel({title:'Review group booking',body:'<div class="h-review-block">'+reviewRow('Guest',e(v.name))+reviewRow('Rooms',units.map(u=>e(roomLabel(u.room_id))).join(', '))+reviewRow('Stay',A.date(v.arrival)+' → '+A.date(v.departure))+units.map(u=>reviewRow('Room '+roomLabel(u.room_id)+' / night',m(Math.round(u.nightly_rate*100)))).join('')+reviewRow('Total with applicable tax',m(moneyCents(quote.total)))+reviewRow('Advance',m(Math.round(advance*100)))+'</div>',label:'Confirm group booking',onConfirm:()=>mutation('group-booking',async()=>{
+  return confirmHotel({title:'Review group booking',body:'<div class="h-review-block">'+reviewRow('Guest',e(v.name))+reviewRow('Rooms',units.map(u=>e(roomLabel(u.room_id))).join(', '))+reviewRow('Stay',A.date(v.arrival)+' → '+A.date(v.departure))+units.map(u=>reviewRow('Room '+roomLabel(u.room_id)+' / night',m(Math.round(u.nightly_rate*100)))).join('')+reviewRow('Agreed package '+(inclusive?'including GST':'before GST'),m(moneyCents(v.packageRent)))+reviewRow('Total with applicable tax',m(moneyCents(quote.total)))+reviewRow('Advance',m(Math.round(advance*100)))+reviewRow('Remaining after advance (if verified)',m(moneyCents(quote.total)-Math.round(advance*100)))+'</div>',label:'Confirm group booking',onConfirm:()=>mutation('group-booking',async()=>{
    savedGuestId||=await saveGuest(v,'');A.assertCurrent(scope);
    const result=await proCommand('book',{guest_id:savedGuestId,quote:spec,quote_hash:quote.hash,family_name:v.name+' booking',source:'phone',notes:v.notes,advance:{amount:advance,...receipt}});
    H.selectedStay=result.stays?.[0]?.id;return result;
