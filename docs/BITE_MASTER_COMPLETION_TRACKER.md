@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 2 December 2026 — V1 launch implementation batch 1 (candidate)
+
+- Group booking now has an explicit Phone/WhatsApp or Walk-in source, a date/time-sensitive preview of available rooms, and clears invalid selected rooms when dates change. The existing atomic server quote and reservation transaction remain authoritative. External booking reference support is not enabled in this form because the current canonical wrapper requires a separate verified reference contract.
+- Added focused synthetic workflow regressions. Exact-head QA, matching main QA and Pages deployment, actual signed-in acceptance are required before marking this released.
+- Smart Room: the existing guest folio bearer-link and service-task records are integration foundations, not a verified room ordering/guest request portal. Preserve them; require active-stay authorization and one canonical folio posting before enabling ordering. Historical posting and recovery gates remain unchanged.
+
 ## 2 December 2026 — Consolidated Owner, booking and historical release checklist
 
 - [x] Reconcile the three active handoffs with the live Pages marker, current main, open PRs, and Supabase migration inventory. GitHub Pages is the production host. The private Sites project is a workflow review.

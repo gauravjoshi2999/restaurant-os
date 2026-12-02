@@ -10,7 +10,7 @@ test('professional group booking uses exact package allocation and canonical ser
  assert.equal(rooms.length,3);
  await h.A.actions['h-group-booking-new']({});
  assert.match(h.A.dialog.body,/h-group-booking-save/);
- const request={name:'Synthetic QA Guest',phone:'9876543210',city:'Synthetic address',country:'India',arrival:'2026-12-10',departure:'2026-12-12',arrivalTime:'12:00',departureTime:'11:00',packageRent:'14000',rooms:rooms.map(r=>r.id),advance:'1500',method:'cash'};
+ const request={name:'Synthetic QA Guest',phone:'9876543210',city:'Synthetic address',country:'India',arrival:'2026-12-10',departure:'2026-12-12',arrivalTime:'12:00',departureTime:'11:00',packageRent:'14000',source:'walk_in',rooms:rooms.map(r=>r.id),advance:'1500',method:'cash'};
  for(const r of rooms){request['adults_'+r.id]='1';request['children_'+r.id]='0';}
  let quoteSpec,book,incomplete=false;
  h.A.rpc=async(name,args)=>{if(name==='bite_owner_pro_hotel_quote'){quoteSpec=args.p_payload;return {total:14000,hash:'synthetic-quote'};}if(name==='bite_owner_pro_hotel_command'){book=args;return {confirmed:true,stays:args.p_payload.quote.rooms.slice(0,incomplete?1:undefined).map((r,i)=>({id:'reservation-'+i,room_id:r.room_id}))};}throw Error(name);};
@@ -21,6 +21,12 @@ test('professional group booking uses exact package allocation and canonical ser
  await h.A.confirmed.onConfirm();
  assert.equal(book.p_action,'book');assert.equal(book.p_payload.advance.amount,1500);
  assert.equal(book.p_payload.quote_hash,'synthetic-quote');assert.equal(book.p_payload.quote.rooms.length,3);
+ assert.equal(book.p_payload.source,'walk_in');
+ assert.match(h.A.dialog.body,/name="source"/);
+ await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,source:''}),/booking source|बुकिंग का स्रोत/);
+ await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,source:'external_booking'}),/booking source|बुकिंग का स्रोत/);
+ await h.A.forms['h-group-booking-save']({...request,source:'phone'});
+ await h.A.confirmed.onConfirm();assert.equal(book.p_payload.source,'phone');
  await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,rooms:[rooms[0].id,rooms[0].id]}),/distinct rooms/);
  incomplete=true;
  await h.A.forms['h-group-booking-save'](request);
@@ -192,4 +198,25 @@ test('welcome preview and remembered Maps link remain scoped and require fresh c
  assert.equal(entries.size,0);
  assert.doesNotMatch(h.A.dialog.body,/This device remembers the link/);
  assert.equal(browserOpens.length,1);
+});
+
+test('group booking date changes hide overlapping rooms and clear stale room selections',async()=>{
+ const data=structuredClone(fixture);
+ const current=data.stays.find(s=>s.status==='reserved');
+ Object.assign(current,{arrival:'2026-12-10',departure:'2026-12-12',arrival_time:'12:00:00',expected_checkout_at:'2026-12-12T05:30:00Z'});
+ const h=harness(data);h.root.BiteHospitality=helpers;h.A.s.uiLanguage='en';
+ await h.module.load(h.A.scope());
+ await h.A.actions['h-group-booking-new']({});
+ assert.match(h.A.dialog.body,/data-change="h-group-booking-dates"/);
+ const row={hidden:false,setAttribute(){}},input={value:current.room_id,checked:true,disabled:false,closest:()=>row};
+ const status={textContent:''},elements={arrival:{value:'2026-12-10'},departure:{value:'2026-12-12'},arrivalTime:{value:'12:00'},departureTime:{value:'11:00'}};
+ const form={elements,querySelectorAll:()=>[input],querySelector:()=>status};
+ await h.A.actions['h-group-booking-dates']({}, {closest:()=>form});
+ assert.equal(input.checked,false);assert.equal(input.disabled,true);assert.equal(row.hidden,true);
+ elements.arrival.value='2026-12-20';elements.departure.value='2026-12-22';
+ await h.A.actions['h-group-booking-dates']({}, {closest:()=>form});
+ assert.equal(input.disabled,false);assert.equal(row.hidden,false);assert.match(status.textContent,/1 potentially available/);
+ elements.departure.value='2026-12-19';
+ await h.A.actions['h-group-booking-dates']({}, {closest:()=>form});
+ assert.equal(input.disabled,true);assert.match(status.textContent,/Choose valid/);
 });

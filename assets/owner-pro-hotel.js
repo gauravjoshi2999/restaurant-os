@@ -460,26 +460,61 @@ formHotel('h-room-delete-confirm','room_manage',v=>confirmHotel({title:T('कम
 actionHotel('h-dnd','housekeeping_work',({id})=>{const s=requiredStay(id),r=room(s.roomId);return mutation('dnd',()=>A.command('room_privacy',{id:r.id,do_not_disturb:!r.do_not_disturb,cleaning_requested:r.cleaning_requested||false,note:r.notes||''}),'DND स्थिति सहेजी गई।');});
 formHotel('h-booking-save','reservation_entry',async v=>{const existing=v.id?requiredStay(v.id):null;if(existing&&existing.status!=='reserved')throw Error('यह booking अब बदलने के लिए उपलब्ध नहीं है।');validateGuest({...v,country:guest(v.guestId)?.country||'India'});const spec={mode:existing?'amend':'reserve',arrival:v.arrival,departure:v.departure,arrival_time:v.arrivalTime,departure_time:v.departureTime,...(existing?{stay_id:existing.id}:{}),rooms:[{room_id:v.roomId,nightly_rate:amountInput(v.rate),adults:Number(v.adults),children:Number(v.children||0)}]};const quote=await reviewQuote(spec),advance=canHotelFinance()?amountInput(v.advance):0;if(advance>Number(quote.total))throw Error('Advance जाँचे bill से अधिक नहीं रख सकते।');const receipt=verifyValues(v);return confirmHotel({title:existing?'बुकिंग का बदलाव जाँचें':'कमरा उपलब्ध है · बुकिंग जाँचें',body:`<div class="h-review-block">${reviewRow('मेहमान',e(v.name))}${reviewRow('कमरा',e(roomLabel(v.roomId)))}${reviewRow('ठहराव',A.date(v.arrival)+' → '+A.date(v.departure))}${reviewRow('Tax सहित room quote',m(moneyCents(quote.total)))}${reviewRow('Advance',m(Math.round(advance*100)))}${existing?reviewRow('कारण',e(v.reason)):''}</div>`,label:'बुकिंग सहेजें',onConfirm:()=>mutation('booking',async()=>{const guestId=await saveGuest({...v,country:guest(v.guestId)?.country||'India'},v.guestId);const result=existing?await proCommand('stay_amend',{id:existing.id,expected_version:existing.version,quote:spec,quote_hash:quote.hash,reason:v.reason}):await proCommand('book',{guest_id:guestId,quote:spec,quote_hash:quote.hash,source:sourceValue(v.source),notes:v.notes,advance:{amount:advance,...receipt}});H.selectedStay=existing?.id||result.stays?.[0]?.id;return result;},'बुकिंग दर्ज हुई।').then(async r=>{if(r)await A.go('reservation-detail',{id:H.selectedStay});return r;})});});
 
+ // Local availability is a preview only; the existing locked server quote is authoritative.
+ function groupBookingWindow(v){
+  const date=/^\d{4}-\d{2}-\d{2}$/,time=/^(?:[01]\d|2[0-3]):[0-5]\d$/;
+  return date.test(v.arrival||'')&&date.test(v.departure||'')&&v.arrival>=day&&v.departure>v.arrival&&time.test(v.arrivalTime||'')&&time.test(v.departureTime||'');
+ }
+ function groupRoomAvailable(id,v){
+  const r=room(id);
+  return !!r&&r.active!==false&&groupBookingWindow(v)&&canAssign(id,v);
+ }
+ const groupBookingSourceOptions=()=>[{value:'',label:T('स्रोत चुनें','Select booking source')},{value:'phone',label:T('फोन / WhatsApp','Phone / WhatsApp')},{value:'walk_in',label:T('सीधे होटल पर','Walk-in')}];
+ function groupBookingSource(v){
+  const option=groupBookingSourceOptions().find(x=>x.value&&x.value===v);
+  if(!option)throw Error(T('बुकिंग का स्रोत चुनें।','Choose the booking source.'));
+  return option;
+ }
+ actionHotel('h-group-booking-dates','reservation_entry',(_,el)=>{
+  const form=el?.closest?.('form[data-form="h-group-booking-save"]');
+  if(!form||loadedScope!==A.scope().key)return;
+  const v=Object.fromEntries(['arrival','departure','arrivalTime','departureTime'].map(key=>[key,form.elements[key]?.value]));
+  let count=0;
+  for(const input of form.querySelectorAll('input[name="rooms"]')){
+   const available=groupRoomAvailable(input.value,v);
+   input.disabled=!available;
+   if(!available)input.checked=false;
+   else count++;
+   const row=input.closest('[data-group-room]');
+   if(row){row.hidden=!available;row.setAttribute('aria-hidden',String(!available));}
+  }
+  const status=form.querySelector('[data-group-availability]');
+  if(status)status.textContent=groupBookingWindow(v)?T(count+' संभावित उपलब्ध कमरे। अंतिम पुष्टि सर्वर पर होगी।',count+' potentially available rooms. Final availability is checked on the server.'):T('सही आगमन और प्रस्थान तारीखें चुनें।','Choose valid arrival and departure dates.');
+ });
  // Professional Reservations use the existing canonical multi-room quote and atomic booking RPC.
  actionHotel('h-group-booking-new','reservation_entry',()=>{
   permission('guest_entry');
   const options=H.rooms.filter(r=>r.condition!=='blocked'&&r.active!==false);
   if(!options.length)throw Error('No available room configuration.');
   const finance=canHotelFinance()&&A.can('perm:payment_entry');
+  const initial={arrival:day,departure:addDays(day,1),arrivalTime:'12:00',departureTime:'11:00'};
+  const count=options.filter(r=>groupRoomAvailable(r.id,initial)).length;
   modalForm('Group booking','h-group-booking-save',
    guestFields({})+
-   '<div class="form-grid">'+field('Check-in','arrival',day,{type:'date',required:true})+field('Check-out','departure',addDays(day,1),{type:'date',required:true})+
-   field('Arrival time','arrivalTime','12:00',{type:'time',required:true})+field('Departure time','departureTime','11:00',{type:'time',required:true})+
+   '<div class="form-grid">'+field('Check-in','arrival',day,{type:'date',required:true,change:'h-group-booking-dates'})+field('Check-out','departure',addDays(day,1),{type:'date',required:true,change:'h-group-booking-dates'})+
+   field('Arrival time','arrivalTime','12:00',{type:'time',required:true,change:'h-group-booking-dates'})+field('Departure time','departureTime','11:00',{type:'time',required:true,change:'h-group-booking-dates'})+field(T('बुकिंग का स्रोत','Booking source'),'source','',{type:'select',required:true,options:groupBookingSourceOptions()})+
    field('Agreed package amount (all rooms and nights)','packageRent','',{type:'number',min:0,step:'0.01',required:true})+field('Tax treatment','packageTax','inclusive',{type:'select',options:[{value:'inclusive',label:'Final amount including applicable GST'},{value:'exclusive',label:'Rent before applicable GST'}]})+'</div>'+
-   '<h3>Select rooms</h3>'+options.map(r=>'<section class="h-form-section"><label class="check-row"><input type="checkbox" name="rooms" value="'+e(r.id)+'"> Room '+e(r.number||r.id)+' · '+e(r.type)+'</label><div class="form-grid">'+field('Adults','adults_'+r.id,1,{type:'number',min:1,max:r.adults??20})+field('Children','children_'+r.id,0,{type:'number',min:0,max:r.children??20})+'</div></section>').join('')+
+   '<h3>Select rooms</h3><p data-group-availability role="status">'+e(T(count+' संभावित उपलब्ध कमरे। अंतिम पुष्टि सर्वर पर होगी।',count+' potentially available rooms. Final availability is checked on the server.'))+'</p>'+options.map(r=>{const available=groupRoomAvailable(r.id,initial);return '<section class="h-form-section" data-group-room'+(available?'':' hidden aria-hidden="true"')+'><label class="check-row"><input type="checkbox" name="rooms" value="'+e(r.id)+'"'+(available?'':' disabled')+'> Room '+e(r.number||r.id)+' · '+e(r.type)+'</label><div class="form-grid">'+field('Adults','adults_'+r.id,1,{type:'number',min:1,max:r.adults??20})+field('Children','children_'+r.id,0,{type:'number',min:0,max:r.children??20})+'</div></section>';}).join('')+
    (finance?'<div class="form-grid">'+field('Advance received (₹)','advance',0,{type:'number',min:0,step:'0.01'})+field('Payment method','method','cash',{type:'select',options:methodOptions()})+field('Payment reference','reference','')+paymentVerificationFields('select',{})+'</div>':'')+
    field('Notes','notes','',{maxlength:250})+A.note('The agreed total is checked on the server. An inclusive amount is never silently increased or rounded. No room is reserved until confirmation.'),{},'Review booking',true);
  });
  formHotel('h-group-booking-save','reservation_entry',async(v,form,scope)=>{
   permission('guest_entry');validateGuest(v);
-  if(v.arrival<day||v.departure<=v.arrival)throw Error('Select future or current arrival and a later departure date.');
+  if(!groupBookingWindow(v))throw Error('Select future or current arrival and a later departure date.');
+  const selectedSource=groupBookingSource(v.source);
   const ids=list(v.rooms);
   if(ids.length<2||ids.length>15||new Set(ids).size!==ids.length||ids.some(id=>!room(id)))throw Error('Select 2 to 15 distinct rooms.');
+  if(ids.some(id=>!groupRoomAvailable(id,v)))throw Error(T('चुने कमरों की उपलब्धता बदल गई। फिर से कमरे चुनें।','Selected room availability changed. Choose available rooms again.'));
   const h=root.BiteHospitality;if(!h?.packageRoomRates||!h?.inclusivePackageQuote)throw Error('Package calculator is unavailable. Reload.');
   const counts=ids.map(id=>({room_id:id,adults:Number(v['adults_'+id]),children:Number(v['children_'+id]||0)}));
   if(counts.some(u=>!Number.isInteger(u.adults)||u.adults<1||u.adults>20||!Number.isInteger(u.children)||u.children<0||u.children>20))throw Error('Check guest counts in each selected room.');
@@ -494,9 +529,9 @@ formHotel('h-booking-save','reservation_entry',async v=>{const existing=v.id?req
   if(advance>Number(quote.total))throw Error('Advance exceeds the reviewed booking total.');
   const receipt=finance?verifyValues(v):{method:'Cash',verified:false};
   let savedGuestId='';
-  return confirmHotel({title:'Review group booking',body:'<div class="h-review-block">'+reviewRow('Guest',e(v.name))+reviewRow('Rooms',units.map(u=>e(roomLabel(u.room_id))).join(', '))+reviewRow('Stay',A.date(v.arrival)+' → '+A.date(v.departure))+units.map(u=>reviewRow('Room '+roomLabel(u.room_id)+' / night',m(Math.round(u.nightly_rate*100)))).join('')+reviewRow('Agreed package '+(inclusive?'including GST':'before GST'),m(moneyCents(v.packageRent)))+reviewRow('Total with applicable tax',m(moneyCents(quote.total)))+reviewRow('Advance',m(Math.round(advance*100)))+reviewRow('Remaining after advance (if verified)',m(moneyCents(quote.total)-Math.round(advance*100)))+'</div>',label:'Confirm group booking',onConfirm:()=>mutation('group-booking',async()=>{
+  return confirmHotel({title:'Review group booking',body:'<div class="h-review-block">'+reviewRow('Guest',e(v.name))+reviewRow(T('बुकिंग का स्रोत','Booking source'),e(selectedSource.label))+reviewRow('Rooms',units.map(u=>e(roomLabel(u.room_id))).join(', '))+reviewRow('Stay',A.date(v.arrival)+' → '+A.date(v.departure))+units.map(u=>reviewRow('Room '+roomLabel(u.room_id)+' / night',m(Math.round(u.nightly_rate*100)))).join('')+reviewRow('Agreed package '+(inclusive?'including GST':'before GST'),m(moneyCents(v.packageRent)))+reviewRow('Total with applicable tax',m(moneyCents(quote.total)))+reviewRow('Advance',m(Math.round(advance*100)))+reviewRow('Remaining after advance (if verified)',m(moneyCents(quote.total)-Math.round(advance*100)))+'</div>',label:'Confirm group booking',onConfirm:()=>mutation('group-booking',async()=>{
    savedGuestId||=await saveGuest(v,'');A.assertCurrent(scope);
-   const result=await proCommand('book',{guest_id:savedGuestId,quote:spec,quote_hash:quote.hash,family_name:v.name+' booking',source:'phone',notes:v.notes,advance:{amount:advance,...receipt}},response=>{
+   const result=await proCommand('book',{guest_id:savedGuestId,quote:spec,quote_hash:quote.hash,family_name:v.name+' booking',source:selectedSource.value,notes:v.notes,advance:{amount:advance,...receipt}},response=>{
     const stays=response?.stays;
     const bookedRooms=new Set(Array.isArray(stays)?stays.map(s=>s?.room_id):[]);
     if(response?.confirmed!==true||stays?.length!==ids.length||!stays.every(s=>s?.id)||!ids.every(id=>bookedRooms.has(id)))throw Error(T('बुकिंग की पुष्टि नहीं मिली। फिर से बुक करने से पहले बुकिंग सूची देखें।','Booking confirmation is incomplete. Check the reservations list before trying again.'));
