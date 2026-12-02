@@ -87,6 +87,33 @@ jobs:
       - name: Stop and discard the isolated services
         if: always()
         run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$BITE_OWNER_PRO_DISPOSABLE" == 1 && "$BITE_STACK_DIR" == "$RUNNER_TEMP/bite-owner-pro-ci" ]]
+          trap 'rm -f "$RUNNER_TEMP/owner-pro-local-credentials.json" "$RUNNER_TEMP/owner-pro-edge.pid"' EXIT
           if [ -f "$RUNNER_TEMP/owner-pro-edge.pid" ]; then kill "$(cat "$RUNNER_TEMP/owner-pro-edge.pid")" 2>/dev/null || true; fi
-          supabase --workdir "$BITE_STACK_DIR" stop --no-backup
-          rm -f "$RUNNER_TEMP/owner-pro-local-credentials.json"
+          # The runner owns this isolated stack only. Keep the egress restriction
+          # in place during cleanup; never target a linked or hosted project.
+          if ! supabase --workdir "$BITE_STACK_DIR" stop --no-backup; then
+            sleep 2
+            if ! supabase --workdir "$BITE_STACK_DIR" stop --no-backup; then
+              echo 'CLI stop failed twice; discard only the named disposable stack.'
+              names=$(docker ps -a --format '{{.Names}}')
+              while IFS= read -r name; do
+                if [[ "$name" =~ ^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$ ]]; then docker rm -f -- "$name"; fi
+              done <<< "$names"
+            fi
+          fi
+          names=$(docker ps -a --format '{{.Names}}')
+          if grep -Eq '^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci
+ <<< "$names"; then
+            echo 'Disposable stack containers still exist' >&2
+            exit 1
+          fi
+          volumes=$(docker volume ls --format '{{.Name}}')
+          while IFS= read -r name; do
+            if [[ "$name" =~ ^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$ ]]; then docker volume rm -- "$name"; fi
+          done <<< "$volumes"
+          networks=$(docker network ls --format '{{.Name}}')
+          if grep -Fxq 'supabase_network_bite-owner-pro-ci' <<< "$networks"; then
+            docker network rm supabase_network_bite-owner-pro-ci
+          fi
