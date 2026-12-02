@@ -157,3 +157,26 @@ test('failed background editor read does not replace a verified online page with
  const online=app.go('orders');await new Promise(resolve=>setImmediate(resolve));release();
  await Promise.all([pref,online]);assert.equal(app.view,'orders');assert.equal(app.ready('restaurant'),true);assert.equal(app._errors.restaurant,undefined);
 });
+
+
+test('cold route shows one initial paint, then the confirmed records',async()=>{
+ let release;const {app}=setup(c=>c.BiteOwnerProfessional.register('shared',A=>{
+  A.route('fixture-rooms',{},()=>'<div>Rooms</div>');
+  return {readKey:()=>['rooms'],load:()=>new Promise(resolve=>release=resolve)};
+ }));
+ const paints=[];app.render=()=>paints.push(app.ready('shared'));
+ const opening=app.go('fixture-rooms');await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(paints,[false]);release();await opening;assert.deepEqual(paints,[false,true]);
+ paints.length=0;await app.go('fixture-rooms');assert.deepEqual(paints,[true]);
+});
+test('failed explicit retry repaints the visible error and a successful retry clears it',async()=>{
+ let fail=true;const {app}=setup(c=>c.BiteOwnerProfessional.register('shared',A=>{
+  A.route('fixture-rooms',{},()=>'<div>Rooms</div>');
+  return {readKey:()=>['rooms'],load:async()=>{if(fail)throw Error('Connection unavailable');}};
+ }));
+ const paints=[];app.render=()=>paints.push(app._errors.shared||'');
+ await app.go('fixture-rooms');assert.equal(paints.at(-1),'Connection unavailable');
+ paints.length=0;await assert.rejects(app.reload(),/Connection unavailable/);
+ assert.equal(paints.at(-1),'Connection unavailable');assert.equal(paints.length,2);
+ fail=false;await app.reload();assert.equal(paints.at(-1),'');assert.equal(app.ready('shared'),true);
+});

@@ -142,11 +142,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         options.onRender?.();
         if(!this.allowed(id))return;
         let changed=true;
-        try{changed=(await this.loadModule(module,false,{view:id,params}))!==false;}catch(error){if(navigation===this._navigationSequence&&this.current(scope)&&error.code!=='BITE_STALE_SCOPE')this._pageError=error.message;}
+        try{changed=(await this.loadModule(module,false,{view:id,params},{initialRenderDone:true}))!==false;}catch(error){if(navigation===this._navigationSequence&&this.current(scope)&&error.code!=='BITE_STALE_SCOPE')this._pageError=error.message;}
         if((changed||!alreadyReady)&&navigation===this._navigationSequence&&this.current(scope)&&this.view===id)this.refresh();
       },
       async back(){const previous=this.trail.pop()||{id:'home',p:{}};return this.go(previous.id,previous.p,{replace:true});},
-      async loadModule(name,force=false,explicitRequest=null){
+      async loadModule(name,force=false,explicitRequest=null,options={}){
         const resource=resources.get(name);if(!resource?.load)return;
         const scope=this.scope(),request=explicitRequest?{view:explicitRequest.view,params:structuredClone(explicitRequest.params||{})}:{view:this.view,params:structuredClone(this.p||{})};
         this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');
@@ -155,10 +155,10 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         if(resource.promise){
           if(resource.promiseKey===promiseKey&&resource.promiseRevision===revision)return resource.promise;
           try{await resource.promise;}catch(error){if(!this.current(scope))throw error;}
-          this.assertCurrent(scope);return this.loadModule(name,force,explicitRequest);
+          this.assertCurrent(scope);return this.loadModule(name,force,explicitRequest,options);
         }
         if(!force&&fresh(name,resource,scope,request)){if(visible())delete this._errors[name];return false;}
-        resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;if(!explicitRequest||this.routes[this.view]?.module===name)this.refresh();
+        resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;if(!options.initialRenderDone&&visible())this.refresh();
         resource.promise=(async()=>{
           try{await resource.load(scope,request);this.assertCurrent(scope);if(resource.readPartition)for(const other of entries(resource))if(other!==entry&&(entry===resource||other===resource))other.loadedAt=0;entry.key=scope.key;entry.routeKey=routeKey;entry.loadedAt=Date.now();entry.readFailed=false;entry.loadedRevision=revision;if((resource.readRevision||0)===revision)invalid.delete(name);if(visible())delete this._errors[name];}
           catch(error){if(this.current(scope)){entry.readFailed=true;entry.loadedAt=0;if(resource.readPartition)for(const other of entries(resource))if(other!==entry&&(entry===resource||other===resource))other.loadedAt=0;if(visible())this._errors[name]=error.message||'Records load नहीं हुए।';}throw error;}
@@ -174,7 +174,18 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       },
       invalidate(...names){for(const name of names.flat()){invalid.add(name);const resource=resources.get(name);if(resource)resource.readRevision=(resource.readRevision||0)+1;}},
       notices(){const rows=[];for(const resource of resources.values())if(entries(resource).some(entry=>entry.key===signature(ctx)&&entry.loadedAt&&!entry.readFailed)&&typeof resource.notices==='function')rows.push(...resource.notices());return [...new Map(rows.map(row=>[row.id,row])).values()];},
-      async reload(name){const names=name?(Array.isArray(name)?name:[name]):[this.routes[this.view]?.module||'shell'];for(const n of [...new Set(names)])await this.loadModule(n,true);this._pageError='';this.refresh();},
+      async reload(name){
+        const names=name?(Array.isArray(name)?name:[name]):[this.routes[this.view]?.module||'shell'];
+        const scope=this.scope(),navigation=this._navigationSequence;
+        const stillHere=()=>this.current(scope)&&navigation===this._navigationSequence;
+        try{
+          for(const n of [...new Set(names)])await this.loadModule(n,true);
+          if(stillHere())this._pageError='';
+        }finally{
+          // Render the current error/Retry state on failure too, without repainting another route or property.
+          if(stillHere())this.refresh();
+        }
+      },
       async rpc(name,args){const scope=this.scope();this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');const response=await ctx.sb.rpc(name,args);this.assertCurrent(scope);if(response.error)throw response.error;return response.data;},
       async command(action,payload){const scope=this.scope();this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');const data=await root.BiteHospitality.command(action,payload);this.assertCurrent(scope);return data;},
       async idempotent(action,payload,send){
