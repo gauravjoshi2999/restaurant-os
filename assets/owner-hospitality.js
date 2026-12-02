@@ -485,12 +485,31 @@
   const base=['Welcome to '+property.name+'!','','Dear '+guest.full_name+',','We look forward to hosting you.','Check-in: '+fmt(lead.arrival),'Check-out: '+fmt(lead.departure),'Rooms: '+numbers.map(String).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).join(', '),...(address?['Address: '+address]:[]),'Please carry valid government-issued photo identification for registration upon arrival.','','Warm regards,','Team '+property.name].join('\n');
   return {phone,map,base};
  }
- function bookingWelcomeText(draft,location){
+ function bookingMapsUrl(location){
   let url;try{url=new URL(String(location).trim())}catch{throw Error('Enter the verified hotel Google Maps link.')}
   const h=url.hostname.toLowerCase();
   if(url.protocol!=='https:'||url.username||url.password||url.port||!((['www.google.com','google.com','maps.google.com'].includes(h)&&/^\/maps(?:\/|$)/.test(url.pathname))||(h==='maps.app.goo.gl'&&url.pathname.length>1)))throw Error('Use an HTTPS Google Maps location link.');
   if(url.href.length>2048)throw Error('Use a shorter hotel Maps link.');
-  return draft.base+'\n\nHotel location: '+url.href;
+  return url.href;
+ }
+ function bookingWelcomeText(draft,location){
+  return draft.base+'\n\nHotel location: '+bookingMapsUrl(location);
+ }
+ function bookingMapStorageKey(userId,propertyId){
+  if(!userId||!propertyId)return '';
+  return 'bite_booking_map:'+encodeURIComponent(userId)+':'+encodeURIComponent(propertyId);
+ }
+ function readSavedBookingMap(userId,propertyId){
+  const key=bookingMapStorageKey(userId,propertyId);
+  if(!key)return '';
+  try{const value=root.localStorage.getItem(key);return value?bookingMapsUrl(value):'';}catch{return '';}
+ }
+ function saveBookingMap(userId,propertyId,location){
+  const key=bookingMapStorageKey(userId,propertyId);
+  if(!key)throw Error('Owner session unavailable.');
+  const url=location?bookingMapsUrl(location):'';
+  if(url)root.localStorage.setItem(key,url);else root.localStorage.removeItem(key);
+  return url;
  }
  function showBookingWelcome(draft){
   const scope=identity();
@@ -1508,6 +1527,6 @@
  }
  function clear(){root.BiteOwnerSubscription?.clear();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
  async function refreshContext(switchOutlet=false){const id=prop()?.id;await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===id)||null;applyShell();if(switchOutlet)await ctx.switchProperty(id)}
- root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,reservationDocumentGuest,packageRoomRates,inclusivePackageQuote,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
+ root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,bookingMapsUrl,readSavedBookingMap,saveBookingMap,reservationDocumentGuest,packageRoomRates,inclusivePackageQuote,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
   getTabs:()=>C.tabs(prop(),restaurantAccess()).filter(t=>t.page==='more'||allowed()?.includes(t.page)),getMore:()=>[...C.hotel,...C.restaurant,...C.common,['settings','Settings','membership']].filter(r=>allowed()?.includes(r[0])).map(([page,label])=>[page,page==='expenses'&&expenseOnly()?'Record expense':label,'Open '+label,'›'])};
 })(typeof window!=='undefined'?window:globalThis);

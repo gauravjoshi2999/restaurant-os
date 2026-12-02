@@ -491,17 +491,63 @@ formHotel('h-group-arrival-confirm','checkin',async(v,form,scope)=>{
  if(result)await A.go('hotel-group',{id:review.groupId});
  return result;
 });
+ function welcomeReview(id){
+  const {property}=professionalReservationSource(id),h=root.BiteHospitality;
+  if(!h?.bookingWelcome||!h.bookingMapsUrl||!h.readSavedBookingMap||!h.saveBookingMap)
+   throw Error(T('Welcome संदेश फिर खोलें।','Reopen the welcome message.'));
+  return {h,property,draft:h.bookingWelcome(source,property,id)};
+ }
  actionHotel('h-booking-welcome','reservations',({id})=>{
-  const {property}=professionalReservationSource(id),h=root.BiteHospitality;if(!h?.bookingWelcome)throw Error('Welcome message unavailable. Reload.');
-  const draft=h.bookingWelcome(source,property,id);
-  modalForm('Welcome message','h-booking-welcome-send','<pre style="white-space:pre-wrap">'+e(draft.base)+'</pre>'+field('Verified hotel Google Maps link','location',draft.map,{type:'url',required:true})+A.note('Open the Maps link separately to verify the exact hotel pin. This opens WhatsApp only; it does not send automatically.')+'<label class="check-row"><input type="checkbox" name="consent" value="yes" required> I verified the location and have permission to contact this guest.</label>'+field('Action','shareAction','copy',{type:'select',options:[{value:'copy',label:'Copy reviewed message'},{value:'whatsapp',label:'Open WhatsApp'}]}),{id},'Review and continue');
+  const {h,property,draft}=welcomeReview(id),scope=A.scope();
+  const saved=h.readSavedBookingMap(scope.userId,property.id),location=saved||draft.map;
+  const title=T('स्वागत संदेश','Welcome message');
+  const preview=location?h.bookingWelcomeText(draft,location):draft.base;
+  const recipient=draft.phone?'+'+draft.phone:T('नंबर उपलब्ध नहीं · संदेश कॉपी करें','Number unavailable · copy the message');
+  const controls=b(T('Maps में खोलें','Open in Maps'),'h-booking-welcome-map',{},'secondary','link')+
+   (saved?b(T('याद किया link हटाएँ','Forget saved link'),'h-booking-welcome-forget',{id},'ghost'):'');
+  const form=field(T('होटल की जाँची हुई Google Maps लिंक','Verified hotel Google Maps link'),'location',location,
+   {type:'url',maxlength:2048,required:true,input:'h-booking-welcome-location'})+
+   '<div class="actions">'+controls+'</div>'+
+   A.note(saved?T('यह link इस डिवाइस पर याद है। भेजने से पहले pin फिर जाँचें।','This device remembers the link. Check the pin before sharing.'):
+    T('Maps में सही होटल pin खोलकर जाँच लें।','Open Maps and check the exact hotel pin.'))+
+   field(T('इस डिवाइस पर होटल का link याद रखें','Remember the hotel link on this device'),'remember_map',false,{type:'checkbox'})+
+   field(T('संदेश कैसा दिखेगा','Message preview'),'welcome_preview',preview,{type:'textarea',rows:9,readonly:true})+
+   '<p class="small">'+e(T('मेहमान का WhatsApp नंबर: ','Guest WhatsApp number: ')+recipient)+'</p>'+
+   field(T('मैंने लोकेशन और मेहमान से संपर्क की अनुमति जाँच ली है।','I have checked the location and have permission to contact this guest.'),'consent',false,{type:'checkbox',required:true})+
+   field(T('क्या करें','Action'),'shareAction','copy',{type:'select',options:[{value:'copy',label:T('संदेश कॉपी करें','Copy reviewed message')},
+    ...(draft.phone?[{value:'whatsapp',label:T('WhatsApp खोलें','Open WhatsApp')}]:[])]});
+  modalForm(title,'h-booking-welcome-send',form,{id},T('आगे बढ़ें','Continue'),true);
+ });
+ actionHotel('h-booking-welcome-location','reservations',(_,el)=>{
+  const form=el?.closest('form');
+  if(!form)return;
+  const {h,draft}=welcomeReview(form.elements.id.value);
+  form.elements.consent.checked=false;
+  try{form.elements.welcome_preview.value=h.bookingWelcomeText(draft,el.value);}
+  catch{form.elements.welcome_preview.value=draft.base;}
+ });
+ actionHotel('h-booking-welcome-map','reservations',(_,el)=>{
+  const form=el?.closest('form');
+  if(!form)return;
+  const {h}=welcomeReview(form.elements.id.value);
+  return root.open(h.bookingMapsUrl(form.elements.location.value),'_blank','noopener,noreferrer');
+ });
+ actionHotel('h-booking-welcome-forget','reservations',({id})=>{
+  const {h,property}=welcomeReview(id);
+  h.saveBookingMap(A.scope().userId,property.id,'');
+  return A.actions['h-booking-welcome']({id});
  });
  formHotel('h-booking-welcome-send','reservations',v=>{
-  const {property}=professionalReservationSource(v.id),h=root.BiteHospitality,draft=h.bookingWelcome(source,property,v.id);
-  if(v.consent!=='yes')throw Error('Verify the location and guest contact permission.');
+  const {h,property,draft}=welcomeReview(v.id);
+  if(!['yes','on'].includes(v.consent))throw Error(T('लोकेशन और संपर्क की अनुमति जाँचें।','Verify the location and guest contact permission.'));
+  if(!['copy','whatsapp'].includes(v.shareAction)||(v.shareAction==='whatsapp'&&!draft.phone))
+   throw Error(T('मेहमान का WhatsApp नंबर उपलब्ध नहीं है।','Guest WhatsApp number unavailable.'));
   const message=h.bookingWelcomeText(draft,v.location);
+  if(['yes','on'].includes(v.remember_map)){
+   try{h.saveBookingMap(A.scope().userId,property.id,v.location);}
+   catch{throw Error(T('इस browser में link याद नहीं रखा जा सका। विकल्प हटाकर आगे बढ़ें।','This browser could not remember the link. Clear the option to continue.'));}
+  }
   if(v.shareAction==='copy')return A.copy(message);
-  if(v.shareAction!=='whatsapp'||!draft.phone)throw Error('Guest WhatsApp number unavailable.');
   return root.open('https://wa.me/'+draft.phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
  });
 

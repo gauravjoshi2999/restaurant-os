@@ -149,3 +149,47 @@ test('group review confirms current room registrations in one payment-free RPC',
  await assert.rejects(()=>submit(values),/group changed/i);
  assert.equal(count,3);
 });
+
+test('welcome preview and remembered Maps link remain scoped and require fresh consent',async t=>{
+ const h=harness(structuredClone(fixture));
+ h.root.BiteHospitality=helpers;
+ h.A.s.uiLanguage='en';
+ const entries=new Map(),previous=Object.getOwnPropertyDescriptor(globalThis,'localStorage');
+ Object.defineProperty(globalThis,'localStorage',{configurable:true,value:{
+  getItem:key=>entries.get(key)??null,setItem:(key,value)=>entries.set(key,value),removeItem:key=>entries.delete(key)
+ }});
+ t.after(()=>{if(previous)Object.defineProperty(globalThis,'localStorage',previous);else delete globalThis.localStorage;});
+ await h.module.load(h.A.scope());
+ const reserved=fixture.stays.find(s=>s.status==='reserved'),id=reserved.id;
+ const pin='https://maps.app.goo.gl/SyntheticHotel';
+ const scope=h.A.scope(),browserOpens=[],copied=[];
+ h.A.copy=value=>copied.push(value);
+ h.root.open=(...args)=>browserOpens.push(args);
+ await h.A.actions['h-booking-welcome']({id});
+ assert.match(h.A.dialog.body,/Open in Maps/);
+ assert.match(h.A.dialog.body,/Message preview/);
+ assert.equal(entries.size,0);
+ const form={elements:{id:{value:id},consent:{checked:true},location:{value:pin},welcome_preview:{value:''}}};
+ await h.A.actions['h-booking-welcome-location']({}, {closest:()=>form,value:pin});
+ assert.equal(form.elements.consent.checked,false);
+ assert.match(form.elements.welcome_preview.value,/Hotel location: https:\/\/maps\.app\.goo\.gl\/SyntheticHotel/);
+ await h.A.actions['h-booking-welcome-map']({}, {closest:()=>form});
+ assert.deepEqual(browserOpens,[[pin,'_blank','noopener,noreferrer']]);
+ const values={id,location:pin,remember_map:'on',shareAction:'copy'};
+ await assert.rejects(()=>h.A.forms['h-booking-welcome-send'](values),/permission/);
+ await assert.rejects(()=>h.A.forms['h-booking-welcome-send']({...values,location:'https://untrusted.example/maps',consent:'on'}),/HTTPS Google Maps/);
+ assert.equal(entries.size,0);
+ assert.equal(copied.length,0);
+ await h.A.forms['h-booking-welcome-send']({...values,consent:'on'});
+ assert.match(copied[0],/Hotel location: https:\/\/maps\.app\.goo\.gl\/SyntheticHotel/);
+ assert.equal(helpers.readSavedBookingMap(scope.userId,h.property.id),pin);
+ assert.equal(helpers.readSavedBookingMap('another-account',h.property.id),'');
+ assert.equal(helpers.readSavedBookingMap(scope.userId,'another-property'),'');
+ assert.deepEqual([...entries.values()],[pin]);
+ await h.A.actions['h-booking-welcome']({id});
+ assert.match(h.A.dialog.body,/This device remembers the link/);
+ await h.A.actions['h-booking-welcome-forget']({id});
+ assert.equal(entries.size,0);
+ assert.doesNotMatch(h.A.dialog.body,/This device remembers the link/);
+ assert.equal(browserOpens.length,1);
+});
