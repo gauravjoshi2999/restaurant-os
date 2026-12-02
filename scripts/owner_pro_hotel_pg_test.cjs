@@ -19,7 +19,7 @@ async function quote(spec){return api('bite_owner_pro_hotel_quote',[property,spe
 function spec(room,extra={}){return {mode:'checkin',arrival:day,departure:day,arrival_time:'12:00',departure_time:'18:00',rooms:[{room_id:room,nightly_rate:1000,adults:1,children:0}],...extra};}
 function reg(){return {flow_version:3,male:1,female:0,children:0,arrived_from:'Synthetic origin',next_destination:'Synthetic destination',transport:'Other',id_front:front,id_back:back,guest_snapshot:{full_name:'Synthetic Guest',phone:'7777777771',country:'India',address:'Synthetic address',email:'',id_type:'Masked ID',id_last4:'1234'},additional_ids:[]};}
 async function book(sp,extra={}){const q=await quote(sp);return cmd('book',{quote:sp,quote_hash:q.hash,guest_id:guest,registration:reg(),...extra});}
-(async()=>{const a=new Client({...config,database:'postgres'});await a.connect();await a.query(`drop database if exists ${db} with (force)`);await a.query(`create database ${db}`);await a.end();c=new Client({...config,database:db});await c.connect();await c.query("set timezone='Asia/Kolkata'");const yaml=fs.readFileSync(path.join(repo,'.github/workflows/qa.yml'),'utf8'),part=yaml.slice(yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/universal_owner_pg_fixture.sql'),yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/owner_front_desk_pg_test.sql'));const files=[...part.matchAll(/psql -v ON_ERROR_STOP=1 -f (\S+)/g)].map(x=>x[1]).filter(x=>!x.includes('_test.sql'));files.push('supabase/hotel_historical_receipt_dates.sql','supabase/hotel_historical_overlap_guard.sql','supabase/migrations/20261130021956_owner_professional_hotel_workflows.sql','supabase/hotel_historical_same_day_candidate.sql','supabase/hotel_historical_same_day_professional_candidate.sql','supabase/migrations/20261202115000_owner_group_arrival.sql');for(const file of files){let text=fs.readFileSync(path.join(repo,file),'utf8').replace(/^\\.*$/gm,'').replace(/create role (authenticated|anon) nologin;/gi,(_,r)=>`do $$begin if not exists(select 1 from pg_roles where rolname='${r}') then create role ${r} nologin;end if;end$$;`);try{
+(async()=>{const a=new Client({...config,database:'postgres'});await a.connect();await a.query(`drop database if exists ${db} with (force)`);await a.query(`create database ${db}`);await a.end();c=new Client({...config,database:db});await c.connect();await c.query("set timezone='Asia/Kolkata'");const yaml=fs.readFileSync(path.join(repo,'.github/workflows/qa.yml'),'utf8'),part=yaml.slice(yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/universal_owner_pg_fixture.sql'),yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/owner_front_desk_pg_test.sql'));const files=[...part.matchAll(/psql -v ON_ERROR_STOP=1 -f (\S+)/g)].map(x=>x[1]).filter(x=>!x.includes('_test.sql'));files.push('supabase/hotel_historical_receipt_dates.sql','supabase/hotel_historical_overlap_guard.sql','supabase/migrations/20261130021956_owner_professional_hotel_workflows.sql','supabase/hotel_historical_same_day_candidate.sql','supabase/hotel_historical_same_day_professional_candidate.sql','supabase/migrations/20261202115000_owner_group_arrival.sql','supabase/migrations/20261202153000_customer_stay_requests.sql');for(const file of files){let text=fs.readFileSync(path.join(repo,file),'utf8').replace(/^\\.*$/gm,'').replace(/create role (authenticated|anon) nologin;/gi,(_,r)=>`do $$begin if not exists(select 1 from pg_roles where rolname='${r}') then create role ${r} nologin;end if;end$$;`);try{
  if(file==='supabase/hotel_historical_same_day_professional_candidate.sql'){
   // Model a later, unrelated change outside historical_room. The patch must preserve it.
   const readDef=async()=> (await sql("select pg_get_functiondef('private.bite_owner_pro_hotel_command(uuid,text,jsonb,uuid)'::regprocedure) value"))[0].value;
@@ -105,6 +105,65 @@ await c.query('savepoint historical_register');const historicDay=(await sql("sel
 await c.query('savepoint closed_day');await admin("insert into public.bite_property_shift_closings(property_id,shift_date,opening_cash,counted_cash,expected_cash,difference,snapshot,created_by,locked) values($1,((now() at time zone 'Asia/Kolkata')-interval '11 hours')::date,0,0,0,0,'{}',$2,true)",[property,owner]);await bad('locked 11AM business day blocks new receipt',()=>cmd('payment',{folio_id:recBooked.stays[0].folio_id,amount:1,method:'Cash'}),/closed|locked/i);await c.query('rollback to closed_day');await c.query('release closed_day');
 // A representative QA-only workspace comes from the real local RPC schema.
 await book(spec(rooms[2]),{advance:{amount:200,method:'Cash'}});await book(spec(rooms[3],{mode:'reserve',arrival:tomorrow,departure:next}));await admin("insert into public.bite_property_ui_preferences(property_id,show_housekeeping) values($1,true) on conflict(property_id) do update set show_housekeeping=true",[property]);await api('bite_property_command',[property,'room_status',{id:rooms[5],status:'dirty',note:'Synthetic preparation'},crypto.randomUUID()]);await api('bite_property_command',[property,'room_status',{id:rooms[6],status:'blocked',note:'Synthetic maintenance'},crypto.randomUUID()]);const task=await cmd('task_save',{room_id:rooms[5],title:'Synthetic checkout preparation',priority:'high',note:'Synthetic checklist'});await cmd('task_complete',{id:task.id});await bad('incomplete cleaning checklist rejected',()=>cmd('task_complete',{id:task.id,checklist:{bed:true}}),/checklist/);await cmd('task_complete',{id:task.id,checklist:{bed:true,bath:true,amenities:true,inspection:true}});ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(ws.rooms.find(x=>x.id===rooms[5]).housekeeping,'cleaning');ok('cleaning completion requires supervisor readiness');
+
+const onlineType='Synthetic online room type';
+const onlineRoom=(await api('bite_property_command',[property,'room_save',{
+ number:'WEB-01',room_type:onlineType,nightly_rate:1450,adults:2,children:1
+},crypto.randomUUID()])).id;
+const onlineDates=(await sql("select ($1::date+25)::text arrival, ($1::date+27)::text departure",[day]))[0];
+const onlineSearch=[onlineDates.arrival,onlineDates.departure,2,1];
+assert.deepEqual(await api('bite_public_stay_availability',onlineSearch),[]);
+await api('bite_owner_publish_room_type',[property,onlineType,1200]);
+await c.query('set local role anon');
+const offers=await api('bite_public_stay_availability',onlineSearch);
+assert.deepEqual(offers.map(x=>[x.property_id,x.room_type,Number(x.nightly_rate)]),[[property,onlineType,1200]]);
+assert.deepEqual(Object.keys(offers[0]).sort(),['address','name','nightly_rate','property_id','room_type']);
+await bad('anonymous stay search cannot enumerate private rooms or submit',()=>api('bite_customer_stay_requests',[]),/permission denied/i);
+await as(foreignOwner);
+const onlineKey=crypto.randomUUID();
+const requestArgs=[onlineKey,property,onlineType,...onlineSearch,'Synthetic Online Guest','+91 77777 77770',1200];
+await bad('client cannot choose a different rate',()=>api('bite_customer_stay_request',[...requestArgs.slice(0,-1),1]),/rate changed/);
+const requestId=await api('bite_customer_stay_request',requestArgs);
+assert.equal(await api('bite_customer_stay_request',requestArgs),requestId);
+await bad('identical pending request blocked across fresh request keys',
+ ()=>api('bite_customer_stay_request',[crypto.randomUUID(),...requestArgs.slice(1)]),/already pending/);
+assert.equal((await api('bite_customer_stay_requests',[]))[0].status,'pending');
+await bad('another property owner cannot list this property requests',()=>api('bite_owner_stay_requests',[property]),/access denied/);
+await bad('another property owner cannot confirm this property request',()=>api('bite_owner_decide_stay_request',[property,requestId,true]),/access denied/);
+await as(reception);
+assert.deepEqual(await api('bite_customer_stay_requests',[]),[]);
+await bad('different customer cannot withdraw the request',()=>api('bite_customer_withdraw_stay_request',[requestId]),/unavailable/);
+await bad('staff cannot publish listing',()=>api('bite_owner_publish_room_type',[property,onlineType,1200]),/Only the property owner/);
+const secondRequest=await api('bite_customer_stay_request',[crypto.randomUUID(),...requestArgs.slice(1,7),'Synthetic Second Guest','7777777769',1200]);
+await as();
+assert.equal((await api('bite_owner_stay_requests',[property])).requests.length,2);
+const onlineStay=await api('bite_owner_decide_stay_request',[property,requestId,true]);
+assert.equal(await api('bite_owner_decide_stay_request',[property,requestId,true]),onlineStay);
+assert.deepEqual(await api('bite_public_stay_availability',onlineSearch),[]);
+await bad('overlapping online request cannot create a second booking',()=>api('bite_owner_decide_stay_request',[property,secondRequest,true]),/still available/);
+const stayRows=await admin('select id,room_id,nightly_rate,booking_reference,status from public.bite_stays where id=$1',[onlineStay]);
+assert.deepEqual(stayRows.map(s=>[s.room_id,Number(s.nightly_rate),s.booking_reference,s.status]),
+ [[onlineRoom,1200,'BITE-'+requestId,'reserved']]);
+assert.equal((await admin("select count(*)::int count from public.bite_folio_entries e join public.bite_folios f on f.id=e.folio_id where f.stay_id=$1",[onlineStay]))[0].count,0);
+await api('bite_owner_decide_stay_request',[property,secondRequest,false]);
+await as(foreignOwner);
+const myOnline=(await api('bite_customer_stay_requests',[]))[0];
+assert.equal(myOnline.status,'confirmed');
+assert.equal(Number(myOnline.confirmed_total),2400);
+assert.equal(myOnline.stay_id,undefined);
+await bad('confirmed request cannot be withdrawn',()=>api('bite_customer_withdraw_stay_request',[requestId]),/unavailable/);
+await as(reception);
+assert.equal((await api('bite_customer_stay_requests',[]))[0].status,'declined');
+const withdrawDates=[onlineDates.departure,(await sql("select ($1::date+1)::text date",[onlineDates.departure]))[0].date];
+const withdrawId=await api('bite_customer_stay_request',[crypto.randomUUID(),property,onlineType,...withdrawDates,1,0,'Synthetic Withdraw Guest','7777777768',1200]);
+await api('bite_customer_withdraw_stay_request',[withdrawId]);
+await api('bite_customer_withdraw_stay_request',[withdrawId]);
+assert.equal((await api('bite_customer_stay_requests',[])).find(r=>r.id===withdrawId).status,'withdrawn');
+await as();
+await api('bite_owner_publish_room_type',[property,onlineType,null]);
+assert.deepEqual(await api('bite_public_stay_availability',[...withdrawDates,1,0]),[]);
+ok('online opt-in, date overlap, role scoping, canonical reservation, price, replay and withdrawal');
+
 const fixture=structuredClone(ws),qaProperty='cccccccc-cccc-4ccc-8ccc-cccccccccccc',map=new Map([[property,qaProperty]]),uuid=(kind,i)=>{const text=crypto.createHash('sha256').update('bite-owner-pro-synthetic:'+kind+':'+i).digest('hex');return text.slice(0,8)+'-'+text.slice(8,12)+'-4'+text.slice(13,16)+'-8'+text.slice(17,20)+'-'+text.slice(20,32)};const numbers=new Map(ws.rooms.map(x=>[x.id,x.number]));for(const table of ['rooms','guests','groups','stays','folios','entries','tasks','payers','payer_allocations','refund_links']){const rows=[...(ws[table]||[])].sort((a,b)=>String(a.number||numbers.get(a.room_id)||a.full_name||a.description||a.kind||'').localeCompare(String(b.number||numbers.get(b.room_id)||b.full_name||b.description||b.kind||''))||String(a.status||'').localeCompare(String(b.status||'')));rows.forEach((x,i)=>{if(x.id)map.set(x.id,uuid(table,i));});}const replace=x=>Array.isArray(x)?x.map(replace):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[map.get(k)||k,replace(v)])):typeof x==='string'?map.get(x)||x:x;const sanitized=replace(fixture);sanitized._qa={synthetic:true,notice:'Synthetic acceptance data only. Not production or real guest data.',property_id:qaProperty,owner_id:owner};sanitized._qa_property={id:qaProperty,name:'Synthetic QA Hotel',business_type:'hybrid',timezone:'Asia/Kolkata',address:'Synthetic property address',phone:'',capabilities:['expenses','staff_management','reporting','hotel_rooms','guest_register','reservations','folios','housekeeping','hotel_incidentals','restaurant_pos','restaurant_menu','dine_in','takeaway','online_food_orders','inventory','room_service','charge_to_room'],permissions:[],role:'owner',tax_profile:{gstin:'',reviewed:false},hotel_policy:{reviewed:false},checkin_time:'12:00:00',checkout_time:'11:00:00'};
 if(process.env.BITE_WRITE_QA_FIXTURE==='1'){fs.mkdirSync(path.join(repo,'scripts/fixtures'),{recursive:true});fs.writeFileSync(path.join(repo,'scripts/fixtures/owner_pro_hotel_data.json'),JSON.stringify(sanitized,null,2)+'\n');console.log('WROTE synthetic hotel workspace fixture');}
 
