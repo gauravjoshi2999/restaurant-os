@@ -185,7 +185,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
           // Render the current error/Retry state on failure too, without repainting another route or property.
           if(stillHere())this.refresh();
         }
-      },,
+      },
       async rpc(name,args){const scope=this.scope();this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');const response=await ctx.sb.rpc(name,args);this.assertCurrent(scope);if(response.error)throw response.error;return response.data;},
       async command(action,payload){const scope=this.scope();this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');const data=await root.BiteHospitality.command(action,payload);this.assertCurrent(scope);return data;},
       async idempotent(action,payload,send){
