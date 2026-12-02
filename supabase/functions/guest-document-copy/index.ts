@@ -39,8 +39,13 @@ Deno.serve(async req=>{
   if(!headerMatches(bytes,d.mime_type))return reply(422,'Saved copy format is invalid.');
   // Recheck after the file read so an in-flight revocation cannot use the
   // earlier permission result. The response itself is never cacheable.
-  const latest=await caller.rpc('bite_guest_document_list',{p_property:body.p_property,p_guest:body.p_guest});
-  if(latest.error||!latest.data?.some(row=>row.id===d.id&&row.status==='ready'))return reply(403,'This copy is unavailable or your access changed.');
+  if(d.prearrival_review===true){
+   const latest=await caller.rpc('bite_prearrival_document_authorized',args);
+   if(latest.error||latest.data!==true)return reply(403,'This copy is unavailable or your access changed.');
+  }else{
+   const latest=await caller.rpc('bite_guest_document_list',{p_property:body.p_property,p_guest:body.p_guest});
+   if(latest.error||!latest.data?.some(row=>row.id===d.id&&row.status==='ready'))return reply(403,'This copy is unavailable or your access changed.');
+  }
   const filename='Bite-private-copy-'+d.id.slice(0,8)+extensions[d.mime_type];
   return new Response(bytes,{status:200,headers:{...CORS,...PRIVATE,'Content-Type':'application/octet-stream','Content-Disposition':'attachment; filename="'+filename+'"'}});
  }catch{return reply(503,'Could not verify the private copy. Reconnect and retry.')}

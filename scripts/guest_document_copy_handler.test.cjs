@@ -8,6 +8,7 @@ function fixture(options={}){
  const caller={auth:{getUser:async token=>{calls.auth++;assert.equal(token,'test-access');return{data:{user:options.noUser?null:{id:'caller',user_metadata:{role:'owner'}}},error:options.authError?{}:null}}},rpc:async(name,args)=>{
   calls.reads.push({name,args});
   if(name==='bite_guest_document_read')return{data:d,error:options.readError?{code:options.readError}:null};
+  if(name==='bite_prearrival_document_authorized')return{data:!options.revoked,error:null};
   return{data:options.removed?[]:[{id:d.id,status:'ready'}],error:options.revoked?{code:'42501'}:null};
  }};
  const server={storage:{from:bucket=>({download:async path=>{assert.equal(bucket,'bite-guest-documents');calls.files.push(path);return{data:new Blob([options.bytes||png]),error:options.fileMissing?{}:null}}})}};
@@ -43,4 +44,15 @@ test('invalid document identifiers and unsupported methods do not reach Storage'
  const f=fixture();assert.equal((await f.request({...ids,p_guest:'../../other'})).status,400);assert.equal(f.calls.files.length,0);
  assert.equal((await f.handler(new Request('https://probe.example.invalid',{method:'GET'}))).status,405);
  assert.equal((await f.handler(new Request('https://probe.example.invalid',{method:'OPTIONS'}))).status,204);
+});
+
+test('pre-arrival review rechecks the reservation and staff capability before returning bytes',async()=>{
+ const admitted=fixture({document:{prearrival_review:true}});
+ assert.equal((await admitted.request()).status,200);
+ assert.deepEqual(admitted.calls.reads.map(r=>r.name),['bite_guest_document_read','bite_prearrival_document_authorized']);
+ const revoked=fixture({document:{prearrival_review:true},revoked:true});
+ const response=await revoked.request();
+ assert.equal(response.status,403);
+ assert.match(response.headers.get('cache-control'),/no-store/);
+ assert.equal(revoked.calls.files.length,1);
 });
