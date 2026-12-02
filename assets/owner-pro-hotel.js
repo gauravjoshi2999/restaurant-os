@@ -85,7 +85,7 @@ function checkinForm(){const d=draft();const header=`<div class="h-stepper" aria
 function reviewRow(k,v){return `<div class="h-review-row"><span>${uiText(k)}</span><strong data-bite-user-value>${v}</strong></div>`;}
 function methodOptions(){return[{value:'cash',label:'Cash'},{value:'upi',label:'UPI'},{value:'card',label:'Card'},{value:'bank',label:'Bank'}];}
 function reservationRows(){const f=H.filters,q=f.resQuery.toLowerCase();return H.stays.filter(s=>['reserved','cancelled','noshow'].includes(s.status)&&inRange(s,f.resFrom,f.resTo)&&(f.resStatus==='all'||f.resStatus==='active'&&s.status==='reserved'||s.status===f.resStatus)&&(!q||[s.id,s.roomId,stayGuestName(s)].join(' ').toLowerCase().includes(q)));}
-function renderReservations(){const rows=reservationRows();return navHotel('reservations')+`<div class="h-command"><div><div class="h-kicker">RESERVATIONS</div><h2>आने वाले ठहराव, साफ़ और व्यवस्थित।</h2><p>कमरे की उपलब्धता, agreed rent और advance एक साथ देखें।</p></div><div class="h-command-actions">${b('नई बुकिंग','h-booking-new',{},'primary','plus')}${b('Group booking','h-group-booking-new',{},'secondary','users')}</div></div><div class="h-tools">${searchField('मेहमान, बुकिंग या कमरा',H.filters.resQuery,'h-filter-input',{key:'resQuery'})}${field('इस तारीख से','from',H.filters.resFrom,{type:'date',change:'h-filter-change',args:{key:'resFrom'}})}${field('इस तारीख तक','to',H.filters.resTo,{type:'date',change:'h-filter-change',args:{key:'resTo'}})}</div><div class="h-filters">${A.tabs([{value:'active',label:'पक्की बुकिंग'},{value:'cancelled',label:'रद्द'},{value:'noshow',label:'नहीं आए'},{value:'all',label:'सभी'}],H.filters.resStatus,'h-res-status')}</div><div class="h-record-table">${rows.map(s=>`<article class="h-record"><div><div class="record-title">${e(stayGuestName(s))}</div><div class="record-meta">${e(s.id)} · कमरा ${e(roomLabel(s.roomId))}</div></div><div class="h-record-dates"><div class="small">${A.date(s.arrival)} → ${A.date(s.departure)}</div><div class="record-meta">${s.dayUse?'Day-use':nights(s.arrival,s.departure)+' रात'} · ${e(s.source||'Direct')}</div></div><div class="h-record-status">${tag(s.status)}</div><div class="actions">${b('बुकिंग खोलें','h-open-booking',{id:s.id},'primary')}${s.status==='reserved'?b('बदलें','h-booking-edit',{id:s.id},'secondary'):''}</div></article>`).join('')}</div>${!rows.length?A.empty('इस अवधि में बुकिंग नहीं मिली','तारीख / स्थिति बदलें या नई बुकिंग बनाएँ।',b('नई बुकिंग','h-booking-new',{},'primary')):''}`;}
+function renderReservations(){const rows=reservationRows();return navHotel('reservations')+`<div class="h-command"><div><div class="h-kicker">RESERVATIONS</div><h2>आने वाले ठहराव, साफ़ और व्यवस्थित।</h2><p>कमरे की उपलब्धता, agreed rent और advance एक साथ देखें।</p></div><div class="h-command-actions">${b('नई बुकिंग','h-booking-new',{},'primary','plus')}${b('Group booking','h-group-booking-new',{},'secondary','users')}${A.can('perm:reservation_entry')?b(T('ऑनलाइन बुकिंग अनुरोध','Online booking requests'),'h-online-stay-requests',{},'secondary'):''}</div></div><div class="h-tools">${searchField('मेहमान, बुकिंग या कमरा',H.filters.resQuery,'h-filter-input',{key:'resQuery'})}${field('इस तारीख से','from',H.filters.resFrom,{type:'date',change:'h-filter-change',args:{key:'resFrom'}})}${field('इस तारीख तक','to',H.filters.resTo,{type:'date',change:'h-filter-change',args:{key:'resTo'}})}</div><div class="h-filters">${A.tabs([{value:'active',label:'पक्की बुकिंग'},{value:'cancelled',label:'रद्द'},{value:'noshow',label:'नहीं आए'},{value:'all',label:'सभी'}],H.filters.resStatus,'h-res-status')}</div><div class="h-record-table">${rows.map(s=>`<article class="h-record"><div><div class="record-title">${e(stayGuestName(s))}</div><div class="record-meta">${e(s.id)} · कमरा ${e(roomLabel(s.roomId))}</div></div><div class="h-record-dates"><div class="small">${A.date(s.arrival)} → ${A.date(s.departure)}</div><div class="record-meta">${s.dayUse?'Day-use':nights(s.arrival,s.departure)+' रात'} · ${e(s.source||'Direct')}</div></div><div class="h-record-status">${tag(s.status)}</div><div class="actions">${b('बुकिंग खोलें','h-open-booking',{id:s.id},'primary')}${s.status==='reserved'?b('बदलें','h-booking-edit',{id:s.id},'secondary'):''}</div></article>`).join('')}</div>${!rows.length?A.empty('इस अवधि में बुकिंग नहीं मिली','तारीख / स्थिति बदलें या नई बुकिंग बनाएँ।',b('नई बुकिंग','h-booking-new',{},'primary')):''}`;}
 function groupArrivalBlocker(s){
  if(s.status!=='reserved')return T('यह कमरा अब आने वाली बुकिंग में नहीं है।','This room no longer has a pending arrival.');
  if(s.arrival!==day)return T('चेक-इन बुकिंग की तारीख पर खोलें।','Open check-in on the booked arrival date.');
@@ -296,6 +296,82 @@ const list=value=>Array.isArray(value)?value:value?[value]:[];
 function amountInput(value,{zero=true}={}){const cents=moneyCents(value??'0');if(cents===null||cents<0||(!zero&&cents===0))throw Error('सही राशि, अधिकतम दो दशमलव में भरें।');return cents/100;}
 function formHotel(id,perm,fn){A.form(id,async(v,form)=>{permission(perm);const scope=A.scope();if(loadedScope!==scope.key)throw Error('Property बदल गई है। रिकॉर्ड फिर खोलें।');return fn(v,form,scope);},'perm:'+perm);}
 function actionHotel(id,perm,fn){A.on(id,async(v,el)=>{if(perm)permission(perm);return fn(v,el);},perm?'perm:'+perm:undefined);}
+
+async function readOnlineStayRequests(scope){
+ const data=await A.rpc('bite_owner_stay_requests',{p_property:scope.propertyId});
+ A.assertCurrent(scope);
+ return data;
+}
+function onlineStayRate(rate){
+ return new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'}).format(rate);
+}
+function showOnlineStayRequests(scope,data){
+ A.assertCurrent(scope);
+ const labels={
+  pending:T('पुष्टि बाकी है','Awaiting confirmation'),confirmed:T('पुष्टि हुई','Confirmed'),
+  declined:T('अस्वीकार','Declined'),withdrawn:T('ग्राहक ने वापस लिया','Withdrawn')
+ };
+ const rows=data.requests.map(r=>{
+  const confirm=A.can('perm:guest_entry')?b(T('बुकिंग पक्की करें','Confirm booking'),'h-online-stay-decision',{id:r.id,confirm:'yes'},'primary'):'';
+  return `<div class="record"><div class="record-main">
+    <strong data-bite-user-value>${e(r.guest_name)} · ${e(r.room_type)}</strong>
+    <div data-bite-user-value>${e(r.phone)} · ${e(r.arrival)} → ${e(r.departure)}</div>
+    <div><span data-bite-user-value>${r.adults}</span> ${T('वयस्क','adults')} · <span data-bite-user-value>${r.children}</span> ${T('बच्चे','children')} · <span data-bite-user-value>${onlineStayRate(r.nightly_rate)}</span> ${T('प्रति रात','per night')}</div>
+    <div>${labels[r.status]||''}</div></div>
+    ${r.status==='pending'?`<div class="form-actions">${confirm}${b(T('अस्वीकार करें','Decline'),'h-online-stay-decision',{id:r.id,confirm:'no'},'secondary')}</div>`:''}</div>`;
+ }).join('');
+ const listings=data.can_publish?data.room_types.map(r=>`<form class="record" data-form="h-online-stay-rate">
+   <input type="hidden" name="roomType" value="${e(r.room_type)}">
+   <label><strong data-bite-user-value>${e(r.room_type)}</strong> · ${T('प्रति रात का किराया (GST अलग)','Nightly room rate (before GST)')}
+    <input type="number" name="rate" step="0.01" min="0.01" max="999999.99" value="${e(r.nightly_rate??'')}"></label>
+   <div class="form-actions"><button class="btn primary" type="submit">${T('ऑनलाइन दिखाएँ','Publish room type')}</button>
+    ${r.nightly_rate!=null?b(T('ऑनलाइन से हटाएँ','Unpublish'),'h-online-stay-unpublish',{roomType:r.room_type},'secondary'):''}</div>
+   </form>`).join(''):'';
+ A.modal({title:T('ऑनलाइन बुकिंग अनुरोध','Online booking requests'),wide:true,body:
+  `<div class="stack">${A.note(T('बुकिंग पक्की करने पर उपलब्ध कमरा जुड़ जाएगा। ग्राहक से कोई ऑनलाइन रकम नहीं ली गई है।','Confirming assigns an available room. The customer has not paid online.'))}
+   ${rows||A.note(T('अभी कोई ऑनलाइन अनुरोध नहीं है।','No online booking requests yet.'))}
+   ${data.can_publish?`<h3>${T('ग्राहक साइट पर कमरे','Rooms on the customer site')}</h3>
+    ${A.note(T('केवल प्रकाशित room types ग्राहक साइट पर दिखेंगे।','Customers can search the room types you publish.'))}
+    ${listings||A.note(T('पहले Room Board में कमरा जोड़ें।','Add a room in Room Board first.'))}`:''}</div>`});
+}
+actionHotel('h-online-stay-requests','reservation_entry',async()=>{
+ const scope=A.scope();
+ showOnlineStayRequests(scope,await readOnlineStayRequests(scope));
+});
+formHotel('h-online-stay-rate','reservation_entry',async(v,form,scope)=>{
+ if(!String(v.rate||'').trim())throw Error(T('प्रति रात का किराया भरें।','Enter the nightly room rate.'));
+ await A.rpc('bite_owner_publish_room_type',{p_property:scope.propertyId,p_room_type:v.roomType,p_nightly_rate:Number(v.rate)});
+ showOnlineStayRequests(scope,await readOnlineStayRequests(scope));
+ return false;
+});
+actionHotel('h-online-stay-unpublish','reservation_entry',({roomType})=>{
+ const scope=A.scope();
+ return confirmHotel({
+  title:T('ऑनलाइन से हटाएँ?','Unpublish this room type?'),
+  body:A.note(T('आप पुराने अनुरोध देख सकते हैं।','You can still review existing requests.')),
+  onConfirm:async()=>{
+   await A.rpc('bite_owner_publish_room_type',{p_property:scope.propertyId,p_room_type:roomType,p_nightly_rate:null});
+   showOnlineStayRequests(scope,await readOnlineStayRequests(scope));
+  }
+ });
+});
+actionHotel('h-online-stay-decision','reservation_entry',({id,confirm})=>{
+ const scope=A.scope(), accepts=confirm==='yes';
+ if(accepts)permission('guest_entry');
+ return confirmHotel({
+  title:accepts?T('बुकिंग पक्की करें?','Confirm this booking?'):T('अनुरोध अस्वीकार करें?','Decline this request?'),
+  body:A.note(accepts?T('BITE उपलब्ध कमरा चुनेगा और बुकिंग रिज़र्वेशन में जोड़ देगा।','BITE will assign an available room and add the booking to Reservations.'):
+   T('ग्राहक को अनुरोध में आपका फ़ैसला दिखेगा।','The customer will see your decision in their requests.')),
+  onConfirm:async()=>{
+   await A.rpc('bite_owner_decide_stay_request',{p_property:scope.propertyId,p_id:id,p_confirm:accepts});
+   A.assertCurrent(scope);
+   if(accepts)A.invalidate('hotel','operations','shell');
+   A.toast(accepts?T('बुकिंग पक्की हो गई।','Booking confirmed.'):T('अनुरोध अस्वीकार किया।','Request declined.'));
+   showOnlineStayRequests(scope,await readOnlineStayRequests(scope));
+  }
+ });
+});
+
 function guestFields(g={}){return `<div class="form-grid">${field('पूरा नाम','name',g.name||g.full_name||'',{required:true,maxlength:120})}${field('मोबाइल नंबर','phone',g.phone||'',{type:'tel',required:true,pattern:'[+0-9][0-9 ()-]{6,19}',maxlength:20})}${field('स्थायी पता','city',g.city||g.address||'',{type:'textarea',required:true,maxlength:500})}${field('देश / nationality','country',g.country||'India',{required:true,maxlength:60})}${field('ईमेल · वैकल्पिक','email',g.email||'',{type:'email',maxlength:120})}${field('पहचान का प्रकार','idType',g.idType||g.id_type||'',{maxlength:40})}${field('ID के अंतिम 4 अक्षर','idLast4',g.id_last4||'',{maxlength:4})}${field('OCI धारक','isOci',g.is_oci===true,{type:'checkbox'})}</div>`;}
 function guestPayload(v,id){return {id:id||undefined,full_name:String(v.name??v.guestName??'').trim(),phone:String(v.phone||'').trim(),address:String(v.city||'').trim(),country:String(v.country||'India').trim(),email:String(v.email||'').trim(),id_type:String(v.idType||''),id_last4:String(v.idLast4||''),is_oci:v.isOci===true||v.isOci==='on'||v.isOci==='yes'};}
 function validateGuest(v){const g=guestPayload(v);if(!g.full_name||g.full_name.length>120)throw Error('मेहमान का पूरा नाम भरें।');if(!/^[+0-9][0-9 ()-]{6,19}$/.test(g.phone))throw Error('सही मोबाइल नंबर भरें।');if(!g.address||g.address.length>500)throw Error('स्थायी पता भरें।');if(!g.country)throw Error('देश / nationality भरें।');return g;}
