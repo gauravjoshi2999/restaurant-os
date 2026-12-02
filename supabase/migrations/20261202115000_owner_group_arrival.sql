@@ -1,4 +1,4 @@
--- Candidate for the disposable hotel QA database.
+-- Check in all pending rooms in an existing group in one transaction.
 create or replace function private.bite_owner_pro_group_arrival(
  p_property uuid,p_group uuid,p_rooms jsonb,p_request uuid
 ) returns jsonb

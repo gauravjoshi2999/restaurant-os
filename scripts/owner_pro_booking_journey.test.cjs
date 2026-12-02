@@ -77,3 +77,75 @@ test('group arrivals show progress and reopen the canonical room check-in',async
  h.A.p={id:groupId};
  assert.doesNotMatch(h.A.routes['hotel-group'].render(),/data-act="h-group-arrival"/);
 });
+
+test('group review confirms current room registrations in one payment-free RPC',async()=>{
+ const data=structuredClone(fixture);
+ const first=data.stays.find(s=>s.status==='reserved');
+ const groupId='synthetic-atomic-group';
+ const prior=data.stays.find(s=>s.status==='checked_out');
+ prior.guest_id=first.guest_id;
+ prior.registration={id_front:'saved-front',id_back:'saved-back'};
+ prior.created_at='2026-12-01T00:00:00Z';
+ Object.assign(first,{arrival:'2026-11-30',group_id:groupId});
+ const second={...first,id:'second-room',room_id:data.rooms[4].id};
+ data.stays.push(second);
+ data.groups.push({id:groupId,name:'Synthetic group',property_id:first.property_id,payer_guest_id:first.guest_id});
+ const h=harness(data);
+ h.A.s.uiLanguage='en';
+ await h.module.load(h.A.scope());
+ h.A.p={id:first.id};
+ assert.match(h.A.routes['reservation-detail'].render(),/Check in all remaining rooms/);
+ await h.A.actions['h-group-arrival-review']({groupId});
+ assert.match(h.A.dialog.body,/Confirm room check-ins/);
+ assert.equal((h.A.dialog.body.match(/type="file"/g)||[]).length,2);
+ const submit=h.A.forms['h-group-arrival-confirm'];
+ const values={masked_confirmed:'on',arrived_from:'Udaipur',next_destination:'Jaipur',transport:'Other',
+  ['female_'+first.id]:'0',['female_'+second.id]:'1'};
+ let count=0,request,partial=true;
+ h.A.rpc=async(name,args)=>{
+  assert.equal(name,'bite_owner_pro_group_arrival');
+  count++;request=args;
+  return {confirmed:true,group_id:groupId,stays:(partial?[first]:[first,second]).map(s=>({id:s.id}))};
+ };
+ await assert.rejects(()=>submit({...values,masked_confirmed:''}),/consent/);
+ await assert.rejects(()=>submit({...values,['female_'+second.id]:'99'}),/adult women/);
+ assert.equal(count,0);
+ await assert.rejects(()=>submit(values),/Full confirmation/);
+ partial=false;
+ await submit(values);
+ assert.equal(count,2);
+ assert.equal(request.p_group,groupId);
+ assert.deepEqual(Object.keys(request.p_rooms).sort(),[first.id,second.id].sort());
+ for(const record of Object.values(request.p_rooms)){
+  assert.equal(record.registration.id_front,'saved-front');
+  assert.equal(record.registration.id_back,'saved-back');
+  assert.equal(Object.hasOwn(record,'advance'),false);
+ }
+ assert.equal(request.p_rooms[second.id].registration.female,1);
+ assert.equal(h.A.view,'hotel-group');
+ const newFile=new Blob(['synthetic-new-id'],{type:'image/png'});
+ const frontInput='group_'+first.guest_id+'_front';
+ h.root.BiteGuestDocuments={prepare:async file=>file};
+ const storageUploads=[];
+ h.A.ctx.sb={storage:{from:bucket=>({upload:async(path,blob)=>{
+  assert.equal(bucket,'bite-guest-documents');
+  assert.equal(blob,newFile);
+  storageUploads.push(path);
+  return {error:null};
+ }})}};
+ const rpc=h.A.rpc;
+ h.A.rpc=async(name,args)=>{
+  if(name==='bite_guest_document_command'){
+   assert.equal(args.p_guest,first.guest_id);
+   return args.p_action==='begin'?{object_path:'synthetic/private-copy'}:{status:'ready'};
+  }
+  return rpc(name,args);
+ };
+ await submit(values,{elements:{[frontInput]:{files:[newFile]}}});
+ assert.equal(storageUploads.length,1);
+ assert.notEqual(request.p_rooms[first.id].registration.id_front,'saved-front');
+ assert.equal(request.p_rooms[first.id].registration.id_front,request.p_rooms[second.id].registration.id_front);
+ h.A.s.hotel.stays.find(s=>s.id===second.id).version++;
+ await assert.rejects(()=>submit(values),/group changed/i);
+ assert.equal(count,3);
+});
