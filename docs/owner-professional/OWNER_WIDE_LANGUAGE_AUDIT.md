@@ -23,3 +23,5 @@ Exact first arguments to common UI helpers and literal label/title/subtitle assi
 - assets/owner-pro-settings.js: Ticket सेव हो गया है; screenshot अभी नहीं जुड़ा। उसी file के साथ retry करें या ticket खोलें।
 
 Remaining: dynamic/template labels, second helper arguments, legacy fallback screens, authenticated mobile acceptance, network performance. No changes to data, payments, permissions or backend commands.
+
+Follow-up: explicitly composed the 11 dynamic fragments in the audited list using the active UI language, retaining room IDs, booking states, reply content and backend error text. Some other dynamic strings, unreviewed static template content and legacy screens still require runtime audit. This does not certify complete language parity.

@@ -318,9 +318,9 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       await savePreferences(changes);stages++;
       const fresh=await A.rpc('bite_owner_context',{}),next=fresh.find(x=>x.id===scope.propertyId);if(next)Object.assign(p,{name:next.name,address:next.address,phone:next.phone});
       if(needsApproval)A.toast('Contact details सेव हुईं। Name/address request review में है।');
-    }catch(error){if(stages)throw Error('कुछ profile बदलाव server पर सेव हो चुके हैं। Refresh करके बाकी बदलाव जाँचें। '+error.message);throw error;}
+    }catch(error){if(stages)throw Error(T('कुछ profile बदलाव server पर सेव हो चुके हैं। Refresh करके बाकी बदलाव जाँचें। ','Some profile changes have been saved on the server. Refresh to check remaining changes. ')+error.message);throw error;}
   },{reload:'shell',success:'Profile के saved records अपडेट हो गए।',permission:'settings'}),'settings');
-  A.on('mode-select',({value})=>{if(!['hotel','restaurant','hybrid'].includes(value))throw Error('Invalid business type.');if(value===A.s.mode)return;A.confirm({title:'Business type बदलें?',body:A.note('Saved stays, unpaid balances और active orders की server पर जाँच होगी। Type: '+value),label:'Review और save',onConfirm:async()=>{const result=await A.mutate('business-type',()=>A.command('config',config({business_type:value,capabilities:root.BiteCapabilities.defaults[value]})),{close:true,permission:'settings'});if(result!==false)root.location.reload();return false;}});},'settings');
+  A.on('mode-select',({value})=>{if(!['hotel','restaurant','hybrid'].includes(value))throw Error('Invalid business type.');if(value===A.s.mode)return;A.confirm({title:'Business type बदलें?',body:A.note(T('Saved stays, unpaid balances और active orders की server पर जाँच होगी। Type: ','The server checks saved stays, unpaid balances and active orders. Type: ')+value),label:'Review और save',onConfirm:async()=>{const result=await A.mutate('business-type',()=>A.command('config',config({business_type:value,capabilities:root.BiteCapabilities.defaults[value]})),{close:true,permission:'settings'});if(result!==false)root.location.reload();return false;}});},'settings');
   A.form('save-modules',v=>A.mutate('modules',async()=>{
     requireOwner();const p=property(),caps=new Set(p.configured_capabilities||p.capabilities||[]);
     for(const [key,cap] of [['roomService','room_service'],['tables','dine_in'],['inventory','inventory']]){if(v[key])caps.add(cap);else caps.delete(cap);}
@@ -510,7 +510,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     requireOwner();const scope=A.scope(),fields=root.BiteOwnerSupport.normalize(v.module,v.subject,'['+v.priority+'] '+String(v.description||'').trim());
     const fingerprint=JSON.stringify(fields);if(S.createdTicket&&S.createdTicket.fingerprint!==fingerprint)throw Error('Ticket पहले सेव हो चुका है। उसे खोलकर update जोड़ें।');
     const ticket=S.createdTicket||await A.idempotent('support-create',fields,id=>A.rpc('bite_create_owner_support_ticket',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_category:fields.category,p_subject:fields.subject,p_message:fields.message,p_request:id}));S.createdTicket={...ticket,fingerprint};
-    try{await attachScreenshot(ticket.id,form.querySelector('[name=attachment]')?.files?.[0]);}catch(error){throw Error('Ticket सेव हो गया है; screenshot अभी नहीं जुड़ा। उसी file के साथ retry करें या ticket खोलें। '+error.message);}
+    try{await attachScreenshot(ticket.id,form.querySelector('[name=attachment]')?.files?.[0]);}catch(error){throw Error(T('Ticket सेव हो गया है; screenshot अभी नहीं जुड़ा। उसी file के साथ retry करें या ticket खोलें। ','Ticket saved; screenshot not attached yet. Retry the same file or open the ticket. ')+error.message);}
     return ticket;
   },{reload:'shell',close:true,success:'Support ticket सेव हो गया।',permission:'settings'}),'settings');
   A.on('ticket-open',async({id})=>{
