@@ -50,7 +50,7 @@ const badge=s=>A.badge(statusName(s),statusTone(s));
 
 const hidden=(name,value)=>`<input type="hidden" name="${e(name)}" value="${e(value)}">`;
 
-const checked=(label,name,value,isChecked=false,businessLabel=false)=>`<label class="check-row"><input type="checkbox" name="${e(name)}" value="${e(value)}" ${isChecked?'checked':''}><span${businessLabel?' data-bite-user-value':''}>${e(businessLabel?label:A.localize(label))}</span></label>`;
+const checked=(label,name,value,isChecked=false,businessLabel=false)=>`<label class="check-row"><input type="checkbox" name="${e(name)}" value="${e(value)}" ${isChecked?'checked':''}><span${businessLabel?' data-bite-user-value':''}>${e(businessLabel?label:(A.localize?.(label)??label))}</span></label>`;
 
 const formHTML=(name,body,label='सेव करें')=>`<form data-form="${name}" class="stack">${body}<div class="form-actions">${A.btn('रद्द करें','r-close',{},'secondary')}<button type="submit" class="btn primary">${e(label)}</button></div></form>`;
 
