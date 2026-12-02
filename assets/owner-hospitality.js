@@ -480,7 +480,11 @@
   const raw=String(guest.phone||'').trim().replace(/[\s()-]/g,'');
   const phone=/^\+[1-9]\d{7,14}$/.test(raw)?raw.slice(1):/^[6-9]\d{9}$/.test(raw)&&/^(india|indian|bharat|भारत)$/i.test(String(guest.country||'').trim())?'91'+raw:/^91[6-9]\d{9}$/.test(raw)?raw:'';
   const address=String(property.address||'').trim();
-  const map=address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(property.name+', '+address):'';
+  const maharaniPalace=property.name.trim().toLowerCase()==='hotel maharani palace'&&
+   address.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()==='opposite old collectry rajsamand';
+  const map=maharaniPalace?
+   'https://www.google.com/maps/place/FabHotel+Maharani+Palace/@25.0626914,73.8771579,17z/data=!4m9!3m8!1s0x39686b6531e4bb27:0xf5631280ab332ebb!5m2!4m1!1i2!8m2!3d25.0626914!4d73.8771579!16s%2Fg%2F11f4wsxkm_':
+   address?'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(property.name+', '+address):'';
   const fmt=v=>new Intl.DateTimeFormat('en-GB',{dateStyle:'long',timeZone:'UTC'}).format(new Date(v+'T00:00:00Z'));
   const base=['Welcome to '+property.name+'!','','Dear '+guest.full_name+',','We look forward to hosting you.','Check-in: '+fmt(lead.arrival),'Check-out: '+fmt(lead.departure),'Rooms: '+numbers.map(String).sort((a,b)=>a.localeCompare(b,'en',{numeric:true})).join(', '),...(address?['Address: '+address]:[]),'Please carry valid government-issued photo identification for registration upon arrival.','','Warm regards,','Team '+property.name].join('\n');
   return {phone,map,base};

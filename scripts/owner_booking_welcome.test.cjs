@@ -8,3 +8,15 @@ test('location requires Google Maps HTTPS link; reject misleading hosts and arbi
 test('invalid phone, roles and cross-property or changed reservation fail safely',()=>{const w=fixture();w.guests[0].phone='123';assert.equal(bookingWelcome(w,p,'s1').phone,'');assert.throws(()=>bookingWelcome(w,{...p,role:'receptionist'},'s1'));w.stays[1].property_id='other';assert.throws(()=>bookingWelcome(w,p,'s1'));w.stays[1].property_id='p';w.stays[1].status='cancelled';assert.throws(()=>bookingWelcome(w,p,'s1'));});
 
 test('reservation documents resolve only the booked guest in the authorized property',()=>{const select=globalThis.BiteHospitality.reservationDocumentGuest,w=fixture();assert.equal(select(w,p,'s1'),'guest');assert.equal(select(w,{...p,role:'receptionist'},'s2'),'guest');assert.equal(select(w,{...p,role:'accountant'},'s1'),null);assert.equal(select(w,{...p,id:'other'},'s1'),null);assert.equal(select(w,p,'missing'),null);w.stays[0].status='cancelled';assert.equal(select(w,p,'s1'),null);w.guests[0].property_id='other';assert.equal(select(w,p,'s2'),null);});
+
+test('the reviewed Maharani Palace place is prefilled only for the matching hotel and address',()=>{
+ const property={...p,name:'Hotel Maharani Palace',address:'Opposite old Collectry Rajsamand '};
+ const welcome=bookingWelcome(fixture(),property,'s1');
+ const verified=new URL(welcome.map);
+ assert.equal(verified.hostname,'www.google.com');
+ assert.match(verified.pathname,/^\/maps\/place\/FabHotel\+Maharani\+Palace/);
+ assert.match(verified.pathname,/0xf5631280ab332ebb/);
+ assert.ok(bookingWelcomeText(welcome,welcome.map).includes(welcome.map));
+ const other=bookingWelcome(fixture(),{...property,address:'Different address, Rajasthan'},'s1');
+ assert.equal(new URL(other.map).pathname,'/maps/search/');
+});

@@ -38,11 +38,15 @@ const draft=()=>R.draft||(R.draft=blank(A.s.mode==='hotel'?{channel:'room-servic
 
 const subtotal=d=>d.lines.reduce((n,x)=>n+x.unitPricePaise*x.qty,0);
 
-const serviceName=s=>({'dine-in':'Dine-in · टेबल','takeaway':'Takeaway · पैकिंग','room-service':'Room service · कमरा'}[s]||s);
+const serviceName=s=>({
+ 'dine-in':T('Dine-in · टेबल','Dine-in'),
+ takeaway:T('Takeaway · पैकिंग','Takeaway'),
+ 'room-service':T('Room service · कमरा','Room service')
+}[s]||s);
 
 const methodName=s=>({cash:'Cash',upi:'UPI',card:'Card',credit:'उधार',bank:'Bank',provider:'Verified online provider'}[s]||s);
 
-const statusName=s=>({paid:'भुगतान दर्ज',due:'उधार पर जारी',room:'कमरे में जोड़ा',refunded:'रिफंड दर्ज',partial:'आंशिक रिफंड',new:'नया','handed-over':'OTP पुष्टि बाकी',pending_approval:'मंज़ूरी बाकी',processing:'Provider प्रक्रिया में',succeeded:'Provider ने लौटाया',failed:'Provider असफल',preparing:'बन रहा है',ready:'तैयार',completed:'पूरा',cancelled:'रद्द',pending:'मंज़ूरी बाकी',approved:'मंज़ूर'}[s]||s);
+const statusName=s=>({paid:'भुगतान दर्ज',due:'उधार पर जारी',room:T('कमरे में जोड़ा','Posted to room'),refunded:'रिफंड दर्ज',partial:'आंशिक रिफंड',new:'नया','handed-over':'OTP पुष्टि बाकी',pending_approval:'मंज़ूरी बाकी',processing:'Provider प्रक्रिया में',succeeded:'Provider ने लौटाया',failed:'Provider असफल',preparing:'बन रहा है',ready:'तैयार',completed:'पूरा',cancelled:'रद्द',pending:'मंज़ूरी बाकी',approved:'मंज़ूर'}[s]||s);
 
 const statusTone=s=>['paid','ready','completed','approved'].includes(s)?'green':['due','pending','new'].includes(s)?'orange':['cancelled','refunded'].includes(s)?'red':'gray';
 
