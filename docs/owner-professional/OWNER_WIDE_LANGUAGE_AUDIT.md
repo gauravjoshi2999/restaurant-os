@@ -1,0 +1,25 @@
+# Cross-module Owner language audit
+
+Exact first arguments to common UI helpers and literal label/title/subtitle assignments, after existing dictionary keys and aliases. This is a source coverage heuristic, not browser completeness certification.
+
+- assets/owner-pro-hotel.js: 238/242 reviewed static candidates
+- assets/owner-pro-restaurant.js: 153/157 reviewed static candidates
+- assets/owner-pro-operations.js: 108/108 reviewed static candidates
+- assets/owner-pro-settings.js: 68/71 reviewed static candidates
+- assets/owner-pro-core.js: 11/11 reviewed static candidates
+
+576 distinct additions. Existing mappings retained. Dynamic fragments not mapped:
+
+- assets/owner-pro-hotel.js: बिल से अधिक जमा
+- assets/owner-pro-hotel.js: यह बुकिंग
+- assets/owner-pro-hotel.js: कमरा
+- assets/owner-pro-hotel.js: रसीद ·
+- assets/owner-pro-restaurant.js: वर्तमान role को
+- assets/owner-pro-restaurant.js: अभी जारी नहीं ·
+- assets/owner-pro-restaurant.js: कमरा
+- assets/owner-pro-restaurant.js: पहले से प्रकाशित उत्तर:
+- assets/owner-pro-settings.js: कुछ profile बदलाव server पर सेव हो चुके हैं। Refresh करके बाकी बदलाव जाँचें।
+- assets/owner-pro-settings.js: Saved stays, unpaid balances और active orders की server पर जाँच होगी। Type:
+- assets/owner-pro-settings.js: Ticket सेव हो गया है; screenshot अभी नहीं जुड़ा। उसी file के साथ retry करें या ticket खोलें।
+
+Remaining: dynamic/template labels, second helper arguments, legacy fallback screens, authenticated mobile acceptance, network performance. No changes to data, payments, permissions or backend commands.
