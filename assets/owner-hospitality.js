@@ -377,7 +377,7 @@
    (!due.length?stateCard('No guest checkout is due today.'):'');
  }
  // Current saved reservation acknowledgement: read only, no new ledger entry.
- function reservationReceipt(workspace,property,stayId){
+ function reservationReceipt(workspace,property,stayId,allowUnpaid=false){
   const fail=()=>{throw Error('Booking receipt unavailable. Review reservation and Guest Bills first.')};
   if(!property?.id||!property.name||!['owner','manager'].includes(property.role)||!workspace)fail();
   const {stays=[],rooms=[],guests=[],groups=[],folios=[],entries=[]}=workspace;
@@ -429,9 +429,10 @@
    }
    if(received+unverified>charge||!f.totals||decimal(f.totals.paid,2)!==received||decimal(f.totals.charges,2)!==0n)fail();
    quote+=charge;advance+=received;pending+=unverified;
-   lines.push({room:String(room.number),arrival:unit.arrival,departure:unit.departure,nights,amount:amount(charge)});
+   const totalPending=f.totals.pending==null?null:decimal(f.totals.pending,2);
+   lines.push({stayId:unit.id,folioId:f.id,room:String(room.number),arrival:unit.arrival,departure:unit.departure,nights,amount:amount(charge),remaining:totalPending===null||totalPending<unverified?null:amount(charge>received+totalPending?charge-received-totalPending:0n)});
   }
-  if(advance<=0n||advance>quote)throw Error('No confirmed booking advance is available for this receipt. Verify the payment in Guest Bills.');
+  if((!allowUnpaid&&advance<=0n)||advance>quote)throw Error('No confirmed booking advance is available for this receipt. Verify the payment in Guest Bills.');
   return {property:property.name,guest:guest.full_name,group:!!group,rooms:lines.sort((a,b)=>a.room.localeCompare(b.room,'en',{numeric:true})),total:amount(quote),advance:amount(advance),pending:amount(pending),balance:amount(quote-advance)};
  }
  function reservationReceiptMarkup(r){
@@ -526,9 +527,25 @@
   if(base+(remainder?1n:0n)>999999999999n)throw Error('Package nightly rent exceeds the allowed limit.');
   return roomIds.map((id,index)=>({room_id:id,nightly_rate:Number(base+(BigInt(index)<remainder?1n:0n))/100}));
  }
+ function reservationAdvanceRoom(stayId){
+  if(!has('reservations')||!has('folios')||root.BiteOwnerAccess?.can('payment_entry')===false||!['owner','manager'].includes(prop()?.role))throw Error('Booking payment access required.');
+  const room=reservationReceipt(data,prop(),stayId,true).rooms.find(r=>r.stayId===stayId);
+  if(!room||room.remaining===null)throw Error('Room payment totals unavailable. Refresh and review Guest Bills.');
+  return room;
+ }
+ function showReservationAdvance(stayId){
+  const r=reservationAdvanceRoom(stayId);
+  const pendingKey='bite_property_request:'+identity()+':payment:'+r.folioId;
+  let pending;try{pending=JSON.parse(localStorage.getItem(pendingKey)||'null')}catch{throw Error('Unconfirmed payment request unreadable. Review Guest Bills first.')}
+  if(r.remaining<=0&&!pending)throw Error('No further booking advance can be recorded for this room.');
+  editor('<form class="bh-form" data-hotel-form="reservation-advance" data-stay-id="'+esc(stayId)+'" data-folio-id="'+esc(r.folioId)+'" data-action="payment"><h2>Record booking advance</h2><p>Room '+esc(r.room)+' · Remaining advance capacity '+money(r.remaining)+'</p><p>Record only actual money received. For a group, this amount belongs to this room; the group receipt includes it once.</p>'+field('amount','Advance received (₹)','number','','required min="0.01" step="0.01" inputmode="decimal"')+select('method','Payment method',['Cash','UPI','Card','Bank Transfer','Other'].map(m=>option(m,m)).join(''))+field('description','Description','text','Booking advance','required maxlength="250"')+field('reference','Payment reference','text','','maxlength="100"')+'<p class="bh-note">Online transfers are pending until verified in Guest Bills. This does not initiate a new payment.</p>'+notice()+'<div class="bh-actions">'+btn('close-editor','Back')+'<button class="btn" type="submit">Save advance</button></div></form>');
+  const form=$('bhActionEditor').querySelector('form');root.BiteHotelAccounts?.decoratePayment(form);
+  if(pending){const values=JSON.parse(pending.signature);for(const key of ['amount','description','reference','method','account_note'])if(form.elements[key]&&values[key]!=null)form.elements[key].value=values[key];form.querySelector('.bh-message').textContent='Previous response unconfirmed. Retry uses the same request.';}
+  else form.elements.amount.max=r.remaining.toFixed(2);
+ }
  function stayCard(s,tag='',receiptAction=false){
   const g=data.guests.find(g=>g.id===s.guest_id),r=data.rooms.find(r=>r.id===s.room_id),f=data.folios.find(f=>f.stay_id===s.id),group=data.groups.find(g=>g.id===s.group_id);
-  return `<article class="bh-record" data-hotel-search-card="${esc([g?.full_name,g?.phone,r?.number,s.status,group?.name].join(' ').toLowerCase())}"><div><strong>${esc(g?.full_name||'Guest')}</strong><span class="bh-chip ${esc(s.status)}">${esc(tag||s.status)}</span><p>Room ${esc(r?.number||'—')} · ${esc(s.arrival)}${s.arrival_time?' · '+esc(String(s.arrival_time).slice(0,5)):''} → ${esc(s.departure)}${group?'<br>Group: '+esc(group.name)+' · individual room folio':''}</p></div><div class="bh-actions">${s.status==='reserved'?(s.arrival<=today()?btn('checkin','Check in',s.id):'')+btn('reservation-modify','Modify reservation',s.id):''}${f?btn('folio','View folio',f.id):''}${['reserved','in_house'].includes(s.status)?btn('stay-options','Manage stay',s.id):''}${receiptAction&&s.status==='reserved'&&has('folios')&&['owner','manager'].includes(prop()?.role)?btn('booking-advance-receipt',group?'Group advance receipt':'Advance receipt',s.id):''}${receiptAction&&s.status==='reserved'&&has('reservations')&&['owner','manager'].includes(prop()?.role)?btn('booking-welcome','Welcome message',s.id):''}${receiptAction&&canOpenReservationDocuments(s.id)?btn('reservation-documents','Guest ID copies',s.id):''}</div></article>`;
+  return `<article class="bh-record" data-hotel-search-card="${esc([g?.full_name,g?.phone,r?.number,s.status,group?.name].join(' ').toLowerCase())}"><div><strong>${esc(g?.full_name||'Guest')}</strong><span class="bh-chip ${esc(s.status)}">${esc(tag||s.status)}</span><p>Room ${esc(r?.number||'—')} · ${esc(s.arrival)}${s.arrival_time?' · '+esc(String(s.arrival_time).slice(0,5)):''} → ${esc(s.departure)}${group?'<br>Group: '+esc(group.name)+' · individual room folio':''}</p></div><div class="bh-actions">${s.status==='reserved'?(s.arrival<=today()?btn('checkin','Check in',s.id):'')+btn('reservation-modify','Modify reservation',s.id):''}${f?btn('folio','View folio',f.id):''}${['reserved','in_house'].includes(s.status)?btn('stay-options','Manage stay',s.id):''}${receiptAction&&s.status==='reserved'&&has('folios')&&['owner','manager'].includes(prop()?.role)?btn('booking-advance-receipt',group?'Group advance receipt':'Advance receipt',s.id)+(root.BiteOwnerAccess?.can('payment_entry')!==false?btn('reservation-advance','Record advance',s.id):''):''}${receiptAction&&s.status==='reserved'&&has('reservations')&&['owner','manager'].includes(prop()?.role)?btn('booking-welcome','Welcome message',s.id):''}${receiptAction&&canOpenReservationDocuments(s.id)?btn('reservation-documents','Guest ID copies',s.id):''}</div></article>`;
  }
  function renderPage(id){
   if(!prop()&&id!=='business-modules'){void ctx.navigate('business-modules');return}
@@ -1025,6 +1042,10 @@
     const form=$('bhCheckinForm');if(!form||form.inert||form.dataset.stayId||$('hotel-register').querySelector('.ha-draft-choice')){if(form)form.querySelector('.bh-message').textContent='An existing draft needs your decision before starting a reservation.';return}
     if(form.elements.mode){form.elements.mode.value='reserve';form.elements.arrival.value=from;form.elements.departure.value=to;root.BiteCheckinGuard?.rooms(form);form.querySelector('.bh-message').textContent='Reservation for '+from+' to '+to+'. No room is booked until confirmation.';}
    }
+   else if(action==='reservation-advance'){
+     const scope=identity(),fresh=await reload(false);if(!fresh||scope!==identity()||!$('reservations')?.classList.contains('active'))return;
+     showReservationAdvance(id);
+   }
    else if(action==='reservation-documents'){
      if(!canOpenReservationDocuments(id)||root.BiteGuestDocuments.busy())throw Error('Guest document access is required.');
      const scope=identity(),fresh=await reload(false);if(!fresh||scope!==identity()||!$('reservations')?.classList.contains('active'))return;
@@ -1180,6 +1201,21 @@
   const f=Object.fromEntries(new FormData(form)),type=form.dataset.hotelForm;const message=form.querySelector('.bh-message');if(message)message.textContent='Saving…';
   if(type==='register'){form.inert=true;form.setAttribute('aria-busy','true');if(message)message.textContent=form.dataset.reviewed==='true'?'Checking booking status…':'Checking room availability…'}
   try{
+   if(type==='reservation-advance'){
+    const scope=identity(),fresh=await reload(false);if(!fresh||scope!==identity()||!form.isConnected||!$('reservations')?.classList.contains('active'))return;
+    const room=reservationAdvanceRoom(form.dataset.stayId);
+    if(room.folioId!==form.dataset.folioId)throw Error('Booking has changed. Reopen the reservation.');
+    const amount=Number(f.amount),cents=Math.round(amount*100);
+    if(!Number.isSafeInteger(cents)||cents<=0||Math.abs(cents-amount*100)>0.00001||!['Cash','UPI','Card','Bank Transfer','Other'].includes(f.method))throw Error('Enter a valid received amount and method.');
+    const pendingKey='bite_property_request:'+scope+':payment:'+room.folioId;
+    if(!localStorage.getItem(pendingKey)&&cents>Math.round(room.remaining*100))throw Error('Advance exceeds the remaining room amount.');
+    if(!root.confirm('Record '+money(amount)+' for Room '+room.room+' using '+f.method+'? Only record money actually received.'))return;
+    if(scope!==identity()||!form.isConnected)return;
+    await command('payment',{...f,folio_id:room.folioId,amount});
+    if(scope!==identity())return;await reload(false);
+    if(scope!==identity()||!$('reservations')?.classList.contains('active'))return;
+    renderPage('reservations');const status=document.createElement('p');status.className='bh-note';status.setAttribute('role','status');status.textContent=['UPI','Card','Bank Transfer'].includes(f.method)?'Advance recorded. Verify the bank receipt in Guest Bills before issuing the receipt.':'Advance recorded. Open Advance receipt to review and print.';$('reservations').prepend(status);return;
+   }
    if(type==='reservation-availability'){
     const before=identity(),from=f.availability_from,to=f.availability_to,type=f.availability_type||'';
     reservationAvailability(data.rooms,data.stays,from,to,today(),prop(),type);
