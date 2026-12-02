@@ -6,10 +6,16 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const paise=v=>Math.round(Number(v||0)*100), qty=v=>Math.round(Number(v||0)*1000)/1000;
   const todayTime=()=>new Date().toISOString(), eq=(a,b)=>String(a)===String(b), positive=n=>Number.isFinite(n)&&n>0;
   const O=emptyState();
+  // Index only the current authorized workspace. Rebuild after a confirmed read and
+  // drop all references on clear. Keep first-match and original row-order semantics.
+  const firstBy=(rows,key)=>{const map=new Map();for(const row of rows||[])if(!map.has(row[key]))map.set(row[key],row);return map;};
+  const groupBy=(rows,key)=>{const map=new Map();for(const row of rows||[]){const id=row[key];if(!map.has(id))map.set(id,[]);map.get(id).push(row);}return map;};
+  const indexWorkspace=()=>({expenses:firstBy(O.expenses,'id'),customers:firstBy(O.customers,'id'),suppliers:firstBy(O.suppliers,'id'),stock:firstBy(O.stock,'id'),staff:firstBy(O.staff,'id'),supplierBills:groupBy(O.purchases,'supplierId'),supplierExpenses:groupBy(O.expenses,'supplierId'),supplierPayments:groupBy(O.supplierPayments,'supplierId'),customerLedger:groupBy(O.customerLedger,'customerId'),cashLedger:groupBy(O.ledger,'day')});
+  let I=indexWorkspace();
   const state=key=>(O.filters[key] ||= {q:'',status:'all'}), currentDay=x=>x.day||x.date||DAY;
   const period=()=>A.s.period||{from:BUSINESS_DAY,to:BUSINESS_DAY};
   const inRange=x=>currentDay(x)>=period().from&&currentDay(x)<=period().to;
-  const workspace=x=>{if(A.s.mode==='hybrid')return true;const expense=x.ref?O.expenses.find(e=>e.id===x.ref):null;const scope=x.workspace||expense?.workspace||(x.source==='hotel'?'hotel':['pos','online','supplier'].includes(x.source)?'restaurant':'shared');return scope==='shared'||scope===A.s.mode;};
+  const workspace=x=>{if(A.s.mode==='hybrid')return true;const expense=x.ref?I.expenses.get(x.ref):null;const scope=x.workspace||expense?.workspace||(x.source==='hotel'?'hotel':['pos','online','supplier'].includes(x.source)?'restaurant':'shared');return scope==='shared'||scope===A.s.mode;};
   const ledger=()=>O.ledger.filter(inRange).filter(workspace);
   const moneyAmount=x=>Number(x.amountPaise||0);
   const searchRows=(rows,key,fields)=>{const f=state(key),q=f.q.trim().toLowerCase();return rows.filter(x=>!q||fields.map(k=>typeof k==='function'?k(x):x[k]).join(' ').toLowerCase().includes(q));};
@@ -40,13 +46,13 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const collectionAmount=xs=>sum(xs.filter(x=>x.kind==='collection'),'amountPaise');
   const expenseAmount=x=>sum(x.payments,'amountPaise'),expenseDue=x=>Math.max(0,x.amountPaise-expenseAmount(x));
   const expenseStatus=x=>expenseDue(x)===0?'paid':expenseAmount(x)>0?'partial':'unpaid';
-  const supplier=id=>O.suppliers.find(x=>x.id===id),stock=id=>O.stock.find(x=>x.id===id),staff=id=>O.staff.find(x=>x.id===id);
+  const supplier=id=>I.suppliers.get(id),stock=id=>I.stock.get(id),staff=id=>I.staff.get(id);
   const stockQty=x=>Number(x?.quantity||0);
   const purchaseTotal=x=>x.totalPaise??Math.round(sum(x.lines,l=>l.quantity*l.ratePaise)),purchasePaid=x=>sum(x.payments,'amountPaise'),purchaseDue=x=>x.status==='cancelled'?0:Math.max(0,purchaseTotal(x)-purchasePaid(x));
   const purchaseStatus=x=>x.status==='cancelled'?'cancelled':x.lines.every(l=>l.received>=l.quantity)?'received':x.lines.some(l=>l.received>0)?'partial':'ordered';
-  const supplierBills=id=>O.purchases.filter(x=>x.supplierId===id&&x.status!=='cancelled');
-  const supplierExpenses=id=>O.expenses.filter(x=>x.supplierId===id);
-  const supplierDue=id=>Math.max(0,(supplier(id)?.openingPaise||0)-sum(O.supplierPayments.filter(x=>x.supplierId===id&&x.billId==='opening'),'amountPaise'))+sum(supplierBills(id),purchaseDue)+sum(supplierExpenses(id),expenseDue);
+  const supplierBills=id=>(I.supplierBills.get(id)||[]).filter(x=>x.status!=='cancelled');
+  const supplierExpenses=id=>(I.supplierExpenses.get(id)||[]).slice();
+  const supplierDue=id=>Math.max(0,(supplier(id)?.openingPaise||0)-sum((I.supplierPayments.get(id)||[]).filter(x=>x.billId==='opening'),'amountPaise'))+sum(supplierBills(id),purchaseDue)+sum(supplierExpenses(id),expenseDue);
   const noteReasons=['Physical count','Damage','Entry correction','Other'];
   A.on('op-close',()=>A.close());
   A.on('op-search',({key},el)=>{state(key).q=el.value;const p=el.selectionStart;A.refresh();const next=document.querySelector(`[data-op-search="${key}"]`);if(next){next.focus();next.setSelectionRange(p,p);}});
@@ -56,7 +62,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
 
   // ACCOUNTS: all totals follow posted source events, not independent counters.
   A.route('daily-book',{title:'दिन का हिसाब',subtitle:'बिक्री, मिली रकम और किए गए भुगतान का साफ़ हिसाब।',section:'accounts',icon:'book',permission:'finance'},()=>{
-    const rows=ledger(),sales=salesAmount(rows),collections=collectionAmount(rows),payments=sum(rows.filter(x=>x.kind==='expense'||x.kind==='refund'),'amountPaise'),depositRows=O.ledger.filter(x=>x.day<=period().to).filter(workspace);
+    const rows=ledger(),sales=salesAmount(rows),collections=collectionAmount(rows),payments=sum(rows.filter(x=>x.kind==='expense'||x.kind==='refund'),'amountPaise');
     return tabs('accounts')+dates()+metrics([['बिक्री',M(sales),'Final hotel bills + standalone POS'],['रकम मिली',M(collections),'Actual collections','green'],['भुगतान / refund',M(payments),'Actual outflows'],['जमा सुरक्षा राशि',M(O.depositHeldPaise),'चुनी हुई अंतिम तारीख तक held']])+A.panel('हर स्रोत का हिसाब',table(['रेफ़रेंस','प्रकार','तरीका','राशि','विवरण'],searchRows(rows,'daily',['ref','description','source']).map(x=>[cell(x.ref||x.id,x.description),E(kindLabel(x.kind)),E(methodLabel(x.method||'—')),M(x.amountPaise),B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),rowActions(search('daily')+B('CSV डाउनलोड','op-export',{kind:'daily'},'secondary','download')))+A.note('बिक्री: अंतिम hotel bill और standalone POS एक बार। Timestamp वाले records का दिन सुबह 11 बजे बदलता है; चुनी हुई accounting dates अपने दिन पर रहती हैं। जमा राशि बिक्री नहीं है।');
   });
   A.route('expenses',{title:'खर्च और भुगतान',subtitle:'बिल, उसकी रसीद और बाकी भुगतान एक जगह।',section:'accounts',icon:'receipt',permission:'finance'},()=>{
@@ -70,8 +76,8 @@ window.BiteOwnerProfessional.register('operations', function(A){
   A.on('op-expense-pay',({id})=>{const x=O.expenses.find(y=>y.id===id);A.modal({title:'खर्च का भुगतान दर्ज करें',subtitle:x.title,body:form('op-expense-payment',A.note(`बाकी ${M(expenseDue(x))}। पहले से किए गए भुगतान की जानकारी दर्ज करें।`)+grid(moneyField('दी गई रकम (₹)','amount',expenseDue(x),{min:.01,max:expenseDue(x)/100})+F('भुगतान की तारीख','day',DAY,{type:'date',required:true})+methodField()+F('रेफ़रेंस / नोट','reference','',{required:true,placeholder:'Cash voucher या bank reference'})),'भुगतान सेव करें',{id,token:token()})});});
 
   // Customer statements retain opening balances, due sources and receipt allocation.
-  const customer=id=>O.customers.find(x=>x.id===id);
-  function customerEntries(id){return O.customerLedger.filter(x=>x.customerId===id).sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id));}
+  const customer=id=>I.customers.get(id);
+  function customerEntries(id){return (I.customerLedger.get(id)||[]).slice().sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id));}
   const customerBalance=id=>customer(id)?.balancePaise||0;
   A.route('khata',{title:'ग्राहक खाता',subtitle:'किसका कितना बाकी है, और किस बिल से आया है।',section:'accounts',icon:'users',permission:'finance'},()=>{const rows=searchRows(O.customers,'khata',['name','id','note']).filter(x=>state('khata').status!=='due'||customerBalance(x.id)>0);return tabs('accounts')+(A.s.mode!=='restaurant'?A.panel('Hotel guest credit',A.note('Hotel की बाकी उसके मूल folio पर सुरक्षित है।')+N('Guest Khata खोलें','guest-bills',{filter:'credit'},'secondary')):'')+metrics([['कुल ग्राहक बाकी',M(sum(O.customers,c=>customerBalance(c.id))),'Opening + credit − collections','orange'],['बाकी वाले ग्राहक',String(O.customers.filter(c=>customerBalance(c.id)>0).length),'Source-linked accounts'],['आज जमा',M(sum(O.customerLedger.filter(l=>l.day===DAY),'credit')),'Receipt date के अनुसार']])+A.panel('ग्राहक सूची',`<div class="toolbar">${search('khata','ग्राहक खोजें')}${filter('khata',[['all','सभी'],['due','रकम बाकी']])}</div>`+table(['ग्राहक','नोट','बाकी','कार्रवाई'],rows.map(x=>[cell(x.name,x.id),E(x.note||'—'),M(customerBalance(x.id)),N('खाता खोलें','customer-ledger',{id:x.id},'ghost')])),B('ग्राहक जोड़ें','op-customer-edit',{},'primary'));});
   A.route('customer-ledger',{title:'ग्राहक का स्टेटमेंट',subtitle:'हर जमा और बाकी का मूल रेफ़रेंस।',section:'accounts',icon:'book',permission:'finance'},()=>{const x=A.p.id?customer(A.p.id):O.customers[0];if(!x)return A.empty('ग्राहक नहीं है','पहले एक ग्राहक जोड़ें',N('ग्राहक सूची','khata'));let running=0;const entries=customerEntries(x.id),brought=sum(entries.filter(e=>e.day<period().from),e=>e.debit-e.credit);const rows=entries.filter(inRange).map(e=>{running+=e.debit-e.credit;return[E(A.date(e.day)),cell(e.ref,e.description),e.debit?M(e.debit):'—',e.credit?M(e.credit):'—',M(brought+running)];});return N('सभी ग्राहक','khata',{},'ghost')+`<div class="op-heading"><div><h2>${E(x.name)}</h2><p>${E(x.note||'')}</p></div><div class="actions">${B('ग्राहक बदलें','op-customer-edit',{id:x.id},'secondary')}${B('बाकी जोड़ें','op-customer-due',{id:x.id},'secondary')}${B('जमा दर्ज करें','op-customer-collect',{id:x.id})}</div></div>`+dates()+metrics([['अभी कुल बाकी',M(customerBalance(x.id)),'सभी तारीखों का balance','orange'],['अवधि से पहले',M(brought),'Brought-forward balance'],['इस अवधि जमा',M(sum(entries.filter(inRange),'credit')),'Actual receipts']])+A.panel('स्टेटमेंट',table(['तारीख','रेफ़रेंस','बाकी +','जमा −','Balance'],rows),B('स्टेटमेंट CSV','op-customer-export',{id:x.id},'secondary'))+A.note('पुरानी बाकी की entry नई बिक्री नहीं बनाती। Hotel checkout की बाकी और POS credit अपनी मूल पहचान रखते हैं।');});
@@ -82,7 +88,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
 
   // Physical drawer: deposits affect custody, never revenue; closing retains a snapshot.
   const cashDirection=x=>x.depositApplied?0:['collection','deposit-in'].includes(x.kind)?1:['expense','refund','deposit-out'].includes(x.kind)?-1:x.kind==='transfer'?(x.direction==='in'?1:-1):0;
-  const cashEntries=day=>O.ledger.filter(x=>x.day===day&&x.method==='cash'&&cashDirection(x)!==0);
+  const cashEntries=day=>(I.cashLedger.get(day)||[]).filter(x=>x.method==='cash'&&cashDirection(x)!==0);
   const cashOpening=day=>Number(O.cashSnapshots?.[day]?.openingPaise||0);
   const cashExpected=day=>cashOpening(day)+sum(cashEntries(day),x=>x.amountPaise*cashDirection(x));
   function cashAllowed(day,method){if(method==='cash'&&O.cashClosings.some(x=>x.day===day&&x.status==='closed')){A.modal({title:'इस दिन का Cash closing सेव है',body:A.note('इस locked दिन पर नया नकद record नहीं जुड़ सकता। किसी खुले दिन पर documented correction करें।')+N('Cashbook खोलें','cashbook')});return false;}return true;}
@@ -168,7 +174,167 @@ window.BiteOwnerProfessional.register('operations', function(A){
   if(state('reports').status==='all')state('reports').status='sales';
   const reportKind=()=>state('reports').status;
   function reportRows(){const key=reportKind();if(key==='stock')return searchRows(O.stock.flatMap(s=>s.movements.filter(inRange).map(m=>({id:m.id,day:m.day,ref:m.ref,description:`${s.name} · ${m.quantity} ${s.unit}`,source:'stock',kind:m.kind,amountPaise:Math.round(m.quantity*s.ratePaise),stockId:s.id}))), 'reports',['ref','description','kind']);if(key==='team')return searchRows(O.attendance.filter(inRange).map(x=>({...x,ref:x.id,description:`${staff(x.staffId)?.name} · ${x.status}`,source:'team',kind:x.status,amountPaise:0})), 'reports',['ref','description','kind']);const kinds=key==='sales'?['sale','sale-adjustment']:key==='collections'?['collection']:['expense','refund'];return searchRows(ledger().filter(l=>kinds.includes(l.kind)),'reports',['ref','description','source']);}
-  A.route('reports',{title:'Business reports',subtitle:'रिपोर्ट बदलें, स्रोत तक जाएँ और वही rows डाउनलोड करें।',section:'business',icon:'chart',permission:'finance'},()=>{const rows=reportRows(),kind=reportKind(),total=sum(rows,'amountPaise'),groups={};rows.forEach(x=>groups[x.source]=(groups[x.source]||0)+x.amountPaise);const max=Math.max(1,...Object.values(groups).map(Math.abs));return dates()+`<div class="toolbar">${filter('reports',[['sales','बिक्री'],['collections','Collections'],['payments','Payments'],['stock','Stock'],['team','Attendance']])}${B('Filter सेव करें','op-report-preset',{},'secondary')}${B('CSV डाउनलोड','op-export',{kind:'report'},'primary')}</div>`+(O.presets.length?`<div class="chips">${O.presets.map(p=>B(p.name,'op-report-preset-load',{id:p.id},'ghost')).join('')}</div>`:'')+metrics([['रिपोर्ट',({sales:'बिक्री',collections:'Collections',payments:'Payments',stock:'Stock movements',team:'Attendance'})[kind],'चुने हुए स्रोत'],['Records',String(rows.length),`${period().from} — ${period().to}`],...(kind!=='team'?[['कुल',M(total),kind==='stock'?'मौजूदा लागत पर movement value':'Visible rows का total']]:[])])+`<div class="grid cols-2">${A.panel('स्रोत के अनुसार',Object.entries(groups).length?`<div class="op-bars">${Object.entries(groups).map(([source,value])=>`<div><div class="spread"><strong>${E(sourceLabel(source))}</strong><span>${M(value)}</span></div><div class="op-bar-track"><span style="width:${Math.abs(value)/max*100}%"></span></div></div>`).join('')}</div>`:A.empty('कोई records नहीं','दूसरी तारीख या report चुनें।'))}${A.panel('रिपोर्ट का आधार',A.note(kind==='sales'?'Final hotel bills, standalone POS और online food value अलग स्रोत हैं। Online में restaurant discount के बाद food value है; delivery और provider refunds अलग हैं। कमरे का POS final hotel bill में एक बार आता है।':kind==='collections'?'Canonical cashbook और hotel receipts की तारीख पर मिली रकम। Provider payout evidence Settlement में अलग है।':kind==='payments'?'Paid expenses, supplier payments, staff payments और refund outflows शामिल हैं।':kind==='stock'?'Stock report में quantities की चाल है; यह profit या पूरी inventory valuation report नहीं है।':'Attendance records हैं; missing attendance को अपने आप absent नहीं मानते।')+N('दिन का हिसाब खोलें','daily-book'))}</div>`+A.panel('Contributing records',search('reports','स्रोत / reference खोजें')+table(['तारीख','स्रोत / प्रकार','विवरण','राशि','खोलें'],rows.map(x=>[E(A.date(x.day)),cell(sourceLabel(x.source),kindLabel(x.kind)),cell(x.ref,x.description),kind==='team'?'—':M(x.amountPaise),x.stockId?N('Stock ledger','stock-ledger',{id:x.stockId},'ghost'):x.staffId?N('Profile','staff-profile',{id:x.staffId},'ghost'):B('Source detail','op-ledger-detail',{id:x.id},'ghost')])));});
+  A.route('reports',{title:'Business reports',subtitle:'रिपोर्ट बदलें, स्रोत तक जाएँ और वही rows डाउनलोड करें।',section:'business',icon:'chart',permission:'finance'},()=>{const rows=reportRows(),kind=reportKind(),total=sum(rows,'amountPaise'),groups={};rows.forEach(x=>groups[x.source]=(groups[x.source]||0)+x.amountPaise);const max=Math.max(1,...Object.values(groups).map(Math.abs));return dates()+(A.can('settings')&&window.BiteMonthReview?rowActions(B('Monthly review · मासिक हिसाब','op-month-review',{},'secondary','calendar')+(window.BiteHistoricalCsv?B('Bank / UPI statement check','op-bank-review',{},'secondary','wallet'):'')+B('Profit & Loss draft','op-pnl-review',{},'secondary','chart')):'')+`<div class="toolbar">${filter('reports',[['sales','बिक्री'],['collections','Collections'],['payments','Payments'],['stock','Stock'],['team','Attendance']])}${B('Filter सेव करें','op-report-preset',{},'secondary')}${B('CSV डाउनलोड','op-export',{kind:'report'},'primary')}</div>`+(O.presets.length?`<div class="chips">${O.presets.map(p=>B(p.name,'op-report-preset-load',{id:p.id},'ghost')).join('')}</div>`:'')+metrics([['रिपोर्ट',({sales:'बिक्री',collections:'Collections',payments:'Payments',stock:'Stock movements',team:'Attendance'})[kind],'चुने हुए स्रोत'],['Records',String(rows.length),`${period().from} — ${period().to}`],...(kind!=='team'?[['कुल',M(total),kind==='stock'?'मौजूदा लागत पर movement value':'Visible rows का total']]:[])])+`<div class="grid cols-2">${A.panel('स्रोत के अनुसार',Object.entries(groups).length?`<div class="op-bars">${Object.entries(groups).map(([source,value])=>`<div><div class="spread"><strong>${E(sourceLabel(source))}</strong><span>${M(value)}</span></div><div class="op-bar-track"><span style="width:${Math.abs(value)/max*100}%"></span></div></div>`).join('')}</div>`:A.empty('कोई records नहीं','दूसरी तारीख या report चुनें।'))}${A.panel('रिपोर्ट का आधार',A.note(kind==='sales'?'Final hotel bills, standalone POS और online food value अलग स्रोत हैं। Online में restaurant discount के बाद food value है; delivery और provider refunds अलग हैं। कमरे का POS final hotel bill में एक बार आता है।':kind==='collections'?'Canonical cashbook और hotel receipts की तारीख पर मिली रकम। Provider payout evidence Settlement में अलग है।':kind==='payments'?'Paid expenses, supplier payments, staff payments और refund outflows शामिल हैं।':kind==='stock'?'Stock report में quantities की चाल है; यह profit या पूरी inventory valuation report नहीं है।':'Attendance records हैं; missing attendance को अपने आप absent नहीं मानते।')+N('दिन का हिसाब खोलें','daily-book'))}</div>`+A.panel('Contributing records',search('reports','स्रोत / reference खोजें')+table(['तारीख','स्रोत / प्रकार','विवरण','राशि','खोलें'],rows.map(x=>[E(A.date(x.day)),cell(sourceLabel(x.source),kindLabel(x.kind)),cell(x.ref,x.description),kind==='team'?'—':M(x.amountPaise),x.stockId?N('Stock ledger','stock-ledger',{id:x.stockId},'ghost'):x.staffId?N('Profile','staff-profile',{id:x.staffId},'ghost'):B('Source detail','op-ledger-detail',{id:x.id},'ghost')])));});
+
+  // Monthly review is explicit, read-only and fresh; never saves a closing or a financial event.
+  A.on('op-month-review',()=>{
+    if(!A.can('settings')||!A.can('finance')||!window.BiteMonthReview)throw Error('Owner financial access required.');
+    const api=window.BiteMonthReview,cutoff=A.businessDay||BUSINESS_DAY;
+    A.modal({title:'Monthly review · मासिक हिसाब',body:form('op-month-review-load',F('पूरा हो चुका माह','month',api.previousMonth(cutoff),{type:'month',required:true})+A.note('Read-only review. Existing records and historical register are separate. No month lock, payment or posting.'),'हिसाब देखें')});
+  });
+  A.form('op-month-review-load',async d=>{
+    if(!A.can('settings')||!A.can('finance')||!window.BiteMonthReview)throw Error('Owner financial access required.');
+    const api=window.BiteMonthReview,cutoff=A.businessDay||BUSINESS_DAY,r=api.range(d.month,cutoff),scope=A.scope(),view=A.view,sequence=A._modalSequence;
+    const current=()=>A.current(scope)&&A.view===view&&A._modalSequence===sequence&&A.can('settings')&&A.can('finance');
+    const data=await A.rpc('owner_operations_workspace',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:r.from,p_to:r.to,p_cash_day:r.to,p_attendance_day:r.to,p_month:r.from});
+    if(!current())return;
+    const summary=api.summarize(data,d.month,cutoff);
+    const refArgs={client:A.ctx.sb,month:d.month,today:cutoff,isCurrent:current};
+    const canRoom=A.can('cap:hotel_rooms')&&A.can('perm:folios');
+    const canPos=!!scope.restaurantId&&A.can('pos')&&data.rights.owner===true;
+    const read=async args=>{try{return await api.reference({...refArgs,...args});}catch{return null;}};
+    const canStock=!!scope.restaurantId&&data.rights.inventory===true&&data.rights.owner===true&&A.can('cap:inventory');
+    const canTaxHotel=canRoom,canTaxPos=canPos,canTaxOnline=!!scope.restaurantId&&data.rights.owner===true&&A.can('orders');
+    const tax=(source,scopeId)=>api.taxEvidence({client:A.ctx.sb,data,source,scopeId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null);
+    const [room,pos,receipts,stockCost,hotelTax,posTax,onlineTax,opening]=await Promise.all([
+      canRoom?read({kind:'room',scopeId:scope.propertyId}):null,
+      canPos?read({kind:'pos',scopeId:scope.restaurantId}):null,
+      canPos?read({kind:'pos',scopeId:scope.restaurantId,byReceipt:true}):null,
+      canStock?api.stockEvidence({client:A.ctx.sb,restaurantId:scope.restaurantId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null):null,
+      canTaxHotel?tax('hotel',scope.propertyId):null,canTaxPos?tax('pos',scope.restaurantId):null,canTaxOnline?tax('online',scope.restaurantId):null,
+      api.openingEvidence({client:A.ctx.sb,propertyId:scope.propertyId,month:d.month,today:cutoff,isCurrent:current}).catch(()=>null)
+    ]);
+    if(!current())return;
+    const reviewRows=[
+      ['Recorded hotel invoices',M(summary.sales.hotel)],['Standalone POS',M(summary.sales.pos)],['Verified online food value',M(summary.sales.online)],['Other recorded sales',M(summary.sales.other)]
+    ];
+    const methods={cash:'Cash',upi:'UPI',bank:'Bank transfer',card:'Card',other:'Other / unclassified'};
+    const moneyRows=Object.entries(summary.movement).map(([key,v])=>[E(methods[key]),M(v.in),M(v.out),M(v.in-v.out)]);
+    const c=summary.closings;
+    const closeReview=api.closingPreflight(data,d.month,cutoff);
+    let continuity=null;try{continuity=api.cashContinuity(data,summary,opening);}catch{}
+    const taxRows=[['Hotel invoices',hotelTax],['Standalone POS snapshots',posTax],['Online order snapshots',onlineTax]].map(([label,x])=>[E(label),x?E(x.recorded+' / '+x.saleCount):'Not verified',x?E(String(x.missing)):'—',x?E(String(x.emptyOrZero)):'—',x&&x.recorded?M(x.recordedTax):'Not verified']);
+    const cashContinuityPanel=continuity?.status==='comparison'?detail([['Prior day counted cash',M(continuity.start)],['Expected from recorded monthly movements',M(continuity.expected)],['Month-end counted cash',M(continuity.end)],['Difference',M(continuity.difference)]]):A.note(continuity?.status==='openingOverlap'?'A prior counted snapshot and a cash opening entry both exist. Review overlap; no expected balance calculated.':'Prior-day or month-end evidence is incomplete. No expected cash balance calculated.','warning');
+    let payroll=null,settlements=null;
+    try{if(A.can('staff')&&data.rights.owner===true)payroll=api.payrollEvidence(data,d.month,cutoff);}catch{}
+    try{settlements=api.settlementEvidence(data,d.month,cutoff);}catch{}
+    const payPanel=payroll?.status==='approvedLines'?detail([['Approved employee lines',E(String(payroll.lines))],['Earned salary',M(payroll.earned)],['Approved bonus',M(payroll.bonus)],['Deductions (review classification)',M(payroll.deduction)],['Advances applied (not new expense)',M(payroll.advanceApplied)],['Allocated salary/bonus paid by month end',M(payroll.paidByEnd)],['Allocated payments after month end',M(payroll.paidAfterEnd)],['Payments without approved employee line',E(String(payroll.unmatchedPayments))]]):A.note(payroll?.status==='notPrepared'?'No payroll closing prepared for this month.':payroll?.status==='notApproved'?'Approved payroll lines are not available.':'Payroll source could not be verified or is not authorized.','warning');
+    const stockRows=stockCost?Object.entries({recipe:'Recipe-linked consumption',waste:'Wastage',otherOut:'Other stock decreases'}).map(([key,label])=>{const g=stockCost[key];return [E(label),E(String(g.rows)),E(String(g.missing)),g.rows===0?'No recorded rows':g.rows===g.missing?'No known cost':M(g.knownValuePaise)+(g.missing?' (partial)':'')];}):[];
+    const settlementPanel=settlements?.status==='recordedBatches'?detail([['Batches ending in month',E(String(settlements.count))],['Owner marked matched',E(String(settlements.matched))],['Pending',E(String(settlements.pending))],['Matched with amount difference',E(String(settlements.matchedDifference))]]):A.note('Provider settlement source could not be verified or is not authorized.','warning');
+    const refLine=(title,x,allowed)=>[E(title),!allowed?'Not applicable / not authorized':!x?'Not verified':E(String(x.count))+' · '+M(x.billed)+' billed',x?M(x.received)+' written received'+(x.undatedCount?' · '+E(String(x.undatedCount))+' unknown-date receipt(s)':''):'—'];
+    const refs=[refLine('Old hotel stays by departure date',room,canRoom),refLine('Old POS by bill date',pos,canPos),[E('Old POS receipts by actual receipt date'),!canPos?'Not applicable / not authorized':receipts?E(String(receipts.count))+' receipt(s)':'Not verified',receipts?M(receipts.received):'—']];
+    A.assertCurrent(scope);
+    A.modal({title:'Monthly review · '+d.month,subtitle:r.from+' — '+r.to,body:
+      A.note('PREVIEW ONLY • No month closing, accounting certification or data write. Timestamp records use 11 AM IST; explicit accounting dates retain their own day.','warning')+
+      A.panel('Recorded sales',detail(reviewRows))+
+      A.panel('Recorded money movements',table(['Method','In','Out','Net movement'],moneyRows)+A.note('Movements may include openings, deposits and transfers. They are not verified account balances, net collections or profit. Deposit application is excluded.'))+
+      A.panel('Expense bills in selected workspace',detail([['Billed',M(summary.expenses.billed)],['Paid by month end',M(summary.expenses.paidByEnd)],['Unpaid at month end',M(summary.expenses.dueByEnd)]])+A.note('Property bills and the selected restaurant expense register only. Other linked outlets, salary accruals, stock cost and taxes require separate review.'))+
+      A.panel('Saved Professional cash closings',detail([['Saved day snapshots',E(c.recorded+' / '+c.days)],['Days without Professional snapshot',E(String(c.withoutProfessionalSnapshot))],['Saved days with variance',E(String(c.varianceDays))],['Month-end counted cash',c.monthEnd?M(c.monthEnd.counted):'Not verified'],['Month-end saved variance',c.monthEnd?M(c.monthEnd.variance):'Not verified']])+A.note('Legacy day locks are not fully checked here. A saved snapshot does not prove bank, physical cash or month reconciliation.'))+
+      A.panel('Monthly closing readiness',detail([['Days without active Professional closing',E(String(closeReview.missing))],['Reopened without active closing',E(String(closeReview.reopened))],['Saved variance days',E(String(closeReview.varianceDays))],['Source ID changes',E(String(closeReview.changedSourceIds))],['Source IDs unavailable',E(String(closeReview.unverifiableIds))]])+table(['Business day','Current rows / saved rows','Saved cash difference','Review'],closeReview.rows.map(x=>[E(x.day),E(x.currentCount+' / '+(x.savedCount===null?'—':x.savedCount)),x.variancePaise===null?'—':M(x.variancePaise),E(x.issues.join(' · '))]))+A.note('MONTH LOCK NOT AVAILABLE. The saved and current ID comparison does not prove unchanged amounts, legacy locks, or independent bank verification. No day or month is closed by this review.','warning'))+
+      A.panel('Salary and advance evidence',payPanel+A.note('Selected outlet approved lines only. Check every employee, unpaid accrual, statutory deduction classification and any separate hotel payroll before P&L. Advance application is not a new salary cost.'))+
+      A.panel('Recorded stock cost evidence',(stockCost?table(['Movement','Rows','Cost missing','Known recorded value'],stockRows):A.note(canStock?'Stock movement source could not be verified.':'Stock cost source is not available for this workspace.','warning'))+A.note('Uses original movement unit costs, not current inventory rates. Partial costs are not total cost of goods sold. Opening and closing valuation, unrecorded consumption and purchases need separate review.'))+
+      A.panel('Settlement evidence',settlementPanel+A.note('Batch end date is not bank receipt date. Owner-marked matching is not independent bank verification.'))+
+      A.panel('Opening balance evidence',(opening?detail([['Opening entries in selected month',E(String(opening.count))],['Cash',M(opening.cash)],['UPI',M(opening.upi)],['Bank transfer',M(opening.bank)],['Card / other',M(opening.card+opening.other)]]):A.note('Opening records could not be verified.','warning'))+A.note('Existing entries only, not opening balances carried forward from all prior activity. Do not add them again to the recorded movements. UPI may settle to the same bank account.'))+
+      A.panel('Cash continuity check',cashContinuityPanel+A.note('A recorded comparison, not independent physical cash verification. Daily variances, cash reopens, deposits, transfers and source corrections require review. Bank/UPI account-level balances and statement matches are not established.'))+
+      A.panel('GST snapshot evidence',table(['Source','With recorded tax / sales','Missing / empty source','Zero or empty tax','Recorded tax only'],taxRows)+(hotelTax?.recorded?A.note('Hotel recorded CGST '+M(hotelTax.cgst)+' · SGST '+M(hotelTax.sgst)):'')+((posTax?.refundAffected||onlineTax?.refundAffected)?A.note('Refund-affected order snapshots exist. Tax reversal and credit notes require separate verification.','warning'):'')+A.note('Tax snapshot coverage, not a GST return or liability. Zero and empty snapshots do not establish exemption; outlet tax snapshots may be missing, and online tax responsibility or refunds need review.'))+
+      A.panel('Profit readiness',A.note('Final P&L unavailable until all historical sales and costs, GST treatment, payroll, stock valuation, bank/UPI statements and duplicate sources reconcile. No unknown value is treated as zero.','warning'))+
+      A.panel('Historical register · reference only',table(['Source','Records / bill amount','Written receipts'],refs)+A.note('Old entries are not added to recorded sales or money movements. Unknown receipt dates, duplicate source evidence and room stays crossing months need review. Room reference uses departure date, not revenue recognition.'))+
+      A.note('Before final closing: verify opening balances, source duplicates, every cash day, bank/UPI statements, provider settlements, unpaid bills, approved payroll, tax and inventory costs. Profit & Loss remains unverified.','warning')+
+      rowActions(B('वापस','op-close',{},'secondary')+(window.BiteHistoricalCsv?B('Bank / UPI statement check','op-bank-review',{month:d.month},'secondary','wallet'):'')+B('Profit & Loss draft','op-pnl-review',{month:d.month},'secondary','chart')+N('Cashbook','cashbook',{},'secondary')+N('Expenses','expenses',{},'secondary'))
+    });
+  });
+
+  // Statement checking stays local; only an ordinary scoped month read is requested.
+  const bankReviewAllowed=()=>A.can('settings')&&A.can('finance')&&window.BiteMonthReview&&window.BiteHistoricalCsv;
+  A.on('op-bank-review',({month}={})=>{
+    if(!bankReviewAllowed())throw Error('Owner financial access required.');
+    const api=window.BiteMonthReview,cutoff=A.businessDay||BUSINESS_DAY,selected=month||api.previousMonth(cutoff);
+    api.range(selected,cutoff);
+    A.modal({title:'Bank / UPI statement check',body:A.note('Use one account and one complete calendar-month statement. If UPI credits settle to this bank account, include them once, not as a second statement.')+
+      rowActions(B('Download CSV template','op-bank-template',{},'secondary','download'))+
+      form('op-bank-review-check',grid(F('Completed month','month',selected,{type:'month',required:true})+F('Opening balance (₹)','opening','',{type:'text',inputmode:'decimal',required:true,placeholder:'0.00'})+F('Closing balance (₹)','closing','',{type:'text',inputmode:'decimal',required:true,placeholder:'0.00'})+F('Statement CSV','csv','',{type:'file',accept:'.csv,text/csv',required:true}))+A.note('Copy transaction date, statement reference, credit and debit into the template, with explicit 0 on the unused side. Amounts use INR without commas. Negative balances may start with a minus sign. The reference can be the original statement row number if no transaction reference exists. No account number, password or full narration is needed.')+A.note('Your file and balances stay on this device. Only existing BITE records are read. This does not save, upload, post or certify reconciliation.','warning'),'Check statement')});
+  });
+  A.on('op-bank-template',()=>{
+    if(!bankReviewAllowed())throw Error('Owner financial access required.');
+    A.download('bite-bank-statement-template.csv',window.BiteMonthReview.bankTemplate());
+  });
+  A.form('op-bank-review-check',async d=>{
+    if(!bankReviewAllowed())throw Error('Owner financial access required.');
+    const api=window.BiteMonthReview,parser=window.BiteHistoricalCsv,cutoff=A.businessDay||BUSINESS_DAY,r=api.range(d.month,cutoff),scope=A.scope(),view=A.view,sequence=A._modalSequence;
+    const file=d.csv,current=()=>A.current(scope)&&A.view===view&&A._modalSequence===sequence&&bankReviewAllowed();
+    if(!file||typeof file.text!=='function'||!String(file.name||'').toLowerCase().endsWith('.csv')||file.size<1||file.size>parser.MAX_BYTES)throw Error('Choose a CSV file up to 1 MB.');
+    const text=await file.text();if(!current())return;
+    const args={text,parse:parser.parse,openingBalance:d.opening,closingBalance:d.closing,month:d.month,today:cutoff};
+    // Validate the file before any network read. No statement content in RPC arguments.
+    let result=api.bankStatementPreview(args);
+    let data,opening;
+    try{
+      [data,opening]=await Promise.all([
+        A.rpc('owner_operations_workspace',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:r.from,p_to:r.to,p_cash_day:r.to,p_attendance_day:r.to,p_month:r.from}),
+        api.openingEvidence({client:A.ctx.sb,propertyId:scope.propertyId,month:d.month,today:cutoff,isCurrent:current})
+      ]);
+    }catch{}
+    if(!current())return;
+    if(data&&opening){try{result=api.bankStatementPreview({...args,data,opening});}catch{/* Keep the validated statement arithmetic; comparison is unavailable. */}}
+    const st=result.statement,c=result.comparison,labels={sameDay:'Unique date/amount candidate',adjacentDay:'Nearby-date candidate',ambiguous:'Multiple / competing candidates',unmatched:'No candidate in selected month'};
+    const candidatePanel=c.status==='candidates'?detail([['Same-day unique candidates',E(String(c.sameDay))],['Adjacent-day unique candidates',E(String(c.adjacentDay))],['Ambiguous',E(String(c.ambiguous))],['No candidate',E(String(c.unmatched))]])+table(['CSV line','Date','Direction / amount','Review result'],c.rows.map(x=>[E(String(x.line)),E(x.day),E(x.direction==='in'?'Credit':'Debit')+' · '+M(x.amountPaise),E(labels[x.status]+(x.candidateDay?' · '+x.candidateDay+' · '+x.method:''))]))+(st.count>100?A.note('Showing first 100 review rows, exceptions first. Counts include every statement row.'): ''):A.note('Existing BITE ledger or opening evidence could not be verified. Only statement arithmetic is shown.','warning');
+    A.assertCurrent(scope);
+    A.modal({title:'Statement review · '+d.month,subtitle:r.from+' — '+r.to,body:A.panel('Statement balance check',detail([['Transactions',E(String(st.count))],['Opening balance',M(st.opening)],['Credits',M(st.credit)],['Debits',M(st.debit)],['Calculated closing',M(st.expected)],['Statement closing',M(st.closing)],['Difference',M(st.difference)]])+A.note(st.difference===0?'The entered opening, movements and closing balance agree arithmetically. This does not prove statement completeness.':'Opening plus credits minus debits does not equal closing. Check missing/duplicate lines and balances.','warning'))+
+      A.panel('Possible BITE transaction matches',candidatePanel+A.note('Candidates use property-wide digital payment movements, exact direction and amount, and dates within one day. One BITE row cannot be a unique candidate for two statement rows. Opening rows and applied deposits are excluded. The selected bank account is not mapped to a verified ledger account. Provider batches, fees, cash deposits, reversals, split settlements and month boundaries may need manual review. No candidate is an approved reconciliation.','warning'))+
+      rowActions(B('Check another statement','op-bank-review',{month:d.month},'secondary')+B('Close','op-close',{},'secondary'))});
+  });
+
+  // P&L working paper: explicit reviewed totals only; no month lock, database write or stored draft.
+  const pnlAllowed=()=>A.can('settings')&&A.can('finance')&&!!window.BiteMonthReview;
+  let pnlResult=null;
+  function openProfitDraft({month,values={}}={}){
+    if(!pnlAllowed())throw Error('Owner financial access required.');
+    const api=window.BiteMonthReview,cutoff=A.businessDay||BUSINESS_DAY,selected=month||api.previousMonth(cutoff);
+    api.range(selected,cutoff);
+    const inputs=group=>grid(api.pnlFields.filter(x=>x[2]===group).map(([key,label])=>F(label,key,typeof values[key]==='string'?values[key]:'',{type:'text',inputmode:'decimal',required:true,placeholder:'Enter reviewed amount'})).join(''));
+    A.modal({title:'Profit & Loss working statement',subtitle:'Owner-entered draft · before income tax',wide:true,body:
+      A.note('Use Monthly review and original accounting evidence to prepare amounts. Nothing is automatically copied into this report. Sales are net of GST and refunds, excluding capital and deposits. Enter 0 only when verified; unknown amounts must not be guessed.','warning')+
+      form('op-pnl-calculate',F('Completed month','month',selected,{type:'month',required:true})+
+        A.panel('1. Revenue',inputs('revenue')+A.note('Restaurant POS includes standalone sales only; room-service charged in a hotel bill is counted once. Online revenue is before commission and provider fees.'))+
+        A.panel('2. Inventory and direct materials',inputs('stock')+A.note('Cost of goods sold = opening stock + net inventory purchases − closing stock. Include direct material costs once; do not also include these purchases or wastage in other operating expenses.'))+
+        A.panel('3. Expenses',inputs('expense')+A.note('Use earned/accrued costs, not just payments. Other operating expenses excludes payroll, stock purchases, fees, depreciation and interest. Do not include capital purchases, staff advances, transfers, loan principal or recoverable GST as expenses.'))+
+        A.panel('4. Owner review checklist',api.pnlChecks.map(([key,label])=>F(label,key,values[key]===true||values[key]==='on',{type:'checkbox'})).join('')+A.note('You may calculate with incomplete checks, but the result remains an unverified draft. Even all checks marked does not mean the system independently verified the evidence.'))+
+        A.note('No data is saved or posted. Download the draft to retain a copy; closing the dialog discards it.','warning'),'Calculate draft')});
+  }
+  A.on('op-pnl-review',args=>openProfitDraft(args||{}));
+  A.form('op-pnl-calculate',async d=>{
+    if(!pnlAllowed())throw Error('Owner financial access required.');
+    const api=window.BiteMonthReview,cutoff=A.businessDay||BUSINESS_DAY;
+    const report=api.profitDraft({month:d.month,today:cutoff,values:d}),scope=A.scope();
+    A.assertCurrent(scope);
+    const snapshot={scope,view:A.view,report,values:Object.fromEntries([...api.pnlFields,...api.pnlChecks].map(([key])=>[key,d[key]])),sequence:null};
+    const rows=[
+      ...api.pnlFields.filter(x=>x[2]==='revenue').map(([key,label])=>[label,M(report.inputs[key])]),
+      ['Total revenue',M(report.revenue)],['Cost of goods sold',M(report.cogs)],['Gross profit / loss',M(report.grossProfit)],
+      ...api.pnlFields.filter(x=>x[2]==='expense'&&!['depreciation','financeExpense'].includes(x[0])).map(([key,label])=>[label,M(report.inputs[key])]),
+      ['Operating result before depreciation',M(report.operatingBeforeDepreciation)],['Depreciation / amortization',M(report.inputs.depreciation)],['Operating profit / loss',M(report.operatingProfit)],['Interest and other non-operating expense',M(report.inputs.financeExpense)],['Profit / loss before income tax',M(report.profitBeforeTax)]
+    ];
+    A.modal({title:'Profit & Loss draft · '+report.month,subtitle:report.from+' — '+report.to,wide:true,onClose:()=>{if(pnlResult===snapshot)pnlResult=null;},body:
+      A.note(report.ownerChecklistComplete?'OWNER CHECKLIST MARKED COMPLETE · Still a manually entered draft, not a certified or locked financial statement.':'INCOMPLETE REVIEW · Some evidence checks are not marked. This is an unverified draft.','warning')+
+      A.panel('Draft result',detail([['Total revenue',M(report.revenue)],['Cost of goods sold',M(report.cogs)],['Gross profit / loss',M(report.grossProfit)],['Profit / loss before income tax',M(report.profitBeforeTax)]]))+
+      A.panel('Profit & Loss',table(['Particulars','INR'],rows.map(([label,value])=>[E(label),value])))+
+      A.panel('Inventory calculation',detail([['Opening stock',M(report.inputs.openingStock)],['Net purchases',M(report.inputs.netPurchases)],['Closing stock',M(report.inputs.closingStock)],['Cost of goods sold',M(report.cogs)]]))+
+      A.panel('Evidence checklist',table(['Evidence','Status'],api.pnlChecks.map(([key,label])=>[E(label),E(report.checks[key]?'Owner marked reviewed':'Not reviewed')])) )+
+      A.note('No tax return, income-tax computation, accounting certification, historical posting, opening balance verification or month lock has been performed. Actual source completeness and account reconciliation must be independently verified.','warning')+
+      rowActions(B('Download draft CSV','op-pnl-export',{},'primary','download')+B('Edit amounts','op-pnl-edit',{},'secondary')+B('Close','op-close',{},'secondary'))});
+    snapshot.sequence=A._modalSequence;pnlResult=snapshot;
+  });
+  function currentProfitDraft(){
+    if(!pnlAllowed()||!pnlResult||!A.current(pnlResult.scope)||A.view!==pnlResult.view||A._modalSequence!==pnlResult.sequence)throw Error('Open the current Profit & Loss draft again.');
+    return pnlResult;
+  }
+  A.on('op-pnl-export',()=>{
+    const p=currentProfitDraft();
+    A.download('bite-profit-loss-DRAFT-'+p.report.month+'.csv',A.csv(window.BiteMonthReview.profitCsvRows(p.report)));
+  });
+  A.on('op-pnl-edit',()=>{
+    const p=currentProfitDraft();openProfitDraft({month:p.report.month,values:p.values});
+  });
   A.on('op-report-preset',()=>A.modal({title:'Report filter सेव करें',body:form('op-report-preset-save',F('Filter का नाम','name','',{required:true})+A.note(`${reportKind()} · ${period().from} — ${period().to}`),'Filter सेव करें')}));
   A.on('op-report-preset-load',({id})=>{const p=O.presets.find(x=>x.id===id);A.s.period=clone(p.period);Object.assign(state('reports'),{status:p.kind,q:p.query});A.refresh();});
   A.on('op-export',({kind,day})=>{let headers=[],rows=[],filename='bite-'+kind+'.csv';if(kind==='daily'||kind==='report'||kind==='cash'){const xs=kind==='daily'?searchRows(ledger(),'daily',['ref','description','source']):kind==='report'?reportRows():cashEntries(day);headers=['Date','Reference','Kind','Source','Description','Method','Amount INR'];rows=xs.map(x=>[x.day,x.ref,x.kind,x.source,x.description,x.method||'',x.amountPaise/100]);}else if(kind==='expenses'){let xs=searchRows(O.expenses.filter(inRange).filter(x=>workspace({workspace:x.workspace})),'expenses',['title','id','category']);if(state('expenses').status!=='all')xs=xs.filter(x=>state('expenses').status==='missing'?!x.receipt:expenseStatus(x)===state('expenses').status);headers=['Date','ID','Expense','Category','Total INR','Paid INR','Due INR','Receipt'];rows=xs.map(x=>[x.day,x.id,x.title,x.category,x.amountPaise/100,expenseAmount(x)/100,expenseDue(x)/100,x.receipt?'Attached':'Missing']);}else if(kind==='purchases'){let xs=searchRows(O.purchases.filter(inRange),'purchases',['id','reference',x=>supplier(x.supplierId)?.name]);if(state('purchases').status!=='all')xs=xs.filter(x=>purchaseStatus(x)===state('purchases').status);headers=['Date','ID','Reference','Supplier','Status','Total INR','Paid INR','Due INR'];rows=xs.map(x=>[x.day,x.id,x.reference,supplier(x.supplierId)?.name,purchaseStatus(x),purchaseTotal(x)/100,purchasePaid(x)/100,purchaseDue(x)/100]);}else if(kind==='stock'){let xs=searchRows(O.stock,'inventory',['name','category','id']);if(state('inventory').status==='low')xs=xs.filter(x=>stockQty(x)<x.min);headers=['Item','Category','Quantity','Unit','Reorder level','Unit cost INR'];rows=xs.map(x=>[x.name,x.category,stockQty(x),x.unit,x.min,x.ratePaise/100]);}else if(kind==='waste'){headers=['Date','Item','Quantity','Unit','Reason','Note','Estimated cost INR'];rows=searchRows(O.wastes.filter(inRange),'wastage',['reason','note',x=>stock(x.stockId)?.name]).map(w=>[w.day,stock(w.stockId)?.name,w.quantity,stock(w.stockId)?.unit,w.reason,w.note,w.costPaise/100]);}else if(kind==='attendance'){headers=['Date','Employee','Status','In','Out'];rows=searchRows(O.staff.filter(s=>s.active||attendance(s.id,O.attendanceDay)),'attendance',['name','role']).map(s=>{const a=attendance(s.id,O.attendanceDay);return[O.attendanceDay,s.name,attendanceStatus(s.id,O.attendanceDay),a?.inTime||'',a?.outTime||''];});}else if(kind==='settlements'){headers=['Date','Batch','Gross INR','Fees INR','Refund INR','Expected net INR','Recorded received INR','Status','Reference','Difference note'];rows=O.settlements.filter(inRange).filter(x=>state('settlements').status==='all'||x.status.toLowerCase()===state('settlements').status).map(x=>[x.day,x.id,x.grossPaise/100,x.feePaise/100,x.refundPaise/100,(x.grossPaise-x.feePaise-x.refundPaise)/100,x.receivedPaise==null?'':x.receivedPaise/100,x.status,x.reference,x.mismatchNote||'']);}csv(filename,headers,rows);});
@@ -262,12 +428,12 @@ window.BiteOwnerProfessional.register('operations', function(A){
       (await A.rpc('owner_operations_request_status',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_action:action,p_request:request}))===true
     )));A.assertCurrent(scope);
     const ui={filters:O.filters,selectedMonth:O.selectedMonth,attendanceDay:O.attendanceDay,cashDay:O.cashDay};
-    Object.assign(O,emptyState(),data,ui,{ready:true});
+    Object.assign(O,emptyState(),data,ui,{ready:true});I=indexWorkspace();
 
   }
   function notices(){
     if(!O.ready||!O.rights.inventory||!A.can('cap:inventory')||A.s.settings.inventory===false)return [];
     return O.stock.filter(x=>x.active!==false&&stockQty(x)<Number(x.min||0)).map(x=>({id:'ops-stock-low:'+x.id,title:x.name+' का stock कम है',body:`उपलब्ध ${stockQty(x)} ${x.unit} · चुनी हुई न्यूनतम मात्रा ${x.min} ${x.unit}`,route:'stock-ledger',params:{id:x.id},kind:'stock'}));
   }
-  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());}};
+  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){pnlResult=null;Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
 });

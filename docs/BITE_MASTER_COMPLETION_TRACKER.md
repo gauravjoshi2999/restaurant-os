@@ -1,5 +1,19 @@
 # Bite master completion tracker
 
+## 1 December 2026 — Historical release convergence and recovery gate
+
+The joined P&L draft, monthly closing preflight and bulk import frontend release has passed production QA and Pages deployment with public guest browser checks. Unpaid-expense posting candidate #396 also passed all 22 exact-head jobs after the native container retry and merged; its readiness gate remains closed pending backend release. Timed room import #379 is now integrated over these changes. Latest production read-only catalog checks found the exact historical-only Hotel Command patch anchor once, existing restrictive financial RLS and enabled historical overlap trigger, no incompatible historical scope rows and no duplicate candidate unique-index keys. The live bulk/expense readiness RPCs remain absent. Those checks are not a backup/restore test or proof of safe concurrency. Do not activate posting or migration until recovery evidence, coordinated QA and authenticated Owner acceptance are available. No production rows or schema were changed.
+
+## 1 December 2026 — Same-day historical stay and bulk import convergence
+
+PR #379 now integrates the previously QA-passed timed single-entry candidate with current main's bulk room/POS import, bank review, Profit & Loss and performance improvements. Room bulk import uses actual arrival and departure times; overlapping or invalid durations fail the server transaction. The bulk readiness RPC reports same-day capability only when the deployed timed constraint and enabled overlap trigger are detected; the browser rechecks this before submission. Overnight import remains compatible. Candidate CI applies timed constraint/guard before bulk tests. The isolated timed Hotel Command patch retains existing cash closing guards. No production DDL or data changes. Coordinated schema release, recovery proof and authenticated Owner acceptance still required.
+
+## 1 December 2026 — Historical CSV preflight candidate
+
+Follow-up on the same review branch: CSV stays local; authorized, exact-count, bounded reads of existing historical room/POS snapshots return potential conflicts by room/date intersection or bill date/amount. No guest names/phone/ID details are selected for matching. Existing historical POS rows have no authoritative original invoice reference; these results are candidates, not proven duplicates, and do not cover live orders/stays. No automatic skips or data writes; actual bulk import remains blocked on source identity, line details, atomic server validation, permissions and reconciliation.
+
+P0 migration workspace: existing Owner Professional Data tools gains local-only CSV templates and preview validation for completed room stays, POS bill summaries and opening-balance debit/credit lists. No server upload, import, posting or account mapping. Exact source reference duplicates within the file, original date/receipt validation, room overlap and opening-balance equality checks are covered by synthetic tests. Limit 5,000 data rows / 1 MB. POS line items, tax/discounts, existing database duplicate matching, verified ledger posting and safe import lifecycle are future gates. Keep production data unchanged. Historical same-day candidate [#379](https://github.com/gauravjoshi2999/restaurant-os/pull/379) remains gated on compatible RPC, isolated tests and recovery evidence. No authenticated acceptance is claimed.
+
 ## 1 December 2026 — Historical accounting P0
 
 [PR #377](https://github.com/gauravjoshi2999/restaurant-os/pull/377) merged as `907198eff9b0e9377b800eaf455d1e5cdee4752f` after [22/22 exact-head QA jobs](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/46606233509) passed. It captures explicit original POS receipt dates and methods rather than defaulting to live payment fields. No legacy dates were invented and no production business rows were changed. Main QA/Pages deployment and real Owner acceptance remain pending at this checkpoint.

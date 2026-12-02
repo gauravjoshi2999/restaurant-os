@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/owner_pro_restaurant_data.json'),'utf8'));
 const code=fs.readFileSync(path.join(__dirname,'../assets/owner-pro-restaurant.js'),'utf8');
 const copy=v=>JSON.parse(JSON.stringify(v));
-function harness(){
+function harness({readTimeout}={}){
  const tables=copy(fixture.tables),scope={...fixture._meta.scope,key:'qa-scope',version:1},calls=[];let factory,permitted=true,stale=false,restaurantRole='owner',rpcOverride=null;const E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function query(name){let filters=[],single=false,range=null,mutation=null,payload;const q={select(){return q;},eq(k,v){filters.push(x=>x[k]===v);return q;},is(k,v){filters.push(x=>(x[k]??null)===v);return q;},in(k,vs){filters.push(x=>vs.includes(x[k]));return q;},gte(k,v){filters.push(x=>/T/.test(v)?Date.parse(x[k])>=Date.parse(v):x[k]>=v);return q;},lt(k,v){filters.push(x=>/T/.test(v)?Date.parse(x[k])<Date.parse(v):x[k]<v);return q;},order(){return q;},limit(n){range=[0,n-1];return q;},range(a,b){range=[a,b];return q;},single(){single=true;return q;},update(p){mutation='update';payload=p;return q;},insert(p){mutation='insert';payload=p;return q;},then(resolve){calls.push({table:name,mutation,payload});if(!tables[name])return Promise.resolve({data:null,error:{message:'Missing QA table '+name}}).then(resolve);let result=tables[name].filter(x=>filters.every(f=>f(x)));if(mutation==='update')result.forEach(x=>Object.assign(x,payload));if(range)result=result.slice(range[0],range[1]+1);return Promise.resolve({data:single?copy(result[0]):copy(result),error:null}).then(resolve);}};return q;}
  const A={s:{mode:'hybrid',role:'owner',property:{name:'BITE QA property',city:'Synthetic city'},settings:{}},routes:{},actions:{},forms:{},p:{},view:'pos',today:'2026-11-30',dom:{getElementById(){return null;},querySelector(){return null;}},ctx:{sb:{from:query},getAccess:()=>({memberships:restaurantRole?[{restaurant_id:scope.restaurantId,role:restaurantRole}]:[]})},can:()=>permitted,scope:()=>({...scope}),assertCurrent:s=>{if(stale||s.key!==scope.key)throw Object.assign(Error('stale scope'),{code:'BITE_STALE_SCOPE'});},current:s=>!stale&&s.key===scope.key,
@@ -11,7 +11,7 @@ function harness(){
  idempotent:async(name,payload,send)=>send(randomUUID()),mutate:async(key,fn,options={})=>{const r=await fn();if(options.close)A.close();if(options.reload)await A.reload(options.reload);return r;},
  rpc:async(name,args)=>{calls.push({rpc:name,args:copy(args)});if(rpcOverride){const result=await rpcOverride(name,args);if(result!==undefined)return result;}if(name==='respond_customer_order_request'){const r=tables.restaurant_customer_order_requests.find(r=>r.id===args.p_request_id);if(!r||r.status!=='Pending')throw Error('This request has already been handled.');r.status=args.p_decision;r.response=args.p_response;r.responded_at='2026-11-30T07:00:00Z';if(args.p_decision==='Approved')tables.orders.find(o=>o.id===r.order_id).status='Cancelled';return true;}if(name==='bite_owner_pos_quote_v1'){const lines=args.p_lines.map(l=>{const item=tables.menu_items.find(m=>m.id===l.menu_item_id),options=l.option_choice_ids.map(id=>{const c=tables.menu_option_choices.find(x=>x.id===id),g=tables.menu_option_groups.find(x=>x.id===c.option_group_id);return{choice_id:c.id,group_id:g.id,group_name:g.name,name:c.name,price_delta:c.price_delta};}),extra=options.reduce((n,x)=>n+Number(x.price_delta),0),price=Number(item.price)+extra;return{...l,item_name:item.name,note:l.note||'',base_unit_price:item.price,options,option_unit_total:extra,unit_price:price,final_unit_price:price,line_total:price*l.quantity,line_key:l.menu_item_id+'|'+l.option_choice_ids.join(',')+'|'+(l.note||'')};});return{restaurant_id:scope.restaurantId,currency:'INR',quote_only:true,authorizes_payment:false,lines,food_subtotal:lines.reduce((n,l)=>n+l.line_total,0),quote_token:'synthetic-token'};}if(name in fixture.rpcs)return copy(fixture.rpcs[name]);throw Error('Unmocked mutation '+name);}
  };
- const root={BiteOwnerProfessional:{register(n,f){assert.equal(n,'restaurant');factory=f;}},BiteOwner:{day:d=>d?new Date(d).toISOString().slice(0,10):'2026-11-30'},crypto:{randomUUID},location:{href:'https://example.test/index.html'}};
+ const root={BiteOwnerProfessional:{register(n,f){assert.equal(n,'restaurant');factory=f;}},BiteOwner:{day:d=>d?new Date(d).toISOString().slice(0,10):'2026-11-30'},crypto:{randomUUID},...(readTimeout===undefined?{}:{setTimeout:fn=>setTimeout(fn,readTimeout),clearTimeout}),location:{href:'https://example.test/index.html'}};
  vm.runInNewContext(code,{window:root,FormData,URL,Date,Math,Set,Map,JSON,Number,String,Array,Object,Error,Intl,Uint8Array});const resource=factory(A);
  return{A,resource,scope,calls,tables,setAllowed:v=>permitted=v,setStale:()=>stale=true,setRole:v=>restaurantRole=v,setRPC:fn=>rpcOverride=fn};
 }
@@ -116,4 +116,109 @@ test('unconfirmed or failed customer request response preserves pending record a
   await assert.rejects(()=>h.A.forms['r-order-request-respond']({id:r.id,decision:'Rejected',response:'A reviewed response'}),response==='failure'?/Server connection failed/:/पुष्टि नहीं मिली/);
   assert.equal(h.A.s.restaurant.customerRequests[0].status,'Pending');assert(h.A.lastModal);assert.equal(h.A.s.restaurant.customerRequests[0].response,'');
  }
+});
+
+test('response-local restaurant indexes preserve menu options, source order rows and dated payments',async()=>{
+ const h=harness();await h.resource.load(h.scope);
+ const R=h.A.s.restaurant,raw=R.raw,cents=v=>Math.round(Number(v)*100);
+ for(const m of R.menu){
+  const original=raw.menu.find(x=>x.id===m.id);
+  const linked=(raw.groups||[]).filter(g=>(raw.links||[]).some(l=>l.menu_item_id===m.id&&l.option_group_id===g.id&&l.is_available));
+  const variant=linked.find(g=>g.id===original.owner_variant_group_id);
+  assert.equal(m.pricePaise,cents(original.price));
+  assert.equal(m.variantGroupId,variant?.id);
+  assert.deepEqual(copy(m.optionGroups.map(g=>g.id)),copy(linked.filter(g=>g.id!==variant?.id).map(g=>g.id)));
+  for(const g of m.optionGroups)assert.deepEqual(copy(g.choices.map(x=>x.id)),copy(raw.choices.filter(x=>x.option_group_id===g.id).map(x=>x.id)));
+ }
+ for(const bill of R.bills){
+  const receiptRows=(raw.payments||[]).filter(x=>x.order_id===bill.id);
+  assert.deepEqual(copy(bill.payments.map(p=>[p.id,p.amountPaise,p.date])),copy(receiptRows.map(x=>[x.id,cents(x.amount),x.payment_date])));
+  assert.equal(bill.refundPaise,(raw.refunds||[]).filter(x=>x.order_id===bill.id).reduce((n,x)=>n+cents(x.refund_amount),0));
+  const snapshot=(raw.roomSnapshots||[]).find(x=>x.order_id===bill.id);
+  const lines=snapshot?(snapshot.quote?.lines||[]):(raw.items||[]).filter(x=>x.order_id===bill.id);
+  assert.deepEqual(copy(bill.lines.map(x=>[x.menuId,x.qty,x.unitPricePaise])),copy(lines.map(x=>[x.menu_item_id,Number(x.quantity),cents(x.unit_price)])));
+ }
+ for(const order of R.orders){
+  const history=(raw.history||[]).filter(x=>x.order_id===order.id).sort((a,b)=>String(a.changed_at).localeCompare(b.changed_at));
+  assert.deepEqual(copy(order.history.map(x=>x.text)),copy(history.map(x=>x.to_status+(x.note?' · '+x.note:''))));
+ }
+ assert.equal(R.menu.length,13);
+ h.resource.clear();assert.equal(R.menu.length,0);assert.equal(R.bills.length,0);assert.equal(R.orders.length,0);
+});
+
+
+test('cold New POS Bill reads only editor data and defers full ledger/history/reviews',async()=>{
+ const h=harness(),request={view:'new-bill',params:{}};
+ h.A.view='new-bill';
+ await h.resource.load(h.scope,request);
+ const names=h.calls.map(c=>c.table).filter(Boolean);
+ assert.deepEqual([...new Set(names)].sort(),['menu_categories','menu_items','menu_option_groups','menu_option_choices','menu_item_option_groups','restaurant_tables','restaurant_pos_drafts','restaurant_customers'].sort());
+ assert.deepEqual(h.calls.filter(c=>c.rpc).map(c=>c.rpc).sort(),['bite_owner_restaurant_contract_v1','bite_room_charge_targets'].sort());
+ assert.equal(h.A.s.restaurant.menu.length,13);
+ assert.equal(h.A.s.restaurant.held.length,2);
+ assert.equal(h.A.s.restaurant.bills.length,0);
+ assert.match(h.A.routes['new-bill'].render(),/r-menu-grid/);
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.startPOS({channel:'takeaway'});
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});
+ assert.equal(h.A.s.restaurant.draft.lines.length,1);
+ assert.ok(h.calls.some(c=>c.rpc==='bite_owner_pos_quote_v1'),'item is still server quoted');
+ await h.A.actions['r-payment']();
+ assert.match(h.A.lastModal.body,/confirmed/);
+ assert.ok(h.calls.filter(c=>c.rpc==='bite_owner_pos_quote_v1').length>=2,'final review requotes');
+ h.A.view='pos-history';await h.resource.load(h.scope,{view:'pos-history',params:{}});
+ assert.equal(h.A.s.restaurant.bills.length,3);assert.ok(h.calls.some(c=>c.table==='restaurant_order_payments'));
+});
+test('a full read covers the POS editor only for matching dates, not the reverse',()=>{
+ const {resource}=harness(),full=resource.readKey({view:'pos',params:{}}),editor=resource.readKey({view:'new-bill',params:{}});
+ assert.equal(resource.readCovers(full,editor),true);
+ assert.equal(resource.readCovers(editor,full),false);
+ assert.equal(resource.readCovers(full,['editor','1900-01-01','1900-01-01']),false);
+ assert.equal(resource.readCovers([...full.slice(0,7),false],editor),false);
+});
+test('editor refresh retains the last complete financial/order projection and refuses stale property responses',async()=>{
+ const h=harness();await h.resource.load(h.scope,{view:'pos',params:{}});
+ const before=JSON.stringify({bills:h.A.s.restaurant.bills,orders:h.A.s.restaurant.orders,ledger:h.A.s.restaurant.ledger});
+ await h.resource.load(h.scope,{view:'new-bill',params:{}});
+ assert.equal(JSON.stringify({bills:h.A.s.restaurant.bills,orders:h.A.s.restaurant.orders,ledger:h.A.s.restaurant.ledger}),before);
+ const stale=harness();stale.setStale();
+ await assert.rejects(()=>stale.resource.load(stale.scope,{view:'new-bill',params:{}}),/stale scope/);
+ assert.equal(stale.A.s.restaurant.menu.length,0);
+});
+
+
+test('cold online queue avoids POS and finance history, keeps trusted payment evidence and request source records',async()=>{
+ const h=harness(),r=h.A.s.restaurant;
+ await h.resource.load(h.scope,{view:'new-bill',params:{}});
+ const menu=JSON.stringify(r.menu),held=JSON.stringify(r.held),start=h.calls.length;
+ h.A.view='orders';await h.resource.load(h.scope,{view:'orders',params:{}});
+ const reads=h.calls.slice(start),tables=new Set(reads.map(c=>c.table).filter(Boolean));
+ for(const name of ['menu_items','menu_categories','restaurant_pos_drafts','restaurant_order_payments','restaurant_order_refunds','restaurant_tables','restaurant_reviews','bite_owner_historical_entries','bite_folio_entries','bite_owner_room_pos_snapshots'])assert.ok(!tables.has(name),name+' not required for online queue');
+ for(const name of ['orders','order_items','order_financials','order_status_history','bite_order_confirmations','restaurant_customer_order_requests','bite_refund_jobs'])assert.ok(tables.has(name),name+' must be read');
+ assert.ok(reads.some(c=>c.rpc==='bite_owner_order_signals_v1'),'trusted order payment signals remain');
+ assert.equal(JSON.stringify(r.menu),menu);assert.equal(JSON.stringify(r.held),held);
+ assert.equal(r.orders.length,3);assert.equal(r.bills.length,0);
+ assert.match(h.A.routes.orders.render(),/r-order-board/);
+ const queue=h.resource.readKey({view:'orders',params:{}}),known=h.resource.readKey({view:'order-detail',params:{id:r.orders[0].id}}),missing=h.resource.readKey({view:'order-detail',params:{id:randomUUID()}});
+ assert.ok(h.resource.readCovers(queue,known));assert.equal(h.resource.readCovers(queue,missing),false);
+ assert.equal(h.resource.readCovers(queue,h.resource.readKey({view:'new-bill',params:{}})),false);
+ assert.equal(h.resource.readCovers(queue,h.resource.readKey({view:'pos-history',params:{}})),false);
+});
+test('online queue and full receipt history retain distinct coverage; stale online scope never applies rows',async()=>{
+ const h=harness();await h.resource.load(h.scope,{view:'orders',params:{}});
+ await h.resource.load(h.scope,{view:'pos-history',params:{}});assert.equal(h.A.s.restaurant.bills.length,3);
+ const ledger=JSON.stringify(h.A.s.restaurant.ledger);
+ await h.resource.load(h.scope,{view:'orders',params:{}});assert.equal(JSON.stringify(h.A.s.restaurant.ledger),ledger);
+ const stale=harness();stale.setStale();await assert.rejects(()=>stale.resource.load(stale.scope,{view:'orders',params:{}}),/stale scope/);
+ assert.equal(stale.A.s.restaurant.orders.length,0);
+});
+
+test('a stalled online payment-signal read produces recoverable timeout without applying or accepting unverified records',async()=>{
+ const h=harness({readTimeout:10});let finish;
+ h.setRPC(name=>name==='bite_owner_order_signals_v1'?new Promise(resolve=>finish=resolve):undefined);
+ await assert.rejects(()=>h.resource.load(h.scope,{view:'orders',params:{}}),{code:'BITE_READ_TIMEOUT'});
+ assert.equal(h.A.s.restaurant.orders.length,0);
+ finish([]);await new Promise(resolve=>setImmediate(resolve));assert.equal(h.A.s.restaurant.orders.length,0,'late read does not apply stale data');
+ h.setRPC(()=>undefined);await h.resource.load(h.scope,{view:'orders',params:{}});
+ assert.equal(h.A.s.restaurant.orders.length,3,'retry restores verified queue');
 });

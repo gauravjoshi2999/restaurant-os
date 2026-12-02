@@ -7,6 +7,8 @@ let opsModule,lastModal;const day=fixture.ledger[0]?.day||new Date().toISOString
 const A={_module:'operations',routes:{},actions:{},forms:{},today:day,p:{},view:'daily-book',s:{mode:'hybrid',settings:{inventory:true},period:{from:day.slice(0,7)+'-01',to:day}},e:E,uid:()=>crypto.randomUUID(),moneyPaise:n=>n==null?'—':'₹'+n/100,date:x=>x||'—',icon:()=>'',field:(l,n,v='',o={})=>`<label>${E(l)}<input name="${E(n)}" value="${E(v)}"></label>`,btn:(l,a,d={},k)=>`<button data-act="${E(a)}">${E(l)}</button>`,nav:(l,a)=>`<a>${E(l)}</a>`,badge:E,metric:(l,v,n)=>`<div>${E(l)} ${E(v)} ${E(n)}</div>`,panel:(l,b,a='')=>`<section><h2>${E(l)}</h2>${a}${b}</section>`,empty:(l,b,a='')=>`<div>${E(l)}${E(b)}${a}</div>`,note:E,tabs:(xs)=>xs.map(x=>E(x.label)).join(' '),can:()=>true,route(id,meta,render){this.routes[id]={...meta,module:'operations',render};},on(id,fn){this.actions[id]=fn;},form(id,fn){this.forms[id]=fn;},modal:o=>{lastModal=o;return o;},close(){},refresh(){},unavailable:(t,b)=>{lastModal={title:t,body:b};return false;},scope:()=>({propertyId:'fixture',restaurantId:'fixture',userId:'fixture',key:'fixture'}),assertCurrent(){},rpc:async()=>fixture,ctx:{sb:{storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'https://example.invalid/private-receipt'}})})}}},dom:{querySelector:()=>null,getElementById:()=>null},csv:()=>'',download(){},toast(){},go(){},reload:async()=>{},mutate:async()=>{throw Error('Mutation is not part of this read-only UI check');}};
 const context={window:{BiteOwnerProfessional:{register(name,factory){assert.equal(name,'operations');opsModule=factory(A);}}},crypto,Date,JSON,Number,Math,Set,Map,String,Object,Array,TextEncoder,sessionStorage:{getItem:()=>null,setItem(){},removeItem(){}}};
 A.recoverRequest=async()=>false;
+vm.runInNewContext(fs.readFileSync(path.join(root,'assets/owner-month-review.js'),'utf8'),context,{filename:'owner-month-review.js'});
+vm.runInNewContext(fs.readFileSync(path.join(root,'assets/owner-historical-csv.js'),'utf8'),context,{filename:'owner-historical-csv.js'});
 A.businessDay=new Date(new Date(day+'T12:00:00Z').getTime()-86400000).toISOString().slice(0,10);let lastLoad;A.rpc=async(name,args)=>{lastLoad=args;return fixture;};
 vm.runInNewContext(fs.readFileSync(path.join(root,'assets/owner-pro-operations.js'),'utf8'),context,{filename:'owner-pro-operations.js'});
 async function main(){
@@ -14,10 +16,37 @@ async function main(){
  assert.equal(lastLoad.p_cash_day,A.businessDay,'cash defaults to 11AM business bucket');assert.equal(lastLoad.p_attendance_day,A.today,'attendance retains calendar date');
  const originalMin=fixture.stock[0].min;fixture.stock[0].min=fixture.stock[0].quantity+1;assert(opsModule.notices().some(x=>x.id==='ops-stock-low:'+fixture.stock[0].id&&x.route==='stock-ledger'));A.s.settings.inventory=false;assert.equal(opsModule.notices().length,0);A.s.settings.inventory=true;fixture.stock[0].min=originalMin;
  const expected=['daily-book','expenses','khata','customer-ledger','cashbook','settlements','suppliers','purchases','inventory','stock-ledger','recipes','wastage','staff','staff-profile','attendance','leave','payroll','reports','expense-entry'];
- assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,35);assert.equal(Object.keys(A.actions).length,66);
+ assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,38);assert.equal(Object.keys(A.actions).length,72);assert.equal(typeof A.forms['op-pnl-calculate'],'function');assert.equal(typeof A.forms['op-bank-review-check'],'function');assert.equal(typeof A.forms['op-month-review-load'],'function');
  for(const id of expected){A.view=id;A.p={};const html=A.routes[id].render();assert.equal(typeof html,'string');assert(html.length>20,id);assert(!/\bundefined\b|NaN/.test(html),id+' contains invalid value');}
- const cases=[['op-ledger-detail',{id:fixture.ledger[0].id}],['op-expense-detail',{id:fixture.expenses[0].id}],['op-expense-edit',{}],['op-customer-edit',{id:fixture.customers[0].id}],['op-customer-collect',{id:fixture.customers[0].id}],['op-customer-due',{id:fixture.customers[0].id}],['op-cash-count',{day}],['op-cash-view',{id:fixture.cashClosings[0].id}],['op-cash-reopen',{id:fixture.cashClosings[0].id}],['op-settlement-detail',{id:fixture.settlements[0].id}],['op-supplier-detail',{id:fixture.suppliers[0].id}],['op-supplier-edit',{id:fixture.suppliers[0].id}],['op-supplier-pay',{id:fixture.suppliers[0].id}],['op-purchase-detail',{id:fixture.purchases[0].id}],['op-purchase-edit',{}],['op-stock-edit',{id:fixture.stock[0].id}],['op-stock-count',{id:fixture.stock[0].id}],['op-recipe-detail',{id:fixture.recipes[0].id}],['op-recipe-edit',{id:fixture.recipes[0].id}],['op-recipe-use',{id:fixture.recipes[0].id}],['op-recipe-use-detail',{id:fixture.recipeUses[0].id}],['op-waste-add',{id:fixture.stock[0].id}],['op-waste-detail',{id:fixture.wastes[0].id}],['op-staff-edit',{id:fixture.staff[0].id}],['op-staff-status',{id:fixture.staff[0].id}],['op-advance',{id:fixture.staff[0].id}],['op-attendance',{id:fixture.staff[0].id,day}],['op-leave-add',{}],['op-leave-detail',{id:fixture.leaves[0].id}],['op-report-preset',{}]];
+ const cases=[['op-ledger-detail',{id:fixture.ledger[0].id}],['op-expense-detail',{id:fixture.expenses[0].id}],['op-expense-edit',{}],['op-customer-edit',{id:fixture.customers[0].id}],['op-customer-collect',{id:fixture.customers[0].id}],['op-customer-due',{id:fixture.customers[0].id}],['op-cash-count',{day}],['op-cash-view',{id:fixture.cashClosings[0].id}],['op-cash-reopen',{id:fixture.cashClosings[0].id}],['op-settlement-detail',{id:fixture.settlements[0].id}],['op-supplier-detail',{id:fixture.suppliers[0].id}],['op-supplier-edit',{id:fixture.suppliers[0].id}],['op-supplier-pay',{id:fixture.suppliers[0].id}],['op-purchase-detail',{id:fixture.purchases[0].id}],['op-purchase-edit',{}],['op-stock-edit',{id:fixture.stock[0].id}],['op-stock-count',{id:fixture.stock[0].id}],['op-recipe-detail',{id:fixture.recipes[0].id}],['op-recipe-edit',{id:fixture.recipes[0].id}],['op-recipe-use',{id:fixture.recipes[0].id}],['op-recipe-use-detail',{id:fixture.recipeUses[0].id}],['op-waste-add',{id:fixture.stock[0].id}],['op-waste-detail',{id:fixture.wastes[0].id}],['op-staff-edit',{id:fixture.staff[0].id}],['op-staff-status',{id:fixture.staff[0].id}],['op-advance',{id:fixture.staff[0].id}],['op-attendance',{id:fixture.staff[0].id,day}],['op-leave-add',{}],['op-leave-detail',{id:fixture.leaves[0].id}],['op-report-preset',{}],['op-month-review',{}],['op-bank-review',{}],['op-pnl-review',{}]];
  for(const [action,args]of cases){lastModal=null;await A.actions[action](args);assert(lastModal,action+' missing dialog');assert(!/\bundefined\b|NaN/.test(lastModal.body||''),action+' invalid dialog value');}
+ A.view='reports';assert.match(A.routes.reports.render(),/Monthly review/);await A.actions['op-month-review']({});assert.match(lastModal.body,/name="month"/);assert.match(lastModal.body,/Read-only review/);assert.match(A.routes.reports.render(),/Bank \/ UPI statement check/);await A.actions['op-bank-review']({});assert.match(lastModal.body,/name="csv"/);assert.match(lastModal.body,/stay on this device/);assert.match(A.routes.reports.render(),/Profit &amp; Loss draft|Profit & Loss draft/);await A.actions['op-pnl-review']({});assert.match(lastModal.body,/name="roomRevenue"/);assert.match(lastModal.body,/name="closingStock"/);assert.match(lastModal.body,/Nothing is automatically copied/);
+
+ // Exercise the working statement's form, result, edit, export and expired scope,
+ // not only its button/field registry. Restore the fixture UI stubs afterwards.
+ const oldModal=A.modal,oldCurrent=A.current,oldDownload=A.download,oldCsv=A.csv;
+ let workspaceKey='fixture',downloaded=null;
+ A._modalSequence=0;
+ A.current=scope=>scope.key===workspaceKey;
+ A.modal=o=>{lastModal?.onClose?.();A._modalSequence++;lastModal=o;return o;};
+ A.csv=rows=>JSON.stringify(rows);
+ A.download=(name,content)=>{downloaded={name,rows:JSON.parse(content)};};
+ const pnlApi=context.window.BiteMonthReview,pnlMonth=pnlApi.previousMonth(A.businessDay);
+ const reviewed=Object.fromEntries(pnlApi.pnlFields.map(([key])=>[key,'0']));
+ await A.actions['op-pnl-review']({month:pnlMonth});
+ await A.forms['op-pnl-calculate']({...reviewed,month:pnlMonth,roomRevenue:'100.05',payrollCost:'30.05'});
+ assert.equal(lastModal.title,'Profit & Loss draft · '+pnlMonth);
+ assert.match(lastModal.body,/INCOMPLETE REVIEW/);
+ assert.match(lastModal.body,/₹70/);
+ await A.actions['op-pnl-export']({});
+ assert.equal(downloaded.name,'bite-profit-loss-DRAFT-'+pnlMonth+'.csv');
+ assert.ok(downloaded.rows.some(x=>x[0]==='Profit / loss before income tax'&&x[1]==='70.00'));
+ await A.actions['op-pnl-edit']({});assert.match(lastModal.body,/name="roomRevenue" value="100.05"/);
+ await A.forms['op-pnl-calculate']({...reviewed,month:pnlMonth,roomRevenue:'100.05'});
+ workspaceKey='different-tenant';downloaded=null;
+ await assert.rejects(async()=>A.actions['op-pnl-export']({}),/Open the current Profit & Loss draft again/);
+ assert.equal(downloaded,null);
+ lastModal?.onClose?.();A.modal=oldModal;A.current=oldCurrent;A.download=oldDownload;A.csv=oldCsv;
  // Inventory staff need no reporting permission to use their permitted filters.
  A.can=permission=>permission==='cap:inventory';A.view='inventory';
  for(const [action,args]of [['op-filter-inventory',{value:'low'}],['op-export',{kind:'stock'}],['op-quick-period',{value:'today'}]]){lastModal=null;await A.actions[action](args);assert.equal(lastModal,null,action+' incorrectly requires finance');}
@@ -36,6 +65,33 @@ async function main(){
  A.rpc=async()=>fixture;await opsModule.load(A.scope());
  opsModule.clear();assert.equal(opsModule.notices().length,0);for(const id of expected){A.view=id;assert(A.routes[id].render().length>0);}
  A.rpc=async()=>({version:1,rights:{finance:true,inventory:true,staff:true,payroll:true,customers:true,settlements:true}});await opsModule.load(A.scope());for(const id of expected){A.view=id;assert(A.routes[id].render().length>0,id+' empty state');}
- console.log('PASS operations: 19 routes, 66 actions, 35 forms, 30 detail/editor dialogs, empty/loading states.');
+
+ // Independent reference calculations for the indexed read-only Accounts snapshot.
+ const sum=(rows,fn)=>rows.reduce((n,x)=>n+fn(x),0);
+ const due=x=>Math.max(0,x.amountPaise-sum(x.payments,p=>p.amountPaise));
+ const purchaseDue=x=>x.status==='cancelled'?0:Math.max(0,(x.totalPaise??Math.round(sum(x.lines,l=>l.quantity*l.ratePaise)))-sum(x.payments,p=>p.amountPaise));
+ const supplierDue=(db,id)=>Math.max(0,(db.suppliers.find(x=>x.id===id)?.openingPaise||0)-sum(db.supplierPayments.filter(x=>x.supplierId===id&&x.billId==='opening'),x=>x.amountPaise))+sum(db.purchases.filter(x=>x.supplierId===id&&x.status!=='cancelled'),purchaseDue)+sum(db.expenses.filter(x=>x.supplierId===id),due);
+ const direction=x=>x.depositApplied?0:['collection','deposit-in'].includes(x.kind)?1:['expense','refund','deposit-out'].includes(x.kind)?-1:x.kind==='transfer'?(x.direction==='in'?1:-1):0;
+ const db=JSON.parse(JSON.stringify(fixture)),supplier=db.suppliers[0],customer=db.customers[0];
+ const otherSupplier={...supplier,id:'synthetic-second-supplier',openingPaise:25000},otherCustomer={...customer,id:'synthetic-second-customer',balancePaise:32000};
+ db.suppliers.push(otherSupplier);db.customers.push(otherCustomer);
+ db.purchases.push({...db.purchases[0],id:'cancelled-test',supplierId:supplier.id,status:'cancelled'});
+ db.expenses.push({...db.expenses[0],id:'other-expense',supplierId:otherSupplier.id,amountPaise:50000,payments:[]});
+ db.supplierPayments.push({id:'other-opening',supplierId:otherSupplier.id,billId:'opening',amountPaise:10000});
+ db.customerLedger.push({id:'second-receipt',customerId:otherCustomer.id,day,debit:0,credit:2500});
+ db.ledger.push({id:'indexed-cash',day,kind:'collection',method:'cash',amountPaise:4500},{id:'not-cash',day,kind:'collection',method:'upi',amountPaise:9000},{id:'deposit-not-new-cash',day,kind:'collection',method:'cash',amountPaise:6000,depositApplied:true});
+ A.rpc=async()=>db;await opsModule.load(A.scope());
+ for(const c of db.customers){
+  assert.equal(A.ops.customerBalance(c.id),c.balancePaise);
+  assert.deepEqual(JSON.parse(JSON.stringify(A.ops.customerEntries(c.id))),db.customerLedger.filter(x=>x.customerId===c.id).sort((a,b)=>a.day.localeCompare(b.day)||a.id.localeCompare(b.id)));
+ }
+ for(const s of db.suppliers)assert.equal(A.ops.supplierDue(s.id),supplierDue(db,s.id));
+ for(const d of new Set(db.ledger.map(x=>x.day)))assert.equal(A.ops.cashExpected(d),Number(db.cashSnapshots?.[d]?.openingPaise||0)+sum(db.ledger.filter(x=>x.day===d&&x.method==='cash'),x=>x.amountPaise*direction(x)));
+ // Reload replaces all buckets and clear removes every reference to a previous workspace.
+ A.rpc=async()=>fixture;await opsModule.load(A.scope());
+ assert.equal(A.ops.customerBalance(otherCustomer.id),0);assert.equal(A.ops.customerEntries(otherCustomer.id).length,0);assert.equal(A.ops.supplierDue(otherSupplier.id),0);
+ opsModule.clear();assert.equal(A.ops.customerBalance(customer.id),0);assert.equal(A.ops.customerEntries(customer.id).length,0);assert.equal(A.ops.supplierDue(supplier.id),0);assert.equal(A.ops.cashExpected(day),0);
+ console.log('PASS indexed accounts: customer statements, supplier dues, cash methods, deposit exclusion and scope reset.');
+ console.log('PASS operations: 19 routes, 72 actions, 38 forms, 33 detail/editor dialogs, empty/loading states.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
