@@ -1,5 +1,9 @@
 # Bite master completion tracker
 
+## 2 December 2026 — Owner record corrections combined release candidate
+
+Independent exact-head QA runs for #405 (unpaid manual expense delete), #406 (manual historical room/POS reference edit and void) and #403 (local encrypted backup helper) completed successfully. This branch combines their source changes with the current Owner wide-language and scoped-read release. Combined exact-head CI is required before merge. The SQL files remain explicit candidates outside production migrations. No production record deletion, posting, dump/restore, payment or schema changes are claimed. Historical import, canonical paid-entry reversals, cashbook correction and month-wide lock remain distinct unfinished work. Recovery and actual Owner acceptance remain release gates.
+
 ## 1 December 2026 — Historical release convergence and recovery gate
 
 The joined P&L draft, monthly closing preflight and bulk import frontend release has passed production QA and Pages deployment with public guest browser checks. Unpaid-expense posting candidate #396 also passed all 22 exact-head jobs after the native container retry and merged; its readiness gate remains closed pending backend release. Timed room import #379 is now integrated over these changes. Latest production read-only catalog checks found the exact historical-only Hotel Command patch anchor once, existing restrictive financial RLS and enabled historical overlap trigger, no incompatible historical scope rows and no duplicate candidate unique-index keys. The live bulk/expense readiness RPCs remain absent. Those checks are not a backup/restore test or proof of safe concurrency. Do not activate posting or migration until recovery evidence, coordinated QA and authenticated Owner acceptance are available. No production rows or schema were changed.

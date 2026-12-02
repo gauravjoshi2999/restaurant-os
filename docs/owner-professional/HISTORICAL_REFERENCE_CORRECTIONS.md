@@ -1,0 +1,7 @@
+# Historical reference correction candidate
+Source-only candidate for old manually entered room and POS register snapshots, not live bookings, issued bills, real money, inventory or posted accounting.
+- Existing owner detail forms expose Edit and Void only when the new revision field is present and the snapshot has no bulk import identity. Server authorization independently requires exact owner membership and permissions.
+- Edit changes name, phone and note only; original dates, amounts, item lines, request ID and source identifiers cannot change. For a mistaken manual amount/date, reviewed void and a new correctly evidenced snapshot are separate actions, never a money refund.
+- Void removes the active reference snapshot from report reads, atomically retaining its full original row in a private correction audit with actor, request, reason, revision and timestamp. The retained original request ID prevents stale insert replay. Existing browser INSERT permission does not gain direct UPDATE/DELETE.
+- Block imported source identity and existing Professional/legacy daily closings. Existing scope and request locks are reused. Full canonical concurrency, legacy close concurrency, recovery, exact-head and authenticated acceptance must be checked before any production migration; any future financial posting linkage must also block reference removal or require compensating posting.
+- Tests run against disposable PostgreSQL with explicitly synthetic rows. No production data or migrations changed. This is not a complete owner-wide financial void system.
