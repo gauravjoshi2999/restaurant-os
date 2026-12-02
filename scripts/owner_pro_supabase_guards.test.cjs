@@ -88,3 +88,16 @@ test('Managed default ACL comparison rejects a mismatch and never mutates native
   assert.match(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE "postgres"/);
   assert.doesNotMatch(sql, /ALTER DEFAULT PRIVILEGES FOR ROLE "supabase_admin"/);
 });
+
+test('Native correction candidates are explicitly pinned and not production migrations', () => {
+ const {orderedCandidates}=JSON.parse(fs.readFileSync(path.join(root,'docs/owner-professional/native-correction-candidates.json')));
+ assert.deepEqual(orderedCandidates.map(x=>x.file),['owner_expense_delete_candidate.sql','owner_historical_reference_correction_candidate.sql','owner_manual_cashbook_correction_candidate.sql','owner_expense_payment_correction_candidate.sql']);
+ for(const {file,gitBlob} of orderedCandidates){
+  const bytes=fs.readFileSync(path.join(root,'supabase',file));
+  assert.equal(createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex'),gitBlob);
+  assert.equal(fs.existsSync(path.join(root,'supabase/migrations',file)),false);
+ }
+ const bootstrap=fs.readFileSync(path.join(root,'scripts/owner_pro_supabase_bootstrap.mjs'),'utf8');
+ assert.match(bootstrap,/BITE_OWNER_PRO_EGRESS_BLOCKED/);
+ assert.match(bootstrap,/Applied correction candidate ONLY to disposable native stack/);
+});
