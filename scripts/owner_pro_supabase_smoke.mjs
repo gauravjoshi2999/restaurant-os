@@ -117,6 +117,87 @@ try {
   const expense = await rpc(config, owner, 'owner_operations_command', { p_property: property, p_restaurant: restaurant, p_action: 'expense_save', p_request: randomUUID(), p_payload: { title: 'Synthetic retained receipt', category: 'Other', workspace: 'hotel', day: today, amount: '25.00', initialMethod: 'unpaid', note: 'Synthetic isolated expense', receiptPath, receiptName: 'synthetic.png', receiptType: 'image/png' } });
   assert.equal((await db.query('select path from private.owner_expense_attachments where expense_id=$1', [expense.id])).rows[0].path, receiptPath);
   done('Real private expense bytes, canonical receipt attachment and cross-property/public denial');
+  // Actual Auth/PostgREST integration for the new Owner correction commands.
+  // This runs only on the isolated local stack and creates explicitly synthetic rows.
+  const correctionDay=(await db.query("select (private.owner_ops_business_day(now())-1)::text d")).rows[0].d;
+  const nextDate=(await db.query("select ($1::date+1)::text d",[correctionDay])).rows[0].d;
+  const monthStart=correctionDay.slice(0,7)+'-01';
+  const correctionArgs=(action,payload,request=randomUUID())=>({p_property:property,p_restaurant:restaurant,p_action:action,p_payload:payload,p_request:request});
+  const operation=(actor,action,payload,request)=>rpc(config,actor,'owner_operations_command',correctionArgs(action,payload,request));
+  const correctionWorkspace=(actor=owner)=>rpc(config,actor,'owner_operations_workspace',{p_property:property,p_restaurant:restaurant,p_from:monthStart,p_to:today,p_cash_day:correctionDay,p_attendance_day:today,p_month:monthStart});
+  const originalUnpaid=(await operation(owner,'expense_save',{title:'Synthetic mistaken unpaid expense',category:'Other',workspace:'restaurant',amount:'150.05',day:correctionDay,initialMethod:'unpaid'})).id;
+  let correctionState=await correctionWorkspace();
+  assert.equal(correctionState.expenseDeleteVersion,1);
+  assert(correctionState.expenseDeleteIds.includes(originalUnpaid));
+  assert(!correctionState.expenseDeleteIds.includes(expense.id),'Uploaded receipt prevents expense deletion');
+  const originalUnpaidRow=correctionState.expenses.find(x=>x.id===originalUnpaid);
+  const deletePayload={id:originalUnpaid,expectedUpdated:originalUnpaidRow.updatedAt,reviewed:'on',reason:'Synthetic incorrect unpaid expense'};
+  for(const actor of [other,cashier,reception,admin])await deniedRpc(config,actor,'owner_operations_command',correctionArgs('expense_delete',deletePayload));
+  await deniedRpc(config,owner,'owner_operations_command',correctionArgs('expense_delete',{...deletePayload,expectedUpdated:'2000-01-01T00:00:00Z'}),['22023']);
+  const delRequest=randomUUID(),delResult=await operation(owner,'expense_delete',deletePayload,delRequest);
+  assert.equal(delResult.deleted,true);assert.deepEqual(await operation(owner,'expense_delete',deletePayload,delRequest),delResult);
+  assert(!(await correctionWorkspace()).expenses.some(x=>x.id===originalUnpaid));
+  done('Native authenticated Owner unpaid-expense correction, receipt protection, other-role denial, stale and exact retry');
+
+  // Use native REST inserts with the real Owner's JWT, not a fabricated Auth row.
+  const manualRestaurant=expectOK(await api(config,owner,'/rest/v1/restaurant_cashbook_manual_entries',{method:'POST',headers:{Prefer:'return=representation'},body:{restaurant_id:restaurant,entry_date:correctionDay,direction:'out',category:'Other',amount:80.05,payment_method:'Cash',description:'Synthetic incorrect restaurant cashbook entry'}}),'Native manual cashbook creation')[0];
+  // Hotel manual source fixture: only synthetic business row, actual correction via Auth API.
+  const manualHotel=randomUUID();
+  await db.query("insert into public.bite_daily_book_entries(id,property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,$3,'income','Other','Synthetic incorrect hotel cashbook entry',90.05,'Cash',$4)",[manualHotel,property,correctionDay,owner.id]);
+  for(const [source,sourceId,ledgerId] of [['restaurant',manualRestaurant.id,'cashbook:'+manualRestaurant.id],['hotel',manualHotel,'daybook:'+manualHotel]]){
+    correctionState=await correctionWorkspace();let manual=correctionState.manualCorrectionRows.find(x=>x.ledgerId===ledgerId);assert(manual);
+    const edit={id:sourceId,source,expectedVersion:manual.version,reviewed:'on',reason:'Synthetic reviewed manual correction',day:correctionDay,amount:'55.05',category:'Other',description:'Synthetic reviewed entry',method:'UPI',accountNote:''};
+    for(const actor of [other,cashier])await deniedRpc(config,actor,'owner_operations_command',correctionArgs('manual_cashbook_edit',edit));
+    await deniedRpc(config,owner,'owner_operations_command',correctionArgs('manual_cashbook_edit',{...edit,expectedVersion:'stale'}),['22023']);
+    const editReq=randomUUID(),changed=await operation(owner,'manual_cashbook_edit',edit,editReq);assert.equal(changed.ledger_changed,true);assert.equal(changed.payment_changed,false);assert.deepEqual(await operation(owner,'manual_cashbook_edit',edit,editReq),changed);
+    correctionState=await correctionWorkspace();manual=correctionState.manualCorrectionRows.find(x=>x.ledgerId===ledgerId);assert.equal(manual.amountPaise,5505);assert.equal(correctionState.ledger.find(x=>x.id===ledgerId).amountPaise,5505);
+    const remove={id:sourceId,source,expectedVersion:manual.version,reviewed:'on',reason:'Synthetic duplicate manual entry'};
+    const voidReq=randomUUID(),removed=await operation(owner,'manual_cashbook_delete',remove,voidReq);assert.equal(removed.payment_changed,false);assert.deepEqual(await operation(owner,'manual_cashbook_delete',remove,voidReq),removed);
+    assert(!(await correctionWorkspace()).ledger.some(x=>x.id===ledgerId));
+  }
+  done('Native authenticated manual hotel and restaurant cashbook edit/delete with canonical ledger readback and tenant denial');
+
+  // Manual historical reference only: original request and revision retained.
+  for(const kind of ['room','pos']){
+    const originalRequest=randomUUID();
+    const payload=kind==='room'?{request_id:originalRequest,entry_kind:'room',property_id:property,record_date:correctionDay,departure_date:nextDate,customer_name:'Synthetic incorrect historical guest',room_number:'QA-REF-980',guest_count:1,amount:1200,received_amount:0}:{request_id:originalRequest,entry_kind:'pos',restaurant_id:restaurant,record_date:correctionDay,customer_name:'Synthetic incorrect historical POS',visit_type:'takeaway',items:[{name:'Synthetic Tea',quantity:1,unit_price:50}],amount:50,received_amount:0};
+    const row=expectOK(await api(config,owner,'/rest/v1/bite_owner_historical_entries',{method:'POST',headers:{Prefer:'return=representation'},body:payload}),'Native historical reference creation')[0];
+    const request={p_kind:kind,p_scope:kind==='room'?property:restaurant,p_id:row.id,p_request:randomUUID(),p_action:'edit',p_expected_revision:0,p_reason:'Synthetic reviewed reference correction',p_changes:{customer_name:'Synthetic corrected reference',customer_phone:'',notes:'Synthetic corrected note'},p_confirm:true};
+    for(const actor of [other,cashier,reception])await deniedRpc(config,actor,'bite_historical_reference_correction',request);
+    const direct=await api(config,owner,`/rest/v1/bite_owner_historical_entries?id=eq.${row.id}`,{method:'PATCH',body:{amount:0}});
+    assert.equal(direct.ok,false,'Raw historical amount UPDATE must remain forbidden');
+    const edit=await rpc(config,owner,'bite_historical_reference_correction',request);assert.equal(edit.revision,1);assert.equal(edit.reference_only,true);
+    assert.equal((await rpc(config,owner,'bite_historical_reference_correction',request)).replayed,true);
+    const active=(await getRows(owner,`bite_owner_historical_entries?id=eq.${row.id}&select=id,customer_name,amount,correction_revision`))[0];
+    assert.equal(active.customer_name,'Synthetic corrected reference');assert.equal(Number(active.amount),payload.amount);
+    const remove={...request,p_request:randomUUID(),p_action:'void',p_expected_revision:1,p_changes:{}};
+    assert.equal((await rpc(config,owner,'bite_historical_reference_correction',remove)).action,'void');
+    assert.deepEqual(await getRows(owner,`bite_owner_historical_entries?id=eq.${row.id}&select=id`),[]);
+    assert.equal((await rpc(config,owner,'bite_historical_reference_correction',remove)).replayed,true);
+    const replay=await api(config,owner,'/rest/v1/bite_owner_historical_entries',{method:'POST',body:payload});
+    assert.equal(replay.ok,false,'Voided original request must not be inserted again');
+    assert.equal((await db.query("select count(*)::int n from private.owner_history_reference_corrections where record_id=$1",[row.id])).rows[0].n,2);
+  }
+  done('Native authenticated historical room/POS edit/void, raw UPDATE denial, original tombstone and actual row visibility');
+
+  for(const department of ['hotel','restaurant']){
+    const paidBill=(await operation(owner,'expense_save',{title:'Synthetic incorrect payment '+department,category:'Other',workspace:department,day:correctionDay,amount:'200',initialMethod:'unpaid'})).id;
+    const old=(await operation(owner,'expense_payment',{id:paidBill,day:correctionDay,amount:'50',method:'cash',reference:'Synthetic incorrectly recorded payment'})).paymentId;
+    correctionState=await correctionWorkspace();let payment=correctionState.expensePaymentCorrectionRows.find(x=>x.id===old);assert(payment);
+    const edit={id:paidBill,paymentId:old,correctionKind:'edit',expectedVersion:payment.version,reviewed:'on',mistakenRecord:'on',reason:'Synthetic correction of wrong payment record',day:correctionDay,amount:'30.05',method:'bank',reference:'Synthetic correct payment'};
+    for(const actor of [other,cashier,reception,admin])await deniedRpc(config,actor,'owner_operations_command',correctionArgs('expense_payment_correct',edit));
+    await deniedRpc(config,owner,'owner_operations_command',correctionArgs('expense_payment_correct',{...edit,mistakenRecord:'off'}),['22023']);
+    const request=randomUUID(),corrected=await operation(owner,'expense_payment_correct',edit,request);assert.equal(corrected.original_retained,true);assert.equal(corrected.payment_changed,false);assert.deepEqual(await operation(owner,'expense_payment_correct',edit,request),corrected);
+    correctionState=await correctionWorkspace();payment=correctionState.expensePaymentCorrectionRows.find(x=>x.id===corrected.replacementPaymentId);assert.equal(payment.amountPaise,3005);
+    const remove={id:paidBill,paymentId:payment.id,correctionKind:'void',expectedVersion:payment.version,reviewed:'on',mistakenRecord:'on',reason:'Synthetic correction of mistaken payment'};
+    const voidRequest=randomUUID(),voided=await operation(owner,'expense_payment_correct',remove,voidRequest);assert.equal(voided.replacementPaymentId,null);assert.deepEqual(await operation(owner,'expense_payment_correct',remove,voidRequest),voided);
+    assert.equal((await correctionWorkspace()).expenses.find(x=>x.id===paidBill).payments.length,0);
+    assert.equal((await db.query('select count(*)::int n from private.owner_expense_payment_corrections where bill_id=$1',[paidBill])).rows[0].n,2);
+  }
+  const privateAccess=(await db.query("select has_table_privilege('authenticated','private.owner_expense_payment_corrections','SELECT') paid,has_table_privilege('authenticated','private.owner_history_reference_corrections','SELECT') history")).rows[0];
+  assert.deepEqual(privateAccess,{paid:false,history:false});
+  done('Native authenticated mistaken payment edit/void for both expense source tables with original archive and private ACLs');
+
 
   const ticket = await rpc(config, owner, 'bite_create_owner_support_ticket', { p_property: property, p_restaurant: restaurant, p_category: 'Technical', p_subject: 'Synthetic support screenshot', p_message: 'Synthetic issue used only for the isolated gate', p_request: randomUUID() });
   const attachmentId = randomUUID();

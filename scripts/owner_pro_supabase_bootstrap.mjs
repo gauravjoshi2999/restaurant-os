@@ -1,5 +1,6 @@
 // Installs reviewed source into native Auth/Storage, never the mocked PG fixtures.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { root, migrations, sha256, loadLocalConfig, connect, evidence, verifyManagedDefaultPrivileges } from './owner_pro_supabase_lib.mjs';
 
@@ -11,6 +12,21 @@ const source = await Promise.all(migrations.map(async (name, index) => {
   const sql = await readFile(`${root}supabase/migrations/${name}`, 'utf8');
   assert.equal(sha256(sql), reviewed.migrations[index].sha256, `Reviewed migration changed: ${name}`);
   return { name, sql, sha256: sha256(sql) };
+}));
+// Pin candidate source independently of the unchanged reviewed production migration manifest.
+const correctionReview = JSON.parse(await readFile(`${root}docs/owner-professional/native-correction-candidates.json`, 'utf8'));
+const exactCandidates = [
+  'owner_expense_delete_candidate.sql',
+  'owner_historical_reference_correction_candidate.sql',
+  'owner_manual_cashbook_correction_candidate.sql',
+  'owner_expense_payment_correction_candidate.sql',
+];
+assert.deepEqual(correctionReview.orderedCandidates.map(x => x.file), exactCandidates);
+const correctionSources = await Promise.all(correctionReview.orderedCandidates.map(async ({file, gitBlob}) => {
+  const bytes = await readFile(`${root}supabase/${file}`);
+  const digest = createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+  assert.equal(digest, gitBlob, 'Reviewed correction candidate changed: '+file);
+  return {name:file, sql:bytes.toString('utf8'), sha256:sha256(bytes)};
 }));
 const baseline = await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.sql`, 'utf8');
 const manifest = JSON.parse(await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.manifest.json`, 'utf8'));
@@ -35,10 +51,14 @@ try {
     await db.query(migration.sql);
     console.log(`Applied reviewed migration: ${migration.name}`);
   }
+  for (const candidate of correctionSources) {
+    await db.query(candidate.sql);
+    console.log('Applied correction candidate ONLY to disposable native stack: '+candidate.name);
+  }
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
   assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');
-  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: source.map(({name,sha256}) => ({name,sha256})) });
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: source.map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
 } finally {
   await db.end();
 }

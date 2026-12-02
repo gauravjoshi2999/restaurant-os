@@ -1,0 +1,21 @@
+{
+  "purpose": "Disposable native demo QA only; never a production migration list",
+  "orderedCandidates": [
+    {
+      "file": "owner_expense_delete_candidate.sql",
+      "gitBlob": "f4c3504d20c56f94bf6c111489d1474ab2a1b7b4"
+    },
+    {
+      "file": "owner_historical_reference_correction_candidate.sql",
+      "gitBlob": "080b38e8c0a795cb9fde568666d75e7d1700babf"
+    },
+    {
+      "file": "owner_manual_cashbook_correction_candidate.sql",
+      "gitBlob": "4629794878091661fa7b294723a123d4217ce785"
+    },
+    {
+      "file": "owner_expense_payment_correction_candidate.sql",
+      "gitBlob": "0750f86c06fee4bfa9c551411efd3f908c09ec0d"
+    }
+  ]
+}

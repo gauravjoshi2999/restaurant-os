@@ -68,11 +68,11 @@ jobs:
           PY
       - name: Block and prove container internet egress is denied
         run: bash scripts/owner_pro_supabase_network.sh
-      - name: Apply the complete catalog baseline and exact twelve reviewed migrations
+      - name: Apply catalog, reviewed migrations and pinned disposable correction candidates
         env:
           BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
         run: node scripts/owner_pro_supabase_bootstrap.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
-      - name: Exercise actual Auth, PostgREST, Storage bytes and private-copy Edge execution
+      - name: Exercise actual Auth, PostgREST, Owner corrections, Storage and private-copy Edge execution
         env:
           BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
         run: node scripts/owner_pro_supabase_smoke.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
