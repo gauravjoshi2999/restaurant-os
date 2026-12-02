@@ -386,7 +386,12 @@ window.BiteOwnerProfessional.register('operations', function(A){
     const scope=A.scope(),clean={...payload};delete clean.token;delete clean.receipt;
     A.assertCurrent(scope);
     return A.mutate('operations:'+action,()=>A.idempotent('operations:'+action,clean,request=>
-      A.rpc('owner_operations_command',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_action:action,p_payload:clean,p_request:request})
+      A.rpc('owner_operations_command',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_action:action,p_payload:clean,p_request:request}).then(result=>{
+        if(['manual_cashbook_edit','manual_cashbook_delete'].includes(action)&&
+          (result?.id!==clean.id||result.action!==action||result.source!==clean.source||result.ledger_changed!==true||result.payment_changed!==false))
+          throw Error('Manual cashbook correction was not confirmed. Refresh the source record before retrying.');
+        return result;
+      })
     ),{reload:'operations',close:true,success:'रिकॉर्ड server पर सेव हो गया।',...options});
   }
   for(const [name,action] of Object.entries(commandNames))A.form(name,async(d,f)=>{
