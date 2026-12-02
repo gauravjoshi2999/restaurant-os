@@ -20,6 +20,7 @@ async function main(){
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_delete_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_manual_cashbook_correction_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_payment_correction_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_staff_payment_correction_candidate.sql'),'utf8'));
   console.log('PASS schema + additive migration + initial opening and expense correction candidates compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
@@ -263,6 +264,44 @@ async function main(){
   const salaryReq=randomUUID(),salary={staffId:employee,month,amount:'600',day:dates.day,method:'cash',reference:'SYNTH-SALARY-1'};await call('salary_payment',salary,salaryReq);await call('salary_payment',salary,salaryReq);await reject(()=>call('salary_payment',{...salary,amount:'401'}),/balance|due|approved/i);
   await reject(()=>call('payroll_recall',{month,reason:'Cannot recall after payment'}),/Paid payroll/);
   console.log('PASS attendance conflict/correction, leave cancel, payroll recall/reapprove/payment cap');
+  // Isolated salary/advance correction; roll back all changes to shared fixtures.
+  await c.query('begin');
+  try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint staff_payment_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint staff_payment_deny');await c.query('release savepoint staff_payment_deny');}};
+   // Read the internal business-day helper as the disposable fixture administrator, not the app client.
+   await c.query('reset role');
+   const businessDay=(await c.query("select private.owner_ops_business_day(now())::text d")).rows[0].d;
+   await sign(c);
+   const freshStaff=(await call('staff_save',{name:'Synthetic Advance Correction',role:'Chef',joined:businessDay,salary:'1000',note:'Isolated test'})).id;
+   const advanceReq=randomUUID(),advanceArgs={id:freshStaff,month:businessDay.slice(0,7),amount:'100',day:businessDay,method:'cash',reference:'SYNTH ADVANCE'};
+   await call('staff_advance',advanceArgs,advanceReq);
+   // Salary payment may have a calendar date ahead of the 11AM business date
+   // on an early runner; normalize only the isolated fixture, preserving the
+   // original approved payment identity. This is not production modification.
+   if(dates.day>businessDay){await c.query('reset role');await c.query('update public.restaurant_employee_payments set payment_date=$1 where id=$2',[businessDay,salaryReq]);await sign(c);}
+   for(const [paymentId,kind,amount] of [[salaryReq,'Salary','400.05'],[advanceReq,'Advance','80.05']]){
+    let state=await ws(),row=state.staffPaymentCorrectionRows.find(x=>x.id===paymentId);assert.equal(state.staffPaymentCorrectionVersion,1);assert(row);assert.equal(row.kind,kind);
+    const edit={id:paymentId,correctionKind:'edit',expectedVersion:row.version,reviewed:'on',mistakenRecord:'on',reason:'Synthetic incorrect staff payment',day:businessDay,amount,method:'bank',reference:'Synthetic corrected staff payment'};
+    await deny(()=>call('staff_payment_correct',{...edit,mistakenRecord:'off'}),/Confirm an incorrect/);
+    await deny(()=>call('staff_payment_correct',{...edit,expectedVersion:'stale'}),/Staff payment changed/);
+    await sign(c,ids.manager);await deny(()=>call('staff_payment_correct',edit),/owner required|permission denied/i);await sign(c);
+    if(kind==='Salary')await deny(()=>call('staff_payment_correct',{...edit,amount:'1001'}),/balance|due/i);
+    const request=randomUUID(),corrected=await call('staff_payment_correct',edit,request);
+    assert.equal(corrected.original_retained,true);assert.equal(corrected.payment_changed,false);assert.equal(corrected.replacementId,request);
+    assert.deepEqual(await call('staff_payment_correct',edit,request),corrected);
+    state=await ws();row=state.staffPaymentCorrectionRows.find(x=>x.id===request);assert(row);assert.equal(row.amountPaise,Math.round(Number(amount)*100));assert(!state.staffPaymentCorrectionRows.some(x=>x.id===paymentId));
+    const remove={id:request,correctionKind:'void',expectedVersion:row.version,reviewed:'on',mistakenRecord:'on',reason:'Synthetic mistaken duplicate'};
+    const voidRequest=randomUUID(),voided=await call('staff_payment_correct',remove,voidRequest);
+    assert.equal(voided.replacementId,null);assert.deepEqual(await call('staff_payment_correct',remove,voidRequest),voided);
+    assert(!(await ws()).staffPaymentCorrectionRows.some(x=>x.id===request));
+    await c.query('reset role');
+    const retained=(await c.query('select before_record,after_record from private.owner_staff_payment_corrections where original_payment_id in($1,$2)',[paymentId,request])).rows;
+    assert.equal(retained.length,2);assert(retained.some(x=>x.after_record&&Number(x.after_record.amount)===Number(amount)));assert(retained.some(x=>x.after_record===null));
+    assert.equal((await c.query('select count(*)::int n from public.restaurant_employee_payments where id in($1,$2)',[paymentId,request])).rows[0].n,0);
+    await sign(c);
+   }
+   console.log('PASS mistaken professional salary and unallocated advance correction, canonical cap, original archive, no actual transfer, stale/role and exact retry');
+  }finally{await c.query('rollback');await sign(c);}
   const cust=(await call('customer_save',{name:'Synthetic Customer',note:'Opening debt fixture',opening:'100',day:dates.day})).id;
   const custReq=randomUUID();await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);assert.equal((await ws()).customers[0].balancePaise,7000);
   await call('report_preset',{name:'Synthetic sales filter',kind:'sales',period:{from:dates.month,to:dates.day},query:''});assert.equal((await ws()).presets.length,1);
