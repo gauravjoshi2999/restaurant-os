@@ -1,5 +1,9 @@
 # Bite master completion tracker
 
+## 2 December 2026 — correction and native integration evidence
+
+PR #411 and #412 each passed 22/22 exact-head jobs. Native Auth/PostgREST verified independent unpaid expenses, both manual cashbook sources, manual historical room/POS references and mistaken recorded expense payments. This integration retains the newer #407 language and stable browser QA changes. SQL remains source-only pending recovery and actual Owner acceptance; no production posting, backup or data changes. The separate salary/advance correction #413 needs its failing fixture fixed and rerun. Main #409 Pages deployment succeeded on retry (run 46836058152).
+
 ## 2 December 2026 — Owner record corrections combined release candidate
 
 Independent exact-head QA runs for #405 (unpaid manual expense delete), #406 (manual historical room/POS reference edit and void) and #403 (local encrypted backup helper) completed successfully. This branch combines their source changes with the current Owner wide-language and scoped-read release. Combined exact-head CI is required before merge. The SQL files remain explicit candidates outside production migrations. No production record deletion, posting, dump/restore, payment or schema changes are claimed. Historical import, canonical paid-entry reversals, cashbook correction and month-wide lock remain distinct unfinished work. Recovery and actual Owner acceptance remain release gates.
