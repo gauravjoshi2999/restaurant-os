@@ -8,7 +8,7 @@ declare
  other_p uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
  d date:=(now() at time zone 'Asia/Kolkata')::date;
  b uuid:=gen_random_uuid(); b2 uuid:=gen_random_uuid();
- rows jsonb; changed jsonb; result jsonb; rejected boolean;
+ rows jsonb; changed jsonb; result jsonb; rejected boolean; conflict_index text;
 begin
  result:=public.bite_historical_room_bulk_ready(p);
  if result->>'ready'<>'true' or result->>'register_only'<>'true' or result->>'same_day'<>'true' then raise exception 'Invalid import capability';end if;
@@ -22,6 +22,21 @@ begin
  if (select count(*) from public.bite_owner_historical_entries where property_id=p and guest_details->>'import_batch'=b::text)<>2 then raise exception 'Batch rows missing';end if;
  result:=public.bite_historical_room_bulk_import(p,b,'paper-2026',rows,true);
  if result->>'replayed'<>'true' then raise exception 'Retry did not return existing batch';end if;
+ -- Another writer must not create a second row at the same property/batch/line
+ -- with a different original reference and a different room (so overlap/ref checks cannot mask the test).
+ rejected:=false;conflict_index:=null;
+ begin
+  insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,room_number,customer_name,guest_count,amount,received_amount,guest_details,notes,created_by)
+  select gen_random_uuid(),'room',p,record_date,departure_date,'BULK-UNIQUE-ROOM','Synthetic duplicate line',guest_count,amount,0,
+   guest_details||jsonb_build_object('original_serial','BULK-UNIQUE-LINE','import_ref','BULK-UNIQUE-LINE'),
+   'Synthetic duplicate batch line test',auth.uid()
+  from public.bite_owner_historical_entries where property_id=p and guest_details->>'import_batch'=b::text and guest_details->>'import_line'='1';
+ exception when unique_violation then
+  get stacked diagnostics conflict_index=constraint_name;
+  if conflict_index='bite_history_room_batch_line_uidx' then rejected:=true;else raise;end if;
+ end;
+ if not rejected then raise exception 'Duplicate room batch line accepted';end if;
+ if (select count(*) from public.bite_owner_historical_entries where property_id=p and guest_details->>'import_batch'=b::text)<>2 then raise exception 'Duplicate line changed stored batch';end if;
  changed:=jsonb_set(rows,'{0,bill_amount}','"1001.05"');
  rejected:=false;begin perform public.bite_historical_room_bulk_import(p,b,'paper-2026',changed,true);exception when invalid_parameter_value then rejected:=true;end;
  if not rejected then raise exception 'Changed replay accepted';end if;
