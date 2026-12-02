@@ -17,7 +17,9 @@ async function main(){
   // Production supplies the established historical register through its normal migrations.
   await c.query('create table public.bite_owner_historical_entries(id uuid primary key default gen_random_uuid(),property_id uuid,restaurant_id uuid)');
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_initial_money_opening_candidate.sql'),'utf8'));
-  console.log('PASS schema + additive migration + initial opening candidate compiled');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_delete_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_manual_cashbook_correction_candidate.sql'),'utf8'));
+  console.log('PASS schema + additive migration + initial opening and expense correction candidates compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
   await c.query('insert into auth.users(id)select unnest($1::uuid[])',[[ids.owner,ids.manager,ids.cashier,ids.other]]);
@@ -110,6 +112,63 @@ async function main(){
   await reject(()=>call('expense_payment',{...exp,amount:'151'}),/exceeds/);
   await reject(()=>call('expense_save',{id:bill,title:expense.title,amount:'40',day:dates.day,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Cannot erase paid',expectedUpdated:expense.updatedAt}),/immutable|below payments/);
   console.log('PASS payable expense separates bill/receipt/cash and caps duplicate payments');
+  // Disposable demo-data correction: independently created unpaid manual bill.
+  const demoBill=(await call('expense_save',{title:'Synthetic mistaken expense',amount:'125.05',day:dates.yesterday,category:'Other',workspace:'restaurant',initialMethod:'unpaid'})).id;
+  workspace=await ws();const demoExpense=workspace.expenses.find(x=>x.id===demoBill);
+  assert.equal(workspace.expenseDeleteVersion,1);assert(workspace.expenseDeleteIds.includes(demoBill));assert(!workspace.expenseDeleteIds.includes(bill));
+  const deletion={id:demoBill,expectedUpdated:demoExpense.updatedAt,reason:'Synthetic mistaken duplicate',reviewed:'on'};
+  const deleteReq=randomUUID();
+  await reject(()=>call('expense_delete',{...deletion,reviewed:'off'}),/Confirm deletion/);
+  await reject(()=>call('expense_delete',{...deletion,expectedUpdated:'2000-01-01T00:00:00Z'}),/Expense changed/);
+  await reject(()=>call('expense_delete',{...deletion,id:bill,expectedUpdated:expense.updatedAt}),/paid, linked, imported|Expense changed/);
+  await sign(c,ids.manager);await reject(()=>call('expense_delete',deletion),/owner required|permission denied/i);
+  await sign(c,ids.other);await reject(()=>call('expense_delete',deletion,randomUUID(),c,ids.p2,ids.r2),/not found|permission/i);
+  await sign(c);
+  const removed=await call('expense_delete',deletion,deleteReq);
+  assert.equal(removed.deleted,true);assert.equal(removed.payment_changed,false);
+  assert.deepEqual(await call('expense_delete',deletion,deleteReq),removed);
+  await reject(()=>call('expense_delete',{...deletion,reason:'Changed reason'},deleteReq),/different details/);
+  assert(!(await ws()).expenses.some(x=>x.id===demoBill));
+  await c.query('reset role');
+  const audit=(await c.query("select detail from public.bite_operation_audit where entity_id=$1 and action='owner_pro_expense_delete'",[demoBill])).rows;
+  assert.equal(audit.length,1);assert.equal(audit[0].detail.before.amount,125.05);assert.equal(audit[0].detail.reason,'Synthetic mistaken duplicate');
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_allocations where bill_id=$1',[demoBill])).rows[0].n,0);
+  await sign(c);
+  console.log('PASS owner-only audited unpaid expense deletion, exact retry, stale and paid denial, tenant isolation');
+  // Disposable manual cashbook corrections: both canonical source tables.
+  const hotelManual=randomUUID(),restaurantManual=randomUUID();
+  await c.query('reset role');
+  await c.query("insert into bite_daily_book_entries(id,property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,$3,'income','Synthetic','Mistaken hotel entry',123.05,'Cash',$4)",[hotelManual,ids.p,dates.yesterday,ids.owner]);
+  await c.query("insert into restaurant_cashbook_manual_entries(id,restaurant_id,entry_date,direction,category,description,amount,payment_method,created_by) values($1,$2,$3,'out','Synthetic','Mistaken restaurant entry',234.05,'Cash',$4)",[restaurantManual,ids.r,dates.yesterday,ids.owner]);
+  await sign(c);
+  for(const [source,manualId,ledgerId] of [['hotel',hotelManual,'daybook:'+hotelManual],['restaurant',restaurantManual,'cashbook:'+restaurantManual]]){
+   let state=await ws(),entry=state.manualCorrectionRows.find(x=>x.ledgerId===ledgerId);
+   assert.equal(state.manualCorrectionVersion,1);assert(entry);assert.equal(entry.source,source);
+   const edit={id:manualId,source,expectedVersion:entry.version,reviewed:'on',reason:'Synthetic corrected cashbook',day:dates.yesterday,amount:'345.09',category:'Synthetic review',description:'Reviewed manual entry',method:'Bank Transfer',accountNote:source==='hotel'?'Synthetic account':''};
+   await reject(()=>call('manual_cashbook_edit',{...edit,reviewed:'off'}),/Confirm the manual/);
+   await reject(()=>call('manual_cashbook_edit',{...edit,amount:'1.001'}),/valid amount/);
+   await sign(c,ids.manager);await reject(()=>call('manual_cashbook_edit',edit),/owner required|permission denied/i);
+   await sign(c,ids.other);await reject(()=>call('manual_cashbook_edit',edit,randomUUID(),c,ids.p2,ids.r2),/not found|permission|owner required/i);
+   await sign(c);
+   const editReq=randomUUID(),changed=await call('manual_cashbook_edit',edit,editReq);
+   assert.equal(changed.ledger_changed,true);assert.equal(changed.payment_changed,false);
+   assert.deepEqual(await call('manual_cashbook_edit',edit,editReq),changed);
+   state=await ws();entry=state.manualCorrectionRows.find(x=>x.ledgerId===ledgerId);assert.equal(entry.amountPaise,34509);assert.equal(state.ledger.find(x=>x.id===ledgerId).amountPaise,34509);
+   await reject(()=>call('manual_cashbook_edit',edit),/entry changed/);
+   const deletion={id:manualId,source,expectedVersion:entry.version,reviewed:'on',reason:'Synthetic duplicate entry'};
+   await c.query('reset role');
+   await c.query("insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)",[ids.r,dates.yesterday,ids.owner]);
+   await sign(c);
+   assert(!(await ws()).manualCorrectionRows.some(x=>x.id===manualId));
+   await reject(()=>call('manual_cashbook_delete',deletion),/open, valid business day|locked/);
+   await c.query('reset role');await c.query("delete from restaurant_cashbook_closings where restaurant_id=$1 and close_date=$2",[ids.r,dates.yesterday]);await sign(c);
+   const deleteReq=randomUUID(),voided=await call('manual_cashbook_delete',deletion,deleteReq);
+   assert.equal(voided.ledger_changed,true);assert.equal(voided.payment_changed,false);assert.deepEqual(await call('manual_cashbook_delete',deletion,deleteReq),voided);
+   assert(!(await ws()).ledger.some(x=>x.id===ledgerId));
+   await c.query('reset role');const original=(await c.query("select action,detail from bite_operation_audit where entity_id=$1 and action in('owner_pro_manual_cashbook_edit','owner_pro_manual_cashbook_delete') order by created_at",[manualId])).rows;
+   assert.equal(original.length,2);assert(original.some(x=>x.action==='owner_pro_manual_cashbook_edit'&&Number(x.detail.before.amount)!==345.09));assert(original.some(x=>x.action==='owner_pro_manual_cashbook_delete'&&Number(x.detail.before.amount)===345.09));await sign(c);
+  }
+  console.log('PASS both manual cashbook sources: audited edit/delete, canonical ledger recalculation, closed-day/tenant/stale rejection and exact retry');
   const countReq=randomUUID();await call('stock_count',{id:stock,before:20,after:18,day:dates.day,reason:'Physical count',note:'Two kg count difference'},countReq);await reject(()=>call('stock_count',{id:stock,before:20,after:19,day:dates.day,reason:'Physical count',note:'Stale review input'}),/Stock changed/);
   await call('stock_waste',{stockId:stock,expected:18,quantity:1,day:dates.day,reason:'Damage',note:'Bag damage confirmed'});assert.equal((await ws()).stock[0].quantity,17);
   await c.query('reset role');const menu=randomUUID();await c.query("insert into menu_items(id,restaurant_id,name,price)values($1,$2,'Synthetic dish',200)",[menu,ids.r]);await sign(c);
