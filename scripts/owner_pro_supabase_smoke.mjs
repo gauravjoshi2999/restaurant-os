@@ -354,6 +354,60 @@ try {
   await db.query('update public.bite_property_members set active=true where property_id=$1 and user_id=$2', [property, owner.id]);
   done('Concurrent actual REST POS retry produces one sale/two exact tenders; current property revocation overrides outlet ownership');
 
+  const onlineRoomType='Synthetic Online Twin';
+  const onlineRoom=await propertyCommand(owner,property,'room_save',{
+    number:'ONLINE1',room_type:onlineRoomType,nightly_rate:1200,adults:2,children:0,
+  });
+  const webDates=(await db.query("select (current_date+45)::text arrival,(current_date+47)::text departure")).rows[0];
+  const webSearch={p_arrival:webDates.arrival,p_departure:webDates.departure,p_adults:2,p_children:0};
+  assert.deepEqual(await rpc(config,null,'bite_public_stay_availability',webSearch),[]);
+  await rpc(config,owner,'bite_owner_publish_room_type',{p_property:property,p_room_type:onlineRoomType,p_nightly_rate:1200});
+  const webOffer=(await rpc(config,null,'bite_public_stay_availability',webSearch))[0];
+  assert.equal(webOffer.property_id,property);
+  assert.equal(webOffer.room_type,onlineRoomType);
+  const webRequestArgs={...webSearch,p_request:randomUUID(),p_property:property,p_room_type:onlineRoomType,
+    p_guest_name:'Synthetic ID upload guest',p_phone:'9000000098',p_nightly_rate:1200};
+  const webRequest=await rpc(config,other,'bite_customer_stay_request',webRequestArgs);
+  assert.equal(await rpc(config,other,'bite_customer_stay_request',webRequestArgs),webRequest);
+  assert.deepEqual(await rpc(config,cashier,'bite_customer_stay_requests',{}),[]);
+  await deniedRpc(config,other,'bite_owner_decide_stay_request',{p_property:property,p_id:webRequest,p_confirm:true});
+  const webStay=await rpc(config,owner,'bite_owner_decide_stay_request',{p_property:property,p_id:webRequest,p_confirm:true});
+  assert.equal((await rpc(config,other,'bite_customer_stay_requests',{}))[0].id,webRequest);
+  assert.deepEqual(await rpc(config,null,'bite_public_stay_availability',webSearch),[]);
+  const webBooking=(await db.query("select guest_id,room_id from public.bite_stays where id=$1",[webStay])).rows[0];
+  assert.equal(webBooking.room_id,onlineRoom.id);
+  const identityArgs={p_request:webRequest};
+  await deniedRpc(config,cashier,'bite_customer_prearrival_identity',{...identityArgs,p_action:'status'});
+  const reviewArgs={p_property:property,p_stay:webStay};
+  const previews=[];
+  for(const side of ['front','back']){
+    const slot=await rpc(config,other,'bite_customer_prearrival_identity',{...identityArgs,p_action:'begin',
+      p_side:side,p_mime:'image/png',p_bytes:png.length,p_consent:true});
+    await deniedRpc(config,other,'bite_customer_prearrival_identity',{...identityArgs,p_action:'finish',p_side:side},['22023']);
+    expectDeniedFile(await upload(cashier,'bite-guest-documents',slot.object_path),'Foreign customer upload to the issued slot');
+    expectOK(await upload(other,'bite-guest-documents',slot.object_path),'Actual private pre-arrival photo upload');
+    await rpc(config,other,'bite_customer_prearrival_identity',{...identityArgs,p_action:'finish',p_side:side});
+    expectDeniedFile(await download(other,'bite-guest-documents',slot.object_path),'Customer direct pre-arrival read');
+    expectDeniedFile(await download(owner,'bite-guest-documents',slot.object_path),'Owner direct pre-arrival read');
+    previews.push(slot.object_path);
+  }
+  await deniedRpc(config,other,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:true});
+  const review=await rpc(config,owner,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:false});
+  assert.deepEqual(new Set(review.map(x=>x.path)),new Set(previews));
+  for(const file of review){
+    const args={p_property:property,p_guest:webBooking.guest_id,p_document:file.id};
+    const preview=await api(config,owner,'/functions/v1/guest-document-copy',{method:'POST',body:args});
+    assert.equal(preview.status,200);
+    assert.equal(sha256(preview.bytes),sha256(png));
+    assert.match(preview.headers.get('cache-control'),/no-store/);
+    assert.equal((await api(config,other,'/functions/v1/guest-document-copy',{method:'POST',body:args})).status,403);
+  }
+  assert.deepEqual(await rpc(config,owner,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:true}),review);
+  assert.deepEqual(await rpc(config,owner,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:true}),review);
+  const reviewedCount=(await db.query("select count(*)::int n from public.bite_property_audit where action='prearrival_id_reviewed' and entity_id=any($1)",[review.map(x=>x.id)])).rows[0].n;
+  assert.equal(reviewedCount,2);
+  done('Native anonymous stay search, confirmed customer reservation and two private pre-arrival uploads with scoped no-store staff review');
+
   const guest = await propertyCommand(owner, property, 'guest_save', { full_name: 'Synthetic masked-copy guest', phone: '9000000001' });
   const documentId = randomUUID();
   const documentArgs = { p_property: property, p_guest: guest.id, p_document: documentId };

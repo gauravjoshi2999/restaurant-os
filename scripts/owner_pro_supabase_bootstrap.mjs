@@ -28,6 +28,15 @@ const correctionSources = await Promise.all(correctionReview.orderedCandidates.m
   assert.equal(digest, gitBlob, 'Reviewed correction candidate changed: '+file);
   return {name:file, sql:bytes.toString('utf8'), sha256:sha256(bytes)};
 }));
+// Install the separately reviewed online reservation and identity additions.
+const bookingSources = await Promise.all([
+  ['20261202153000_customer_stay_requests.sql','6087692201bd2c0facbc873e688fe4daf35b354dfe9fe81a36f3c73516b8b87d'],
+  ['20261202160000_customer_prearrival_identity.sql','5fe617851145b5e8f90b5591fbded580443394e87486508cf3241990092c2807'],
+].map(async ([name, checksum]) => {
+  const sql = await readFile(`${root}supabase/migrations/${name}`, 'utf8');
+  assert.equal(sha256(sql), checksum, 'Reviewed booking migration changed: '+name);
+  return {name, sql, sha256: checksum};
+}));
 const baseline = await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.sql`, 'utf8');
 const manifest = JSON.parse(await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.manifest.json`, 'utf8'));
 assert.equal(sha256(baseline), manifest.sha256, 'Source baseline checksum mismatch');
@@ -47,7 +56,7 @@ try {
   assert.deepEqual(await native(), before, 'Baseline must preserve the actual native Auth/Storage function implementations');
   const pristine = (await db.query("select (select count(*) from auth.users)::int users,(select count(*) from storage.objects)::int objects,(select count(*) from vault.secrets)::int secrets")).rows[0];
   assert.deepEqual(pristine, { users: 0, objects: 0, secrets: 0 }, 'No production identities, objects or provider credentials belong in this gate');
-  for (const migration of source) {
+  for (const migration of [...source,...bookingSources]) {
     await db.query(migration.sql);
     console.log(`Applied reviewed migration: ${migration.name}`);
   }
@@ -58,7 +67,7 @@ try {
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
   assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');
-  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: source.map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
 } finally {
   await db.end();
 }

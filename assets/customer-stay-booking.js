@@ -97,10 +97,109 @@
             control.disabled = false;
           }
         }));
+        if (item.status === 'confirmed' && item.arrival >= indianDate()) {
+          card.append(button('Send masked ID before arrival', () => openIdentityForm(item, card, version)));
+        }
         history.append(card);
       }
     } catch {
       if (version === historyVersion && dialog.open) history.append(element('p', 'Could not load your requests. Try Refresh.'));
+    }
+  }
+
+
+  async function prepareIdentity(photo) {
+    if (!photo?.size || photo.size > 24 * 1024 * 1024 || !['image/jpeg', 'image/png'].includes(photo.type)) {
+      throw Error('Choose a JPEG or PNG photo up to 24 MB.');
+    }
+    const header = new Uint8Array(await photo.slice(0, 8).arrayBuffer());
+    const expected = photo.type === 'image/jpeg' ? [255, 216, 255] : [137, 80, 78, 71, 13, 10, 26, 10];
+    if (!expected.every((n, i) => header[i] === n)) throw Error('Choose a valid JPEG or PNG photo.');
+    const image = await createImageBitmap(photo);
+    try {
+      if (image.width * image.height > 50000000) throw Error('Choose a lower-resolution ID photo.');
+      const scale = Math.min(1, 2200 / Math.max(image.width, image.height));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(scale * image.width));
+      canvas.height = Math.max(1, Math.round(scale * image.height));
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const output = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.87));
+      if (!output?.size || output.size > 4194304) throw Error('The prepared photo is too large. Choose a smaller copy.');
+      return output;
+    } finally {
+      image.close();
+    }
+  }
+
+  async function identityCommand(id, action, options = {}) {
+    return rpc('bite_customer_prearrival_identity', { p_request: id, p_action: action, ...options });
+  }
+
+  async function openIdentityForm(item, card, version) {
+    if (card.querySelector('form')) return;
+    const form = element('form', '');
+    card.append(form);
+    form.append(element('p', 'Checking photo status…'));
+    const current = () => dialog.open && version === historyVersion && form.isConnected;
+    try {
+      const uploaded = await identityCommand(item.id, 'status');
+      if (!current()) return;
+      const requested = ['front', 'back'].filter(side => !uploaded.some(x => x.side === side && x.submitted));
+      form.replaceChildren();
+      if (!requested.length) {
+        form.append(element('p', 'Both photos submitted. Reception will review them at check-in.'));
+        return;
+      }
+      form.append(element('p', 'Upload only masked copies of your own ID. Cover unnecessary numbers before taking the photos.'));
+      for (const side of requested) {
+        const label = element('label', side === 'front' ? 'ID front' : 'ID back');
+        const input = element('input', '');
+        Object.assign(input, { name: side, type: 'file', accept: 'image/jpeg,image/png', required: true });
+        label.append(input);
+        form.append(label);
+      }
+      const consent = element('label', 'I agree to share these masked copies with the hotel for check-in.');
+      const checkbox = element('input', '');
+      Object.assign(checkbox, { name: 'consent', type: 'checkbox', required: true });
+      consent.prepend(checkbox);
+      const submit = element('button', 'Submit ID photos');
+      submit.type = 'submit';
+      const progress = element('p', '');
+      progress.setAttribute('role', 'status');
+      form.append(consent, submit, progress);
+      form.addEventListener('submit', async event => {
+        event.preventDefault();
+        if (submit.disabled || !checkbox.checked) return;
+        submit.disabled = true;
+        progress.textContent = 'Submitting photos…';
+        try {
+          for (const side of requested) {
+            const photo = await prepareIdentity(form.elements[side].files[0]);
+            if (!current()) return;
+            const target = await identityCommand(item.id, 'begin', {
+              p_side: side, p_mime: photo.type, p_bytes: photo.size, p_consent: true
+            });
+            if (!current()) return;
+            if (target.submitted) continue;
+            const upload = await client.storage.from('bite-guest-documents').upload(target.object_path, photo, {
+              contentType: photo.type, cacheControl: '0', upsert: false
+            });
+            if (upload.error && !/already exists|duplicate/i.test(upload.error.message || '')) throw upload.error;
+            if (!current()) return;
+            await identityCommand(item.id, 'finish', { p_side: side });
+          }
+          if (current()) form.replaceChildren(element('p', 'Both photos submitted. Reception will review them at check-in.'));
+        } catch (error) {
+          if (current()) progress.textContent = error.message || 'The photo could not be submitted. Retry or bring your ID to reception.';
+        } finally {
+          submit.disabled = false;
+        }
+      });
+    } catch {
+      if (current()) form.replaceChildren(element('p', 'Online ID upload is unavailable for this booking. Bring your ID to reception.'));
     }
   }
 

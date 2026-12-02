@@ -19,7 +19,7 @@ async function quote(spec){return api('bite_owner_pro_hotel_quote',[property,spe
 function spec(room,extra={}){return {mode:'checkin',arrival:day,departure:day,arrival_time:'12:00',departure_time:'18:00',rooms:[{room_id:room,nightly_rate:1000,adults:1,children:0}],...extra};}
 function reg(){return {flow_version:3,male:1,female:0,children:0,arrived_from:'Synthetic origin',next_destination:'Synthetic destination',transport:'Other',id_front:front,id_back:back,guest_snapshot:{full_name:'Synthetic Guest',phone:'7777777771',country:'India',address:'Synthetic address',email:'',id_type:'Masked ID',id_last4:'1234'},additional_ids:[]};}
 async function book(sp,extra={}){const q=await quote(sp);return cmd('book',{quote:sp,quote_hash:q.hash,guest_id:guest,registration:reg(),...extra});}
-(async()=>{const a=new Client({...config,database:'postgres'});await a.connect();await a.query(`drop database if exists ${db} with (force)`);await a.query(`create database ${db}`);await a.end();c=new Client({...config,database:db});await c.connect();await c.query("set timezone='Asia/Kolkata'");const yaml=fs.readFileSync(path.join(repo,'.github/workflows/qa.yml'),'utf8'),part=yaml.slice(yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/universal_owner_pg_fixture.sql'),yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/owner_front_desk_pg_test.sql'));const files=[...part.matchAll(/psql -v ON_ERROR_STOP=1 -f (\S+)/g)].map(x=>x[1]).filter(x=>!x.includes('_test.sql'));files.push('supabase/hotel_historical_receipt_dates.sql','supabase/hotel_historical_overlap_guard.sql','supabase/migrations/20261130021956_owner_professional_hotel_workflows.sql','supabase/hotel_historical_same_day_candidate.sql','supabase/hotel_historical_same_day_professional_candidate.sql','supabase/migrations/20261202115000_owner_group_arrival.sql','supabase/migrations/20261202153000_customer_stay_requests.sql');for(const file of files){let text=fs.readFileSync(path.join(repo,file),'utf8').replace(/^\\.*$/gm,'').replace(/create role (authenticated|anon) nologin;/gi,(_,r)=>`do $$begin if not exists(select 1 from pg_roles where rolname='${r}') then create role ${r} nologin;end if;end$$;`);try{
+(async()=>{const a=new Client({...config,database:'postgres'});await a.connect();await a.query(`drop database if exists ${db} with (force)`);await a.query(`create database ${db}`);await a.end();c=new Client({...config,database:db});await c.connect();await c.query("set timezone='Asia/Kolkata'");const yaml=fs.readFileSync(path.join(repo,'.github/workflows/qa.yml'),'utf8'),part=yaml.slice(yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/universal_owner_pg_fixture.sql'),yaml.indexOf('psql -v ON_ERROR_STOP=1 -f scripts/owner_front_desk_pg_test.sql'));const files=[...part.matchAll(/psql -v ON_ERROR_STOP=1 -f (\S+)/g)].map(x=>x[1]).filter(x=>!x.includes('_test.sql'));files.push('supabase/hotel_historical_receipt_dates.sql','supabase/hotel_historical_overlap_guard.sql','supabase/migrations/20261130021956_owner_professional_hotel_workflows.sql','supabase/hotel_historical_same_day_candidate.sql','supabase/hotel_historical_same_day_professional_candidate.sql','supabase/migrations/20261202115000_owner_group_arrival.sql','supabase/migrations/20261202153000_customer_stay_requests.sql','supabase/migrations/20261202160000_customer_prearrival_identity.sql');for(const file of files){let text=fs.readFileSync(path.join(repo,file),'utf8').replace(/^\\.*$/gm,'').replace(/create role (authenticated|anon) nologin;/gi,(_,r)=>`do $$begin if not exists(select 1 from pg_roles where rolname='${r}') then create role ${r} nologin;end if;end$$;`);try{
  if(file==='supabase/hotel_historical_same_day_professional_candidate.sql'){
   // Model a later, unrelated change outside historical_room. The patch must preserve it.
   const readDef=async()=> (await sql("select pg_get_functiondef('private.bite_owner_pro_hotel_command(uuid,text,jsonb,uuid)'::regprocedure) value"))[0].value;
@@ -160,6 +160,59 @@ await api('bite_customer_withdraw_stay_request',[withdrawId]);
 await api('bite_customer_withdraw_stay_request',[withdrawId]);
 assert.equal((await api('bite_customer_stay_requests',[])).find(r=>r.id===withdrawId).status,'withdrawn');
 await as();
+
+const identity=(action,side=null,mime=null,bytes=null,consent=false)=>
+ api('bite_customer_prearrival_identity',[requestId,action,side,mime,bytes,consent]);
+const reviewIdentity=accept=>api('bite_owner_prearrival_identity',[property,onlineStay,accept]);
+await as(reception);
+await bad('other customer cannot access confirmed booking ID slots',()=>identity('status'),/unavailable/);
+await as(foreignOwner);
+await bad('customer cannot review their own ID as hotel',()=>reviewIdentity(true),/permission required/);
+await bad('ID upload without consent is denied',()=>identity('begin','front','image/jpeg',321),/confirm consent/);
+const copies=[];
+for(const side of ['front','back']){
+ const slot=await identity('begin',side,'image/jpeg',321,true);
+ assert.equal((await identity('begin',side,'image/jpeg',321,true)).object_path,slot.object_path);
+ await bad('customer cannot finish before verified storage metadata',()=>identity('finish',side),/verify the upload/);
+ await sql("select set_config('storage.operation','object.upload',true)");
+ await sql("insert into storage.objects(bucket_id,name,metadata,owner_id) values('bite-guest-documents',$1,$2,$3)",
+  [slot.object_path,{size:321,mimetype:'image/jpeg'},foreignOwner]);
+ assert.equal((await identity('finish',side)).submitted,true);
+ assert.equal((await identity('finish',side)).submitted,true);
+ copies.push(slot.object_path);
+}
+await sql("select set_config('storage.operation','object.get_authenticated',true)");
+assert.deepEqual(await sql("select name from storage.objects where name=any($1)",[copies]),[]);
+await as(reception);
+await sql("select set_config('storage.operation','object.upload',true)");
+await bad('different user cannot write the issued private ID path',
+ ()=>sql("insert into storage.objects(bucket_id,name,metadata,owner_id) values('bite-guest-documents',$1,$2,$3)",
+ [copies[0],{size:321,mimetype:'image/jpeg'},reception]),/row-level security/);
+await as();
+const preview=await reviewIdentity(false);
+assert.equal(preview.length,2);
+assert.deepEqual(new Set(preview.map(x=>x.path)),new Set(copies));
+assert.deepEqual((await admin("select distinct status from public.bite_guest_documents where object_path=any($1)",[copies])).map(x=>x.status),['pending']);
+await sql("select set_config('storage.operation','object.sign',true)");
+assert.deepEqual(await sql("select name from storage.objects where name=any($1)",[copies]),[]);
+await sql("select set_config('storage.operation','object.get_authenticated',true)");
+assert.deepEqual(await sql("select name from storage.objects where name=any($1)",[copies]),[]);
+const onlineGuest=(await admin('select guest_id from public.bite_stays where id=$1',[onlineStay]))[0].guest_id;
+const readArgs=[property,onlineGuest,preview[0].id];
+assert.equal((await api('bite_guest_document_read',readArgs)).prearrival_review,true);
+assert.equal(await api('bite_prearrival_document_authorized',readArgs),true);
+await as(foreignOwner);
+assert.equal(await api('bite_prearrival_document_authorized',readArgs),false);
+await bad('customer cannot use staff proxy for a submitted copy',
+ ()=>api('bite_guest_document_read',readArgs),/access denied/);
+await as();
+assert.deepEqual(await reviewIdentity(true),preview);
+assert.deepEqual(await reviewIdentity(true),preview);
+assert.deepEqual((await admin("select distinct status from public.bite_guest_documents where object_path=any($1)",[copies])).map(x=>x.status),['ready']);
+assert.equal((await admin("select count(*)::int count from public.bite_property_audit where action='prearrival_id_reviewed' and entity_id=any($1)",
+ [preview.map(x=>x.id)]))[0].count,2);
+ok('pre-arrival IDs require consent, correct customer and storage proof; staff review makes both copies ready exactly once');
+
 await api('bite_owner_publish_room_type',[property,onlineType,null]);
 assert.deepEqual(await api('bite_public_stay_availability',[...withdrawDates,1,0]),[]);
 ok('online opt-in, date overlap, role scoping, canonical reservation, price, replay and withdrawal');
