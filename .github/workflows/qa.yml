@@ -348,6 +348,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/pos_historical_bulk_candidate.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_pos_bulk_pg_test.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_release_pause_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_reference_correction_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/owner_historical_reference_correction_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_reference_correction_pg_test.sql
 
   cashbook-postgres-qa:
     runs-on: ubuntu-latest
