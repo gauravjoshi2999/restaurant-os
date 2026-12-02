@@ -104,8 +104,7 @@ jobs:
             fi
           fi
           names=$(docker ps -a --format '{{.Names}}')
-          if grep -Eq '^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci
- <<< "$names"; then
+          if grep -Eq '^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$' <<< "$names"; then
             echo 'Disposable stack containers still exist' >&2
             exit 1
           fi

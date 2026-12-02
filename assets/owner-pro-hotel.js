@@ -236,7 +236,14 @@ function applyWorkspace(db){
  }
  async function load(scope){if(!A.can('cap:hotel_rooms')){clear();return;}const db=await readWorkspace(scope);A.assertCurrent(scope);applyWorkspace(db);loadedScope=scope.key;}
 function clear(){idViewerFromCheckin=false;clearIdentity();clearRetainedCopies();clearInvoiceShare();for(const url of urls)root.URL.revokeObjectURL(url);urls.clear();fileDrafts.clear();for(const key of ['rooms','guests','stays','groups','invoices','tasks','service','members'])H[key].splice(0);H.draft=null;H.checkout=null;H.selectedRoom=null;H.selectedStay=null;source={rooms:[],guests:[],stays:[],folios:[],entries:[],tasks:[]};loadedScope='';}
-async function proCommand(action,payload){const scope=A.scope();return A.idempotent('hotel:'+action,payload,id=>A.rpc('bite_owner_pro_hotel_command',{p_property:scope.propertyId,p_action:action,p_payload:payload,p_request:id}));}
+async function proCommand(action,payload,validateResult){
+ const scope=A.scope();
+ return A.idempotent('hotel:'+action,payload,async id=>{
+  const result=await A.rpc('bite_owner_pro_hotel_command',{p_property:scope.propertyId,p_action:action,p_payload:payload,p_request:id});
+  validateResult?.(result);
+  return result;
+ });
+}
 
 async function mutation(key,operation,success,options={}){return A.mutate('hotel:'+key,operation,{reload:'hotel',success,close:true,invalidate:['hotel','operations','restaurant','shell'],...options});}
 function paymentVerificationFields(method,v={}){if(['cash','credit','deposit','Cash'].includes(method))return '';return field('खाते का छोटा नाम','accountNote',v.accountNote||'',{maxlength:80})+`<label class="check-row span-2"><input type="checkbox" name="verified" value="yes" ${v.verified?'checked':''}><span>मैंने इस receipt को बैंक / UPI / Card खाते में मिलान करके जाँचा है।</span></label>`+A.note('Verification अनुमति के बिना ऑनलाइन receipt Pending रहेगी। Checkout से पहले अधिकृत व्यक्ति को पुष्टि करनी होगी।');}
@@ -297,7 +304,7 @@ formHotel('h-booking-save','reservation_entry',async v=>{const existing=v.id?req
   permission('guest_entry');validateGuest(v);
   if(v.arrival<day||v.departure<=v.arrival)throw Error('Select future or current arrival and a later departure date.');
   const ids=list(v.rooms);
-  if(ids.length<2||ids.length>15||ids.some(id=>!room(id)))throw Error('Select 2 to 15 distinct rooms.');
+  if(ids.length<2||ids.length>15||new Set(ids).size!==ids.length||ids.some(id=>!room(id)))throw Error('Select 2 to 15 distinct rooms.');
   const h=root.BiteHospitality;if(!h?.packageRoomRates||!h?.inclusivePackageQuote)throw Error('Package calculator is unavailable. Reload.');
   const counts=ids.map(id=>({room_id:id,adults:Number(v['adults_'+id]),children:Number(v['children_'+id]||0)}));
   if(counts.some(u=>!Number.isInteger(u.adults)||u.adults<1||u.adults>20||!Number.isInteger(u.children)||u.children<0||u.children>20))throw Error('Check guest counts in each selected room.');
@@ -314,9 +321,13 @@ formHotel('h-booking-save','reservation_entry',async v=>{const existing=v.id?req
   let savedGuestId='';
   return confirmHotel({title:'Review group booking',body:'<div class="h-review-block">'+reviewRow('Guest',e(v.name))+reviewRow('Rooms',units.map(u=>e(roomLabel(u.room_id))).join(', '))+reviewRow('Stay',A.date(v.arrival)+' → '+A.date(v.departure))+units.map(u=>reviewRow('Room '+roomLabel(u.room_id)+' / night',m(Math.round(u.nightly_rate*100)))).join('')+reviewRow('Agreed package '+(inclusive?'including GST':'before GST'),m(moneyCents(v.packageRent)))+reviewRow('Total with applicable tax',m(moneyCents(quote.total)))+reviewRow('Advance',m(Math.round(advance*100)))+reviewRow('Remaining after advance (if verified)',m(moneyCents(quote.total)-Math.round(advance*100)))+'</div>',label:'Confirm group booking',onConfirm:()=>mutation('group-booking',async()=>{
    savedGuestId||=await saveGuest(v,'');A.assertCurrent(scope);
-   const result=await proCommand('book',{guest_id:savedGuestId,quote:spec,quote_hash:quote.hash,family_name:v.name+' booking',source:'phone',notes:v.notes,advance:{amount:advance,...receipt}});
-   H.selectedStay=result.stays?.[0]?.id;return result;
-  },'Group booking saved.').then(async result=>{if(result&&H.selectedStay)await A.go('reservation-detail',{id:H.selectedStay});return result;})});
+   const result=await proCommand('book',{guest_id:savedGuestId,quote:spec,quote_hash:quote.hash,family_name:v.name+' booking',source:'phone',notes:v.notes,advance:{amount:advance,...receipt}},response=>{
+    const stays=response?.stays;
+    const bookedRooms=new Set(Array.isArray(stays)?stays.map(s=>s?.room_id):[]);
+    if(response?.confirmed!==true||stays?.length!==ids.length||!stays.every(s=>s?.id)||!ids.every(id=>bookedRooms.has(id)))throw Error(T('बुकिंग की पुष्टि नहीं मिली। फिर से बुक करने से पहले बुकिंग सूची देखें।','Booking confirmation is incomplete. Check the reservations list before trying again.'));
+   });
+   H.selectedStay=result.stays[0].id;return result;
+  },T('ग्रुप बुकिंग सहेजी गई।','Group booking saved.')).then(async result=>{if(result&&H.selectedStay)await A.go('reservation-detail',{id:H.selectedStay});return result;})});
  });
  function professionalReservationSource(id){
   const scope=A.scope();if(loadedScope!==scope.key)throw Error('Property changed. Reopen reservation.');
