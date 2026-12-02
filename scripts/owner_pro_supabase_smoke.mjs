@@ -259,6 +259,11 @@ try {
   const refundCall=(actor,action,payload,request=randomUUID())=>rpc(config,actor,'bite_owner_refund_v1',{p_restaurant_id:restaurant,p_property_id:property,p_request_id:request,p_action:action,p_payload:payload});
   const refundArgs=(action,payload,request=randomUUID())=>({p_restaurant_id:restaurant,p_property_id:property,p_request_id:request,p_action:action,p_payload:payload});
   for(const [orderId,returnAmount] of [[first.order_id,'25.50'],[dine.order_id,'190.00']]){
+    const orderSnapshot=async()=>(await db.query('select amount,status from public.orders where id=$1',[orderId])).rows[0];
+    const tenderSnapshot=async()=>(await db.query('select count(*)::int n,sum(amount)::numeric amount from public.restaurant_order_payments where order_id=$1',[orderId])).rows[0];
+    const original=await orderSnapshot(),tenders=await tenderSnapshot();
+    assert.equal(original.status,'Completed');
+    assert.equal(tenders.n,2);assert.equal(Number(tenders.amount),190);
     const requestPayload={order_id:orderId,amount:returnAmount,reason:'Synthetic reviewed customer return'};
     const requestId=randomUUID(),requested=await refundCall(owner,'request',requestPayload,requestId);
     assert.deepEqual(await refundCall(owner,'request',requestPayload,requestId),requested);
@@ -268,17 +273,18 @@ try {
     await deniedRpc(config,cashier,'bite_owner_refund_v1',refundArgs('approve',approve));
     const decisionId=randomUUID(),returned=await refundCall(owner,'approve',approve,decisionId);
     assert.ok(returned.refund_id);assert.deepEqual(await refundCall(owner,'approve',approve,decisionId),returned);
-    const original=(await db.query('select amount,status from public.orders where id=$1',[orderId])).rows[0];assert.equal(Number(original.amount),190);assert.equal(original.status,'Completed');
-    const tenders=(await db.query('select count(*)::int n,sum(amount)::numeric amount from public.restaurant_order_payments where order_id=$1',[orderId])).rows[0];assert.equal(tenders.n,2);assert.equal(Number(tenders.amount),190);
+    assert.deepEqual(await orderSnapshot(),original);
+    assert.deepEqual(await tenderSnapshot(),tenders);
     const refunds=(await db.query('select count(*)::int n,sum(refund_amount)::numeric returned,sum(cancelled_sale_amount)::numeric cancelled from public.restaurant_order_refunds where order_id=$1',[orderId])).rows[0];
     assert.equal(refunds.n,1);assert.equal(Number(refunds.returned),Number(returnAmount));assert.equal(Number(refunds.cancelled),Number(returnAmount));
-    await deniedRpc(config,owner,'bite_owner_refund_v1',refundArgs('request',{...requestPayload,amount:'190.01'}),['P0001']);
+    await deniedRpc(config,owner,'bite_owner_refund_v1',refundArgs('request',{...requestPayload,amount:(Number(tenders.amount)-Number(returnAmount)+0.01).toFixed(2)}),['P0001']);
   }
   done('Native completed POS partial/full actual-return recording preserves issued bill and original tenders, bounded totals, owner-only approval and exact retry');
 
   // Native hotel reservation/cancellation and settled guest registration correction.
   const hotelGuest=(await propertyCommand(owner,property,'guest_save',{full_name:'Synthetic Booking Guest',phone:'9000000012',address:'Synthetic permanent address',country:'India'})).id;
   const room=(await propertyCommand(owner,property,'room_save',{number:'QA-BOOKING-71',room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:2,children:1})).id;
+  const adjacentRoom=(await propertyCommand(owner,property,'room_save',{number:'QA-BOOKING-72',room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:2,children:1})).id;
   const hotelDocumentIds=[];
   for(const side of ['front','back']){
     const docId=randomUUID(),args={p_property:property,p_guest:hotelGuest,p_document:docId};
@@ -289,12 +295,22 @@ try {
   const reservationDates=(await db.query("select ((now() at time zone 'Asia/Kolkata')::date+1)::text arrival,((now() at time zone 'Asia/Kolkata')::date+2)::text departure")).rows[0];
   const guestSnapshot={full_name:'Synthetic Booking Guest',phone:'9000000012',country:'India',address:'Synthetic permanent address',email:'',id_type:'Masked ID',id_last4:'1234'};
   const registration={flow_version:3,male:1,female:0,children:0,arrived_from:'Synthetic origin',next_destination:'Synthetic destination',transport:'Other',id_front:hotelDocumentIds[0],id_back:hotelDocumentIds[1],guest_snapshot:guestSnapshot,additional_ids:[]};
-  const bookSpec={mode:'reserve',...reservationDates,arrival_time:'12:00',departure_time:'11:00',rooms:[{room_id:room,nightly_rate:1000,adults:1,children:0}]};
-  const bookQuote=await rpc(config,owner,'bite_owner_pro_hotel_quote',{p_property:property,p_spec:bookSpec});
+  const bookSpec={mode:'reserve',...reservationDates,arrival_time:'12:00',departure_time:'11:00',rooms:[room,adjacentRoom].map(room_id=>({room_id,nightly_rate:1000,adults:1,children:0}))};
+  const bookQuoteArgs={p_property:property,p_payload:bookSpec};
+  await deniedRpc(config,other,'bite_owner_pro_hotel_quote',bookQuoteArgs);
+  const bookQuote=await rpc(config,owner,'bite_owner_pro_hotel_quote',bookQuoteArgs);
   const hotelArgs=(action,payload,request=randomUUID())=>({p_property:property,p_action:action,p_payload:payload,p_request:request});
   const hotelCmd=(actor,action,payload,request)=>rpc(config,actor,'bite_owner_pro_hotel_command',hotelArgs(action,payload,request));
-  const bookPayload={quote:bookSpec,quote_hash:bookQuote.hash,guest_id:hotelGuest,registration,advance:{amount:400,method:'Cash'}};
+  const bookPayload={quote:bookSpec,quote_hash:bookQuote.hash,guest_id:hotelGuest,advance:{amount:400,method:'Cash'}};
   const bookingRequest=randomUUID(),booking=await hotelCmd(owner,'book',bookPayload,bookingRequest);assert.deepEqual(await hotelCmd(owner,'book',bookPayload,bookingRequest),booking);
+  assert.ok(booking.group_id);assert.deepEqual(booking.stays.map(x=>x.room_id),[room,adjacentRoom]);
+  await deniedRpc(config,owner,'bite_owner_pro_hotel_quote',bookQuoteArgs,['P0001']);
+  const bookingLedger=(await db.query(
+    "select count(*)::int n,sum(amount_paise)::int paise from private.owner_ops_ledger($1,$2::date-1,$2::date) where source='hotel' and kind='collection' and ref=any($3::text[])",
+    [property,today,booking.stays.map(x=>x.folio_id)]
+  )).rows[0];
+  assert.deepEqual(bookingLedger,{n:1,paise:40000});
+  done('Native two-room reservation blocks overlap and writes exactly one confirmed cashbook advance after replay');
   const booked=booking.stays[0],hotelWorkspace=()=>rpc(config,owner,'bite_owner_pro_hotel_workspace',{p_property:property});
   const initialHotel=await hotelWorkspace(),bookedVersion=initialHotel.stays.find(x=>x.id===booked.id).owner_pro_version;
   const cancelPayload={id:booked.id,expected_version:bookedVersion,status:'cancelled',retain:100,method:'Cash',reason:'Synthetic reviewed reservation cancellation',refund_recorded:true};
@@ -302,10 +318,27 @@ try {
   const cancellationRequest=randomUUID(),cancelled=await hotelCmd(owner,'cancel',cancelPayload,cancellationRequest);assert.ok(cancelled.invoice?.number);assert.deepEqual(await hotelCmd(owner,'cancel',cancelPayload,cancellationRequest),cancelled);
   const settled=await hotelWorkspace(),settledFolio=settled.folios.find(x=>x.id===booked.folio_id),settledStay=settled.stays.find(x=>x.id===booked.id);
   assert.equal(settledStay.status,'cancelled');assert.equal(Number(settledFolio.totals.balance),0);assert.equal(Number(settledFolio.totals.charges),100);assert.equal(settled.refund_links.filter(x=>x.folio_id===booked.folio_id).reduce((sum,x)=>sum+Number(x.amount),0),300);
+  const arrivalSpec={...bookSpec,arrival:today,departure:reservationDates.arrival,rooms:[{room_id:room,nightly_rate:1000,adults:1,children:0}]};
+  const arrivalQuote=await rpc(config,owner,'bite_owner_pro_hotel_quote',{p_property:property,p_payload:arrivalSpec});
+  const arrivalBooking=await hotelCmd(owner,'book',{guest_id:hotelGuest,quote:arrivalSpec,quote_hash:arrivalQuote.hash});
+  const arrivalStay=arrivalBooking.stays[0];
+  const arrivalVersion=(await hotelWorkspace()).stays.find(x=>x.id===arrivalStay.id).owner_pro_version;
+  const checkinSpec={...arrivalSpec,mode:'checkin',stay_id:arrivalStay.id};
+  const checkinQuote=await rpc(config,owner,'bite_owner_pro_hotel_quote',{p_property:property,p_payload:checkinSpec});
+  const arrivalPayload={guest_id:hotelGuest,quote:checkinSpec,quote_hash:checkinQuote.hash,expected_version:arrivalVersion,registration};
+  await deniedRpc(config,owner,'bite_owner_pro_hotel_command',hotelArgs('book',{...arrivalPayload,registration:{...registration,id_back:null}}),['P0001']);
+  const checkedIn=await hotelCmd(owner,'book',arrivalPayload);
+  assert.equal(checkedIn.stays[0].id,arrivalStay.id);
+  const checkedInStay=(await hotelWorkspace()).stays.find(x=>x.id===arrivalStay.id);
+  assert.equal(checkedInStay.status,'in_house');
+  assert.equal(checkedInStay.registration.id_front,hotelDocumentIds[0]);
+  assert.equal(checkedInStay.registration.id_back,hotelDocumentIds[1]);
+  done('Native reserved-to-check-in transition retains the reservation and requires the private front/back identity pair');
+
   // Registration correction must leave the settled invoice and folio unchanged.
   const originalInvoice=(await db.query('select invoice_number,invoice_snapshot,status from public.bite_folios where id=$1',[booked.folio_id])).rows[0];
   const correctedGuest={...guestSnapshot,full_name:'Synthetic Corrected Booking Guest'};
-  const guestCorrection={p_property:property,p_action:'correct_guest',p_payload:{id:booked.id,expected_snapshot:settledStay.registration.guest_snapshot,guest:correctedGuest,reason:'Synthetic spelling correction after settlement'},p_request:randomUUID()};
+  const guestCorrection={p_property:property,p_action:'correct_guest',p_payload:{id:booked.id,expected_snapshot:settledStay.registration?.guest_snapshot??null,guest:correctedGuest,reason:'Synthetic spelling correction after settlement'},p_request:randomUUID()};
   await deniedRpc(config,other,'bite_front_desk_command',guestCorrection);
   const registerCorrection=await rpc(config,owner,'bite_front_desk_command',guestCorrection);assert.equal(registerCorrection.confirmed,true);assert.deepEqual(await rpc(config,owner,'bite_front_desk_command',guestCorrection),registerCorrection);
   assert.deepEqual((await db.query('select invoice_number,invoice_snapshot,status from public.bite_folios where id=$1',[booked.folio_id])).rows[0],originalInvoice);
