@@ -222,3 +222,20 @@ test('a stalled online payment-signal read produces recoverable timeout without 
  h.setRPC(()=>undefined);await h.resource.load(h.scope,{view:'orders',params:{}});
  assert.equal(h.A.s.restaurant.orders.length,3,'retry restores verified queue');
 });
+
+test('an order queue with 10,000 historical decisions still reads the current approvals in one page',async()=>{
+ const h=harness(),restaurant_id=h.scope.restaurantId;
+ const future=new Date(Date.now()+3600000).toISOString();
+ h.tables.bite_order_confirmations=Array.from({length:10000},(_,i)=>({
+  restaurant_id,intent_id:'past-'+i,state:'approved',expires_at:future
+ }));
+ h.tables.bite_order_confirmations.push(
+  {restaurant_id,intent_id:'expired',state:'pending',expires_at:'2020-01-01T00:00:00Z'},
+  {restaurant_id:'another-outlet',intent_id:'foreign',state:'pending',expires_at:future},
+  {restaurant_id,intent_id:'current',state:'pending',expires_at:future}
+ );
+ await h.resource.load(h.scope,{view:'orders',params:{}});
+ assert.deepEqual(Array.from(h.A.s.restaurant.confirmations,row=>row.intent_id),['current']);
+ assert.equal(h.calls.filter(call=>call.table==='bite_order_confirmations').length,1);
+ assert.ok(h.A.s.restaurant.orders.length>0);
+});
