@@ -30,6 +30,43 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  // Completed-month integrity: exact source values, not only IDs. Synthetic transaction only.
+  await c.query('reset role');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_month_cash_integrity_candidate.sql'),'utf8'));
+  await sign(c);
+  const integrity=async(prop=ids.p,rest=ids.r,month='2020-02-01')=>(await c.query('select public.owner_month_cash_integrity($1,$2,$3::date) result',[prop,rest,month])).rows[0].result;
+  const completedMonth=(await integrity());assert.equal(completedMonth.days,29);assert.equal(completedMonth.missing_days,29);
+  assert.equal(completedMonth.month_lock_available,false);assert.equal(completedMonth.review_only,true);
+  await reject(()=>integrity(ids.p,ids.r,'2020-02-02'),/completed business month/);
+  await reject(()=>integrity(ids.p,ids.r,'2099-01-01'),/completed business month/);
+  await sign(c,ids.manager);await reject(()=>integrity(),/owner financial review/);
+  await sign(c,ids.other);await reject(()=>integrity(),/membership|required/);await sign(c);
+  await reject(()=>integrity(ids.p,ids.r2),/outside selected property/);
+  await c.query('begin');
+  try{
+   await c.query('reset role');
+   const day='2020-02-10';
+   await c.query("insert into bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,'income','Other income','Synthetic integrity source',50,'Cash',$3)",[ids.p,day,ids.owner]);
+   const canonical=(await c.query("select md5(coalesce(string_agg(to_jsonb(l)::text,'|' order by l.id),'')) hash from private.owner_ops_ledger($1,$2,$2)l",[ids.p,day])).rows[0].hash;
+   await sign(c);
+   const closing=await call('cash_close',{day,opening:'0',countedPaise:5000,expectedPaise:5000,sourceHash:canonical,reviewed:'on',note:'Synthetic month integrity'});
+   let review=await integrity();assert.equal(review.consistent_days,1);assert.equal(review.changed_days,0);assert.equal(review.missing_days,28);
+   assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,true);
+   await c.query('reset role');
+   const original=(await c.query('select snapshot,source_hash from private.owner_cash_closings where id=$1',[closing.id])).rows[0];
+   // Corrupt only a synthetic saved amount, leaving the original source IDs intact.
+   await c.query("update private.owner_cash_closings set snapshot=jsonb_set(snapshot,'{0,amount_paise}','5001'::jsonb) where id=$1",[closing.id]);
+   await sign(c);review=await integrity();assert.equal(review.changed_days,1);
+   assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,false);assert.equal(review.rows.find(x=>x.day===day).hash_matches,true);
+   await c.query('reset role');
+   await c.query("update private.owner_cash_closings set snapshot=$2::jsonb,source_hash='incorrect' where id=$1",[closing.id,JSON.stringify(original.snapshot)]);
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).hash_matches,false);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set source_hash=$2 where id=$1',[closing.id,original.source_hash]);
+   await sign(c);await call('cash_reopen',{id:closing.id,reason:'Synthetic reopen integrity'});
+   review=await integrity();assert.equal(review.reopened_days,1);assert.equal(review.consistent_days,0);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS month cash snapshot/hash integrity, same-ID changed amount detection, completed month and owner scope');
+
   const stock=(await call('stock_save',{name:'Synthetic Rice',category:'Pantry',unit:'kg',min:'5',rate:'100',opening:'10',day:dates.day})).id;
   const supplier=(await call('supplier_save',{name:'Synthetic Supplier',category:'Pantry',contact:'',note:'Fixture',opening:'0'})).id;
   const purchase=(await call('purchase_save',{supplierId:supplier,day:dates.day,reference:'SYNTH-PUR-1',note:'Partial delivery test',lines:[{stockId:stock,quantity:10,ratePaise:10000}]})).id;
