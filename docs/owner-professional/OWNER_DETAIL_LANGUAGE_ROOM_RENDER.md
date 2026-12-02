@@ -1,0 +1,3 @@
+# Owner detail language and room rendering follow-up
+
+Adds exact UI-only labels and localizes static detail, summary, action tile and review captions at generation time. Marks their business values as protected from DOM translation, and skips nested protected values and redundant text-node writes. A room-board render builds a temporary room-to-stays index; preserves existing ordering, status predicates, availability checks and canonical data, discarding the index immediately after render. No schema, access, payment or mutation change. This reduces repeated client-side scans; it does not split the hotel workspace network request or prove physical-device latency or full language parity. Exact-head QA and deployment verification are required before release.
