@@ -268,7 +268,10 @@ async function main(){
   await c.query('begin');
   try{
    const deny=async(fn,pattern)=>{await c.query('savepoint staff_payment_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint staff_payment_deny');await c.query('release savepoint staff_payment_deny');}};
+   // Read the internal business-day helper as the disposable fixture administrator, not the app client.
+   await c.query('reset role');
    const businessDay=(await c.query("select private.owner_ops_business_day(now())::text d")).rows[0].d;
+   await sign(c);
    const freshStaff=(await call('staff_save',{name:'Synthetic Advance Correction',role:'Chef',joined:businessDay,salary:'1000',note:'Isolated test'})).id;
    const advanceReq=randomUUID(),advanceArgs={id:freshStaff,month:businessDay.slice(0,7),amount:'100',day:businessDay,method:'cash',reference:'SYNTH ADVANCE'};
    await call('staff_advance',advanceArgs,advanceReq);
