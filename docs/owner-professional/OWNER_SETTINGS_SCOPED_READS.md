@@ -1,0 +1,3 @@
+# Owner settings scoped reads
+
+Feature-specific reads for access, support, delivery zones, subscription, approval requests and activity history are now selected by route. Common verified preferences and mapped restaurant details are retained. Unknown reload contexts remain conservative. Data tools now explicitly load audit history before export. Failed staff-access reads cannot be mistaken for an empty staff list or allow stale membership edits. No mutation, provider verification, permission schema, database or stored business data changes. Added request isolation and failure regression tests. This is a frontend network request reduction, not a measured physical-device performance claim.
