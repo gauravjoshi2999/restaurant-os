@@ -4,6 +4,10 @@ begin;
 create unique index if not exists bite_history_room_import_ref_uidx
  on public.bite_owner_historical_entries(property_id,lower(btrim(guest_details->>'import_source')),lower(btrim(guest_details->>'import_ref')))
  where entry_kind='room' and guest_details ? 'import_source' and guest_details ? 'import_ref';
+-- A batch line must identify exactly one stored row even if another writer supplies a different original reference.
+create unique index if not exists bite_history_room_batch_line_uidx
+ on public.bite_owner_historical_entries(property_id,(guest_details->>'import_batch'),(guest_details->>'import_line'))
+ where entry_kind='room' and guest_details ? 'import_batch' and guest_details ? 'import_line';
 
 create or replace function public.bite_historical_room_bulk_import(
  p_property uuid,p_batch uuid,p_source text,p_rows jsonb,p_confirm boolean
