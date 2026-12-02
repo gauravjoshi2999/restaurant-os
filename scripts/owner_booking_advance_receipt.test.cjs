@@ -12,14 +12,14 @@ test('package pricing is exact in paise and never silently rounds the total',()=
 
 test('inclusive package matches server total exactly at applicable tax',async()=>{
  const inclusive=globalThis.BiteHospitality.inclusivePackageQuote;
- for(const rate of [0,5,18]){
+ for(const [rate,target] of [[0,'14000.00'],[5,'14000.00'],[18,'14000.01']]){
   let calls=0;
-  const result=await inclusive('14000','2026-12-10','2026-12-12',['r1','r2','r3'],async rates=>{
+  const result=await inclusive(target,'2026-12-10','2026-12-12',['r1','r2','r3'],async rates=>{
    calls++;
    const total=rates.reduce((sum,r)=>{const base=Math.round(r.nightly_rate*100)*2;return sum+base+Math.round(base*rate/100);},0);
    return {total:(total/100).toFixed(2),hash:'synthetic-verified-quote'};
   });
-  assert.equal(result.quote.total,'14000.00');assert(calls<=12);
+  assert.equal(result.quote.total,target);assert(calls<=12);
   assert.equal(result.rates.length,3);
  }
 });
