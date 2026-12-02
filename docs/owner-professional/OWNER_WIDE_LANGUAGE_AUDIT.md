@@ -25,3 +25,7 @@ Exact first arguments to common UI helpers and literal label/title/subtitle assi
 Remaining: dynamic/template labels, second helper arguments, legacy fallback screens, authenticated mobile acceptance, network performance. No changes to data, payments, permissions or backend commands.
 
 Follow-up: explicitly composed the 11 dynamic fragments in the audited list using the active UI language, retaining room IDs, booking states, reply content and backend error text. Some other dynamic strings, unreviewed static template content and legacy screens still require runtime audit. This does not certify complete language parity.
+
+## Integrated release validation
+
+The settings scoped-read candidate is integrated without replacing the reviewed language strings or the current main opening-balance candidate. CI now visits all registered Owner routes at 390 px in English mode, verifies navigation/ready/no-overflow/no-load-error, and records residual Devanagari presentation candidates in browser-evidence.json and english-owner-audit.json. Candidate text requires review; bilingual controls and synthetic business content must not be blindly rewritten. Synthetic elapsed time and RPC counts are diagnostic only, not real-device Core Web Vitals.

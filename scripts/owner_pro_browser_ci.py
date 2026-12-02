@@ -257,6 +257,47 @@ def main():
                         page.screenshot(path=str(artifacts/f'{width}-dialog-{action}.png'),full_page=True)
                         page.get_by_role('button',name='बंद करें',exact=True).click()
                         assert page.locator('dialog[open]').count()==0
+                # Audit every registered route in English at the reported phone width.
+                # This synthetic read-only pass reports candidate UI text, not real guest data.
+                # Do not silently treat bilingual language choices or business content as translation failures.
+                page.set_viewport_size({'width': 390, 'height': 900})
+                page.evaluate('async () => { await window.qaOwner.app.go("language-settings"); }')
+                page.locator('select[name="language"]').select_option('en')
+                page.locator('form[data-form="save-interface-language"] button[type="submit"]').click()
+                page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
+                english_audit = []
+                for route in routes:
+                    result = page.evaluate(r'''async id => {
+                        const q=window.qaOwner,a=q.app,start=performance.now(),before=q.calls.length;
+                        await a.go(id,q.routeParams[id]||{});
+                        const s=document.getElementById('biteOwnerProfessional').shadowRoot,m=s.getElementById('main');
+                        const candidates=new Set();
+                        const protectedSelector='.record-main,.record-title,.record-meta,.h-stay-identity,.order-card,.guest-profile,.data-table tbody,.invoice-preview,.receipt-preview,[data-bite-user-value]';
+                        for(const el of m.querySelectorAll('h1,h2,h3,h4,button,label,legend,th,.note span,.metric-label,.metric-note,.eyebrow,.h-section-title')){
+                            if(el.closest(protectedSelector)||el.getClientRects().length===0)continue;
+                            const nodes=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+                            while(nodes.nextNode()){
+                                const node=nodes.currentNode,parent=node.parentElement;
+                                if(parent?.closest(protectedSelector)||parent?.closest('option,textarea,input'))continue;
+                                const value=(node.nodeValue||'').trim();
+                                if(/[\u0900-\u097f]/u.test(value))candidates.add(value);
+                            }
+                        }
+                        const module=a.routes[a.view].module;
+                        return {route:a.view,expectedRoute:id,language:a.s.uiLanguage,ready:a.ready(module),
+                            loadError:a._errors[module]||a._pageError||null,
+                            overflow:m.scrollWidth>m.clientWidth+1,
+                            bodyOverflow:document.documentElement.scrollWidth>innerWidth+1,
+                            syntheticElapsedMs:Math.round(performance.now()-start),syntheticRpcCalls:q.calls.length-before,
+                            reviewCandidates:[...candidates].sort()};
+                    }''', route)
+                    english_audit.append(result)
+                assert len(english_audit) == len(routes)
+                english_route_failures = [row for row in english_audit if row['route'] != row['expectedRoute'] or row['language'] != 'en' or not row['ready'] or row['loadError'] or row['overflow'] or row['bodyOverflow']]
+                english_report = {'scope': 'Synthetic authenticated Owner fixture, 390px viewport; not physical-device latency or full translation certification', 'routes': len(english_audit), 'route_failures': english_route_failures, 'routes_with_review_candidates': sum(bool(row['reviewCandidates']) for row in english_audit), 'checks': english_audit}
+                print('English mobile audit:', json.dumps({'routes':english_report['routes'],'routes_with_review_candidates':english_report['routes_with_review_candidates'],'route_failures':len(english_route_failures)}), flush=True)
+                (artifacts / 'english-owner-audit.json').write_text(json.dumps(english_report, ensure_ascii=False, indent=2))
+                assert not english_route_failures, json.dumps(english_route_failures, ensure_ascii=False)
                 # Read-only approved reference screenshots for visual comparison.
                 ref = browser.new_page(viewport={'width': 1440, 'height': 1000})
                 ref.goto(base + '/reference.html')
@@ -265,7 +306,7 @@ def main():
                 ref.screenshot(path=str(artifacts / 'reference-390-home.png'), full_page=True)
                 browser.close()
             failed = [row for row in checks if row['route'] != row['expectedRoute'] or row['issues'] or row['loadError'] or row['overflow'] or row['bodyOverflow'] or row['missingActions'] or row['missingForms'] or row.get('missingContent')]
-            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'legacy_host_checks': host_checks, 'runtime_errors': errors, 'failures': failed, 'checks': checks}
+            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'legacy_host_checks': host_checks, 'english_owner_audit': english_report, 'runtime_errors': errors, 'failures': failed, 'checks': checks}
             (artifacts / 'browser-evidence.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
             assert not errors, errors
             assert not failed, json.dumps(failed, ensure_ascii=False, indent=2)
