@@ -9,3 +9,23 @@ test('reject unconfirmed-only, refund, missing folio, cross-property and unautho
 
 test('unpaid reservation allows reviewing advance capacity without issuing a receipt',()=>{const w=fixture();w.entries=[];for(const f of w.folios){f.totals.paid=0;f.totals.pending=0;}assert.throws(()=>receipt(w,property,'s1'));const r=receipt(w,property,'s1',true);assert.equal(r.advance,0);assert.equal(r.total,14000);assert.equal(r.rooms.find(x=>x.stayId==='s1').remaining,5000);w.folios[0].totals.pending=1500;assert.equal(receipt(w,property,'s1',true).rooms.find(x=>x.stayId==='s1').remaining,3500);delete w.folios[0].totals.pending;assert.equal(receipt(w,property,'s1',true).rooms.find(x=>x.stayId==='s1').remaining,null);});
 test('package pricing is exact in paise and never silently rounds the total',()=>{const allocate=globalThis.BiteHospitality.packageRoomRates;const rooms=allocate('14000','2026-12-10','2026-12-12',['r1','r2','r3']);assert.deepEqual(rooms.map(x=>Math.round(x.nightly_rate*100)),[233334,233333,233333]);assert.equal(rooms.reduce((sum,x)=>sum+Math.round(x.nightly_rate*100)*2,0),1400000);for(const args of [['14000.01','2026-12-10','2026-12-12',['r1']],['100','2026-02-30','2026-03-03',['r1']],['100','2026-12-10','2026-12-12',['r1','r1']],['-100','2026-12-10','2026-12-12',['r1']]])assert.throws(()=>allocate(...args));});
+
+test('inclusive package matches server total exactly at applicable tax',async()=>{
+ const inclusive=globalThis.BiteHospitality.inclusivePackageQuote;
+ for(const rate of [0,5,18]){
+  let calls=0;
+  const result=await inclusive('14000','2026-12-10','2026-12-12',['r1','r2','r3'],async rates=>{
+   calls++;
+   const total=rates.reduce((sum,r)=>{const base=Math.round(r.nightly_rate*100)*2;return sum+base+Math.round(base*rate/100);},0);
+   return {total:(total/100).toFixed(2),hash:'synthetic-verified-quote'};
+  });
+  assert.equal(result.quote.total,'14000.00');assert(calls<=12);
+  assert.equal(result.rates.length,3);
+ }
+});
+test('inclusive package never commits a rounded or unverified quote',async()=>{
+ const inclusive=globalThis.BiteHospitality.inclusivePackageQuote;
+ await assert.rejects(()=>inclusive('0.01','2026-12-10','2026-12-12',['r1'],async()=>({total:0,hash:'q'})),/exact inclusive package/);
+ await assert.rejects(()=>inclusive('14000','2026-12-10','2026-12-12',['r1'],async()=>({total:14000})),/Verified booking quote/);
+ await assert.rejects(()=>inclusive('14000','2026-12-10','2026-12-09',['r1'],async()=>{throw Error('Must not quote invalid dates')}),/valid dates/);
+});
