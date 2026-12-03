@@ -13,3 +13,7 @@ Candidate `docs/sql/smart_room_guest_food_candidate.sql` uses the existing servi
 ## Verified 36-check food backend checkpoint
 
 Exact isolated evidence: https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47035746432/job/144011369669 . Later guest browser and complimentary task SQL are staged, not certified; CI failures in request-list dollar delimiter and option-group alias were corrected. Complete free-task UI, manual food workflow, assignment/concurrency, provider-independent backend migration/recovery and actual operator acceptance before any activation.
+
+## Integration with the released main branch
+
+Integrated the Smart Room candidate with main `af6110410e26f8deb5c1405771facdb35db3911f`. Kept the current main's POS input and accounting fixes and the Smart Room guest-service inbox. The main acceptance register already records the newer 54-case isolated evidence for P087–P102. No production migration or feature activation is part of this integration. The candidate uses the existing outlet, service tasks and folio posting. Physical alert delivery, verified private recovery, property configuration and operator acceptance remain open.

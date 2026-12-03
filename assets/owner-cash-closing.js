@@ -56,7 +56,18 @@
       String(e.amount??'')
     ]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b))));
   }
-  const api={paise,validateDate,totals,preview,fingerprint};
+  function denominations(values){
+    let total=0;
+    for(const value of [500,200,100,50,20,10,5,2,1]){
+      const raw=String(values?.['n'+value]??'').trim()||'0';
+      if(!/^\d{1,12}$/.test(raw))throw Error('Enter whole non-negative note and coin counts.');
+      const count=Number(raw),amount=count*value*100;
+      if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(total+amount)||total+amount>MAX_RUPEES*100+99)throw Error('Cash count is too large.');
+      total+=amount;
+    }
+    return total;
+  }
+  const api={paise,validateDate,totals,preview,fingerprint,denominations};
   if(typeof module==='object'&&module.exports)module.exports=api;
   else root.BiteCashClosing=api;
 })(typeof window!=='undefined'?window:globalThis);
