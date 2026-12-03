@@ -212,9 +212,86 @@ async function main(){
  await anon();await rejected('closed stay cannot send complimentary service',()=>rpc('bite_guest_assistance_submit_v1',[assistanceLink.token,randomUUID(),'water','']),/invalid or expired/);await sign();
  assert.deepEqual(await moneyState(),beforeFree);pass('actual stay closure resolves complimentary tasks and revokes guest request access without sale');
  await c.query('rollback to free_guest_services');await c.query('release free_guest_services');
+ await c.query('savepoint recipe_failure_case');
  const before=(await q('select count(*)::int n from orders'))[0].n;await admin("create function private.combined_force_recipe_failure()returns trigger language plpgsql as $$begin raise exception 'Synthetic recipe failure';end$$;create trigger combined_recipe_failure before insert on private.owner_recipe_uses for each row execute function private.combined_force_recipe_failure()");
  await rejected('recipe failure rolls back order, folio and immutable snapshot together',()=>rpc('bite_owner_room_issue_v1',[rid,pid,randomUUID(),payload]),/Synthetic recipe failure/);
  assert.equal((await q('select count(*)::int n from orders'))[0].n,before);assert.equal((await q('select count(*)::int n from bite_folio_entries where source_order_id is not null'))[0].n,1);assert.equal((await q('select count(*)::int n from bite_owner_room_pos_snapshots'))[0].n,1);
- await c.query('rollback');console.log(JSON.stringify({suite:'owner-professional-real-room-integration',checks:results.length,status:'passed',results}));
+ await c.query('rollback to recipe_failure_case');await c.query('release recipe_failure_case');
+ // Only this explicitly disposable loopback database may commit synthetic
+ // setup for the multi-connection cases; never use an actual operator database.
+ const boyA='44444444-4444-4444-8444-444444444444',boyB='55555555-5555-4555-8555-555555555555';
+ for(const actor of [boyA,boyB])await rpc('bite_save_staff_access',[pid,actor,'','housekeeping',true,['hotel_rooms','housekeeping','housekeeping_work']]);
+ const secondSpec={...spec,rooms:[{...spec.rooms[0],room_id:nextRoom}]};
+ const secondQuote=await rpc('bite_owner_pro_hotel_quote',[pid,secondSpec]);
+ const secondBooking=await rpc('bite_owner_pro_hotel_command',[pid,'book',{quote:secondSpec,quote_hash:secondQuote.hash,guest_id:guest,registration},randomUUID()]);
+ const raceStay=secondBooking.stays[0],raceToken=(await rpc('bite_room_guest_issue_v1',[pid,raceStay.id])).token;
+ const assigned=await rpc('bite_guest_assistance_manual_v1',[pid,raceStay.id,randomUUID(),'water','Assignment check']);
+ const unassigned=await rpc('bite_guest_assistance_manual_v1',[pid,raceStay.id,randomUUID(),'assistance','Concurrent claim']);
+ const review=await rpc('bite_guest_assistance_manual_v1',[pid,raceStay.id,randomUUID(),'checkout','Reception review']);
+ await rejected('owner cannot assign checkout to room boy',()=>rpc('bite_guest_assistance_assign_v1',[pid,review.id,boyA,'requested']),/denied/);
+ await rejected('owner cannot assign service outside property',()=>rpc('bite_guest_assistance_assign_v1',[pid,assigned.id,other,'requested']),/cannot handle/);
+ assert.equal((await rpc('bite_guest_assistance_assign_v1',[pid,assigned.id,boyA,'requested'])).status,'requested');
+ await sign(boyB);
+ assert.ok(!(await rpc('bite_guest_service_inbox_v1',[pid])).assistance.some(x=>x.id===assigned.id||x.id===review.id));
+ await rejected('other room boy cannot take assigned task',()=>rpc('bite_guest_assistance_staff_v1',[pid,assigned.id,'accept','requested','']),/another staff/);
+ await sign(boyA);const ownInbox=await rpc('bite_guest_service_inbox_v1',[pid]);assert.ok(ownInbox.assistance.some(x=>x.id===assigned.id));assert.ok(!ownInbox.assistance.some(x=>x.id===review.id));assert.ok(ownInbox.assistance.every(x=>x.stay_id===null));assert.equal(ownInbox.food.length,0);
+ pass('explicit assignment and room-boy inbox expose assigned room service only, not checkout/food or guest identity');
+ await sign();
+ await c.query('commit');
+ async function openActor(actor){
+  const conn=new Client({...config,database:DB});await conn.connect();
+  await conn.query('begin');await conn.query("set local statement_timeout='10000ms'");
+  await conn.query("select set_config('request.jwt.claim.sub',$1,true)",[actor||'']);
+  await conn.query(actor?'set local role authenticated':'set local role anon');return conn;
+ }
+ async function call(conn,name,args){
+  return (await conn.query('select public.'+name+'('+args.map((_,i)=>'$'+(i+1)).join(',')+') result',args.map(v=>Array.isArray(v)?JSON.stringify(v):v))).rows[0].result;
+ }
+ async function twoSessions(first,second){
+  const one=await openActor(first.actor);let two;
+  try{
+   two=await openActor(second.actor);
+   // First actual RPC succeeds but remains uncommitted, holding its canonical
+   // property lock. Prove the other real RPC is waiting, then release it.
+   const won=await call(one,first.name,first.args);
+   const later=call(two,second.name,second.args).then(value=>({value}),error=>({error}));
+   let waiting=false;
+   for(let tries=0;tries<100;tries++){
+    const info=(await q('select $1::int=any(pg_blocking_pids($2::int)) blocked',[one.processID,two.processID]))[0];
+    if(info.blocked){waiting=true;break;}await new Promise(resolve=>setTimeout(resolve,20));
+   }
+   await one.query('commit');
+   const otherResult=await later;
+   await two.query(otherResult.error?'rollback':'commit');
+   assert.equal(waiting,true,'separate RPC connection must wait on the first transaction');
+   return{won,...otherResult};
+  }finally{await one.query('rollback').catch(()=>{});if(two){await two.query('rollback').catch(()=>{});await two.end();}await one.end();}
+ }
+ const staffAccept=(actor,id)=>({actor,name:'bite_guest_assistance_staff_v1',args:[pid,id,'accept','requested','']});
+ const sameActor=await twoSessions(staffAccept(boyA,assigned.id),staffAccept(boyA,assigned.id));
+ assert.ifError(sameActor.error);assert.deepEqual(sameActor.won,sameActor.value);assert.equal(sameActor.value.status,'in_progress');
+ const twoActors=await twoSessions(staffAccept(boyA,unassigned.id),staffAccept(boyB,unassigned.id));
+ assert.equal(twoActors.won.status,'in_progress');assert.match(twoActors.error?.message||'',/another staff/);
+ const claimRows=await admin("select q.task_id,q.assignee,q.phase,(select count(*)::int from bite_property_audit a where a.entity_id=q.task_id and a.action='guest_service_accept') accepts from private.bite_guest_assistance_requests q where task_id in($1,$2) order by task_id",[assigned.id,unassigned.id]);
+ assert.equal(claimRows.length,2);assert.ok(claimRows.every(x=>x.assignee===boyA&&x.phase==='in_progress'&&x.accepts===1));
+ pass('two separate connections for same room boy and competing room boys create one assignment/accept audit per task');
+ const makeFood=key=>({actor:null,name:'bite_guest_food_submit_v1',args:[raceToken,rid,key,lines,pq.quote_token]});
+ const raceWorkspace=await rpc('bite_owner_pro_hotel_workspace',[pid]);const raceBalance=Number(raceWorkspace.folios.find(x=>x.id===raceStay.folio_id).totals.balance);
+ const checkoutPayload={stay_ids:[raceStay.id],expected_balance:raceBalance,cash:raceBalance,upi:0,card:0,apply_deposit:true,deposit_returned:false,allow_credit:false};
+ const checkout=()=>({actor:owner,name:'bite_owner_pro_hotel_command',args:[pid,'checkout',checkoutPayload,randomUUID()]});
+ const preRace=(await admin("select (select count(*)::int from orders) orders,(select count(*)::int from bite_folio_entries where folio_id=$1 and source_order_id is not null) food",[raceStay.folio_id]))[0];
+ const guestFirst=await twoSessions(makeFood(randomUUID()),checkout());
+ assert.equal(guestFirst.won.status,'requested');assert.match(guestFirst.error?.message||'',/room.service|pending|outstanding|resolve/i);
+ assert.equal((await q('select status from bite_stays where id=$1',[raceStay.id]))[0].status,'in_house');
+ assert.deepEqual((await admin("select (select count(*)::int from orders) orders,(select count(*)::int from bite_folio_entries where folio_id=$1 and source_order_id is not null) food",[raceStay.folio_id]))[0],preRace);
+ await rpc('bite_guest_food_staff_v1',[pid,guestFirst.won.id,'reject','requested','Resolve before checkout']);
+ const checkoutFirst=await twoSessions(checkout(),makeFood(randomUUID()));
+ assert.ok(checkoutFirst.won.stays[0].invoice?.number);assert.match(checkoutFirst.error?.message||'',/invalid or expired|active stay/i);
+ assert.equal((await q('select status from bite_stays where id=$1',[raceStay.id]))[0].status,'checked_out');
+ assert.deepEqual((await admin("select (select count(*)::int from orders) orders,(select count(*)::int from bite_folio_entries where folio_id=$1 and source_order_id is not null) food",[raceStay.folio_id]))[0],preRace);
+ assert.equal((await admin("select count(*)::int n from private.bite_guest_food_requests where stay_id=$1",[raceStay.id]))[0].n,1);
+ assert.equal((await admin("select phase from private.bite_guest_assistance_requests where task_id=$1",[review.id]))[0].phase,'completed');
+ pass('separate-connection checkout versus guest food in both lock orders yields one safe winner, no orphan order/charge, and one invoice');
+ console.log(JSON.stringify({suite:'owner-professional-real-room-integration',checks:results.length,status:'passed',results}));
 }
 main().catch(e=>{console.error(e.stack,e.where||'');process.exitCode=1;}).finally(async()=>{if(c)await c.end();});

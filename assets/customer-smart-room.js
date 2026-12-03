@@ -94,7 +94,7 @@ async function mutate(action,serviceDetails){
      state.attempt={kind:'food',key:root.crypto.randomUUID(),restaurant:state.outlet,lines:state.lines,quoteToken:state.quote.quote_token};
     }
    }
-   if(!persist()){state.attempt=null;throw Error('Safe request storage unavailable. Ask reception to enter your request.');}
+   if(!persist())throw Error('Safe request storage unavailable. Ask reception to verify the existing request before retrying.');
    const p=state.attempt;
    const result=p.kind==='service'?await rpc('bite_guest_assistance_submit_v1',{p_token:token,p_request:p.key,p_service:p.service,p_note:p.note}):
     await rpc('bite_guest_food_submit_v1',{p_token:token,p_restaurant:p.restaurant,p_request:p.key,p_lines:p.lines,p_quote_token:p.quoteToken});
