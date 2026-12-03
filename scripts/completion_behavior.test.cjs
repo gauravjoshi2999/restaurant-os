@@ -51,8 +51,8 @@ test('platform-funded coupons are restored to the modeled restaurant share, with
 function paymentEdge(kind,options={}){
  const calls=[],updates=[],activations=[];let orderFetches=0,providerCalls=0;
  const intent={id,customer_id:'customer',restaurant_id:'restaurant',amount:190,currency:'INR',status:'awaiting_payment',provider_order_id:options.noReference?null:cfId,activated_order_id:null,priced_items:[{item_name:'Thali',quantity:2,unit_price:100}],food_subtotal:200,delivery_fee:20,discount_amount:30,customer_snapshot:{full_name:'Snapshot customer',phone:'9999999999'},created_at:new Date().toISOString(),...options.intent};
- const client=(url,key)=>key==='anon'?{auth:{getUser:async()=>({data:{user:options.invalidUser?null:{id:'customer',email:'qa@example.invalid'}}})}}:{from:table=>{let update=null,selection='';const q={select:v=>{selection=v;return q;},eq:()=>q,update:v=>{update=v;return q;},maybeSingle:async()=>{
-  if(update){updates.push(update);return{data:options.activationRace?null:{id,status:'payment_verified'}};}
+ const client=(url,key)=>key==='anon'?{auth:{getUser:async()=>({data:{user:options.invalidUser?null:{id:'customer',email:'qa@example.invalid'}}})}}:{from:table=>{let update=null,selection='';const filters=[];const q={select:v=>{selection=v;return q;},eq:(k,v)=>{filters.push([k,v]);return q;},is:(k,v)=>q.eq(k,v),update:v=>{update=v;return q;},maybeSingle:async()=>{
+  if(update){if(options.activationRace||!filters.every(([k,v])=>(intent[k]??null)===v))return{data:null,error:null};updates.push(update);Object.assign(intent,update);return{data:{id,status:intent.status},error:null};}
   if(table==='customer_contact_profiles')return{data:{full_name:'Later profile',phone:'8888888888'}};
    if(table==='bite_order_confirmations')return{data:null};
   if(selection==='status,activated_order_id')return{data:{status:'activated',activated_order_id:oid}};
