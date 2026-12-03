@@ -1,5 +1,12 @@
 # Bite master completion tracker
 
+## 3 December 2026 — Guest privacy live; Smart Room pending-food candidate
+
+- #432 [22/22 main QA](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47034253721), [actual Pages deployment and live browser attestation](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47035524623) passed on main `75f7e76bd3949e26825868352a6b350fdc6416bc`. This is receipt-link privacy, not active-stay ordering.
+- #433 previous exact-head [25/25 combined isolated room/POS checks](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47035001007/job/144008871751) passed active-stay token scope/rotation/revocation/expiry, quantity/price/own-outlet checks and existing source-once room POS. New candidate extends same service queue with durable pending guest-food request, canonical fulfillment, rejection and checkout/move guards. New test evidence pending. Existing Owner queue renders pending guest requests separately from complimentary and posted orders; actual guest frontend/role/device acceptance pending. SQL remains staging only.
+- #429 durable SQL and simultaneous independent checkout claims passed [isolated PostgreSQL](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47034892649/job/144008506055); latest static QA and actual provider, coordinated migration, recovery remain release gates. No new live payment, schema or guest data changes.
+- No commercial GO. Continue independent P0 work; retain all original P087–P102 acceptance conditions.
+
 ## 3 December 2026 — Durable payment and guest-access continuation
 
 - PR #431 exact-head [22/22 QA](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47031274856), [77/77 isolated hotel checks](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47031274856/job/143996448007), merged as `803f957ba338b675dfbb9a252ade2c208d76eeba`. New-key checkout retry leaves invoice snapshot/receipt count/event unchanged; separate receptionists racing for a future room create one reservation and folio. Main QA 47032514775 and actual Pages attestation remain separate.
