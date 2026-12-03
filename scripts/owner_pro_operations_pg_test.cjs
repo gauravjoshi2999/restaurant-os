@@ -15,7 +15,10 @@ async function main(){
   await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
   // Minimal historical-register scope fixture for this disposable Operations database.
   // Production supplies the established historical register through its normal migrations.
-  await c.query('create table public.bite_owner_historical_entries(id uuid primary key default gen_random_uuid(),property_id uuid,restaurant_id uuid)');
+  await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261118130000_owner_historical_date_entries.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/hotel_historical_receipt_dates.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_accounting_review_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_month_cash_integrity_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_initial_money_opening_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_delete_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_manual_cashbook_correction_candidate.sql'),'utf8'));
@@ -38,6 +41,84 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  // Isolated regression: report classification must not mutate original cash-closing hash/ledger.
+  const accountingReview=async(prop=ids.p,rest=ids.r,from=dates.day,to=dates.day)=> (await c.query(
+   'select public.owner_accounting_review($1,$2,$3::date,$4::date) result',[prop,rest,from,to])).rows[0].result;
+  const components=review=>Object.fromEntries(review.period_components.rows.map(x=>[x.key,x.amount_paise]));
+  const extra=review=>Object.fromEntries(review.supplemental_evidence.rows.map(x=>[x.key,x]));
+  await c.query('begin');
+  try {
+   await c.query('reset role');
+   for(const [kind,amount,method] of [['opening',1000,'Cash'],['income',200,'UPI'],['transfer_in',300,'Cash'],['transfer_out',300,'UPI'],['salary_expense',800,'Non-cash'],['salary_payment',600,'Cash'],['staff_advance',100,'Cash']]){
+    await c.query('insert into public.bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2::date,$3,$3,$3,$4,$5,$6)',[ids.p,dates.day,kind,amount,method,ids.owner]);
+   }
+   await c.query("insert into public.restaurant_cashbook_manual_entries(restaurant_id,entry_date,direction,category,description,amount,payment_method,created_by) values($1,$2::date,'in','Ambiguous original source','Synthetic opening-like manual entry',400,'Cash',$3),($1,$2::date,'out','Unmapped transfer','Synthetic manual payout',50,'UPI',$3)",[ids.r,dates.day,ids.owner]);
+   await sign(c);
+   const before=await ws(),review=await accountingReview(),after=await ws();
+   const groups=Object.fromEntries(review.groups.map(x=>[x.classification,x.amount_paise]));
+   assert.equal(review.record_count,9);
+   assert.equal(review.classified_count,9);
+   assert.equal(review.manual_or_unclassified_count,2);
+   assert.equal(groups.opening_balance,'100000');
+   assert.equal(groups.other_recorded_income,'20000');
+   assert.equal(groups.transfer_in,'30000');
+   assert.equal(groups.transfer_out,'30000');
+   assert.equal(groups.salary_accrued,'80000');
+   assert.equal(groups.salary_paid,'60000');
+   assert.equal(groups.staff_advance_paid,'10000');
+   assert.equal(groups.manual_in_review,'40000');
+   assert.equal(groups.manual_out_review,'5000');
+   assert.equal(groups.customer_receipt,undefined);
+   assert.equal(review.profit_verified,false);
+   assert.equal(review.ledger_posted,false);
+   assert.equal(review.period_components.net_profit,null);
+   assert.equal(components(review).manual_salary_accrued,'80000');
+   assert.deepEqual(before.ledger,after.ledger);
+   assert.equal(before.cashSnapshots[dates.day].sourceHash,after.cashSnapshots[dates.day].sourceHash);
+  } finally {await c.query('rollback');await sign(c);}
+  await reject(()=>accountingReview(ids.p2,ids.r2),/membership|required|permission/i);
+  await sign(c,ids.cashier);
+  await reject(()=>accountingReview(),/Reporting permission required/i);
+  await sign(c);
+  assert.equal((await accountingReview()).record_count,0);
+  console.log('PASS accounting source review: opening/transfers/manual movements, payroll cost/payment, tenant and finance permission, no mutation or closing hash change');
+  // Completed-month integrity: exact source values, not only IDs. Synthetic transaction only.
+  await c.query('reset role');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_month_cash_integrity_candidate.sql'),'utf8'));
+  await sign(c);
+  const integrity=async(prop=ids.p,rest=ids.r,month='2020-02-01')=>(await c.query('select public.owner_month_cash_integrity($1,$2,$3::date) result',[prop,rest,month])).rows[0].result;
+  const completedMonth=(await integrity());assert.equal(completedMonth.days,29);assert.equal(completedMonth.missing_days,29);
+  assert.equal(completedMonth.month_lock_available,false);assert.equal(completedMonth.review_only,true);
+  await reject(()=>integrity(ids.p,ids.r,'2020-02-02'),/completed business month/);
+  await reject(()=>integrity(ids.p,ids.r,'2099-01-01'),/completed business month/);
+  await sign(c,ids.manager);await reject(()=>integrity(),/owner financial review/);
+  await sign(c,ids.other);await reject(()=>integrity(),/membership|required/);await sign(c);
+  await reject(()=>integrity(ids.p,ids.r2),/outside selected property/);
+  await c.query('begin');
+  try{
+   await c.query('reset role');
+   const day='2020-02-10';
+   await c.query("insert into bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,'income','Other income','Synthetic integrity source',50,'Cash',$3)",[ids.p,day,ids.owner]);
+   const canonical=(await c.query("select md5(coalesce(string_agg(to_jsonb(l)::text,'|' order by l.id),'')) hash from private.owner_ops_ledger($1,$2,$2)l",[ids.p,day])).rows[0].hash;
+   await sign(c);
+   const closing=await call('cash_close',{day,opening:'0',countedPaise:5000,expectedPaise:5000,sourceHash:canonical,reviewed:'on',note:'Synthetic month integrity'});
+   let review=await integrity();assert.equal(review.consistent_days,1);assert.equal(review.changed_days,0);assert.equal(review.missing_days,28);
+   assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,true);
+   await c.query('reset role');
+   const original=(await c.query('select snapshot,source_hash from private.owner_cash_closings where id=$1',[closing.id])).rows[0];
+   // Corrupt only a synthetic saved amount, leaving the original source IDs intact.
+   await c.query("update private.owner_cash_closings set snapshot=jsonb_set(snapshot,'{0,amount_paise}','5001'::jsonb) where id=$1",[closing.id]);
+   await sign(c);review=await integrity();assert.equal(review.changed_days,1);
+   assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,false);assert.equal(review.rows.find(x=>x.day===day).hash_matches,true);
+   await c.query('reset role');
+   await c.query("update private.owner_cash_closings set snapshot=$2::jsonb,source_hash='incorrect' where id=$1",[closing.id,JSON.stringify(original.snapshot)]);
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).hash_matches,false);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set source_hash=$2 where id=$1',[closing.id,original.source_hash]);
+   await sign(c);await call('cash_reopen',{id:closing.id,reason:'Synthetic reopen integrity'});
+   review=await integrity();assert.equal(review.reopened_days,1);assert.equal(review.consistent_days,0);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS month cash snapshot/hash integrity, same-ID changed amount detection, completed month and owner scope');
+
   // Run the opening flow on a disposable transaction, leaving all existing fixture checks unchanged.
   const openingId=randomUUID(), openingRows=[{kind:'cash',label:'Cash drawer',amount:'1500.05'},{kind:'bank',label:'Synthetic bank A',amount:'8000.10'},{kind:'bank',label:'Synthetic bank B',amount:'0'}];
   const open=async(request=openingId,rows=openingRows,confirm=true,prop=ids.p,rest=ids.r)=>
