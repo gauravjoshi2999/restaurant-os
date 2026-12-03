@@ -64,6 +64,35 @@ module.exports = async function checkStayBoundaries({db, admin, api, cmd, quote,
     const tasks=await admin("select count(*)::int n from public.bite_service_tasks where property_id=$1 and room_id=$2 and kind='cleaning' and status not in('cancelled','completed')",[property,rooms[5]]);
     assert.equal(tasks[0].n,1);
   });
+  for(const [id,offset] of [['L049',-1],['L050',2],['L051',4]]){
+    await isolated(id,async()=>{
+      const date=days=>{const d=new Date(day+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+days);return d.toISOString().slice(0,10);};
+      const base=spec(rooms[6],{arrival_time:'00:01',departure:date(2),departure_time:'11:00'});
+      const stay=(await book(base)).stays[0];
+      const view=()=>api('bite_owner_pro_hotel_workspace',[property]);
+      const before=await view(),version=before.stays.find(s=>s.id===stay.id).owner_pro_version;
+      const total=w=>Number(w.folios.find(f=>f.id===stay.folio_id).totals.charges);
+      const amended={...base,mode:'amend',stay_id:stay.id,departure:date(offset)};
+      const submit=async()=>{
+       const reviewed=await quote(amended);
+       return cmd('stay_amend',{id:stay.id,expected_version:version,quote:amended,quote_hash:reviewed.hash,reason:'Guest requested stay amendment'});
+      };
+      if(offset<0){
+       await assert.rejects(submit,/dates|times|departure|arrival/i);
+      }else if(offset===2){
+       await db.query('savepoint unchanged_terms');
+       await assert.rejects(submit,/No stay terms changed/);
+       await db.query('rollback to savepoint unchanged_terms');
+       const after=await view();
+       assert.equal(after.stays.find(s=>s.id===stay.id).owner_pro_version,version);
+       assert.equal(total(after),total(before));
+      }else{
+       await submit();const after=await view();
+       assert.equal(total(after)-total(before),(offset-2)*1000);
+       assert.equal(after.stays.find(s=>s.id===stay.id).departure,date(offset));
+      }
+    });
+  }
   for (const [roomIndex, firstId] of [[0, 35], [1, 38]]) {
     for (const [offset, amount] of [0, -1, 1000000, 100].entries()) {
       const id = 'L' + String(offset === 3 ? 41 + roomIndex : firstId + offset).padStart(3, '0');
