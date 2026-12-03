@@ -110,6 +110,25 @@ def main():
                 assert len(routes) == 71, routes
                 assert not set(routes) & {'market-comparison','preview-guide','function-explorer','layout-guide','empty-state','loading-state','offline-state'}
                 assert 'language-settings' in routes
+                visibility = page.evaluate('''async () => {
+                    const app = window.qaOwner.app;
+                    const previous = app.s.settings.roomService;
+                    const visible = () => Array.from(app.dom.querySelectorAll('.menu-item'))
+                        .some(button => JSON.parse(button.dataset.args).id === 'room-service');
+                    try {
+                        app.s.settings.roomService = true;
+                        await app.go('more');
+                        const enabled = visible();
+                        app.s.settings.roomService = false;
+                        await app.go('more');
+                        return [enabled, visible()];
+                    } finally {
+                        app.s.settings.roomService = previous;
+                        await app.go('home');
+                    }
+                }''')
+                assert visibility == [True, False], ('L120', visibility)
+
                 assert page.locator('[data-act="screen-improvement"]').count() == 0
                 for retired in ['market-comparison','preview-guide','function-explorer','loading-state']:
                     page.evaluate('async id => { await window.qaOwner.app.go(id); }', retired)

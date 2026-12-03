@@ -3,6 +3,7 @@
  'use strict';
  let sb,token='',timer=null,version=0,returnFocus=null;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const billHash='#guest-bill';
  const incomplete='The hotel bill response is incomplete. Retry or contact the hotel.';
  function paise(value){
   if(!['number','string'].includes(typeof value)||!(/^-?\d+(?:\.\d{1,2})?$/).test(String(value)))throw Error(incomplete);
@@ -25,7 +26,11 @@
   root.addEventListener('hashchange',event=>{
    const next=new URLSearchParams(root.location.hash.slice(1)).get('stay');
    if(next)open(next);
-   else if(dialog.open&&new URLSearchParams(new URL(event.oldURL).hash.slice(1)).has('stay'))close();
+   else if(root.location.hash===billHash){if(!dialog.open)open('');}
+   else if(dialog.open){
+    const previous=new URL(event.oldURL).hash;
+    if(previous===billHash||new URLSearchParams(previous.slice(1)).has('stay'))close();
+   }
   });
   // A previously rendered private statement must not survive tab/app suspension.
   // Revalidate the same scoped bearer link immediately when visibility returns.
@@ -36,15 +41,20 @@
     $('biteGuestStayStatus').textContent='Hotel bill hidden. Return to this tab to verify access.';
    }else if(document.visibilityState==='visible')void refresh();
   });
-  const t=new URLSearchParams(root.location.hash.slice(1)).get('stay');if(t)open(t);
+  const t=new URLSearchParams(root.location.hash.slice(1)).get('stay');if(t||root.location.hash===billHash)open(t||'');
  }
  function open(value){
+  // Browser PDF headers use the page URL, including its fragment. Keep the
+  // hotel-issued credential in memory and leave a navigable, printable URL.
+  if(new URLSearchParams(root.location.hash.slice(1)).has('stay')){
+   history.replaceState(history.state,'',root.location.pathname+root.location.search+billHash);
+  }
   const d=$('biteGuestStayDialog');if(!d.open){returnFocus=document.activeElement;d.showModal()}token=value;$('biteGuestStayContent').replaceChildren();$('biteGuestStayForm').hidden=!!value;
   document.body.dataset.guestStayOpen='true';const location=$('biteLocationSheet');if(location){location.hidden=true;document.body.classList.remove('bite-location-locked')}
   clearInterval(timer);if(value){void refresh();timer=setInterval(()=>{if(document.visibilityState==='visible')void refresh()},30000)}else $('biteGuestStayStatus').textContent='Use the private, time-limited bill link supplied by your hotel.';
  }
  function close(){version++;token='';clearInterval(timer);timer=null;$('biteGuestStayDialog').close();$('biteGuestStayContent').replaceChildren();$('biteGuestStayLink').value='';delete document.body.dataset.guestStayOpen;
-  if(new URLSearchParams(root.location.hash.slice(1)).has('stay'))history.replaceState(null,'',root.location.pathname+root.location.search);returnFocus?.focus?.();
+  if(root.location.hash===billHash||new URLSearchParams(root.location.hash.slice(1)).has('stay'))history.replaceState(history.state,'',root.location.pathname+root.location.search);returnFocus?.focus?.();
  }
  async function refresh(){
   if(document.visibilityState==='hidden')return;
