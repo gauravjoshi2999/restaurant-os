@@ -1,4 +1,4 @@
-import {durableCheckoutEnabled,claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
+import {claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
@@ -17,7 +17,7 @@ Deno.serve(async(req)=>{
  const id=String(body?.intent_id||"");
  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return respond({error:"Invalid intent ID"},400);
  const db=createClient(url,service);
- const durable=durableCheckoutEnabled(Deno.env);
+ const durable=(Deno.env.get("BITE_DURABLE_CHECKOUT_GUARD_ENABLED")==="true");
  const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,customer_id,restaurant_id,amount,currency,status,provider_order_id,provider_attempted_at,activated_order_id,created_at").eq("id",id).maybeSingle();
  if(ie)return respond({error:"Database unavailable"},503);
  if(!intent||intent.customer_id!==user.id)return respond({error:"Checkout not found"},404);

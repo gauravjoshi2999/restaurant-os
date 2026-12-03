@@ -1,4 +1,4 @@
-import {durableCheckoutEnabled,claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
+import {claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 // Deployment flags + a separate scheduler secret are required. Never issues a refund or payout.
@@ -11,7 +11,7 @@ Deno.serve(async req=>{
  const {data:cancelled,error}=await db.rpc("bite_cancel_unanswered_orders");if(error)return json({error:"Order maintenance failed"},503);
  const unstarted=await db.rpc("bite_expire_unstarted_checkouts");if(unstarted.error)return json({error:"Checkout maintenance failed"},503);
  let expired=Number(unstarted.data||0),unknown=0,recovered=0;
- const durable=durableCheckoutEnabled(Deno.env);
+ const durable=(Deno.env.get("BITE_DURABLE_CHECKOUT_GUARD_ENABLED")==="true");
  const app=Deno.env.get("CASHFREE_APP_ID"),providerSecret=Deno.env.get("CASHFREE_SECRET_KEY");
  if(app&&providerSecret){
   let pending:any[],pendingError:any;
