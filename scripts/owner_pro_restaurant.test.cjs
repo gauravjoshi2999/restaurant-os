@@ -239,3 +239,22 @@ test('an order queue with 10,000 historical decisions still reads the current ap
  assert.equal(h.calls.filter(call=>call.table==='bite_order_confirmations').length,1);
  assert.ok(h.A.s.restaurant.orders.length>0);
 });
+
+test('POS quantity callback rejects fractional and invalid changes before mutating cart',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});
+ const line=h.A.s.restaurant.draft.lines[0],id=line.id;
+ for(const delta of ['bad',0.5,-0.5,Infinity]){assert.throws(()=>h.A.actions['r-qty']({id,delta}),/quantity|मात्रा/i);assert.equal(line.qty,1);}
+ for(let i=0;i<9;i++)h.A.actions['r-qty']({id,delta:1});
+ assert.equal(h.A.s.restaurant.draft.lines.length,1);assert.equal(line.qty,10);assert.equal(line.totalPaise,line.unitPricePaise*10);
+});
+test('negative split tender must fail before any bill issue RPC, never be silently dropped',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});await h.A.actions['r-payment']();
+ const amount=(h.A.s.restaurant.draft.lines[0].unitPricePaise/100).toFixed(2);
+ let issued=0;h.setRPC((name)=>{if(name==='bite_owner_pos_issue_v1'){issued++;return{order_id:randomUUID()};}});
+ await assert.rejects(()=>h.A.forms['r-issue']({confirmed:'yes',method:'split',cash:amount,upi:'-1.00',card:'0'}),/negative|ऋणात्मक|नकारात्मक/i);
+ assert.equal(issued,0);assert.equal(h.A.s.restaurant.draft.lines.length,1);
+});

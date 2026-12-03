@@ -11,14 +11,14 @@ function setup(read){
    replaceChildren(){this.innerHTML='';},append(){},setAttribute(){},addEventListener(){},querySelector(){return {};},
    showModal(){this.open=true;},close(){this.open=false;}};
  }
- const doc={body:element(),createElement:element,getElementById(id){
+ const doc={visibilityState:'visible',addEventListener:(key,fn)=>events[key]=fn,body:element(),createElement:element,getElementById(id){
   if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);
  }};
  doc.body.append=node=>nodes.set(node.id,node);
  const root={location:new URL(url),addEventListener:(key,fn)=>events[key]=fn};
  vm.runInNewContext(source,{window:root,document:doc,URL,URLSearchParams,setInterval:()=>1,clearInterval(){},history:{replaceState(){}}});
  root.BiteGuestStay.init(client);
- return {root,events,open:()=>root.BiteGuestStay.open(link),get:id=>doc.getElementById(id)};
+ return {root,events,doc,open:()=>root.BiteGuestStay.open(link),get:id=>doc.getElementById(id)};
 }
 const settled=()=>new Promise(resolve=>setImmediate(resolve));
 test('guest statement preserves explicit zero and credit while rejecting missing amounts, tax or lists',async()=>{
@@ -41,4 +41,22 @@ test('leaving a private bill link clears the statement and ignores a late read',
  assert.equal(view.get('biteGuestStayDialog').open,false);
  assert.equal(view.get('biteGuestStayContent').innerHTML,'');
  assert.equal(view.get('biteGuestStayLink').value,'');
+});
+
+test('returning to a backgrounded guest bill clears stale private data and rechecks authorization',async()=>{
+ let reads=0,revoked=false;
+ const view=setup(async()=>{reads++;return revoked?{error:{code:'42501'}}:{data:valid};});
+ view.open();await settled();assert.match(view.get('biteGuestStayContent').innerHTML,/Fixture hotel/);
+ view.doc.visibilityState='hidden';view.events.visibilitychange();
+ assert.equal(view.get('biteGuestStayContent').innerHTML,'');
+ revoked=true;view.doc.visibilityState='visible';view.events.visibilitychange();await settled();
+ assert.equal(reads,2);assert.match(view.get('biteGuestStayStatus').textContent,/revoked/);
+ assert.equal(view.get('biteGuestStayContent').innerHTML,'');
+});
+test('a late private statement response cannot render while the tab is hidden',async()=>{
+ let release;const view=setup(()=>new Promise(resolve=>release=resolve));
+ view.open();view.doc.visibilityState='hidden';view.events.visibilitychange();
+ release({data:valid});await settled();
+ assert.equal(view.get('biteGuestStayContent').innerHTML,'');
+ assert.match(view.get('biteGuestStayStatus').textContent,/hidden/);
 });
