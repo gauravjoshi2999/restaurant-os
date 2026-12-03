@@ -376,9 +376,34 @@ form('r-void-held',async v=>{if(!feature('draft_commands'))return false;const b=
 on('r-split-items',()=>{const d=draft();A.modal({title:'आइटम के अनुसार बिल बाँटें',subtitle:'चुनी मात्रा दूसरे Held बिल में जाएगी। दोनों बिलों में आइटम रहना ज़रूरी है।',body:formHTML('r-split-items',A.field('नए बिल की पहचान','name',d.guest+' · अलग बिल',{required:true,maxlength:100})+d.lines.map(l=>A.field(l.name+' · वर्तमान '+l.qty,'qty_'+l.id,0,{type:'number',min:0,max:l.qty,step:1})).join('')+A.note('पहले source bill सुरक्षित होगा, फिर दोनों हिस्से एक transaction में बनेंगे। छूट के paise दोनों बिलों में सुरक्षित बँटेंगे।'),'चुनी मात्रा अलग करें')});});
 form('r-split-items',async v=>{if(!feature('draft_commands'))return false;const d=draft(),quantities={};for(const l of d.lines){const q=Number(v['qty_'+l.id]||0);if(!Number.isInteger(q)||q<0||q>l.qty)throw Error('सही split मात्रा भरें।');quantities[l.id]=q;}if(!d.heldId||R.dirty){const saved=await holdCurrent(d.name);if(!saved)return false;}const current=draft();const r=await commit('draft.split',()=>actualRPC('bite_owner_pos_draft_v1',{id:current.heldId,revision:current.revision,name:v.name,quantities},{p_action:'split'}),'दोनों Held बिल सुरक्षित हैं।');if(r){R.draft=copy(R.held.find(x=>x.id===current.heldId));R.dirty=false;await A.go('held-bills');}return r;});
 function quoteLines(d){const by=new Map();for(const l of d.lines){if(!l.menuId||!product(l.menuId))throw Error('इस पुराने bill की manual item को वर्तमान मेन्यू से दोबारा चुनें; पुरानी कीमत अपने आप नहीं बदलेगी।');const options=[...(l.optionChoiceIds||[])].sort(),note=(l.note||'').trim(),key=l.menuId+'|'+options.join(',')+'|'+note;const old=by.get(key);if(old)old.quantity+=l.qty;else by.set(key,{menu_item_id:l.menuId,quantity:l.qty,option_choice_ids:options,note});}for(const l of by.values())if(!Number.isInteger(l.quantity)||l.quantity<1||l.quantity>99)throw Error('मात्रा 1–99 पूर्ण अंक में रखें।');return [...by.values()];}
-async function openPayment(mode){
- if(!feature('atomic_pos')||R.quoting)return false;const d=draft();if(!d.lines.length)return false;R.quoting=true;
- try{const scope=A.scope(),lines=quoteLines(d),quote=await A.rpc('bite_owner_pos_quote_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId,p_lines:lines,p_service:d.service});A.assertCurrent(scope);R.quote=quote;d.lines=quote.lines.map(lineFromQuote);const s=sums(d);if(s.total<=0)throw Error('बिल में सकारात्मक राशि रखें।');R.paymentMode=d.service==='room-service'?'room':mode||'cash';const choices=paymentMethods.filter(x=>d.service==='room-service'?x.value==='room':x.value!=='room'||A.can('cap:charge_to_room'));
+const priceLineKey=line=>JSON.stringify([line.menuId,[...(line.optionChoiceIds||[])].sort(),(line.note||'').trim()]);
+async function openPayment(mode,acceptedPrices){
+ if(!feature('atomic_pos')||R.quoting)return false;
+ const d=draft();
+ if(!d.lines.length)return false;
+ R.quoting=true;
+ R.quote=null;
+ try{
+  const scope=A.scope(),lines=quoteLines(d),requested=JSON.stringify(lines);
+  const quote=await A.rpc('bite_owner_pos_quote_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId,p_lines:lines,p_service:d.service});
+  A.assertCurrent(scope);
+  if(d!==R.draft||requested!==JSON.stringify(quoteLines(d)))return false;
+  const quoted=quote.lines.map(lineFromQuote);
+  const prices=new Map(quoted.map(line=>[priceLineKey(line),line.unitPricePaise]));
+  const changed=[];
+  for(const line of d.lines){
+   const price=prices.get(priceLineKey(line));
+   if(!Number.isSafeInteger(price))throw Error(T('मेन्यू की कीमत फिर जाँचें।','Please check the menu price again.'));
+   if(price!==line.unitPricePaise)changed.push({label:[line.name,line.variant,...(line.addons||[]).map(addon=>addon.name),line.note].filter(Boolean).join(' · '),previous:line.unitPricePaise,current:price});
+  }
+  const fingerprint=JSON.stringify([requested,quoted.map(line=>[priceLineKey(line),line.unitPricePaise])]);
+  if(changed.length&&fingerprint!==acceptedPrices){
+   const rows=changed.map(row=>'<li>'+e(row.label)+' · '+e(mp(row.previous))+' → '+e(mp(row.current))+'</li>').join('');
+   A.confirm({title:T('मेन्यू की कीमत बदली है','Menu price changed'),body:'<ul>'+rows+'</ul>',label:T('नई कीमत मंज़ूर करें','Accept new price'),
+    onConfirm:()=>A.current(scope)&&d===R.draft&&openPayment(mode,fingerprint)});
+   return false;
+  }
+  R.quote=quote;d.lines=quoted;const s=sums(d);if(s.total<=0)throw Error('बिल में सकारात्मक राशि रखें।');R.paymentMode=d.service==='room-service'?'room':mode||'cash';const choices=paymentMethods.filter(x=>d.service==='room-service'?x.value==='room':x.value!=='room'||A.can('cap:charge_to_room'));
  A.modal({title:'बिल की अंतिम जाँच',subtitle:'मेन्यू की कीमत server से जाँची गई है। केवल मिले हुए भुगतान का रिकॉर्ड दर्ज करें।',wide:true,body:`<form data-form="r-issue" class="stack"><div class="r-payment-layout"><div class="r-payment-recap"><div class="row spread"><h3>${e(d.guest)}</h3>${A.badge(serviceName(d.service),'gray')}</div>${d.lines.map(l=>`<div class="r-line"><div class="row spread"><span>${l.qty} × ${e(l.name)}</span><strong>${mp(l.unitPricePaise*l.qty)}</strong></div><div class="r-line-meta">${e(l.variant)}${l.addons.length?' · '+e(l.addons.map(a=>a.name).join(', ')):''}</div></div>`).join('')}<div class="r-bill-total"><span>छूट</span><strong>− ${mp(s.discount)}</strong></div><div class="r-bill-total final"><span>देय राशि</span><strong>${mp(s.total)}</strong></div><p class="small muted">यह मेन्यू की दर्ज कीमत है। कोई अलग अनुमानित GST नहीं जोड़ा गया है।</p></div><div class="stack">${A.field('कैसे दर्ज करें','method',R.paymentMode,{type:'select',options:choices,change:'r-payment-mode'})}<div id="r-tender-fields">${tenderFields(R.paymentMode)}</div>${checked('बिल, ग्राहक और वास्तव में मिली रकम जाँच ली है। कमरे या उधार में भेजी रकम अभी प्राप्त नहीं है।','confirmed','yes',false)}</div></div><div class="form-actions">${A.btn('बिल बदलें','r-close',{},'secondary')}<button type="submit" class="btn primary">जाँचकर बिल जारी करें</button></div></form>`});return true;
  }finally{R.quoting=false;}
 }

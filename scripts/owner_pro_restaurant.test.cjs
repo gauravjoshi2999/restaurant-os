@@ -258,3 +258,119 @@ test('negative split tender must fail before any bill issue RPC, never be silent
  await assert.rejects(()=>h.A.forms['r-issue']({confirmed:'yes',method:'split',cash:amount,upi:'-1.00',card:'0'}),/negative|ऋणात्मक|नकारात्मक/i);
  assert.equal(issued,0);assert.equal(h.A.s.restaurant.draft.lines.length,1);
 });
+
+test('L087 re-quotes a changing menu, shows both prices and retains the cart until the exact new price is accepted',async()=>{
+ const h=harness();
+ await h.resource.load(h.scope);
+ await h.A.startPOS({channel:'takeaway'});
+ const item=h.A.s.restaurant.menu.find(item=>item.available&&item.channels.pos);
+ await h.A.forms['r-item-save']({menuId:item.id,variant:item.variants[0].id,qty:'1'});
+ const cart=h.A.s.restaurant.draft;
+ const before=cart.lines[0].unitPricePaise;
+ const menuRow=h.tables.menu_items.find(row=>row.id===item.id);
+ menuRow.price=Number(menuRow.price)+10;
+ await h.A.actions['r-payment']();
+ assert.ok(h.A.lastConfirm);
+ assert.ok(h.A.lastConfirm.body.includes(h.A.moneyPaise(before)));
+ assert.ok(h.A.lastConfirm.body.includes(h.A.moneyPaise(before+1000)));
+ assert.equal(cart.lines[0].unitPricePaise,before);
+ assert.equal(h.A.s.restaurant.quote,null);
+ const firstConfirmation=h.A.lastConfirm;
+ menuRow.price+=5;
+ await firstConfirmation.onConfirm();
+ assert.notEqual(h.A.lastConfirm,firstConfirmation);
+ assert.ok(h.A.lastConfirm.body.includes(h.A.moneyPaise(before+1500)));
+ assert.equal(cart.lines[0].unitPricePaise,before);
+ await h.A.lastConfirm.onConfirm();
+ assert.equal(cart.lines[0].unitPricePaise,before+1500);
+ assert.match(h.A.lastModal.body,/data-form="r-issue"/);
+ assert.equal(h.calls.filter(call=>call.rpc==='bite_owner_pos_issue_v1').length,0);
+});
+
+async function workbookPOS(){
+ const h=harness();
+ await h.resource.load(h.scope);
+ await h.A.startPOS({channel:'takeaway'});
+ const item=h.A.s.restaurant.menu.find(item=>item.available&&item.channels.pos);
+ const add=()=>h.A.forms['r-item-save']({menuId:item.id,variant:item.variants[0].id,qty:'1'});
+ return {h,item,add,cart:h.A.s.restaurant.draft};
+}
+
+for(const [id,count] of [['L067',1],['L068',2],['L069',5]]){
+ test(id+' combines repeated identical POS selections at the exact quantity and subtotal',async()=>{
+  const {cart,add}=await workbookPOS();
+  for(let index=0;index<count;index++)await add();
+  assert.equal(cart.lines.length,1);
+  assert.equal(cart.lines[0].qty,count);
+  assert.equal(cart.lines[0].totalPaise,cart.lines[0].unitPricePaise*count);
+ });
+}
+test('L066 unavailable dish cannot enter an empty cart',async()=>{
+ const {h,cart,item,add}=await workbookPOS();
+ item.available=false;
+ await assert.rejects(add);
+ assert.equal(cart.lines.length,0);
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_quote_v1').length,0);
+});
+test('L070 last quantity removed after review; L071 missing line does not alter a draft',async()=>{
+ const {h,cart,add}=await workbookPOS();
+ await add();
+ h.A.actions['r-qty']({id:'missing',delta:-1});
+ assert.equal(cart.lines[0].qty,1);
+ const line=cart.lines[0];
+ h.A.actions['r-qty']({id:line.id,delta:-1});
+ assert.match(h.A.lastModal.body,/r-line-remove/);
+ h.A.forms['r-line-remove']({id:line.id,reason:'Guest changed selection'});
+ assert.equal(cart.lines.length,0);
+});
+test('L072 empty cart cannot reach payment review or issue a bill',async()=>{
+ const {h}=await workbookPOS();
+ assert.equal(await h.A.actions['r-payment'](),false);
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
+});
+for(const [id,method] of [['L073','cash'],['L074','upi']]){
+ test(id+' one confirmed tender issues once and clears the draft; L083 rejects repeated submit',async()=>{
+  const {h,cart,add}=await workbookPOS();
+  await add();
+  await h.A.actions['r-payment']();
+  const value={confirmed:'yes',method,received:(cart.lines[0].totalPaise/100).toFixed(2),reference:'SYNTHETIC'};
+  let issued=0;
+  h.setRPC(name=>{if(name==='bite_owner_pos_issue_v1'){issued++;return {order_id:randomUUID()};}});
+  await h.A.forms['r-issue'](value);
+  assert.equal(issued,1);
+  assert.equal(h.A.s.restaurant.draft,null);
+  await assert.rejects(()=>h.A.forms['r-issue'](value));
+  assert.equal(issued,1);
+ });
+}
+for(const [id,room] of [['L075','103'],['L076','104'],['L077','201'],['L078','203']]){
+ test(id+' POS refuses an unlisted room '+room+' and retains the cart',async()=>{
+  const {h,cart,add}=await workbookPOS();await add();await h.A.actions['r-payment']();
+  await assert.rejects(()=>h.A.forms['r-issue']({method:'room',confirmed:'yes',roomId:room}));
+  assert.equal(cart.lines.length,1);
+  assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_room_issue_v1').length,0);
+ });
+}
+test('L081 unknown debtor and L085 unknown tender are refused before a POS write',async()=>{
+ const {h,cart,add}=await workbookPOS();await add();await h.A.actions['r-payment']();
+ for(const input of [{method:'credit',customerId:'missing'},{method:'unavailable-tender'}]){
+  await assert.rejects(()=>h.A.forms['r-issue']({...input,confirmed:'yes'}));
+  assert.equal(cart.lines.length,1);
+ }
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
+});
+test('L084 POS navigation back retains the same draft',async()=>{
+ const {h,cart,add}=await workbookPOS();await add();
+ await h.A.go('pos-history');
+ await h.A.go('new-bill');
+ assert.equal(h.A.s.restaurant.draft,cart);
+ assert.equal(cart.lines[0].qty,1);
+});
+test('L086 final quote refusal keeps the cart and invalidates the earlier review',async()=>{
+ const {h,cart,add}=await workbookPOS();await add();await h.A.actions['r-payment']();
+ h.setRPC(name=>{if(name==='bite_owner_pos_quote_v1')throw Error('Dish unavailable');});
+ await assert.rejects(()=>h.A.actions['r-payment'](),/Dish unavailable/);
+ assert.equal(cart.lines.length,1);assert.equal(h.A.s.restaurant.quote,null);
+ await assert.rejects(()=>h.A.forms['r-issue']({method:'cash',confirmed:'yes',received:'999'}));
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
+});
