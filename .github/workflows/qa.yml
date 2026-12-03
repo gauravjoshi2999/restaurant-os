@@ -395,6 +395,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f docs/sql/live_checkout_durable_guard_candidate.sql
           psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_pg_test.sql
           bash scripts/live_checkout_durable_claim_race.sh
+          psql -v ON_ERROR_STOP=1 -f scripts/sandbox_refund_reconciliation_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/sandbox_refund_reconciliation_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/sandbox_refund_reconciliation_pg_test.sql
 
   delivery-handoff-postgres-qa:
     runs-on: ubuntu-latest

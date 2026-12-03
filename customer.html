@@ -194,17 +194,51 @@ if(BITE_DIRECT_MODE){
  if(brand){brand.href=location.pathname+location.search;brand.setAttribute('aria-label','This restaurant menu');}
 }
 const BITE_SANDBOX_CHECKOUT=BITE_DIRECT_PARAMS.get('sandbox_checkout')==='1';
+if(BITE_SANDBOX_CHECKOUT){const brand=document.querySelector('.customer-brand');if(brand)brand.href=location.pathname+location.search;}
 // Normal customer checkout uses the server-gated Cashfree production flow. Sandbox remains explicit.
+let biteSandboxHistorySequence=0;
+const sandboxRefundLabels={sandbox_refunded:'Refunded',sandbox_partially_refunded:'Partially refunded',sandbox_refund_pending:'Refund pending',sandbox_refund_review:'Refund needs review'};
 async function biteRefreshSandboxStatus(){
  const box=document.getElementById('biteSandboxCustomerStatus');if(!box)return;
- const {data:auth}=await sb.auth.getSession();
- if(!auth.session){box.textContent='Log in to see your sandbox test orders.';return}
- const {data,error}=await sb.rpc('bite_my_sandbox_orders');
- if(error){box.textContent='Test orders could not load: '+error.message;return}
- box.replaceChildren();
- if(!data?.length){box.textContent='No verified sandbox orders in this account.';return}
- for(const d of data){const card=document.createElement('article');card.className='ordercard';card.style.margin='10px 0';const title=document.createElement('strong');title.textContent='TEST ONLY · ₹'+Number(d.payable_amount).toLocaleString('en-IN')+' · '+d.fulfillment_status;card.append(title);const meta=document.createElement('div');meta.className='muted';meta.textContent=new Date(d.created_at).toLocaleString('en-IN')+' · '+d.payment_status+' · '+d.delivery_type;card.append(meta);const items=document.createElement('div');items.textContent=(d.items||[]).map(i=>i.name+' × '+i.quantity).join(' · ');card.append(items);box.append(card)}
+ const sequence=++biteSandboxHistorySequence;
+ const current=()=>sequence===biteSandboxHistorySequence&&box.isConnected!==false;
+ const {data:auth}=await sb.auth.getSession();if(!current())return;
+ const uid=auth.session?.user?.id;
+ if(!uid){box.textContent='Log in to see your sandbox test orders.';return}
+ const sameAccount=async()=>{const {data}=await sb.auth.getSession();return current()&&data.session?.user?.id===uid;};
+ const result=await sb.rpc('bite_my_sandbox_orders');if(!await sameAccount())return;
+ if(result.error){box.textContent='Test orders could not load. Please refresh.';return}
+ const rows=result.data||[];box.replaceChildren();
+ if(!rows.length){box.textContent='No verified sandbox orders in this account.';return}
+ const cards=[];
+ for(const d of rows){
+  const card=document.createElement('article');card.className='ordercard';card.style.margin='10px 0';
+  const title=document.createElement('strong');card.append(title);
+  const meta=document.createElement('div');meta.className='muted';card.append(meta);
+  const items=document.createElement('div');items.textContent=(d.items||[]).map(i=>i.name+' × '+i.quantity).join(' · ');card.append(items);
+  const note=document.createElement('div');note.className='muted';card.append(note);
+  const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='Check refund status';card.append(button);
+  const render=(state,detail)=>{title.textContent='TEST ONLY · ₹'+Number(d.payable_amount).toLocaleString('en-IN')+' · '+(sandboxRefundLabels[state]||d.fulfillment_status);meta.textContent=new Date(d.created_at).toLocaleString('en-IN')+' · '+state+' · '+d.delivery_type;note.textContent=detail||'';};
+  render(d.payment_status,'Saved status · not checked in this view yet.');
+  const check=async()=>{
+   if(button.disabled||!await sameAccount()||button.disabled)return;
+   button.disabled=true;note.textContent='Checking Cashfree test status…';
+   try{
+    const {data,error}=await sb.functions.invoke('cashfree-sandbox-verify-draft',{body:{draft_id:d.draft_id,history_only:true}});
+    if(!await sameAccount())return;
+    const state=typeof data?.status==='string'?data.status.toLowerCase():'';
+    if(error||data?.draft_id!==d.draft_id||data?.history_checked!==true||!(state==='sandbox_paid'||Object.hasOwn(sandboxRefundLabels,state)))throw Error('Unverified status');
+    const amount=Number.isSafeInteger(data.refunded_paise)&&data.refunded_paise>0?' · Confirmed refund ₹'+(data.refunded_paise/100).toLocaleString('en-IN'):'';
+    render(state,'Verified test status'+amount);
+   }catch{if(await sameAccount())note.textContent='Unable to verify now. Saved status is not current provider proof.';}
+   finally{if(current())button.disabled=false;}
+  };
+  button.onclick=check;cards.push({state:d.payment_status,check});box.append(card);
+ }
+ // Bounded automatic checks on entry/Refresh; older orders remain individually checkable.
+ for(const c of cards.filter(x=>x.state!=='sandbox_refunded').slice(0,3)){if(!await sameAccount())break;await c.check();}
 }
+
 if(BITE_SANDBOX_CHECKOUT){const orders=document.getElementById('ordersList');if(orders){const section=document.createElement('section');section.className='account-panel';section.style.marginBottom='16px';section.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Sandbox Test Orders</h3><button type="button" id="biteSandboxStatusRefresh" class="secondary">Refresh</button></div><p class="muted">Test payments only · Not real restaurant orders</p><div id="biteSandboxCustomerStatus">Open My Orders to load tests.</div>';orders.parentNode.insertBefore(section,orders);document.getElementById('biteSandboxStatusRefresh').onclick=biteRefreshSandboxStatus;}}
 if(BITE_SANDBOX_CHECKOUT){const b=document.getElementById('placeOrderBtn');b.disabled=false;b.removeAttribute('aria-disabled');b.textContent='Pay with Cashfree Sandbox';const note=b.closest('.checkoutactions')?.nextElementSibling;if(note)note.textContent='SANDBOX ONLY: Test payment; no real restaurant order or charge will be created.';}
 
@@ -2375,7 +2409,8 @@ async function submitCustomerOrder(){
    if(previous?.verified){
     localStorage.setItem('bite_last_sandbox_draft',window.BiteCheckoutUX.sandboxPending);
     biteRefreshSandboxStatus();window.BiteCheckoutUX.showSandboxSuccess();
-   }else $('checkoutError').textContent='Test payment not confirmed yet. You can check again or return to the menu.';
+   }else if(typeof previous?.status==='string'&&/^SANDBOX_(REFUND|PARTIALLY_REFUNDED)/.test(previous.status))$('checkoutError').textContent='Test refund recorded or under review. Open My Orders; do not pay this draft again.';
+   else $('checkoutError').textContent='Test payment not confirmed yet. You can check again or return to the menu.';
    return;
   }
   const name=$('checkoutName').value.trim(),phone=$('checkoutPhone').value.trim(),digits=phone.replace(/[^0-9]/g,''),mode=checkoutMode();
@@ -2455,7 +2490,8 @@ async function submitCustomerOrder(){
    localStorage.setItem('bite_last_sandbox_draft',orderId);biteRefreshSandboxStatus();
    if(window.BiteCheckoutUX?.showSandboxSuccess)window.BiteCheckoutUX.showSandboxSuccess();
    else $('checkoutError').textContent='Test payment successful. No real charge was made.';
-  }else $('checkoutError').textContent='Test payment not confirmed yet. Check status before trying again.';
+  }else if(typeof verified?.status==='string'&&/^SANDBOX_(REFUND|PARTIALLY_REFUNDED)/.test(verified.status))$('checkoutError').textContent='Test refund recorded or under review. Open My Orders; do not pay this draft again.';
+  else $('checkoutError').textContent='Test payment not confirmed yet. Check status before trying again.';
  }catch(error){
   if(accountSequence===bitePaymentAccountSequence){
    if(error?.code==='BITE_MINIMUM_ORDER'){
