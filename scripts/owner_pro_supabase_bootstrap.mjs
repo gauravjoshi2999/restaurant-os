@@ -31,7 +31,7 @@ const correctionSources = await Promise.all(correctionReview.orderedCandidates.m
 // Accounting candidates remain outside production migrations. Verify exact Git
 // blobs before running them on this disposable, egress-blocked native stack.
 const accountingSources = await Promise.all([
-  ['owner_accounting_review_candidate.sql','ef32fa689e9eaf43e4050ada0449f2ba6f8b3780'],
+  ['owner_accounting_review_candidate.sql','dd37c484dd115a7001711097bfd3549f83f376e9'],
   ['owner_month_cash_integrity_candidate.sql','5250739e6311a78ef83e1f374ed7497a75da1262'],
 ].map(async ([name, gitBlob]) => {
   const bytes=await readFile(`${root}supabase/${name}`);
