@@ -223,7 +223,7 @@ begin
  -- This is a read-only monthly preparation review, not a period lock or verified P&L.
  -- Reuse the exact daily closing source hash; never recompute it with a different projection.
  with days as (
-  select generate_series(p_from::timestamp,p_to::timestamp,interval '1 day')::date day
+  select generate_series(p_from::timestamp,p_to::timestamp,interval '1 day')::date as day
  ), ledger as materialized (
   select * from private.owner_ops_ledger(p_property,p_from,p_to)
  ), hashes as (
