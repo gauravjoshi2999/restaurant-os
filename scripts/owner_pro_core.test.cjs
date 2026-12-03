@@ -250,3 +250,18 @@ test('enabled Smart Room queue coalesces in-flight notifications and ignores rev
  enabled=false;await app.refreshOpenOrderQueue();assert.equal(reads,3);
  enabled=true;app._mountedKey=app.scope().key;access.property.id='other-property';await app.refreshOpenOrderQueue();assert.equal(reads,3);
 });
+
+test('L022 hotel route checks the property capability as well as staff permission',()=>{
+ const {app,access}=setup();
+ app.route('hotel',{section:'hotel',module:'hotel',permission:'perm:hotel_rooms'},()=>'<p>Rooms</p>');
+ const property=access.property;
+ property.capabilities=property.capabilities.filter(cap=>cap!=='hotel_rooms');
+ assert.equal(app.allowed('hotel'),false);
+ property.capabilities.push('hotel_rooms');
+ assert.equal(app.allowed('hotel'),true);
+ property.role='receptionist';
+ property.permissions=[];
+ assert.equal(app.allowed('hotel'),false);
+ property.permissions=['hotel_rooms'];
+ assert.equal(app.allowed('hotel'),true);
+});

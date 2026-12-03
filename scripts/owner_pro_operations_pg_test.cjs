@@ -238,6 +238,45 @@ async function main(){
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_remove(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_append(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');workspace=await ws();assert.equal(workspace.stock[0].quantity,14);
   await c.query('reset role');assert.equal((await c.query('select count(*)::int n from private.owner_recipe_write_authorizations')).rows[0].n,0);
+  // P117: the actual customer request and Owner decision must retain cooked stock consumption.
+  await c.query('begin');try{
+   for(const file of ['supabase/20261107155000_customer_order_requests.sql','supabase/20261108071820_bite_owner_only_cancellation_decisions.sql','supabase/migrations/20261109164846_bite_customer_order_null_ownership_guard.sql']){
+    await c.query(fs.readFileSync(path.join(root,file),'utf8'));
+   }
+   const cancelled=randomUUID(),customer=randomUUID();
+   await c.query('insert into auth.users(id)values($1)',[customer]);
+   await c.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,created_by,customer_id)values($1,$2,$3,'Own Platform',400,'Preparing',$4,$5)",[cancelled,ids.r,'SYNTH-CANCEL-'+cancelled.slice(0,8),ids.owner,customer]);
+   await c.query("insert into order_items(order_id,item_name,quantity,unit_price,line_total,menu_item_id)values($1,'Synthetic cooked dish',2,200,400,$2)",[cancelled,menu]);
+   await sign(c);const before=(await ws()).stock[0].quantity;
+   const applied=await hook(cancelled);assert.equal(applied.status,'applied');
+   assert.equal((await ws()).stock[0].quantity,before-1);
+   await c.query('reset role');
+   const movementsBefore=(await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n;
+   assert(movementsBefore>0);
+   await sign(c,customer);
+   const request=(await c.query("select public.create_customer_order_request($1,'cancel_request','Please cancel this order') as id",[cancelled])).rows[0].id;
+   const approve=()=>c.query("select public.respond_customer_order_request($1,'Approved','Order cancelled after cooking') as approved",[request]);
+   await sign(c,ids.manager);
+   await c.query('savepoint cancel_decision');
+   await assert.rejects(approve,/Only the restaurant Owner/);
+   await c.query('rollback to savepoint cancel_decision');
+   await sign(c);
+   assert.equal((await approve()).rows[0].approved,true);
+   await c.query('savepoint cancel_replay');
+   await assert.rejects(approve,/already been handled/);
+   await c.query('rollback to savepoint cancel_replay');
+   await c.query('reset role');
+   const decision=(await c.query('select o.status as order_status,r.status as decision,r.responded_by from orders o join restaurant_customer_order_requests r on r.order_id=o.id where r.id=$1',[request])).rows[0];
+   assert.deepEqual(decision,{order_status:'Cancelled',decision:'Approved',responded_by:ids.owner});
+   await sign(c);await c.query('savepoint cancelled_retry');
+   try{await reject(()=>hook(cancelled),/Eligible order required/);}finally{await c.query('rollback to savepoint cancelled_retry');await c.query('release savepoint cancelled_retry');}
+   assert.equal((await ws()).stock[0].quantity,before-1,'cooked consumption must not be blindly reversed');
+   await c.query('reset role');
+   assert.equal((await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n,movementsBefore);
+   assert.equal((await c.query('select status from private.owner_recipe_uses where id=$1',[applied.id])).rows[0].status,'applied');
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P117: customer cancellation and Owner approval after cooking preserve the single recipe deduction; manager approval and decision replay denied');
+  await c.query('reset role');
   // Legacy full receipt remains one full posting. New deferred receipt headers cannot
   // be edited by a legacy API or an arbitrary direct update after receiving.
   const legacy=randomUUID();await c.query("insert into restaurant_purchases(id,restaurant_id,supplier_id,purchase_date,total_amount,payment_method,created_by)values($1,$2,$3,$4,200,'Unpaid',$5)",[legacy,ids.r,supplier,dates.day,ids.owner]);
@@ -336,6 +375,7 @@ async function main(){
   }finally{await c.query('rollback');await sign(c);}
   const cust=(await call('customer_save',{name:'Synthetic Customer',note:'Opening debt fixture',opening:'100',day:dates.day})).id;
   const custReq=randomUUID();await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);assert.equal((await ws()).customers[0].balancePaise,7000);
+  await require('./owner_pro_workflow_boundaries.cjs')({db:c,call,workspace:ws,dates,stock,supplierPayment:pay,customer:cust});
   await call('report_preset',{name:'Synthetic sales filter',kind:'sales',period:{from:dates.month,to:dates.day},query:''});assert.equal((await ws()).presets.length,1);
   await reject(()=>call('supplier_save',{name:'Foreign supplier',opening:'0'},randomUUID(),c,ids.p,ids.r2),/outside selected property/);
   const mgr=await ws(c,ids.manager);assert.equal(mgr.rights.inventory,true);assert.equal(mgr.rights.payroll,false);assert.equal(mgr.expenses,undefined);await reject(()=>call('supplier_payment',pay),/permission denied/);
@@ -360,6 +400,26 @@ async function main(){
   await c.query('reset role');await c.query("select set_config('fixture.admin','true',false)");await sign(c);assert.equal((await c.query('select count(*)::int n from order_financials where restaurant_id=$1',[ids.r])).rows[0].n,1,'platform admin finance access retained');await c.query("select set_config('fixture.admin','false',false)");
   await c.query('reset role');await c.query("insert into restaurant_members(restaurant_id,user_id,role)values($1,$2,'manager')",[ids.r,ids.other]);await sign(c,ids.other);assert.equal((await c.query('select count(*)::int n from order_financials where restaurant_id=$1',[ids.r])).rows[0].n,1,'independent legacy restaurant membership is deliberately preserved');await sign(c);
   console.log('PASS direct SELECT finance boundaries for cashier/inventory manager; Admin and independent legacy membership preserved');
+  // P130: keep one authenticated manager connection open while the independent
+  // fixture administrator revokes its membership. Do not refresh its JWT.
+  const openManager=await connect();
+  try{
+   await sign(openManager,ids.manager);
+   const managerRead=async()=>(await openManager.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;
+   const visible=await managerRead();assert.equal(visible.rights.inventory,true);assert.equal(visible.rights.finance,false);
+   const claimBefore=(await openManager.query("select current_setting('request.jwt.claim.sub',true) sub")).rows[0].sub;
+   await c.query('reset role');
+   await c.query('update public.bite_property_members set active=false where property_id=$1 and user_id=$2',[ids.p,ids.manager]);
+   try{
+    await reject(managerRead,/Active property membership required/i);
+    await reject(()=>call('stock_save',{name:'Denied stale manager',category:'Pantry',unit:'kg',min:'0',rate:'0',opening:'0',day:dates.day},randomUUID(),openManager),/membership|required|permission/i);
+    assert.equal((await openManager.query("select current_setting('request.jwt.claim.sub',true) sub")).rows[0].sub,claimBefore);
+    assert.equal((await c.query("select count(*)::int n from public.restaurant_inventory_items where restaurant_id=$1 and name='Denied stale manager'",[ids.r])).rows[0].n,0);
+   }finally{await c.query('update public.bite_property_members set active=true where property_id=$1 and user_id=$2',[ids.p,ids.manager]);}
+   assert.equal((await managerRead()).rights.inventory,true);
+  }finally{await openManager.end();await sign(c);}
+  console.log('PASS P130 same authenticated manager connection rejects next workspace read and stock mutation after membership revocation; no new stock row');
+
   workspace=await ws();let snap=workspace.cashSnapshots[dates.day];const cash=workspace.ledger.filter(x=>x.day===dates.day&&x.method==='cash'&&!x.depositApplied).reduce((n,x)=>n+(x.direction==='in'?1:x.direction==='out'?-1:0)*x.amountPaise,0);const openingCash=5000,expected=openingCash*100+cash;
   await reject(()=>call('cash_close',{day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:'stale',reviewed:'on',note:'Closing check'}),/changed/);
   const closeReq=randomUUID(),close={day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:snap.sourceHash,reviewed:'on',note:'Count and source reviewed'};

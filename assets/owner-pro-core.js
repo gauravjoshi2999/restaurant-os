@@ -113,7 +113,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       route(id,meta,render){if(this.routes[id])throw Error('Duplicate Owner route: '+id);this.routes[id]={...meta,module:this._module,render};},
       on(id,callback,required){this.actions[id]=callback;(this._actionMeta||={})[id]={required,module:this._module};},
       form(id,callback,required){this.forms[id]=callback;(this._formMeta||={})[id]={required,module:this._module};},
-      allowed(id){const r=this.routes[id];return !!r&&(!r.permission||this.can(r.permission));},
+      allowed(id){
+        const route=this.routes[id];
+        if(!route||route.section==='hotel'&&!this.can('cap:hotel_rooms'))return false;
+        return !route.permission||this.can(route.permission);
+      },
       ready(name){const resource=resources.get(name);return !resource?.load||entries(resource).some(entry=>!!entry.loadedAt&&!entry.readFailed&&entry.key===signature(ctx)&&matchesRead(resource,{view:this.view,params:this.p||{}},entry));},
       refresh(){
         if(this._destroyed||!this.render)return;
