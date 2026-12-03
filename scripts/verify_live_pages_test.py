@@ -97,6 +97,26 @@ class ReleaseAttestationTests(unittest.TestCase):
                 finally:
                     self.contents[asset] = original
 
+    def test_rollback_rejects_mixed_refresh_payment_and_notification_assets(self):
+        # A verified rollback to an earlier release may be legitimate. Its
+        # exact older HTML/manifest must not authorize newer cached scripts.
+        rolled_back_sha = "b" * 40
+        expected = create_fixture(self.dist, rolled_back_sha)
+        actual = dict(expected)
+        def fetch(site, path, sha):
+            self.assertEqual(site, DEFAULT_SITE)
+            self.assertEqual(sha, rolled_back_sha)
+            return actual[path]
+        self.assertEqual(verify_release(rolled_back_sha, DEFAULT_SITE, self.dist, fetch), list(PUBLIC_FILES))
+        for asset in ("assets/bite-live-refresh.js", "assets/customer-completion.js", "assets/customer-payment-status.js", "assets/customer-notification-center.js"):
+            with self.subTest(asset=asset):
+                actual[asset] = b"cached bytes from different release"
+                try:
+                    with self.assertRaisesRegex(ValueError, "Live Pages file differs"):
+                        verify_release(rolled_back_sha, DEFAULT_SITE, self.dist, fetch)
+                finally:
+                    actual[asset] = expected[asset]
+
     def test_rejects_wrong_build_marker_even_when_live_matches_build(self):
         (self.dist / "index.html").write_text('<meta name="bite-deploy-sha" content="__BITE_BUILD_SHA__">')
         self.contents["index.html"] = (self.dist / "index.html").read_bytes()

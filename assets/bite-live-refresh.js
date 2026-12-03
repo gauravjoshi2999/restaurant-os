@@ -14,10 +14,13 @@
       const response = await fetch('./bite-deploy-version.json?t=' + Date.now(), {cache:'no-store'});
       if (!response.ok) return;
       const data = await response.json();
-      if (!/^[a-f0-9]{40}$/.test(data.sha)) return;
+      if (typeof data?.sha !== 'string' || !/^[a-f0-9]{40}$/.test(data.sha)) return;
       latestSeen = data.sha;
-      if (!hasStamp || data.sha === built || data.sha === dismissed) return;
-      if (document.getElementById('bite-refresh-notice')) return;
+      if (!hasStamp) return;
+      const existing = document.getElementById('bite-refresh-notice');
+      if (data.sha === built) { dismissed = ''; existing?.remove(); return; }
+      if (data.sha === dismissed) { existing?.remove(); return; }
+      if (existing) return;
       const notice = document.createElement('div');
       notice.id = 'bite-refresh-notice';
       notice.setAttribute('role','status');
@@ -29,12 +32,12 @@
       refresh.type = 'button';
       refresh.textContent = 'Refresh';
       refresh.style.cssText = 'background:#e63842;color:white;border:0;border-radius:8px;padding:10px 14px;font-weight:700';
-      refresh.onclick = function () { const url = new URL(location.href); url.searchParams.set('bite_web_refresh', latestSeen.slice(0, 12)); location.replace(url.href); };
+      refresh.onclick = function () { if (latestSeen === built || document.getElementById('bite-refresh-notice') !== notice) return; const url = new URL(location.href); url.searchParams.set('bite_web_refresh', latestSeen.slice(0, 12)); location.replace(url.href); };
       const later = document.createElement('button');
       later.type = 'button';
       later.textContent = 'Baad mein';
       later.style.cssText = 'background:transparent;color:white;border:1px solid #fff8;border-radius:8px;padding:9px';
-      later.onclick = function () { dismissed = data.sha; notice.remove(); };
+      later.onclick = function () { if (document.getElementById('bite-refresh-notice') !== notice) return; dismissed = latestSeen; notice.remove(); };
       notice.append(message, refresh, later);
       document.body.appendChild(notice);
     } catch (_) { /* offline: keep the current page usable */ }
