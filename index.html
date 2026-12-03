@@ -1530,7 +1530,7 @@ window.addEventListener('error',function(ev){const app=document.getElementById('
 <script src="assets/owner-core.js"></script>
 <script src="assets/owner-support-tickets.js?v=20261122-a13-history1"></script>
 <script src="assets/owner-cash-closing.js?v=20261122-cashbook-verified1"></script>
-<script src="assets/owner-orders-workspace.js?v=20261115-urgency3"></script><script src="assets/owner-order-confirmations.js?v=20261118-confirm-mobile-recovery1"></script>
+<script src="assets/owner-orders-workspace.js?v=20261115-urgency3"></script><script src="assets/owner-order-confirmations.js?v=20261203-queue-recovery1"></script>
 <script src="assets/owner-cancellation-alerts.js?v=20261115-live1"></script>
 <script src="assets/owner-order-burst.js?v=20261115-verified2-r09"></script>
 <script src="assets/owner-dashboard.js"></script>
@@ -1549,9 +1549,9 @@ window.addEventListener('error',function(ev){const app=document.getElementById('
 <script src="assets/owner-hospitality.js?v=20261119-h11-reservation-filter1-uat002-custom1-continuity2-register-contract1-launch1-expense-entry1-guest-entry1-trial2-checkin1129-desk1-checkout-time1-subscription1-booking-journey2-inclusive1-welcome-directions1-maharani-directions1"></script><script src="assets/owner-operations.js?v=20261117-register1-checkin1129"></script>
 <script src="assets/owner-historical-entries.js?v=20261201-timed-ready6"></script>
 <script src="assets/owner-pro-i18n.js?v=20261202-rendered-audit-booking1"></script>
-<script src="assets/owner-pro-core.js?v=20261202-navigation-retry1"></script>
+<script src="assets/owner-pro-core.js?v=20261203-queue-recovery1"></script>
 <script src="assets/owner-pro-hotel.js?v=20261202-online-stays2-en-control-text1"></script>
-<script src="assets/owner-pro-restaurant.js?v=20261202-corrections-integrated1-rendered-audit1-en-control-text1"></script>
+<script src="assets/owner-pro-restaurant.js?v=20261203-pending-confirmations1"></script>
 <script src="assets/owner-month-review.js?v=20261201-close-preflight1"></script>
 <script src="assets/owner-pro-operations.js?v=20261202-staff-payment-native-audit2"></script>
 <script src="assets/owner-pro-device.js?v=20261130-professional1"></script>
@@ -5015,6 +5015,7 @@ function startRealtimeOrderUpdates(){
   const row=payload.new||payload.old;if(!row)return;
   const allowed=access.isPlatformAdmin||access.memberships.some(m=>m.restaurant_id===row.restaurant_id);
   if(!allowed)return;
+  if(row.restaurant_id===access.restaurantId)window.dispatchEvent(new Event('bite:order-queue-changed'));
   if(payload.eventType==='INSERT'&&access.role==='owner'&&row.restaurant_id===access.restaurantId&&row.status==='Received')
    ownerOrderBurstTracker.queue(row.id);
   // One database reload for an entire burst, but retain every distinct inserted order ID.
@@ -5160,7 +5161,7 @@ function retryOwnerConfirmations(force=false){
  const script=document.createElement('script');
  script.async=true;
  // A distinct, same-origin asset URL bypasses a stale/failed cached script on weak mobile data.
- script.src='./assets/owner-order-confirmations.js?v=20261118-confirm-mobile-recovery2';
+ script.src='./assets/owner-order-confirmations.js?v=20261203-queue-retry1';
  const done=()=>{
   ownerConfirmationsLoading=false;
   script.remove();

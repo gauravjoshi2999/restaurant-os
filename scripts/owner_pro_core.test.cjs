@@ -180,3 +180,26 @@ test('failed explicit retry repaints the visible error and a successful retry cl
  assert.equal(paints.at(-1),'Connection unavailable');assert.equal(paints.length,2);
  fail=false;await app.reload();assert.equal(paints.at(-1),'');assert.equal(app.ready('shared'),true);
 });
+
+test('open professional queue recovers durable orders without a push and preserves an open form',async()=>{
+ const durable=[],reads=[];
+ const {app,access,context}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=>durable.join(','));
+  return {load:async scope=>{reads.push(scope.restaurantId);A.queue=[...durable];}};
+ }));
+ await app.go('orders');
+ durable.push('synthetic-paid');
+ await app.refreshOpenOrderQueue();
+ assert.deepEqual(app.queue,['synthetic-paid']);
+ const count=reads.length;
+ for(const field of ['busy','modalOptions']){
+  app[field]=true;await app.refreshOpenOrderQueue();app[field]=false;
+ }
+ context.document.visibilityState='hidden';await app.refreshOpenOrderQueue();
+ context.document.visibilityState='visible';context.navigator.onLine=false;await app.refreshOpenOrderQueue();
+ context.navigator.onLine=true;
+ assert.equal(reads.length,count);
+ await app.go('next');await app.refreshOpenOrderQueue();assert.equal(reads.length,count);
+ await app.go('orders');const before=reads.length;access.memberships=[];
+ await app.refreshOpenOrderQueue();assert.equal(reads.length,before);
+});
