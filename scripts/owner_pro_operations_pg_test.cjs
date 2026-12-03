@@ -378,6 +378,38 @@ async function main(){
   assert.equal(components(await accountingReview()).approved_salary_gross,undefined,'partial month must not report approved salary as zero');
   console.log('PASS period payroll evidence: approved earned month, later payment independent');
   console.log('PASS attendance conflict/correction, leave cancel, payroll recall/reapprove/payment cap');
+  // Stress P123: overlapping pending requests may coexist, but only one approval
+  // may become effective. Savepoint keeps expected failures isolated.
+  await c.query('begin');try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint leave_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint leave_deny');await c.query('release savepoint leave_deny');}};
+   const staffId=(await call('staff_save',{name:'Synthetic Leave Overlap',role:'Chef',joined:dates.month,salary:'1000',note:'Isolated overlap test'})).id;
+   const payload={staffId,from:dates.day,to:dates.day,type:'Unpaid',reason:'Synthetic requested leave'};
+   const first=(await call('leave_save',payload)).id,second=(await call('leave_save',{...payload,reason:'Second overlapping request'})).id;
+   const firstRow=(await ws()).leaves.find(x=>x.id===first),secondRow=(await ws()).leaves.find(x=>x.id===second);
+   await call('leave_review',{id:first,decision:'Approved',note:'Review first request',expectedUpdated:firstRow.updatedAt});
+   await deny(()=>call('leave_review',{id:second,decision:'Approved',note:'Review overlapping request',expectedUpdated:secondRow.updatedAt}),/overlap/i);
+   await deny(()=>call('leave_save',payload),/overlap/i);
+   const rows=(await ws()).leaves.filter(x=>x.staffId===staffId);
+   assert.equal(rows.filter(x=>x.status==='Approved').length,1);
+   assert.equal(rows.find(x=>x.id===second).status,'Pending');
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P123 overlapping leave approval and new request denied; one effective approved leave');
+  // Stress P122: an employment record may become inactive without deleting
+  // existing attendance or approved salary. Login membership revocation is a
+  // distinct access-control operation, not implied by an employee row status.
+  await c.query('begin');try{
+   const before=(await ws()),oldAttendance=before.attendance.filter(x=>x.staffId===employee),oldPayroll=before.payrolls.find(x=>x.month===month);
+   assert(oldPayroll&&oldPayroll.status==='approved');
+   await call('staff_status',{id:employee,active:false,reason:'Synthetic employee departed',note:'Synthetic employee departed'});
+   const inactive=await ws();assert.equal(inactive.staff.find(x=>x.id===employee).active,false);
+   assert.deepEqual(inactive.attendance.filter(x=>x.staffId===employee),oldAttendance);
+   assert.deepEqual(inactive.payrolls.find(x=>x.month===month),oldPayroll);
+   await call('salary_payment',{...salary,amount:'400',reference:'SYNTH-FINAL-DUE'});
+   const final=(await ws()).payrolls.find(x=>x.month===month);
+   assert.equal(final.payments.filter(x=>x.staffId===employee).reduce((n,x)=>n+x.amountPaise,0),100000);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P122 inactive employment preserves approved salary/attendance and permits remaining due settlement; membership revocation separate');
+
   // Isolated salary/advance correction; roll back all changes to shared fixtures.
   await c.query('begin');
   try{
