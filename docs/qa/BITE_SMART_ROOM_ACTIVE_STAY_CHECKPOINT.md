@@ -1,0 +1,7 @@
+# Smart Room active-stay candidate — 3 December 2026
+
+P087–P092 and P093 pricing subcase. This is staged, not deployed. Reuses existing stay/room/property/folio, linked outlet and canonical menu quote. Separate hashed service token rotates on issue and revokes on transfer/checkout; staff explicit revoke; anonymous scope derives from token, not caller IDs. Current conservative food eligibility is approved public own outlets only; nonpublic own outlets need verified canonical pricing authorization before enabling. Lifetime is at most 72 hours and expected checkout; staff reissues on extension/rotation. No PIN flow introduced. Existing receipt link remains separate.
+
+Room food quote validates quantity, options, channel, own outlet and canonical server price; no financial postings. Existing room issue fixture already proves one POS order, one food charge and one recipe consumption. Next: durable guest pending request in existing service queue, staff acknowledgement and exactly-once fulfillment via that engine; checkout race, rejection, manual equivalent, role-scoped guest services, approved UI and operator acceptance. Do not enable ordering or falsely claim full P093–P102 acceptance.
+
+Isolated combined PostgreSQL CI loads candidate and tests invalid/anonymous issuance, cross-property scope, token rotation/revocation/expiry, room move and checkout, food-disabled hotel, menu and quote validation, private ACL. Actual backend deployment requires recovery review and migration gates.
