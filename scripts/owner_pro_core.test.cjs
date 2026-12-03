@@ -242,3 +242,18 @@ test('queued follow-up cannot read after outlet permission is revoked',async()=>
  const queued=app.refreshOpenOrderQueue();access.memberships=[];
  release();await Promise.all([first,queued]);assert.equal(reads,2);
 });
+
+test('L022 hotel route checks the property capability as well as staff permission',()=>{
+ const {app,access}=setup();
+ app.route('hotel',{section:'hotel',module:'hotel',permission:'perm:hotel_rooms'},()=>'<p>Rooms</p>');
+ const property=access.property;
+ property.capabilities=property.capabilities.filter(cap=>cap!=='hotel_rooms');
+ assert.equal(app.allowed('hotel'),false);
+ property.capabilities.push('hotel_rooms');
+ assert.equal(app.allowed('hotel'),true);
+ property.role='receptionist';
+ property.permissions=[];
+ assert.equal(app.allowed('hotel'),false);
+ property.permissions=['hotel_rooms'];
+ assert.equal(app.allowed('hotel'),true);
+});
