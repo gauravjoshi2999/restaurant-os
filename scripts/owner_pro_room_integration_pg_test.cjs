@@ -79,7 +79,10 @@ async function main(){
  await ops('recipe_save',{name:'Synthetic Chai recipe',menuId:menu.id,servings:1,ingredients:[{stockId:stock.id,quantity:0.1}]});
  const lines=[{menu_item_id:menu.id,quantity:2,option_choice_ids:[cup],note:'Less sugar'}],pq=await rpc('bite_owner_pos_quote_v1',[rid,pid,lines,'room-service']);assert.equal(Number(pq.food_subtotal),40.10);
  // Active-stay guest access uses the real hotel/POS fixture, not a fabricated room bill.
- await admin("update public.restaurants set is_published=true,status='Active' where id=$1",[rid]);
+ // Fixture must use the real platform-admin approval guard; never disable it.
+ await sign('66666666-6666-4666-8666-666666666666');
+ await admin("update public.restaurants set is_published=true,status='Active',onboarding_status='approved' where id=$1",[rid]);
+ await sign();
  const nextRoom=(await rpc('bite_property_command',[pid,'room_save',{number:'702',room_type:'Synthetic room transfer',floor:'7',nightly_rate:1000,adults:2,children:1},randomUUID()])).id;
  const session=await rpc('bite_room_guest_issue_v1',[pid,stay.id]);assert.match(session.token,/^[a-f0-9]{64}$/);
  const guestView=()=>rpc('bite_room_guest_view_v1',[session.token]);
