@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {stripTypeScriptTypes}=require('node:module');
 const source=stripTypeScriptTypes(fs.readFileSync('supabase/functions/cashfree-sandbox-verify-draft/index.ts','utf8').replace(/^import .*;\n/gm,''),{mode:'strip'});
 const draftId='11111111-1111-4111-8111-111111111111',cfId='bite_draft_'+draftId.replaceAll('-','');
-async function attempt({paymentStatus='unpaid',fulfillment='Awaiting Payment',provider='PAID',providerFields={},otherUser=false,writeError=false,zeroRows=false,concurrent=null,networkError=false,readError=false,draftAmount=150,refunds=[],payments=[],refundError=false,historyOnly=false,refundedPaise=0,revision=0}={}){
+async function attempt({paymentStatus='unpaid',fulfillment='Awaiting Payment',provider='PAID',providerFields={},otherUser=false,writeError=false,zeroRows=false,concurrent=null,networkError=false,readError=false,draftAmount=150,refunds=[],payments=[],refundError=false,historyOnly=false,refundedPaise=0,revision=0,afterProvider=null}={}){
  const draft={id:draftId,customer_id:otherUser?'different-user':'test-user',payable_amount:draftAmount,payment_status:paymentStatus,fulfillment_status:fulfillment,sandbox_refunded_paise:refundedPaise,sandbox_refund_revision:revision};
  const calls=[],requests=[];let handler;
  const query=()=>{let payload=null,filters=[];const qb={
@@ -16,7 +16,7 @@ async function attempt({paymentStatus='unpaid',fulfillment='Awaiting Payment',pr
  };return qb;};
  const createClient=(_url,key)=>key==='anon'?{auth:{getUser:async()=>({data:{user:{id:'test-user'}}})}}:{from(name){assert.equal(name,'bite_sandbox_order_drafts');return query();}};
  const Deno={env:{get:k=>({SUPABASE_URL:'url',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',CASHFREE_TEST_APP_ID:'app',CASHFREE_TEST_SECRET_KEY:'secret'})[k]},serve:x=>{handler=x}};
- const fetch=async(url,opts)=>{requests.push({url,opts});if(networkError)throw Error('synthetic timeout');if(url.endsWith('/refunds'))return{status:refundError?503:200,ok:!refundError,json:async()=>refunds};if(url.endsWith('/payments'))return{status:200,ok:true,json:async()=>payments};return{status:provider==='NOT_CREATED'?404:200,ok:true,json:async()=>({order_id:cfId,order_currency:'INR',order_amount:150,order_status:provider,...providerFields})};};
+ const fetch=async(url,opts)=>{requests.push({url,opts});if(networkError)throw Error('synthetic timeout');if(url.endsWith('/refunds'))return{status:refundError?503:200,ok:!refundError,json:async()=>{if(afterProvider)Object.assign(draft,afterProvider);return refunds;}};if(url.endsWith('/payments'))return{status:200,ok:true,json:async()=>payments};return{status:provider==='NOT_CREATED'?404:200,ok:true,json:async()=>({order_id:cfId,order_currency:'INR',order_amount:150,order_status:provider,...providerFields})};};
  vm.runInNewContext(source,{Deno,createClient,fetch,Request,Response,AbortSignal,JSON,Math,Number,String,Date,console});
  const response=await handler(new Request('https://example.invalid',{method:'POST',headers:{authorization:'Bearer test-token'},body:JSON.stringify({draft_id:draftId,history_only:historyOnly})}));
  return{http:response.status,data:await response.json(),draft,calls,requests,cache:response.headers.get('cache-control')};
@@ -77,4 +77,13 @@ test('P139 history only cannot activate unpaid draft and refund CAS rejects stal
   const x=await attempt({...history,refunds:[refund()],concurrent});assert.equal(x.http,409);assert.notEqual(x.data.status,'SANDBOX_REFUNDED');
  }
  const x=await attempt({...history,refunds:[refund()],writeError:true});assert.equal(x.http,503);
+});
+
+test('P139 stale empty refund response cannot report a concurrently refunded draft as paid',async()=>{
+ const changed={payment_status:'sandbox_refunded',sandbox_refunded_paise:15000,sandbox_refund_revision:1};
+ for(const historyOnly of [true,false]){
+  const x=await attempt({...history,historyOnly,afterProvider:changed});assert.equal(x.http,409);assert.notEqual(x.data.verified,true);assert.equal(x.calls.length,0);
+ }
+ const held=await attempt({...history,paymentStatus:'sandbox_refund_pending',revision:1,refunds:[refund({refund_status:'PENDING'})],afterProvider:{...changed,sandbox_refund_revision:2}});
+ assert.equal(held.http,409);assert.equal(held.calls.length,0);
 });

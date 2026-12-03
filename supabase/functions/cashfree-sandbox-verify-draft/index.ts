@@ -91,7 +91,12 @@ Deno.serve(async req=>{
   // An unresolved or cancelled pending refund is held for review, not called paid.
   const state=snapshot.success===expected?"sandbox_refunded":snapshot.pending>0?"sandbox_refund_pending":
    snapshot.success>0?"sandbox_partially_refunded":"sandbox_refund_review";
-  if(draft.payment_status===state&&draft.sandbox_refunded_paise===snapshot.success)return reply(refundResult(draft));
+  if(draft.payment_status===state&&draft.sandbox_refunded_paise===snapshot.success){
+   const {data:latest,error:latestError}=await read();
+   if(latestError||!latest||latest.id!==draft.id||latest.customer_id!==user.id||money(latest.payable_amount)!==expected||latest.payment_status!==state||latest.sandbox_refund_revision!==draft.sandbox_refund_revision||latest.sandbox_refunded_paise!==snapshot.success)
+    return reply({error:"Sandbox refund state changed; refresh same order"},409);
+   return reply(refundResult(latest));
+  }
   const {data:updated,error:updateError}=await admin.from("bite_sandbox_order_drafts")
    .update({payment_status:state,sandbox_refunded_paise:snapshot.success,sandbox_refund_revision:draft.sandbox_refund_revision+1})
    .eq("id",draft.id).eq("customer_id",user.id).eq("payable_amount",draft.payable_amount)
@@ -103,11 +108,13 @@ Deno.serve(async req=>{
     return reply({error:"Sandbox refund state changed; refresh same order"},409);
   return reply(refundResult(updated));
  }
- if(history_only===true){
-  if(draft.payment_status!=="sandbox_paid"||!actionable.includes(draft.fulfillment_status))return reply({error:"Test order state requires review"},409);
+ const confirmed=(row:any)=>row?.id===draft.id&&row?.customer_id===user.id&&money(row?.payable_amount)===expected&&row?.payment_status==="sandbox_paid"&&actionable.includes(row?.fulfillment_status);
+ if(history_only===true||confirmed(draft)){
+  const {data:latest,error:latestError}=await read();
+  if(latestError||!confirmed(latest)||latest.sandbox_refund_revision!==draft.sandbox_refund_revision||latest.sandbox_refunded_paise!==0)
+   return reply({error:"Test order state changed; refresh same order"},409);
   return reply({status:"SANDBOX_PAID",verified:true,history_checked:true,draft_id:draft.id});
  }
- const confirmed=(row:any)=>row?.id===draft.id&&row?.customer_id===user.id&&money(row?.payable_amount)===expected&&row?.payment_status==="sandbox_paid"&&actionable.includes(row?.fulfillment_status);
  // Repair a paid-but-awaiting draft or record a new verified payment in one
  // conditional update. Never rewind a concurrently accepted/completed order.
  if(!confirmed(draft)){
@@ -122,5 +129,8 @@ Deno.serve(async req=>{
    if(currentError||!confirmed(current))return reply({error:"Sandbox payment state not confirmed; verify same draft again"},503);
   }
  }
- return reply({status:"SANDBOX_PAID",verified:true,draft_id:draft.id});
+ const {data:latest,error:latestError}=await read();
+ if(latestError||!confirmed(latest)||latest.sandbox_refund_revision!==draft.sandbox_refund_revision||latest.sandbox_refunded_paise!==0)
+  return reply({error:"Sandbox payment state changed; verify same draft again"},409);
+ return reply({status:"SANDBOX_PAID",verified:true,history_checked:true,draft_id:draft.id});
 });
