@@ -394,18 +394,21 @@ window.BiteOwnerProfessional.register('operations', function(A){
     A.note(T('अंतिम मासिक closing अभी उपलब्ध नहीं है। बैंक/UPI, पुराना हिसाब, टैक्स, COGS और देनदारियों का सत्यापन बाकी है। कोई period lock या net profit नहीं बनाया गया।','Final monthly closing is not available. Bank/UPI, historical postings, tax, COGS and liabilities need verification. No period lock or net profit has been created.'),'warning'));
   }
 
+  function accountingReviewAvailable(){
+   return O.ready&&O.accountingReviewVersion===1&&O.rights.finance===true&&A.can('finance');
+  }
   function accountingReviewButton(){
-   return O.ready&&O.rights.finance===true&&A.can('finance')?A.panel(T('रकम का वर्गीकरण','Accounting review'),
+   return accountingReviewAvailable()?A.panel(T('रकम का वर्गीकरण','Accounting review'),
     A.note(T('बिक्री, दर्ज ग्राहक भुगतान, एडवांस, जमा, ट्रांसफर और शुरुआती शेष अलग-अलग देखें।','Review income and cost evidence, recorded receipts, advances, deposits, transfers and opening balances separately.'))+
     B(T('हिसाब की जाँच खोलें','Open accounting review'),'op-accounting-review',{},'secondary','book')):'';
   }
   A.on('op-accounting-review',async()=>{
-   if(!O.ready||O.rights.finance!==true||!A.can('finance')||!['daily-book','reports'].includes(A.view))return permissionDenied();
+   if(!accountingReviewAvailable()||!['daily-book','reports'].includes(A.view))return permissionDenied();
    const scope=A.scope(),view=A.view,selected={...period()};
    const title=T('रकम का वर्गीकरण','Accounting review');
    A.modal({title,subtitle:selected.from+' — '+selected.to,body:A.note(T('चुनी हुई तारीखों के दर्ज हिसाब की जाँच हो रही है।','Checking recorded sources for the selected period.'))});
    const modalSequence=A._modalSequence;
-   const current=()=>O.ready&&O.rights.finance===true&&A.current(scope)&&A.can('finance')&&A.view===view&&A._modalSequence===modalSequence&&period().from===selected.from&&period().to===selected.to;
+   const current=()=>accountingReviewAvailable()&&A.current(scope)&&A.view===view&&A._modalSequence===modalSequence&&period().from===selected.from&&period().to===selected.to;
    try{
     const data=await A.rpc('owner_accounting_review',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:selected.from,p_to:selected.to});
     if(!current())return;
@@ -612,7 +615,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   }
   function permissionDenied(){A.modal({title:'इस काम की अनुमति चाहिए',body:A.note('आपकी असली account permissions को यह जानकारी या बदलाव करने की अनुमति नहीं है। Owner Settings में अनुमति बदल सकते हैं।')+N('सभी काम','more')});return false;}
   // Production boundary: only UI filters and open drafts live in this module.
-  function emptyState(){return {ready:false,rights:{},expenseDeleteVersion:0,expenseDeleteIds:[],manualCorrectionVersion:0,manualCorrectionRows:[],expensePaymentCorrectionVersion:0,expensePaymentCorrectionRows:[],staffPaymentCorrectionVersion:0,staffPaymentCorrectionRows:[],filters:{},legacyCashLocks:[],legacyCashReview:null,legacyCashReopens:[],cashClosings:[],cashSnapshots:{},expenses:[],suppliers:[],supplierPayments:[],purchases:[],stock:[],recipes:[],recipeUses:[],wastes:[],staff:[],attendance:[],leaves:[],advances:[],payrolls:[],settlements:[],presets:[],ledger:[],sales:[],customers:[],customerLedger:[],menu:[],depositHeldPaise:0,selectedMonth:new Date(new Date().getFullYear(),new Date().getMonth()-1,1,12).toISOString().slice(0,7),attendanceDay:DAY,cashDay:BUSINESS_DAY};}
+  function emptyState(){return {ready:false,rights:{},accountingReviewVersion:0,expenseDeleteVersion:0,expenseDeleteIds:[],manualCorrectionVersion:0,manualCorrectionRows:[],expensePaymentCorrectionVersion:0,expensePaymentCorrectionRows:[],staffPaymentCorrectionVersion:0,staffPaymentCorrectionRows:[],filters:{},legacyCashLocks:[],legacyCashReview:null,legacyCashReopens:[],cashClosings:[],cashSnapshots:{},expenses:[],suppliers:[],supplierPayments:[],purchases:[],stock:[],recipes:[],recipeUses:[],wastes:[],staff:[],attendance:[],leaves:[],advances:[],payrolls:[],settlements:[],presets:[],ledger:[],sales:[],customers:[],customerLedger:[],menu:[],depositHeldPaise:0,selectedMonth:new Date(new Date().getFullYear(),new Date().getMonth()-1,1,12).toISOString().slice(0,7),attendanceDay:DAY,cashDay:BUSINESS_DAY};}
   const rightFor=name=>['op-cash-day','op-cash-view','op-accounting-review'].includes(name)?'finance':/^(op-payroll|op-salary|op-advance)/.test(name)?'payroll':/^(op-staff|op-attendance|op-leave)/.test(name)?'staff':/^op-(stock|recipe|waste|purchase)/.test(name)?'inventory':/^op-supplier-payment/.test(name)?'owner':/^op-supplier/.test(name)?'inventory':/^op-customer/.test(name)?'customers':/^op-expense-(save|edit)/.test(name)?'expenseEntry':/^(op-expense-(payment|delete|deleted)|op-manual-(edit|delete)(-save)?|op-payment-correct(-save)?)$/.test(name)?'financeWrite':/^op-cash/.test(name)?'closeDay':/^op-settlement-save/.test(name)?'owner':/^op-report-preset-save/.test(name)?'finance':null;
   const commandNames={
     'op-expense-save':'expense_save','op-expense-payment':'expense_payment','op-expense-deleted':'expense_delete','op-payment-correct-save':'expense_payment_correct','op-manual-edit-save':'manual_cashbook_edit','op-manual-delete-save':'manual_cashbook_delete','op-customer-save':'customer_save','op-customer-due-save':'customer_due','op-customer-payment':'customer_receipt','op-supplier-save':'supplier_save','op-supplier-payment':'supplier_payment','op-purchase-save':'purchase_save','op-purchase-received':'purchase_receive','op-purchase-cancelled':'purchase_cancel','op-stock-save':'stock_save','op-stock-count-save':'stock_count','op-waste-save':'stock_waste','op-recipe-save':'recipe_save','op-recipe-use-save':'recipe_use','op-staff-save':'staff_save','op-staff-status-save':'staff_status','op-attendance-save':'attendance_save','op-leave-save':'leave_save','op-leave-review':'leave_review','op-leave-cancel':'leave_cancel','op-advance-save':'staff_advance','op-payroll-line-save':'payroll_line','op-payroll-approved':'payroll_approve','op-salary-payment':'salary_payment','op-salary-correct-save':'staff_payment_correct','op-cash-save':'cash_close','op-cash-reopen-save':'cash_reopen','op-payroll-recalled':'payroll_recall','op-settlement-save':'settlement_review','op-report-preset-save':'report_preset'

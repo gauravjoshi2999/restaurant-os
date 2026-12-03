@@ -118,6 +118,18 @@ async function main(){
  A._modalSequence=0;A.current=()=>true;A.modal=o=>{A._modalSequence++;lastModal=o;return o;};
  // The added report uses only the authenticated RPC, checks group identity/counts, and never invents a profit.
  A.view='reports';A.s.uiLanguage='en';
+ const loadWorkspace=A.rpc;
+ delete fixture.accountingReviewVersion;
+ await opsModule.load(A.scope());
+ assert.doesNotMatch(A.routes.reports.render(),/Open accounting review/);
+ let unavailableCalls=0;
+ A.rpc=async()=>{unavailableCalls++;throw Error('Unavailable reporting capability must prevent RPC calls');};
+ await A.actions['op-accounting-review']();
+ assert.equal(unavailableCalls,0);
+ assert.doesNotMatch(lastModal?.body||'',/Checking recorded sources|could not be verified/);
+ A.rpc=loadWorkspace;
+ fixture.accountingReviewVersion=1;
+ await opsModule.load(A.scope());
  assert.match(A.routes.reports.render(),/Open accounting review/);
  const priorPeriod={...A.s.period},review={version:1,basis:'source_classification_review_only',from:priorPeriod.from,to:priorPeriod.to,record_count:2,classified_count:2,manual_or_unclassified_count:1,ledger_posted:false,profit_verified:false,bank_reconciled:false,groups:[{classification:'opening_balance',count:1,amount_paise:'100000'},{classification:'manual_in_review',count:1,amount_paise:'5000'}]};
 

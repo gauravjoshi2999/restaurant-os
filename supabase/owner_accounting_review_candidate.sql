@@ -287,4 +287,25 @@ returns jsonb language sql stable security invoker set search_path='' as $$
 $$;
 revoke all on function public.owner_accounting_review(uuid,uuid,date,date) from public,anon,authenticated;
 grant execute on function public.owner_accounting_review(uuid,uuid,date,date) to authenticated;
+
+-- Older workspaces omit the field. The client therefore stays usable during a
+-- frontend-first rollout. Preserve subsequent workspace extensions on upgrade.
+do $capability$
+declare
+ workspace regprocedure := 'public.owner_operations_workspace(uuid,uuid,date,date,date,date,date)'::regprocedure;
+ definition text := pg_get_functiondef(workspace);
+ anchor constant text := ' return out;';
+ marker constant text := 'accountingReviewVersion';
+ addition constant text := $patch$ if rights->>'finance'='true' and to_regprocedure('public.owner_accounting_review(uuid,uuid,date,date)') is not null then
+  out:=out||jsonb_build_object('accountingReviewVersion',1);
+ end if;
+ return out;$patch$;
+begin
+ if strpos(definition,addition)>0 then return; end if;
+ if strpos(definition,marker)>0 or length(definition)-length(replace(definition,anchor,''))<>length(anchor) then
+  raise exception 'Accounting review workspace capability anchor changed';
+ end if;
+ execute replace(definition,anchor,addition);
+end;
+$capability$;
 commit;

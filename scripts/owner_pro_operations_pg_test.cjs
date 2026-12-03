@@ -41,6 +41,11 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  assert.equal(workspace.accountingReviewVersion,1,'scoped finance workspace advertises installed review RPC');
+  const noFinance=await ws(c,ids.cashier);
+  assert.equal(noFinance.accountingReviewVersion,undefined,'cashier workspace does not advertise finance review');
+  await sign(c);
+
   // Isolated regression: report classification must not mutate original cash-closing hash/ledger.
   const accountingReview=async(prop=ids.p,rest=ids.r,from=dates.day,to=dates.day)=> (await c.query(
    'select public.owner_accounting_review($1,$2,$3::date,$4::date) result',[prop,rest,from,to])).rows[0].result;
