@@ -356,7 +356,8 @@ window.BiteOwnerProfessional.register('operations', function(A){
    const counts=['cash_activity_days','locked_days','cash_days_without_current_close','changed_locked_days','variance_days','reopened_days','legacy_record_days','pending_receipts','history_room_bills','history_pos_bills','history_dated_receipts','history_undated_receipts'];
    if(!Number.isInteger(dayCount)||dayCount<1||dayCount>367||data.days!==dayCount||
     counts.some(k=>!Number.isSafeInteger(data[k])||data[k]<0)||counts.slice(0,7).some(k=>data[k]>dayCount)||
-    data.cash_days_without_current_close>data.cash_activity_days||data.changed_locked_days>data.locked_days||data.variance_days>data.locked_days)throw Error('Invalid monthly readiness counts.');
+    data.cash_days_without_current_close>data.cash_activity_days||data.cash_days_without_current_close>dayCount-data.locked_days||data.changed_locked_days>data.locked_days||data.variance_days>data.locked_days)throw Error('Invalid monthly readiness counts.');
+   const missingClosings=dayCount-data.locked_days;
    const keys=['missing_close','changed_source','variance','reopened','legacy_record'];
    const totals=Object.fromEntries(keys.map(k=>[k,0]));let previous='',pending=0;
    const rows=[];
@@ -379,6 +380,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
     table([T('जाँच','Check'),T('गिनती','Count')],[
      [E(T('नकद गतिविधि वाले दिन','Days with cash movements')),E(data.cash_activity_days)],
      [E(T('वर्तमान Daily Closing','Current locked daily closings')),E(data.locked_days)],
+     [E(T('बिना वर्तमान closing के सभी दिन','All days without current closing')),E(missingClosings)],
      [E(T('Closing बाकी','Cash movement days without current closing')),E(data.cash_days_without_current_close)],
      [E(T('बदले हुए स्रोत','Changed closing sources')),E(data.changed_locked_days)],
      [E(T('नकद अंतर वाले दिन','Days with cash variance')),E(data.variance_days)],
@@ -390,7 +392,9 @@ window.BiteOwnerProfessional.register('operations', function(A){
      [E(T('तारीख वाली पुरानी प्राप्ति','Historical receipts with a date')),E(data.history_dated_receipts)],
      [E(T('बिना तारीख की पुरानी प्राप्ति','Historical receipts without a date')),E(data.history_undated_receipts)]
     ])+
-    (rows.length?table([T('तारीख','Date'),T('बाकी जाँच','Review required')],rows):A.note(T('इन दैनिक जाँचों में कोई समस्या दर्ज नहीं मिली। यह पूरे खाते के मिलान का प्रमाण नहीं है।','No issues found in these daily checks. This does not establish full account reconciliation.')))+
+    (missingClosings?A.note(T('कुछ दिनों की वर्तमान closing नहीं है। जिन दिनों नकद गतिविधि दर्ज नहीं है, उनके लिए भी यह शून्य नकद या मिलान का प्रमाण नहीं है।','Current closing evidence is missing for some days. No recorded cash movement does not prove zero cash or reconciliation.'),'warning'):'')+
+    (data.history_undated_receipts?A.note(T('पुराने बिलों की बिना तारीख वाली प्राप्ति के लिए मूल रसीद या बैंक रिकॉर्ड जाँचें। भुगतान की तारीख बिल की तारीख से अपने आप न भरें।','Verify original receipts or bank records for undated historical receipts. Do not substitute the bill date for the payment date.'),'warning'):'')+
+    (rows.length?table([T('तारीख','Date'),T('बाकी जाँच','Review required')],rows):A.note(T('इन सीमित दैनिक जाँचों के लिए कोई exception row नहीं मिली। यह खाते के मिलान या closing का प्रमाण नहीं है।','No exception rows returned by these limited daily checks. This does not establish closing or account reconciliation.')))+
     A.note(T('अंतिम मासिक closing अभी उपलब्ध नहीं है। बैंक/UPI, पुराना हिसाब, टैक्स, COGS और देनदारियों का सत्यापन बाकी है। कोई period lock या net profit नहीं बनाया गया।','Final monthly closing is not available. Bank/UPI, historical postings, tax, COGS and liabilities need verification. No period lock or net profit has been created.'),'warning'));
   }
 
