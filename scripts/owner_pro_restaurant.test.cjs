@@ -374,3 +374,12 @@ test('L086 final quote refusal keeps the cart and invalidates the earlier review
  await assert.rejects(()=>h.A.forms['r-issue']({method:'cash',confirmed:'yes',received:'999'}));
  assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
 });
+
+for(const [id,status,label] of [['L088','preparing','बन रहा है'],['L089','ready','तैयार'],['L090','completed','पूरा']]){
+ test(id+' order detail renders its current '+status+' stage',async()=>{
+  const h=harness();await h.resource.load(h.scope);
+  const order=h.A.s.restaurant.orders[0];order.status=status;
+  h.A.p={id:order.id};
+  assert.ok(h.A.routes['order-detail'].render().includes(label));
+ });
+}
