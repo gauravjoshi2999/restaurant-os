@@ -3,7 +3,8 @@
 'use strict';
 const tokenPattern=/^[a-f0-9]{64}$/,keyPattern=/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const validLine=x=>x&&keyPattern.test(x.menu_item_id)&&Number.isInteger(x.quantity)&&x.quantity>=1&&x.quantity<=20&&Array.isArray(x.option_choice_ids)&&x.option_choice_ids.every(k=>keyPattern.test(k));
+const validKey=x=>typeof x==='string'&&keyPattern.test(x);
+const validLine=x=>x&&validKey(x.menu_item_id)&&Number.isInteger(x.quantity)&&x.quantity>=1&&x.quantity<=20&&Array.isArray(x.option_choice_ids)&&x.option_choice_ids.every(validKey)&&(x.note===undefined||(typeof x.note==='string'&&x.note.length<=100));
 function addLine(lines,line){
  if(!validLine(line))throw Error('Select a valid item and quantity from 1 to 20.');
  const normalized={menu_item_id:line.menu_item_id,quantity:line.quantity,option_choice_ids:[...new Set(line.option_choice_ids)].sort(),note:String(line.note||'').trim()};
@@ -15,10 +16,21 @@ function addLine(lines,line){
  return [...lines,normalized];
 }
 const services={water:'Drinking water',assistance:'Assistance',housekeeping:'Housekeeping',checkout:'Request checkout'};
-function validAttempt(saved){return !!saved&&keyPattern.test(saved.key)&&(
- (saved.kind==='service'&&Object.hasOwn(services,saved.service)&&typeof saved.note==='string'&&saved.note.length<=250)||
- ((saved.kind===undefined||saved.kind==='food')&&keyPattern.test(saved.restaurant)&&Array.isArray(saved.lines)&&saved.lines.length>0&&saved.lines.length<=30&&saved.lines.every(validLine)&&/^[a-f0-9]{32}$/.test(saved.quoteToken)));}
-const state={token:'',sequence:0,view:null,requests:[],assistance:[],outlet:null,lines:[],quote:null,attempt:null,storageKey:null,busy:false};
+function validAttempt(saved){return !!saved&&validKey(saved.key)&&(
+ (saved.kind==='service'&&typeof saved.service==='string'&&Object.hasOwn(services,saved.service)&&typeof saved.note==='string'&&saved.note.length<=250)||
+ ((saved.kind===undefined||saved.kind==='food')&&validKey(saved.restaurant)&&Array.isArray(saved.lines)&&saved.lines.length>0&&saved.lines.length<=30&&saved.lines.every(validLine)&&typeof saved.quoteToken==='string'&&/^[a-f0-9]{32}$/.test(saved.quoteToken)));}
+function readSavedAttempt(storage,key){
+ try{
+  const raw=storage.getItem(key);
+  if(raw===null)return {status:'empty',attempt:null};
+  const saved=JSON.parse(raw);
+  if(validAttempt(saved))return {status:'pending',attempt:saved};
+ }catch{}
+ // Never silently replace a damaged or unreadable pending request with a fresh key.
+ return {status:'blocked',attempt:null};
+}
+const recoveryWarning='Previous request information cannot be verified. Do not place another request. Ask reception to check the existing request.';
+const state={token:'',sequence:0,view:null,requests:[],assistance:[],outlet:null,lines:[],quote:null,attempt:null,storageKey:null,recoveryBlocked:false,busy:false};
 let sb,dialog,content,status,returnFocus,timer;
 const current=(seq,token)=>seq===state.sequence&&token===state.token&&dialog?.open&&document.visibilityState!=='hidden';
 const money=x=>'₹'+Number(x).toFixed(2);
@@ -26,16 +38,19 @@ const label=s=>({requested:'Requested',in_progress:'Preparing',ready:'Ready',com
 function safeError(){return 'Unable to verify the latest hotel request. Check your connection or contact reception.';}
 async function rpc(name,args){const r=await sb.rpc(name,args);if(r.error){const e=Error(safeError());e.code=r.error.code;throw e;}return r.data;}
 function persist(){
- if(!state.storageKey)return false;
+ if(!state.storageKey||state.recoveryBlocked)return false;
  try{if(state.attempt)root.sessionStorage.setItem(state.storageKey,JSON.stringify(state.attempt));else root.sessionStorage.removeItem(state.storageKey);return true;}catch{return false;}
 }
 async function restoreAttempt(seq,token){
+ if(!current(seq,token))return;
+ state.recoveryBlocked=true;
  if(!root.crypto?.subtle)return;
  try{const bytes=await root.crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));if(!current(seq,token))return;
   state.storageKey='bite-room-pending:'+Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('');
-  const saved=JSON.parse(root.sessionStorage.getItem(state.storageKey)||'null');
-  if(validAttempt(saved))state.attempt=saved;
- }catch{}
+  const recovery=readSavedAttempt(root.sessionStorage,state.storageKey);
+  state.recoveryBlocked=recovery.status==='blocked';
+  if(recovery.status==='pending')state.attempt=recovery.attempt;
+ }catch{if(current(seq,token))state.recoveryBlocked=true;}
 }
 function clearView(){content.replaceChildren();state.view=null;state.requests=[];state.assistance=[];state.quote=null;}
 function render(){
@@ -43,15 +58,16 @@ function render(){
  const v=state.view,outlets=v.outlets||[],out=outlets.find(x=>x.id===state.outlet)||outlets[0];state.outlet=out?.id||null;
  const orders=state.requests.map(x=>'<article class="bite-guest-refund"><strong>'+esc(label(x.status))+'</strong><p>'+esc((x.items||[]).map(z=>z.quantity+'× '+z.item_name).join(', '))+'</p><p>'+money(x.quoted_total)+' · '+esc(x.posted?'Posted to room bill':x.status==='cancelled'?'Not posted':'Pending — not a final charge')+'</p>'+(x.reason?'<p>'+esc(x.reason)+'</p>':'')+'</article>').join('');
  let form='';
- if(state.attempt){form='<p>Your previous request needs confirmation. Check its status or retry the same request; do not place a duplicate.</p><div class="bite-guest-stay-actions"><button data-sr="retry" type="button">Retry same request</button></div>';}
+ if(state.recoveryBlocked){form='<p role="alert">'+esc(recoveryWarning)+'</p>';}
+ else if(state.attempt){form='<p>Your previous request needs confirmation. Check its status or retry the same request; do not place a duplicate.</p><div class="bite-guest-stay-actions"><button data-sr="retry" type="button">Retry same request</button></div>';}
  else if(out&&v.food_enabled){form='<label>Hotel restaurant<select id="biteSRRestaurant">'+outlets.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===out.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>Choose food<select id="biteSRItem">'+(out.menu||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+money(x.price)+'</option>').join('')+'</select></label><div id="biteSROptions"></div><label>Quantity<input id="biteSRQuantity" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label>Cooking note (optional)<input id="biteSRNote" maxlength="100"></label><button data-sr="add" type="button">Add item</button><h3>Current cart</h3>'+state.lines.map((x,j)=>'<p>'+esc(x.quantity)+'× '+esc((out.menu||[]).find(m=>m.id===x.menu_item_id)?.name||'Menu item')+' <button type="button" data-sr="remove" data-index="'+j+'">Remove</button></p>').join('')+(state.lines.length?'<button data-sr="quote" type="button">Review price</button>':'')+
  (state.quote?'<section><h3>Review your request</h3>'+state.quote.lines.map(x=>'<p>'+esc(x.quantity)+'× '+esc(x.item_name)+' · '+esc((x.options||[]).map(o=>o.name).join(', '))+' · '+money(x.line_total)+'</p>').join('')+'<strong>'+money(state.quote.food_subtotal)+'</strong><p>Only added to the room bill after delivery.</p><button data-sr="submit" type="button">Send food request</button></section>':'');}
  else form='<p>Food ordering is not enabled for this stay. Contact reception for assistance.</p>';
  const allowed=Array.isArray(v.services)?v.services.filter(x=>Object.hasOwn(services,x)):[];
- const freeForm=!state.attempt&&allowed.length?'<h3>Room assistance</h3><label>Service<select id="biteSRService">'+allowed.map(x=>'<option value="'+esc(x)+'">'+esc(services[x])+'</option>').join('')+'</select></label><label>Request details (optional)<textarea id="biteSRServiceNote" maxlength="250" rows="2"></textarea></label><p>No charge. Checkout requests are reviewed by reception; your room stays active until reception completes checkout.</p><button data-sr="service" type="button">Send service request</button>':'';
+ const freeForm=!state.recoveryBlocked&&!state.attempt&&allowed.length?'<h3>Room assistance</h3><label>Service<select id="biteSRService">'+allowed.map(x=>'<option value="'+esc(x)+'">'+esc(services[x])+'</option>').join('')+'</select></label><label>Request details (optional)<textarea id="biteSRServiceNote" maxlength="250" rows="2"></textarea></label><p>No charge. Checkout requests are reviewed by reception; your room stays active until reception completes checkout.</p><button data-sr="service" type="button">Send service request</button>':'';
  const serviceRows=state.assistance.map(x=>'<article class="bite-guest-refund"><strong>'+esc(services[x.service]||'Service')+' · '+esc(x.status==='completed'?'Completed':x.status==='in_progress'?'In progress':label(x.status))+'</strong><p>'+esc(x.note||'')+'</p><p>No charge'+(x.overdue?' · Awaiting staff':'')+'</p>'+(x.resolution?'<p>'+esc(x.resolution)+'</p>':'')+'</article>').join('');
  content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>Room '+esc(v.room_number)+' · active stay</p><p>Reception '+esc(v.property.phone||'')+'</p>'+form+freeForm+'<h3>My service requests</h3>'+(serviceRows||'<p>No service request recorded.</p>')+'<h3>My food requests</h3>'+(orders||'<p>No request recorded.</p>')+'<div class="bite-guest-stay-actions"><button data-sr="refresh" type="button">Refresh status</button></div></section>';
- if(out&&!state.attempt)renderOptions();
+ if(out&&!state.recoveryBlocked&&!state.attempt)renderOptions();
  for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=state.busy;
 }
 function renderOptions(){
@@ -66,14 +82,15 @@ async function refresh({initial=false}={}){
   if(!current(seq,token))return;
   if(!v?.property?.name||!Array.isArray(v.outlets)||!Array.isArray(requests)||!Array.isArray(assistance))throw Error(safeError());
   state.view=v;state.requests=requests;state.assistance=assistance;
-  if(initial||!state.storageKey)await restoreAttempt(seq,token);
+  if(initial||!state.storageKey||state.recoveryBlocked)await restoreAttempt(seq,token);
   if(!current(seq,token))return;
-  if(state.attempt&&(state.attempt.kind==='service'?assistance:requests).some(x=>x.request_key===state.attempt.key)){const food=state.attempt.kind!=='service';state.attempt=null;if(food){state.lines=[];state.quote=null;}persist();}
-  render();status.textContent='Hotel access verified.';
+  if(!state.recoveryBlocked&&state.attempt&&(state.attempt.kind==='service'?assistance:requests).some(x=>x.request_key===state.attempt.key)){const food=state.attempt.kind!=='service';state.attempt=null;if(food){state.lines=[];state.quote=null;}persist();}
+  render();status.textContent=state.recoveryBlocked?recoveryWarning:'Hotel access verified.';
  }catch(e){if(!current(seq,token))return;clearView();status.textContent=e.code==='42501'?'Guest access expired or revoked. Ask reception for a new link.':safeError();content.innerHTML='<button type="button" data-sr="refresh">Retry access</button>';}
 }
 async function mutate(action,serviceDetails){
  if(state.busy||!state.view)return;
+ if(state.recoveryBlocked){status.textContent=recoveryWarning;return;}
  const seq=state.sequence,token=state.token;
  state.busy=true;for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=true;
  try{
@@ -107,12 +124,12 @@ async function mutate(action,serviceDetails){
  finally{if(state.token===token){state.busy=false;if(dialog.open&&document.visibilityState!=='hidden')render();}}
 }
 function close(){
- state.sequence++;state.token='';state.attempt=null;state.storageKey=null;state.lines=[];state.outlet=null;state.busy=false;clearView();dialog.close();clearInterval(timer);delete document.body.dataset.guestStayOpen;
+ state.sequence++;state.token='';state.attempt=null;state.storageKey=null;state.recoveryBlocked=false;state.lines=[];state.outlet=null;state.busy=false;clearView();dialog.close();clearInterval(timer);delete document.body.dataset.guestStayOpen;
  if(new URLSearchParams(root.location.hash.slice(1)).has('room'))history.replaceState(null,'',root.location.pathname+root.location.search);returnFocus?.focus?.();
 }
 function open(token){
  if(!dialog.open){returnFocus=document.activeElement;dialog.showModal();}
- if(state.token!==token){state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.busy=false;clearView();}
+ if(state.token!==token){state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.recoveryBlocked=false;state.busy=false;clearView();}
  document.body.dataset.guestStayOpen='true';const sheet=document.getElementById('biteLocationSheet');if(sheet){sheet.hidden=true;document.body.classList.remove('bite-location-locked');}
  clearInterval(timer);if(!tokenPattern.test(token)){clearView();status.textContent='Invalid guest link. Ask reception for a valid stay link.';return;}void refresh({initial:true});timer=setInterval(()=>{if(!state.busy&&!state.lines.length&&!state.attempt&&document.visibilityState==='visible')void refresh();},30000);
 }
@@ -138,5 +155,5 @@ function init(client){
  function route(){const t=new URLSearchParams(root.location.hash.slice(1)).get('room');if(t)open(t);else if(dialog.open)close();}
  root.addEventListener('hashchange',route);root.addEventListener('online',()=>{if(dialog.open&&!state.busy)void refresh();});route();
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={addLine,validAttempt};else root.BiteSmartRoom={init};
+if(typeof module!=='undefined'&&module.exports)module.exports={addLine,validAttempt,readSavedAttempt};else root.BiteSmartRoom={init};
 })(typeof window!=='undefined'?window:globalThis);
