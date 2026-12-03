@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 3 December 2026 — Batch 02 order queue follow-up candidate
+
+- Main #427 exact-head QA 47011984518 and actual Pages deployment 47013403148 succeeded, including live build attestation and public browser smoke. This supersedes the earlier skipped-deploy checkpoint.
+- Read-only production aggregate: 15 activated intents linked to matching order/financial records with zero restaurant or amount mismatches; 13 awaiting payment, 19 expired, no stranded payment_verified intent at observation. This is not a new provider-backed payment test.
+- Professional queue previously dropped refresh triggers during an in-flight read. Candidate coalesces them into one trailing scoped read; navigation and permission checks prevent stale follow-up. Three synthetic regression scenarios added; exact-head CI pending. No payment, schema or production business record changes. Provider sandbox and authenticated operator acceptance remain open.
+
 ## 3 December 2026 — Chat continuation checkpoint (read-only baseline)
 
 - Baseline main: `4ce3f01910d094bce2eae5024be1fe69060eeec7` (#427). PRs #423–427 are merged; do not recreate their changes.
