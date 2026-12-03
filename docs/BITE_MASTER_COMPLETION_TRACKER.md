@@ -1,5 +1,12 @@
 # Bite master completion tracker
 
+## 3 December 2026 — Durable payment and guest-access continuation
+
+- PR #431 exact-head [22/22 QA](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47031274856), [77/77 isolated hotel checks](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47031274856/job/143996448007), merged as `803f957ba338b675dfbb9a252ade2c208d76eeba`. New-key checkout retry leaves invoice snapshot/receipt count/event unchanged; separate receptionists racing for a future room create one reservation and folio. Main QA 47032514775 and actual Pages attestation remain separate.
+- Payment #429 remains draft. Earlier static CI 47031122332 had six failures because legacy fixture lacked conditional update support; corrected fixture. Subsequent isolated PostgreSQL job [144001267683](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47032720282/job/144001267683) passed service-only claim/terminal-evidence/stale-state/tenant/late-paid-conflict assertions. Latest branch also adds signed webhook recovery of lost provider-reference write and tests; a legacy activated-row fixture was missing its canonical order ID and has been corrected. Exact current CI, SQL/Edge integration, complete provider payments-list verification and authorized Cashfree sandbox still required. Candidate SQL is not a production migration. No business rows or payment flags changed.
+- Smart Room P087–P092: existing guest folio RPC validates a hashed expiring bearer link for one folio, and remains a read-only bill/receipt feature, NOT active-stay ordering authorization. No public room-service ordering RPC found in current catalog. Candidate makes the existing bill view clear private rendered content on backgrounding and recheck authorization immediately on return, ignoring late hidden responses. Two regression cases added; exact-head CI and actual live release required. Preserve authorized receipt access after checkout separately from any future active-stay session.
+- Commercial NO-GO continues. No synthetic production records, no design changes. Do not mark full P scenarios accepted from partial evidence.
+
 ## 3 December 2026 — Critical payment and hotel concurrency checkpoint
 
 - Main #430 at `b19e11ff78f11578d44ed5f93d085cf8725c7df2` passed [22/22 main QA](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47029076754), [actual Pages deploy and live build/browser attestation](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47030266969). This supersedes the earlier pending #428 deployment note.

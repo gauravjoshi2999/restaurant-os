@@ -27,6 +27,15 @@
    if(next)open(next);
    else if(dialog.open&&new URLSearchParams(new URL(event.oldURL).hash.slice(1)).has('stay'))close();
   });
+  // A previously rendered private statement must not survive tab/app suspension.
+  // Revalidate the same scoped bearer link immediately when visibility returns.
+  document.addEventListener('visibilitychange',()=>{
+   if(!dialog.open||!token)return;
+   if(document.visibilityState==='hidden'){
+    version++;$('biteGuestStayContent').replaceChildren();
+    $('biteGuestStayStatus').textContent='Hotel bill hidden. Return to this tab to verify access.';
+   }else if(document.visibilityState==='visible')void refresh();
+  });
   const t=new URLSearchParams(root.location.hash.slice(1)).get('stay');if(t)open(t);
  }
  function open(value){
@@ -38,10 +47,11 @@
   if(new URLSearchParams(root.location.hash.slice(1)).has('stay'))history.replaceState(null,'',root.location.pathname+root.location.search);returnFocus?.focus?.();
  }
  async function refresh(){
+  if(document.visibilityState==='hidden')return;
   const v=++version,t=token,status=$('biteGuestStayStatus');status.textContent='Checking hotel records…';
   try{
    if(!/^[a-f0-9]{64}$/.test(t))throw Error('This guest link is invalid or expired. Ask the hotel for a new link.');
-   const r=await sb.rpc('bite_guest_folio',{p_token:t});if(v!==version||t!==token)return;if(r.error)throw Error(r.error.code==='42501'?'This guest link is invalid, expired or revoked. Ask the hotel for a new link.':'Hotel records could not be loaded. Check your connection and retry.');
+   const r=await sb.rpc('bite_guest_folio',{p_token:t});if(v!==version||t!==token||document.visibilityState==='hidden')return;if(r.error)throw Error(r.error.code==='42501'?'This guest link is invalid, expired or revoked. Ask the hotel for a new link.':'Hotel records could not be loaded. Check your connection and retry.');
    render(r.data);status.textContent='Updated '+new Date().toLocaleTimeString('en-IN')+' · Hotel records. Bank settlement timing is confirmed by the hotel.';
   }catch(error){if(v!==version||t!==token)return;$('biteGuestStayContent').replaceChildren();status.textContent=error.message||'Unable to load this bill.';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.onclick=()=>void refresh();$('biteGuestStayContent').append(retry);$('biteGuestStayForm').hidden=false}
  }
