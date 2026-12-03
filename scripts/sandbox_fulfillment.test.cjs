@@ -9,7 +9,7 @@ async function attempt({paymentStatus='unpaid',fulfillment='Awaiting Payment',pr
  const query=()=>{let payload=null,filters=[];const qb={
   select(){return qb},eq(k,v){filters.push([k,v]);return qb},update(x){payload=x;return qb},
   async maybeSingle(){
-   if(payload){calls.push({payload,filters});if(writeError)return{data:null,error:{message:'write failed'}};if(concurrent)Object.assign(draft,concurrent);if(zeroRows||!filters.every(([k,v])=>draft[k]===v))return{data:null,error:null};Object.assign(draft,payload);}
+   if(payload){calls.push({payload,filters});if(writeError)return{data:null,error:{message:'write failed'}};if(concurrent)Object.assign(draft,concurrent);if(zeroRows||!filters.every(([k,v])=>draft[k]===v))return{data:null,error:null};Object.assign(draft,payload);return {data:{...draft},error:null};}
    else if(readError)return{data:null,error:{message:'read failed'}};
    return{data:filters.every(([k,v])=>draft[k]===v)?{...draft}:null,error:null};
   }
