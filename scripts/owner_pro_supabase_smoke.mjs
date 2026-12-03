@@ -2,6 +2,9 @@
 // shims, no direct auth.users inserts, no synthetic storage.objects metadata.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { loadLocalConfig, connect, api, rpc, deniedRpc, expectOK, evidence, sha256 } from './owner_pro_supabase_lib.mjs';
 
 const config = await loadLocalConfig(process.argv[2]);
@@ -486,6 +489,50 @@ try {
   assert.equal((await copy(reception)).status, 403);
   await deniedRpc(config, reception, 'bite_guest_document_list', { p_property: property, p_guest: guest.id });
   done('Guest direct/public/signed URL denial and same-JWT receptionist revocation enforced by real Edge/Auth/RLS');
+
+  // P140: recover one actual private object from a separately saved byte
+  // backup. The existing application document record must remain immutable.
+  // Only the existing disposable stack and synthetic PNG are permitted.
+  const recoveryDir = await mkdtemp(join(tmpdir(), 'bite-synthetic-private-recovery-'));
+  try {
+    const backupPath = join(recoveryDir, 'synthetic-guest.png');
+    const snapshot = (await db.query('select to_jsonb(d) as row from public.bite_guest_documents d where id=$1', [documentId])).rows[0].row;
+    const privileged = { token: config.SERVICE_ROLE_KEY };
+    const backup = await download(privileged, 'bite-guest-documents', begun.object_path);
+    assert.equal(backup.status, 200);
+    assert.equal(sha256(backup.bytes), sha256(png));
+    await writeFile(backupPath, backup.bytes, { mode: 0o600, flag: 'wx' });
+    const expectedDigest = sha256(backup.bytes);
+    const recoveryStart = performance.now();
+    expectOK(await api(config, owner, '/storage/v1/object/bite-guest-documents', { method: 'DELETE', body: { prefixes: [begun.object_path] } }), 'Disposable loss of one synthetic private file');
+    assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='bite-guest-documents' and name=$1", [begun.object_path])).rows[0].n, 0);
+    assert.equal((await copy(owner)).status, 404, 'Missing original bytes must fail closed');
+    const saved = await readFile(backupPath);
+    assert.equal(sha256(saved), expectedDigest);
+    expectOK(await upload(privileged, 'bite-guest-documents', begun.object_path, saved), 'Restore original synthetic bytes to same private key without upsert');
+    const recovered = await copy(owner);
+    assert.equal(recovered.status, 200);
+    assert.equal(sha256(recovered.bytes), expectedDigest);
+    assert.match(recovered.headers.get('cache-control'), /no-store/);
+    const after = (await db.query('select to_jsonb(d) as row from public.bite_guest_documents d where id=$1', [documentId])).rows[0].row;
+    assert.deepEqual(after, snapshot, 'Restoring bytes must not rewrite the canonical document record');
+    const restoredMeta = (await db.query("select count(*)::int n, min((metadata->>'size')::int) bytes from storage.objects where bucket_id='bite-guest-documents' and name=$1", [begun.object_path])).rows[0];
+    assert.equal(restoredMeta.n, 1);
+    assert.equal(restoredMeta.bytes, png.length);
+    expectDeniedFile(await download(owner, 'bite-guest-documents', begun.object_path), 'Restored direct authenticated URL');
+    expectDeniedFile(await download(null, 'bite-guest-documents', begun.object_path, 'public'), 'Restored public URL');
+    expectDeniedFile(await api(config, owner, '/storage/v1/object/sign/bite-guest-documents/' + begun.object_path, { method: 'POST', body: { expiresIn: 60 } }), 'Restored signed URL');
+    for (const actor of [other, cashier, admin, reception]) assert.equal((await copy(actor)).status, 403);
+    assert.equal((await copy(null)).status, 401);
+    assert.equal((await db.query("select count(*)::int n from public.bite_property_audit where entity_id=$1 and action='guest_document_complete'", [documentId])).rows[0].n, 1);
+    console.log('Synthetic single-object recovery elapsed ms: ' + Math.ceil(performance.now() - recoveryStart));
+    done('P140 actual synthetic private byte backup/loss/restore: digest parity, unchanged document record, no duplicate completion, original denial and revoked same-JWT access preserved');
+  } finally {
+    await rm(recoveryDir, { recursive: true, force: true });
+  }
+  // Scope: single object in the same disposable stack; no whole-project
+  // recovery, original Storage owner_id/timestamps, actual customer data,
+  // production RTO, provider secrets or hosted backup assertion.
 
   await deniedRpc(config, owner, 'bite_guest_document_command', { ...documentArgs, p_action: 'forget' }, ['22023']);
   expectOK(await api(config, owner, '/storage/v1/object/bite-guest-documents', { method: 'DELETE', body: { prefixes: [begun.object_path] } }), 'Actual guest byte deletion');
