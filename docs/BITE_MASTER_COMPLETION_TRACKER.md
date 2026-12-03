@@ -1,5 +1,13 @@
 # Bite master completion tracker
 
+## 3 December 2026 — Mandatory V1 stress audit quality gate
+
+- Use the [V1 stress-audit acceptance register](qa/BITE_V1_STRESS_AUDIT_REGISTER.md) as the linked extension of this existing tracker, not a separate project. All 142 P IDs, 125 L IDs and 58 routes x 4 widths map to existing batches. Deduplicate implementation, not acceptance criteria; preserve all previous evidence. The original 100-case floor is not a replacement for the 142 production gates.
+- Workbook: 125 synthetic observations (99 PASS, 23 MISMATCH, 3 REVIEW), 232 prototype responsive PASS, all 142 production rows NOT RUN at source. Prototype outcomes are investigation targets only. Per-case evidence is required, with PASS / FAIL / FIXED AND RETESTED / BLOCKED / NOT APPLICABLE and reason.
+- PR #428: exact-head 22/22 successful and merged. Main QA / Pages verification remains separate. PR #429: checkout verification race reproduced on exact source (5 of 8 tests failed); targeted corrected candidate passed 8/8 isolated mock tests. No provider activation, production data or schema changes. Keep payment fix gated on exact-head CI, integrated checkout, approved Cashfree sandbox and coordinated Edge release/recovery.
+- Apply mandatory P0 priorities before P1. Continue independent batches and record external blockers separately. No fake production bookings/payments, no redesign or scope expansion; retain approved customer food experience, compact Book Hotels, Owner and Smart Room design.
+- Current commercial launch decision: NO-GO pending scenario-specific P0, provider/device/security/recovery and actual seven-business-day pilot evidence.
+
 ## 3 December 2026 — Batch 02 order queue follow-up candidate
 
 - Main #427 exact-head QA 47011984518 and actual Pages deployment 47013403148 succeeded, including live build attestation and public browser smoke. This supersedes the earlier skipped-deploy checkpoint.

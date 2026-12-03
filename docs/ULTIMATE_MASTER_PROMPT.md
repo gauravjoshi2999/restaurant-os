@@ -154,3 +154,13 @@ For each completed change: **problem → root cause → files/DB objects changed
 
 ## FINAL EXECUTION COMMAND
 **Start now with the existing Bite repository and connected systems.** Understand the current implementation, find every consequential hidden defect, fix the highest-risk issues, finish launch-essential workflows, test the full Customer–Owner–Admin experience, and prepare an evidence-based controlled market launch. Think like a serious founder building a trustworthy food-tech business. **Do not stop at recommendations; do not declare success without evidence.**
+
+## Mandatory V1 stress-audit gate — 3 December 2026
+
+This additional acceptance gate applies to the later approved full hotel + restaurant V1 master execution scope; it does not restore earlier marketplace-only exclusions or add V2 scope. Use the [master tracker](BITE_MASTER_COMPLETION_TRACKER.md) and [stress-audit register](qa/BITE_V1_STRESS_AUDIT_REGISTER.md) together with the existing BITE Workflow & Launch skill. Preserve the latest approved Customer food experience and Owner/Smart Room design.
+
+- Review all 125 prototype workflow checks, 26 non-passing observations (23 MISMATCH, 3 REVIEW), 142 production scenarios and 232 responsive checks. Prototype evidence is not production acceptance.
+- For every applicable risk inspect actual source/schema, reproduce safely, identify root cause, implement the smallest integrated correction, add/run regression tests, verify, release after applicable gates and record evidence. Use stable scenario IDs; share one implementation for overlaps, never discard criteria.
+- Prioritize duplicate booking/payment/invoice, durable orders and reconnect, hotel/QR/room-service, financial integrity/history, role/privacy, POS, subscriptions, localization/performance and recovery. Test real role boundaries, invalid/repeated/interrupted/concurrent/unauthorized flows using isolated synthetic records. Do not create artificial production financial transactions.
+- Track scenario-specific PASS / FAIL / FIXED AND RETESTED / BLOCKED / NOT APPLICABLE with evidence/reason; retain original NOT RUN if not executed. No unsupported complete claims. Provider, real devices, private backup recovery and actual operator acceptance remain distinct gates; continue independent tasks.
+- Require exact-head CI, compatible migrations, security/recovery gates and verified live SHA. No commercial GO until mandatory P0 and operator acceptance including seven actual business-day cycles. Record GO / CONTROLLED PILOT ONLY / NO-GO with evidence.
