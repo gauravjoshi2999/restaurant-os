@@ -368,7 +368,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
      (!keys.some(k=>d[k])&&d.pending_receipts===0))throw Error('Invalid monthly review day.');
     previous=d.day;pending+=d.pending_receipts;
     keys.forEach(k=>totals[k]+=Number(d[k]));
-    const labels={missing_close:T('Cash closing बाकी','Cash closing missing'),changed_source:T('स्रोत बदले','Closing source changed'),variance:T('नकद अंतर','Cash variance'),reopened:T('पहले दोबारा खोला गया','Closing was reopened'),legacy_record:T('पुरानी closing का मिलान','Legacy closing review')};
+    const labels={missing_close:T('Cash closing बाकी','Cash closing missing'),changed_source:T('Closing का रिकॉर्ड या गणना मेल नहीं खाती','Closing evidence mismatch'),variance:T('नकद अंतर','Cash variance'),reopened:T('पहले दोबारा खोला गया','Closing was reopened'),legacy_record:T('पुरानी closing का मिलान','Legacy closing review')};
     rows.push([E(d.day),E(keys.filter(k=>d[k]).map(k=>labels[k]).concat(d.pending_receipts?[T('Pending receipt','Pending receipts')+' '+d.pending_receipts]:[]).join(' · '))]);
    }
    if(!Number.isSafeInteger(pending)||pending!==data.pending_receipts||
@@ -382,7 +382,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
      [E(T('वर्तमान Daily Closing','Current locked daily closings')),E(data.locked_days)],
      [E(T('बिना वर्तमान closing के सभी दिन','All days without current closing')),E(missingClosings)],
      [E(T('Closing बाकी','Cash movement days without current closing')),E(data.cash_days_without_current_close)],
-     [E(T('बदले हुए स्रोत','Changed closing sources')),E(data.changed_locked_days)],
+     [E(T('Closing रिकॉर्ड या गणना में अंतर','Closing evidence mismatches')),E(data.changed_locked_days)],
      [E(T('नकद अंतर वाले दिन','Days with cash variance')),E(data.variance_days)],
      [E(T('पहले खोले गए दिन','Previously reopened days')),E(data.reopened_days)],
      [E(T('पुरानी closing के रिकॉर्ड','Days with legacy closing records')),E(data.legacy_record_days)],

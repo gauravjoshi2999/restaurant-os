@@ -109,17 +109,30 @@ async function main(){
    const closing=await call('cash_close',{day,opening:'0',countedPaise:5000,expectedPaise:5000,sourceHash:canonical,reviewed:'on',note:'Synthetic month integrity'});
    let review=await integrity();assert.equal(review.consistent_days,1);assert.equal(review.changed_days,0);assert.equal(review.missing_days,28);
    assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,true);
+   const preparation=async()=>(await accountingReview(ids.p,ids.r,'2020-02-01','2020-02-29')).monthly_preparation;
+   const assertClosingEvidence=async(expected)=>{
+    const p=await preparation();assert.equal(p.locked_days,1);assert.equal(p.changed_locked_days,expected?1:0);
+    assert.equal(p.review_days.some(x=>x.day===day&&x.changed_source),expected);
+    assert.equal(p.final_close_available,false);
+   };
+   await assertClosingEvidence(false);
    await c.query('reset role');
    const original=(await c.query('select snapshot,source_hash from private.owner_cash_closings where id=$1',[closing.id])).rows[0];
    // Corrupt only a synthetic saved amount, leaving the original source IDs intact.
    await c.query("update private.owner_cash_closings set snapshot=jsonb_set(snapshot,'{0,amount_paise}','5001'::jsonb) where id=$1",[closing.id]);
    await sign(c);review=await integrity();assert.equal(review.changed_days,1);
    assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,false);assert.equal(review.rows.find(x=>x.day===day).hash_matches,true);
+   await assertClosingEvidence(true);
    await c.query('reset role');
    await c.query("update private.owner_cash_closings set snapshot=$2::jsonb,source_hash='incorrect' where id=$1",[closing.id,JSON.stringify(original.snapshot)]);
-   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).hash_matches,false);
-   await c.query('reset role');await c.query('update private.owner_cash_closings set source_hash=$2 where id=$1',[closing.id,original.source_hash]);
-   await sign(c);await call('cash_reopen',{id:closing.id,reason:'Synthetic reopen integrity'});
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).hash_matches,false);await assertClosingEvidence(true);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set source_hash=$2,expected_cash=expected_cash+1 where id=$1',[closing.id,original.source_hash]);
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).arithmetic_matches,false);await assertClosingEvidence(true);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set expected_cash=expected_cash-1,difference=difference+1 where id=$1',[closing.id]);
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).arithmetic_matches,false);await assertClosingEvidence(true);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set difference=difference-1 where id=$1',[closing.id]);
+   await sign(c);await assertClosingEvidence(false);await call('cash_reopen',{id:closing.id,reason:'Synthetic reopen integrity'});
+   console.log('PASS P110/P142 monthly preparation flags saved snapshot, hash, expected cash and difference corruption independently; restored fixture matches');
    review=await integrity();assert.equal(review.reopened_days,1);assert.equal(review.consistent_days,0);
   }finally{await c.query('rollback');await sign(c);}
   console.log('PASS month cash snapshot/hash integrity, same-ID changed amount detection, completed month and owner scope');

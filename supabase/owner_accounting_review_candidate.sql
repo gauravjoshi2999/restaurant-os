@@ -228,12 +228,21 @@ begin
   select * from private.owner_ops_ledger(p_property,p_from,p_to)
  ), hashes as (
   select l.day,md5(coalesce(string_agg(to_jsonb(l)::text,'|' order by l.id),'')) source_hash,
+   jsonb_agg(to_jsonb(l) order by l.id) snapshot,
+   coalesce(sum(case when l.method='cash' and not l.deposit_applied and l.direction='in' then l.amount_paise
+     when l.method='cash' and not l.deposit_applied and l.direction='out' then -l.amount_paise else 0 end),0)/100 cash_delta,
    count(*) filter(where l.method='cash' and not l.deposit_applied and l.direction in('in','out')) cash_rows
   from ledger l group by l.day
  ), daily as (
   select d.day,coalesce(h.cash_rows,0)>0 cash_activity,
    c.id is not null locked,c.difference,
-   c.id is not null and c.source_hash is distinct from coalesce(h.source_hash,md5('')) changed_source,
+   -- Keep the v1 response field, but flag any inconsistency in saved closing evidence.
+   c.id is not null and (
+    c.source_hash is distinct from coalesce(h.source_hash,md5(''))
+    or c.snapshot is distinct from coalesce(h.snapshot,'[]'::jsonb)
+    or c.expected_cash is distinct from c.opening_cash+coalesce(h.cash_delta,0)
+    or c.difference is distinct from c.counted_cash-c.expected_cash
+   ) changed_source,
    exists(select 1 from private.owner_cash_closings x where x.property_id=p_property and x.day=d.day and not x.locked) reopened,
    (exists(select 1 from public.bite_property_shift_closings x where x.property_id=p_property and x.shift_date=d.day)
     or exists(select 1 from public.restaurant_cashbook_closings x where x.close_date=d.day and exists(
