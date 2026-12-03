@@ -394,6 +394,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_fixture.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/live_checkout_durable_guard_candidate.sql
           psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_pg_test.sql
+          bash scripts/live_checkout_durable_claim_race.sh
 
   delivery-handoff-postgres-qa:
     runs-on: ubuntu-latest
