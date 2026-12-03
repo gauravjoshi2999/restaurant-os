@@ -28,6 +28,17 @@ const correctionSources = await Promise.all(correctionReview.orderedCandidates.m
   assert.equal(digest, gitBlob, 'Reviewed correction candidate changed: '+file);
   return {name:file, sql:bytes.toString('utf8'), sha256:sha256(bytes)};
 }));
+// Accounting candidates remain outside production migrations. Verify exact Git
+// blobs before running them on this disposable, egress-blocked native stack.
+const accountingSources = await Promise.all([
+  ['owner_accounting_review_candidate.sql','ef32fa689e9eaf43e4050ada0449f2ba6f8b3780'],
+  ['owner_month_cash_integrity_candidate.sql','5250739e6311a78ef83e1f374ed7497a75da1262'],
+].map(async ([name, gitBlob]) => {
+  const bytes=await readFile(`${root}supabase/${name}`);
+  const digest=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+  assert.equal(digest,gitBlob,'Reviewed accounting candidate changed: '+name);
+  return {name,sql:bytes.toString('utf8'),sha256:sha256(bytes)};
+}));
 // Install the separately reviewed online reservation and identity additions.
 const bookingSources = await Promise.all([
   ['20261202153000_customer_stay_requests.sql','6087692201bd2c0facbc873e688fe4daf35b354dfe9fe81a36f3c73516b8b87d'],
@@ -64,10 +75,14 @@ try {
     await db.query(candidate.sql);
     console.log('Applied correction candidate ONLY to disposable native stack: '+candidate.name);
   }
+  for(const candidate of accountingSources){
+    await db.query(candidate.sql);
+    console.log('Applied accounting candidate ONLY to disposable native stack: '+candidate.name);
+  }
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
   assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');
-  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), accountingCandidates:accountingSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
 } finally {
   await db.end();
 }
