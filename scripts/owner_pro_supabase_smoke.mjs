@@ -392,6 +392,73 @@ try {
   await deniedRpc(config,owner,'bite_front_desk_command',{...guestCorrection,p_request:randomUUID()},['P0001']);
   done('Native booking advance/cancellation preserves retained fee and returned amount; settled guest correction preserves original invoice, with stale and foreign-owner denial');
 
+// P137/P138: actual local Auth/PostgREST against synthetic paid ledger only.
+// The local service call represents fixture evidence, not a Cashfree payment.
+// Do not change production entitlement policy or gate an occupied stay.
+  const serviceActor={token:config.SERVICE_ROLE_KEY};
+  // The reviewed baseline is schema-only; the approved catalog seed from
+  // 20261128154000_paid_subscription_offers.sql is not part of that snapshot.
+  assert.equal((await db.query('select count(*)::int n from private.bite_subscription_offers')).rows[0].n,0);
+  await db.query("insert into private.bite_subscription_offers(catalog_version,offer_code,tier,amount_paise,billing_months,pos_bill_limit,room_limit,extra_pos_bills,hotel_checkout_unlimited,sale_enabled) values(1,'starter_year','starter',149900,12,1000,15,null,true,false)");
+  const enabledOffer=await db.query("update private.bite_subscription_offers set sale_enabled=true where catalog_version=1 and offer_code='starter_year' returning amount_paise");
+  assert.deepEqual(enabledOffer.rows,[{amount_paise:149900}]);
+  const subscriptionArgs={p_property:property,p_actor:owner.id,p_request:randomUUID(),p_catalog_version:1,p_offer_code:'starter_year'};
+  // Existing production pilot restriction must deny an unenrolled property.
+  await deniedRpc(config,serviceActor,'bite_prepare_paid_subscription',subscriptionArgs,['22023']);
+  assert.equal((await db.query('select count(*)::int n from private.bite_paid_subscription_attempts where property_id=$1',[property])).rows[0].n,0);
+  // Enroll only the synthetic property in this disposable native stack.
+  await db.query('insert into private.bite_paid_subscription_pilot_properties(property_id,enabled) values($1,true) on conflict(property_id) do update set enabled=true',[property]);
+  assert.equal((await db.query('select private.bite_paid_subscription_pilot_allowed($1) allowed',[property])).rows[0].allowed,true);
+  const preparedSubscription=await rpc(config,serviceActor,'bite_prepare_paid_subscription',subscriptionArgs);
+  assert.equal(preparedSubscription.amount_paise,149900);
+  const subscriptionPayment={p_property:property,p_actor:owner.id,p_attempt:preparedSubscription.attempt_id,p_payment_id:'990000000001',p_amount_paise:149900,p_currency:'INR'};
+  await deniedRpc(config,owner,'bite_record_paid_subscription',subscriptionPayment);
+  await rpc(config,serviceActor,'bite_record_paid_subscription',subscriptionPayment);
+  const subscriptionHistory=actor=>rpc(config,actor,'bite_owner_subscription_history',{p_property:property});
+  const activeSubscription=(await db.query('select count(*)::int n from private.bite_paid_active_offer($1,statement_timestamp())',[property])).rows[0].n;
+  assert.equal(activeSubscription,1);
+  const meterQuote=await rpc(config,owner,'bite_owner_pos_quote_v1',quoteArgs);
+  const meterId=randomUUID();
+  const meterPayload={...issue,p_request_id:meterId,p_payload:{...issue.p_payload,order_code:'QA-SUB-'+meterId,quote_token:meterQuote.quote_token}};
+  const meterOrder=await rpc(config,owner,'bite_owner_pos_issue_v1',meterPayload);
+  assert.deepEqual(await rpc(config,owner,'bite_owner_pos_issue_v1',meterPayload),meterOrder);
+  const paidSnapshot=await subscriptionHistory(owner);
+  assert.equal(paidSnapshot.receipt_count,1);
+  assert.equal(paidSnapshot.usage_count,1);
+  assert.equal(paidSnapshot.receipts[0].amount_paise,149900);
+  assert.equal(paidSnapshot.usage[0].order_id,meterOrder.order_id);
+  assert.ok(!JSON.stringify(paidSnapshot).includes(subscriptionPayment.p_payment_id));
+  for(let i=0;i<3;i++)assert.deepEqual(await subscriptionHistory(owner),paidSnapshot);
+  for(const actor of [other,cashier,reception,admin])await deniedRpc(config,actor,'bite_owner_subscription_history',{p_property:property});
+  await deniedRpc(config,null,'bite_owner_subscription_history',{p_property:property},['42501','PGRST301','PGRST202']);
+  done('P137 native verified receipt history repeated read and POS retry preserve one receipt and one usage event; foreign/staff denied');
+  // Simulate time elapsing only in the disposable database. The actual existing
+  // occupied stay must still permit checkout; no new entitlement enforcement.
+  await db.query("update private.bite_paid_subscription_terms set starts_at=statement_timestamp()-interval '2 years',ends_at=statement_timestamp()-interval '1 day' where receipt_id=$1",[preparedSubscription.attempt_id]);
+  assert.equal((await db.query('select count(*)::int n from private.bite_paid_active_offer($1,statement_timestamp())',[property])).rows[0].n,0);
+  const expiredHistory=await subscriptionHistory(owner);
+  assert.equal(expiredHistory.receipt_count,1);assert.equal(expiredHistory.usage_count,1);
+  const occupied=(await hotelWorkspace()).stays.find(x=>x.id===arrivalStay.id);
+  assert.equal(occupied.status,'in_house');
+  const arrivalFolio=(await hotelWorkspace()).folios.find(x=>x.id===arrivalStay.folio_id);
+  const amountDue=Number(arrivalFolio.totals.balance);
+  assert.ok(Number.isFinite(amountDue)&&amountDue>0);
+  const expiryCheckout={stay_ids:[arrivalStay.id],expected_balance:amountDue,cash:amountDue,upi:0,card:0,apply_deposit:false,deposit_returned:false,allow_credit:false};
+  const expiryRequest=randomUUID();
+  await deniedRpc(config,other,'bite_owner_pro_hotel_command',hotelArgs('checkout',expiryCheckout));
+  const expiryResult=await hotelCmd(owner,'checkout',expiryCheckout,expiryRequest);
+  assert.ok(expiryResult.stays[0].invoice?.number);
+  assert.deepEqual(await hotelCmd(owner,'checkout',expiryCheckout,expiryRequest),expiryResult);
+  const afterExpiry=await hotelWorkspace();
+  assert.equal(afterExpiry.stays.find(x=>x.id===arrivalStay.id).status,'checked_out');
+  assert.equal(Number(afterExpiry.folios.find(x=>x.id===arrivalStay.folio_id).totals.balance),0);
+  const closedInvoice=(await db.query('select invoice_number,invoice_snapshot from public.bite_folios where id=$1',[arrivalStay.folio_id])).rows[0];
+  assert.ok(closedInvoice.invoice_number&&closedInvoice.invoice_snapshot);
+  assert.deepEqual((await db.query('select invoice_number,invoice_snapshot,status from public.bite_folios where id=$1',[booked.folio_id])).rows[0],originalInvoice);
+  assert.deepEqual(await subscriptionHistory(owner),expiredHistory);
+  done('P138 native expired paid term preserves existing occupied guest checkout, existing invoice and subscription receipt/usage; new-action policy and export not certified');
+
+
   await deniedRpc(config, other, 'bite_owner_pos_quote_v1', quoteArgs);
   await db.query('update public.bite_property_members set active=false where property_id=$1 and user_id=$2', [property, owner.id]);
   assert.equal((await db.query('select role from public.restaurant_members where restaurant_id=$1 and user_id=$2', [restaurant, owner.id])).rows[0].role, 'owner');
