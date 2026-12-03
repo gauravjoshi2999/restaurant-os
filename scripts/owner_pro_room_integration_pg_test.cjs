@@ -155,6 +155,35 @@ async function main(){
  await sign();
  const counts=()=>admin("select (select count(*)::int from orders) orders,(select count(*)::int from bite_folio_entries) entries,(select count(*)::int from private.owner_recipe_uses) stock,(select count(*)::int from restaurant_order_payments) receipts");
  assert.deepEqual(await counts(),baseline);assert.equal((await rpc('bite_guest_food_queue_v1',[pid])).filter(x=>x.id===pending.id).length,1);
+ for(const [id,quantity] of [['L056',1],['L057',2],['L058',5],['L062',1],['L063',1]]){
+  await c.query('savepoint workbook_guest_food');
+  try{
+   let requested=[{...lines[0],quantity}];
+   if(id==='L063'){
+    const sandwich=await rpc('bite_owner_menu_save_v1',[rid,pid,randomUUID(),{id:null,name:'Synthetic Veg Sandwich',
+     category_name:'Room meals',dietary_type:'veg',available:true,code:'V02',favourite:false,
+     channels:{pos:false,online:false,qr:false,room:true},variants:[{id:randomUUID(),name:'Regular',price:'60.00'}],addon_ids:[]}]);
+    const variant=(await q('select c.id from menu_option_choices c join menu_items m on m.owner_variant_group_id=c.option_group_id where m.id=$1',[sandwich.id]))[0].id;
+    requested=[{menu_item_id:sandwich.id,quantity,option_choice_ids:[variant],note:''}];
+   }
+   await anon();
+   const fresh=await rpc('bite_room_guest_quote_v1',[serviceSession.token,rid,requested]);
+   const args=[serviceSession.token,rid,randomUUID(),requested,fresh.quote_token];
+   const first=await rpc('bite_guest_food_submit_v1',args);
+   assert.equal(first.status,'requested');
+   assert.equal(first.posted,false);
+   assert.equal((await rpc('bite_guest_food_submit_v1',args)).id,first.id);
+   await sign();
+   assert.equal((await rpc('bite_guest_food_queue_v1',[pid])).filter(row=>row.id===first.id).length,1);
+   assert.deepEqual(await counts(),baseline);
+   console.log('PASS workflow '+id);
+  }finally{
+   await c.query('rollback to savepoint workbook_guest_food');
+   await c.query('release savepoint workbook_guest_food');
+   await sign();
+  }
+ }
+
  pass('guest request replay retains one task without sale, charge, receipt or stock');
  await sign(other);await rejected('foreign staff cannot accept guest task',()=>rpc('bite_guest_food_staff_v1',[pid,pending.id,'accept','requested','']),/permission/);await sign();
  const act=(action,expected,reason='')=>rpc('bite_guest_food_staff_v1',[pid,pending.id,action,expected,reason]);
