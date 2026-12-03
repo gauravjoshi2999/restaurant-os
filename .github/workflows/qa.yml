@@ -631,6 +631,9 @@ jobs:
         run: npm install --no-save --ignore-scripts --package-lock=false pg@8.23.1
       - name: Test scoped Owner transactions on disposable PostgreSQL 17
         run: node scripts/owner_pro_${{ matrix.module }}_pg_test.cjs
+      - name: Rehearse synthetic PostgreSQL logical recovery
+        if: matrix.module == 'operations'
+        run: bash scripts/owner_pro_synthetic_restore_ci.sh "${{ job.services.postgres.id }}"
       - name: Verify legacy cash reopens on the serialized source-close variant
         if: matrix.module == 'legacy_cash'
         env:
