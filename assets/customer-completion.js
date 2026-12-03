@@ -4,7 +4,7 @@
  const pendingKey='bite_pending_checkout_v2',dismissedPendingKey='bite_hidden_payment_reminder';let favouritesUser=null,offersToken=0,restoreToken=0,recoveryBusy=false,lastRestoreAttemptKey=null;
  const notice=(message)=>{let el=document.getElementById('biteCustomerNotice');if(!el){el=document.createElement('div');el.id='biteCustomerNotice';el.className='bite-toast';el.setAttribute('role','status');document.body.append(el);}el.textContent=message;el.hidden=false;clearTimeout(notice.timer);notice.timer=setTimeout(()=>el.hidden=true,7000);};
  const readPending=()=>{try{return JSON.parse(localStorage.getItem(pendingKey)||'null');}catch{return null;}};
- function savePendingCheckout(){try{if(!pendingLiveCheckout){localStorage.removeItem(pendingKey);return;}localStorage.setItem(pendingKey,JSON.stringify({customerId:activeCustomerId,id:pendingLiveCheckout.id,key:checkoutRequestKey,restaurantId:pendingLiveCheckout.restaurantId||null,cartSignature:pendingLiveCheckout.cartSignature||null,intentCreatedAt:pendingLiveCheckout.intentCreatedAt||null,started:pendingLiveCheckout.started,verifyOnly:pendingLiveCheckout.verifyOnly,sessionNeedsReplacement:!!pendingLiveCheckout.sessionNeedsReplacement,confirmationRequired:!!pendingLiveCheckout.confirmationRequired,expectedAmount:pendingLiveCheckout.expectedAmount,amountReviewRequired:pendingLiveCheckout.amountReviewRequired}));}catch{}}
+ function savePendingCheckout(){try{if(!pendingLiveCheckout){localStorage.removeItem(pendingKey);return;}localStorage.setItem(pendingKey,JSON.stringify({customerId:activeCustomerId,id:pendingLiveCheckout.id,key:checkoutRequestKey,restaurantId:pendingLiveCheckout.restaurantId||null,cartSignature:pendingLiveCheckout.cartSignature||null,intentCreatedAt:pendingLiveCheckout.intentCreatedAt||null,started:pendingLiveCheckout.started,verifyOnly:pendingLiveCheckout.verifyOnly,sessionNeedsReplacement:!!pendingLiveCheckout.sessionNeedsReplacement,confirmationRequired:!!pendingLiveCheckout.confirmationRequired,expectedAmount:pendingLiveCheckout.expectedAmount,amountReviewRequired:pendingLiveCheckout.amountReviewRequired,recoveredEarlierPayment:!!pendingLiveCheckout.recoveredEarlierPayment}));}catch{}}
  function saveCheckoutKey(key){try{localStorage.setItem(pendingKey,JSON.stringify({customerId:activeCustomerId,key}));}catch{}}
  function dismissPendingPaymentBanner(id){
   if(id)try{sessionStorage.setItem(dismissedPendingKey,id);}catch{}
@@ -15,7 +15,7 @@
   if(!pendingLiveCheckout){bar?.remove();return;}
   let dismissed=false;
   try{dismissed=sessionStorage.getItem(dismissedPendingKey)===pendingLiveCheckout.id;}catch{}
-  if(dismissed||window.BiteCheckoutUX?.freshCartRequested){bar?.remove();return;}
+  if(dismissed||(window.BiteCheckoutUX?.freshCartRequested&&!pendingLiveCheckout.recoveredEarlierPayment)){bar?.remove();return;}
   if(!bar){bar=document.createElement('div');bar.id='pendingPaymentBanner';bar.className='bite-pending-banner';$('homeView').prepend(bar);}
   bar.replaceChildren();
   const message=document.createElement('span');message.textContent=pendingLiveCheckout.confirmationRequired&&!pendingLiveCheckout.started?'Restaurant confirmation pending · No payment collected':pendingLiveCheckout.restoreUnavailable?'Previous payment status unavailable':'Previous payment not confirmed';
@@ -48,7 +48,7 @@
    id:saved.id,restaurantId:saved.restaurantId||null,
    cartSignature:saved.cartSignature||null,intentCreatedAt:saved.intentCreatedAt||null,
    session:null,started:!!saved.started,verifyOnly:true,confirmationRequired:!!saved.confirmationRequired,
-   sessionNeedsReplacement:!!saved.sessionNeedsReplacement,
+   sessionNeedsReplacement:!!saved.sessionNeedsReplacement,recoveredEarlierPayment:!!saved.recoveredEarlierPayment,
    expectedAmount:Number.isFinite(Number(saved.expectedAmount))?Number(saved.expectedAmount):null
   };
   try{
@@ -59,7 +59,8 @@
    const {data,error}=await q.maybeSingle();
    if(error)throw error;
    if(token!==restoreToken||activeCustomerId!==userId)return;
-   if(!data||['activated','failed','expired'].includes(data.status)){
+   const attempted=!!(data?.provider_order_id||data?.provider_attempted_at);
+   if(!data||data.status==='activated'||(['failed','expired'].includes(data.status)&&!attempted)){
     // Only a successful own-account server read may retire a local recovery.
     pendingLiveCheckout=null;checkoutRequestKey=null;
     savePendingCheckout();$('pendingPaymentBanner')?.remove();
@@ -74,7 +75,7 @@
     intentCreatedAt:data.created_at,session:null,
     started:!!data.provider_order_id||!!data.provider_attempted_at||!!saved.started,
     verifyOnly:!!data.provider_order_id||!!data.provider_attempted_at||!!saved.started||!!saved.sessionNeedsReplacement,
-    sessionNeedsReplacement:!!saved.sessionNeedsReplacement,
+    sessionNeedsReplacement:!!saved.sessionNeedsReplacement,recoveredEarlierPayment:!!saved.recoveredEarlierPayment,
     confirmationRequired:!!data.confirmation_required||!!saved.confirmationRequired,expectedAmount:Number(data.amount)
    };
    savePendingCheckout();
@@ -126,6 +127,19 @@
    }
   }
  }
+ async function recoverEarlierPayment(previousId,currentId,accountId){
+  if(!accountId||activeCustomerId!==accountId||pendingLiveCheckout?.id!==currentId||
+    !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(previousId)||previousId===currentId)return false;
+  const {data,error}=await sb.from('bite_live_checkout_intents').select('id,customer_id,checkout_key,restaurant_id,created_at,status,provider_order_id,provider_attempted_at,confirmation_required,amount').eq('customer_id',accountId).eq('id',previousId).maybeSingle();
+  if(error||!data||data.id!==previousId||data.customer_id!==accountId||activeCustomerId!==accountId||pendingLiveCheckout?.id!==currentId)return false;
+  // Do not replace the fresh cart or contact/address fields with earlier data.
+  // The saved reference is for status verification only.
+  checkoutRequestKey=data.checkout_key||null;
+  pendingLiveCheckout={id:data.id,restaurantId:data.restaurant_id,intentCreatedAt:data.created_at,session:null,started:true,verifyOnly:true,confirmationRequired:!!data.confirmation_required,expectedAmount:Number(data.amount),recoveredEarlierPayment:true};
+  if(window.BiteCheckoutUX)window.BiteCheckoutUX.freshCartRequested=true;
+  savePendingCheckout();renderPendingPaymentBanner();
+  return true;
+ }
  async function loadFavourites(){const user=activeCustomerId;if(!user){favouriteRestaurantIds.clear();renderFavouriteButton();return;}try{const {data,error}=await sb.from('bite_customer_favourites').select('restaurant_id').eq('customer_id',user);if(error)throw error;if(user!==activeCustomerId)return;favouritesUser=user;favouriteRestaurantIds=new Set((data||[]).map(x=>x.restaurant_id));renderFavouriteButton();renderRestaurants();}catch{favouritesUser=null;}}
  function renderFavouriteButton(){let button=$('restaurantFavourite');if(!button){button=document.createElement('button');button.id='restaurantFavourite';button.className='secondary bite-favourite';button.type='button';$('restaurantDescription').after(button);button.addEventListener('click',toggleFavourite);}const saved=activeRestaurant&&favouriteRestaurantIds.has(activeRestaurant.id);button.textContent=saved?'♥ Saved to favourites':'♡ Save restaurant';button.setAttribute('aria-pressed',String(!!saved));}
  async function toggleFavourite(){if(!activeCustomerId){showAuth('login');return;}const button=$('restaurantFavourite'),rid=activeRestaurant?.id;if(!rid)return;button.disabled=true;try{if(favouritesUser!==activeCustomerId)await loadFavourites();const exists=favouriteRestaurantIds.has(rid);const r=exists?await sb.from('bite_customer_favourites').delete().eq('customer_id',activeCustomerId).eq('restaurant_id',rid):await sb.from('bite_customer_favourites').insert({customer_id:activeCustomerId,restaurant_id:rid});if(r.error)throw r.error;exists?favouriteRestaurantIds.delete(rid):favouriteRestaurantIds.add(rid);renderFavouriteButton();renderRestaurants();}catch(e){notice(e.message||'Favourite save nahi hua.');}finally{button.disabled=false;}}
@@ -148,7 +162,7 @@
  }
  function clearSensitiveState(){window.BiteOrderConfirmation?.stop();restoreToken++;lastRestoreAttemptKey=null;recoveryBusy=false;pendingLiveCheckout=null;checkoutRequestKey=null;favouritesUser=null;$('customerProfileEdit')?.remove();$('pendingPaymentBanner')?.remove();}
  function showPaymentVerifiedNotice(){notice('Payment confirmed. View your order in My Orders.');}
-  window.BiteCustomerExtras={renderPendingPaymentBanner,dismissPendingPaymentBanner,showPaymentVerifiedNotice,showServerQuote,isRecovering:()=>recoveryBusy,renderCategories,renderFavouriteButton,loadFavourites,resetCoupon,loadOffers,savePendingCheckout,saveCheckoutKey,restorePendingCheckout,renderAccountExtras,clearSensitiveState};
+  window.BiteCustomerExtras={renderPendingPaymentBanner,dismissPendingPaymentBanner,showPaymentVerifiedNotice,showServerQuote,isRecovering:()=>recoveryBusy,renderCategories,renderFavouriteButton,loadFavourites,resetCoupon,loadOffers,savePendingCheckout,saveCheckoutKey,restorePendingCheckout,recoverEarlierPayment,renderAccountExtras,clearSensitiveState};
  renderCategories();$('discoveryPinInput').value=currentDiscoveryPin;if(currentDiscoveryPin)$('customerLocationLabel').textContent='Location selected';
  $('discoveryLocationForm').addEventListener('submit',e=>{e.preventDefault();setPin($('discoveryPinInput').value.trim());});$('chooseDiscoveryAddress').addEventListener('click',chooseAddress);
  ['filterOpenNow','filterFavourites'].forEach(id=>$(id).addEventListener('click',()=>{if(id==='filterFavourites'&&!activeCustomerId){showAuth('login');return;}const active=$(id).getAttribute('aria-pressed')!=='true';$(id).setAttribute('aria-pressed',String(active));$(id).classList.toggle('active',active);renderRestaurants();}));
