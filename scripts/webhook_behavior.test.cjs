@@ -8,7 +8,7 @@ const source=stripTypeScriptTypes(fs.readFileSync('supabase/functions/cashfree-w
 async function invoke(options={}){
  let handler,activations=0,writes=0,providerReads=0,refundSyncs=0;
  const cfId=(options.legacy?'bite_':'bite_live_')+'11111111111141118111111111111111';
- const intent={id:'11111111-1111-4111-8111-111111111111',status:options.activated?'activated':'awaiting_payment',amount:100,currency:'INR',provider_order_id:cfId};
+ const intent={id:'11111111-1111-4111-8111-111111111111',status:options.activated?'activated':'awaiting_payment',amount:100,currency:'INR',provider_order_id:cfId,customer_id:'fixture-customer',provider_attempted_at:'2026-12-01T00:00:00Z',activated_order_id:options.activated?'qa-order':null};
  const chain={select(){return this},eq(){return this},neq(){return this},maybeSingle:async()=>({data:chain.table==='orders'?{id:intent.id,is_demo:false,status:'Received'}:chain.table==='order_financials'?{id:'qa-financial',customer_payable_amount:100,currency:'INR',is_demo:false,payment_status:'pending'}:intent}),update(){writes++;return this},then(resolve){resolve({})}};
  const context={REFUND_EVENTS:new Set(['REFUND_STATUS_WEBHOOK','AUTO_REFUND_STATUS_WEBHOOK']),
   syncVerifiedRefund:async()=>{refundSyncs++;return {ok:true,recorded:true,status:'succeeded',provider_status:'SUCCESS'};},
