@@ -383,3 +383,37 @@ for(const [id,status,label] of [['L088','preparing','बन रहा है'],[
   assert.ok(h.A.routes['order-detail'].render().includes(label));
  });
 }
+
+function recoveryFixture(h,{missing='',wrongActor=false}={}){
+ const req=randomUUID(),id=randomUUID(),code='QA-RECOVER-'+req;
+ h.tables.bite_owner_restaurant_requests=missing==='request'?[]:[{request_id:req,restaurant_id:h.scope.restaurantId,property_id:h.scope.propertyId,actor_id:wrongActor?randomUUID():h.scope.userId,kind:'pos.issue',result:missing==='result'?null:{order_id:id,order_code:code}}];
+ h.tables.bite_owner_pos_issue_details=missing==='detail'?[]:[{order_id:id,request_id:req,restaurant_id:h.scope.restaurantId,property_id:h.scope.propertyId}];
+ if(missing!=='order')h.tables.orders.push({...h.tables.orders.find(o=>o.channel.startsWith('POS - ')),id,order_code:code,channel:'POS - Takeaway'});
+ let pending=true;
+ h.A.hasPendingRequest=action=>{assert.equal(action,'restaurant.bite_owner_pos_issue_v1');return pending;};
+ h.A.recoverRequest=async(action,verify)=>{assert.equal(action,'restaurant.bite_owner_pos_issue_v1');if(!pending)return false;const ok=await verify(req);if(ok)pending=false;return ok;};
+ return {req,id,code,pending:()=>pending};
+}
+test('P135 read-only recovery opens the original canonical receipt and preserves another draft',async()=>{
+ const h=harness();await h.resource.load(h.scope);h.A.s.uiLanguage='en';const p=recoveryFixture(h);
+ assert.match(h.A.routes.pos.render(),/Check previous receipt/);
+ const draft={orderCode:'DIFFERENT-UNISSUED-DRAFT',lines:[]};h.A.s.restaurant.draft=draft;
+ const n=h.calls.length;const result=await h.A.actions['r-recover-issued-receipt']({});
+ assert.equal(result.id,p.id);assert.equal(p.pending(),false);assert.equal(h.A.view,'bill-detail');assert.equal(h.A.p.id,p.id);assert.equal(h.A.s.restaurant.draft,draft);
+ assert.deepEqual(h.calls.slice(n).filter(x=>x.table).map(x=>x.table),['bite_owner_restaurant_requests','bite_owner_pos_issue_details','orders']);
+ assert.equal(h.calls.slice(n).some(x=>x.rpc||x.mutation),false);
+ assert.doesNotMatch(h.A.routes.pos.render(),/Check previous receipt/);
+});
+test('P135 unknown, foreign, incomplete or missing canonical receipt never clears uncertain request',async()=>{
+ for(const opts of [{missing:'request'},{missing:'result'},{missing:'detail'},{missing:'order'},{wrongActor:true}]){
+  const h=harness();await h.resource.load(h.scope);h.A.s.uiLanguage='en';const p=recoveryFixture(h,opts),n=h.calls.length;
+  assert.equal(await h.A.actions['r-recover-issued-receipt']({}),false);assert.equal(p.pending(),true);assert.notEqual(h.A.view,'bill-detail');
+  assert.match(h.A.lastModal.body,/Do not collect again/);assert.equal(h.calls.slice(n).some(x=>x.rpc||x.mutation),false);
+ }
+});
+test('P135 receipt recovery clears only the already issued draft and refuses revoked UI permission',async()=>{
+ const h=harness();await h.resource.load(h.scope);const p=recoveryFixture(h);h.A.s.restaurant.draft={orderCode:p.code,lines:[]};
+ await h.A.actions['r-recover-issued-receipt']({});assert.equal(h.A.s.restaurant.draft,null);
+ const denied=harness();await denied.resource.load(denied.scope);const d=recoveryFixture(denied),n=denied.calls.length;denied.setAllowed(false);
+ assert.equal(await denied.A.actions['r-recover-issued-receipt']({}),false);assert.equal(d.pending(),true);assert.equal(denied.calls.length,n);
+});
