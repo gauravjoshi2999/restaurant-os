@@ -79,6 +79,15 @@ async function runMore(ctx){
   // Exact partial payment + real customer debt, no browser/manual duplicate debit.
   const cid=randomUUID();await admin.query("insert into restaurant_customers(id,restaurant_id,full_name,phone)values($1,$2,'Synthetic debtor','9000000011')",[cid,ids.rid]);
   const debt=await rpc('bite_owner_pos_issue_v1',args(randomUUID(),{...issue,order_code:'CREDIT-'+randomUUID(),discount_amount:'0.00',customer_id:cid,tenders:[{method:'Cash',amount:'50.05',date:today}]}));assert.equal(Number(debt.due),150.05);
+  const creditRequest=randomUUID();
+  const creditBill={...issue,order_code:'BOOK-CREDIT-'+creditRequest,discount_amount:'0.00',customer_id:cid,tenders:[]};
+  const credit=await rpc('bite_owner_pos_issue_v1',args(creditRequest,creditBill));
+  const replay=await rpc('bite_owner_pos_issue_v1',args(creditRequest,creditBill));
+  assert.equal(replay.order_id,credit.order_id);
+  assert.equal(Number(credit.due),200.10);
+  const posted=(await admin.query('select o.restaurant_customer_id,d.due_at_issue,(select count(*)::int from restaurant_order_payments p where p.order_id=o.id) receipts from orders o join bite_owner_pos_issue_details d on d.order_id=o.id where o.order_code=$1 and o.restaurant_id=$2',[creditBill.order_code,ids.rid])).rows;
+  assert.equal(posted.length,1);assert.equal(posted[0].restaurant_customer_id,cid);assert.equal(Number(posted[0].due_at_issue),200.10);assert.equal(posted[0].receipts,0);
+  console.log('PASS workflow L082');
   const debtRow=(await admin.query('select o.restaurant_customer_id,d.due_at_issue from orders o join bite_owner_pos_issue_details d on d.order_id=o.id where o.id=$1',[debt.order_id])).rows[0];assert.equal(debtRow.restaurant_customer_id,cid);assert.equal(Number(debtRow.due_at_issue),150.05);
   await expectFail(()=>rpc('bite_owner_pos_issue_v1',args(randomUUID(),{...issue,order_code:'NO-CUSTOMER',tenders:[]})),/customer/);
   await expectFail(()=>rpc('bite_owner_pos_issue_v1',args(randomUUID(),{...issue,order_code:'OVERPAY',tenders:[{method:'Cash',amount:'191.00',date:today}]})),/exceed|Invalid|positive/);
