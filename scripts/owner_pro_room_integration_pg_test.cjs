@@ -157,8 +157,10 @@ async function main(){
  const act=(action,expected,reason='')=>rpc('bite_guest_food_staff_v1',[pid,pending.id,action,expected,reason]);
  await rejected('guest request cannot skip kitchen state',()=>act('fulfill','requested'),/Invalid guest food transition/);
  await rejected('legacy service action cannot bypass guest order contract',()=>rpc('bite_owner_pro_hotel_command',[pid,'service_next',{id:pending.id},randomUUID()]),/guest food request action/);
- await rejected('pending request prevents direct stay checkout',()=>q("update public.bite_stays set status='checked_out' where id=$1",[stay.id]),/Resolve outstanding guest food|permission denied/);
- await rejected('pending request prevents room transfer',()=>q('update public.bite_stays set room_id=$2 where id=$1',[stay.id,nextRoom]),/Resolve outstanding guest food|permission denied/);
+ await c.query('reset role');
+ await rejected('pending request prevents direct stay checkout',()=>q("update public.bite_stays set status='checked_out' where id=$1",[stay.id]),/Resolve outstanding guest food/);
+ await rejected('pending request prevents room transfer',()=>q('update public.bite_stays set room_id=$2 where id=$1',[stay.id,nextRoom]),/Resolve outstanding guest food/);
+ await sign();
  assert.equal((await act('accept','requested')).status,'in_progress');assert.equal((await act('accept','requested')).status,'in_progress');
  assert.equal((await act('ready','in_progress')).status,'ready');assert.deepEqual(await counts(),baseline);
  const fulfilled=await act('fulfill','ready');assert.equal(fulfilled.status,'completed');assert.equal(fulfilled.posted,true);assert.deepEqual(await act('fulfill','ready'),fulfilled);

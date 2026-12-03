@@ -51,7 +51,9 @@ begin
  end if;
  if (select count(*) from private.bite_guest_food_requests where stay_id=g.stay_id and phase in('requested','in_progress','ready'))>=10 then
   raise exception 'Review outstanding requests with reception first' using errcode='22023';end if;
- perform 1 from public.menu_items where restaurant_id=p_restaurant order by id for share;
+ -- Verify own-outlet scope before acquiring any menu lock.
+ q:=private.bite_room_guest_quote_v1(p_token,p_restaurant,p_lines);
+ perform 1 from public.menu_items where restaurant_id=p_restaurant and id in(select (l->>'menu_item_id')::uuid from jsonb_array_elements(p_lines) l) order by id for share;
  perform 1 from public.menu_option_groups where restaurant_id=p_restaurant order by id for share;
  perform 1 from public.menu_option_choices where restaurant_id=p_restaurant order by id for share;
  q:=private.bite_room_guest_quote_v1(p_token,p_restaurant,p_lines);
