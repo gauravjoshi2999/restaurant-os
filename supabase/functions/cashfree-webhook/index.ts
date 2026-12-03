@@ -49,20 +49,35 @@ Deno.serve(async req=>{
  const id=cfId.slice(10).replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/,"$1-$2-$3-$4-$5");
  const url=Deno.env.get("SUPABASE_URL")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
  const db=createClient(url,service);
- const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,status,amount,currency,provider_order_id,activated_order_id").eq("id",id).maybeSingle();
+ const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,customer_id,status,amount,currency,provider_order_id,provider_attempted_at,activated_order_id").eq("id",id).maybeSingle();
  if(ie)return json({error:"Database unavailable"},503);
- if(!intent||intent.provider_order_id!==cfId)return json({ok:true,ignored:true});
- if(intent.status==="activated")return json({ok:true,already_activated:true});
+ if(!intent)return json({ok:true,ignored:true});
+ // A signed notification is not payment evidence. An authenticated provider
+ // GET and the canonical ID/amount/currency must still match. Recover a lost
+ // provider POST response only when the database recorded an actual attempt.
+ if(intent.provider_order_id&&intent.provider_order_id!==cfId)return json({error:"Provider reference mismatch"},409);
+ if(!intent.provider_order_id&&!intent.provider_attempted_at)return json({error:"Unrecorded provider attempt requires reconciliation"},503);
+ if(intent.status==="activated")return intent.activated_order_id&&intent.provider_order_id===cfId?json({ok:true,already_activated:true,order_id:intent.activated_order_id}):json({error:"Activated payment reference incomplete"},503);
  const provider=await fetch("https://api.cashfree.com/pg/orders/"+encodeURIComponent(cfId),{headers:{"x-api-version":"2023-08-01","x-client-id":appId,"x-client-secret":secret},signal:AbortSignal.timeout(12000)}).catch(()=>null);
  if(!provider||!provider.ok)return json({error:"Provider verification unavailable"},503);
- const verified=await provider.json();
- if(verified.order_id!==cfId||verified.order_status!=="PAID"||verified.order_currency!=="INR"||intent.currency!=="INR"||!Number.isFinite(Number(verified.order_amount))||!Number.isFinite(Number(intent.amount))||Math.abs(Number(verified.order_amount)-Number(intent.amount))>0.001)return json({error:"Payment not verified"},409);
+ let verified;try{verified=await provider.json()}catch{return json({error:"Invalid provider response"},503)}
+ if(verified?.order_id!==cfId||verified.order_status!=="PAID"||verified.order_currency!=="INR"||intent.currency!=="INR"||verified.order_amount==null||intent.amount==null||!Number.isFinite(Number(verified.order_amount))||!Number.isFinite(Number(intent.amount))||Math.abs(Number(verified.order_amount)-Number(intent.amount))>0.001)return json({error:"Payment not verified"},409);
  if(intent.status==="awaiting_payment"){
- const {error:ue}=await db.from("bite_live_checkout_intents").update({status:"payment_verified",updated_at:new Date().toISOString()}).eq("id",id).eq("status","awaiting_payment");
- if(ue)return json({error:"Verification update failed"},503);
+  const {data:marked,error:ue}=await db.from("bite_live_checkout_intents").update({status:"payment_verified",provider_order_id:cfId,updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",intent.customer_id).eq("status","awaiting_payment").select("id").maybeSingle();
+  if(ue)return json({error:"Verification update failed"},503);
+  if(!marked){
+   const {data:latest,error:le}=await db.from("bite_live_checkout_intents").select("status,provider_order_id,activated_order_id").eq("id",id).eq("customer_id",intent.customer_id).maybeSingle();
+   if(le||!latest||latest.provider_order_id!==cfId)return json({error:"Payment needs reconciliation"},503);
+   if(latest.status==="activated")return latest.activated_order_id?json({ok:true,already_activated:true,order_id:latest.activated_order_id}):json({error:"Order activation incomplete"},503);
+   if(latest.status!=="payment_verified")return json({error:"Payment needs reconciliation"},503);
+  }
+ }else if(intent.status!=="payment_verified"||intent.provider_order_id!==cfId){
+  // A paid event for a locally expired checkout is an unresolved financial
+  // conflict, not a new order or a successful no-op acknowledgement.
+  return json({error:"Paid checkout requires reconciliation"},503);
  }
  const {data:orderId,error:fe}=await db.rpc("bite_finalize_verified_live_checkout",{p_intent_id:id});
- if(fe)return json({error:"Payment verified; activation requires reconciliation"},503);
+ if(fe||!orderId)return json({error:"Payment verified; activation requires reconciliation"},503);
  return json({ok:true,verified:true,order_id:orderId});
  }
  if(!/^bite_[0-9a-f]{32}$/i.test(cfId))return json({ok:true,ignored:true});
