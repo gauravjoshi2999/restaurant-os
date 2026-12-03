@@ -90,7 +90,8 @@ async function main(){
  async function anon(){await c.query('reset role');await q("select set_config('request.jwt.claim.sub','',false)");await c.query('set role anon');}
  await anon();await rejected('anonymous caller cannot issue a stay token',()=>rpc('bite_room_guest_issue_v1',[pid,stay.id]),/permission denied/);
  const view=await guestView();assert.equal(view.room_number,'701');assert.equal(view.food_enabled,true);assert.deepEqual(view.outlets.map(x=>x.id),[rid]);
- assert.ok(view.outlets[0].menu.some(x=>x.id===menu.id));assert.ok(!JSON.stringify(view).includes('Synthetic integration guest'));assert.ok(!JSON.stringify(view).includes(stay.folio_id));
+ assert.ok(view.outlets[0].menu.some(x=>x.id===menu.id));
+ assert.ok(view.outlets[0].menu.find(x=>x.id===menu.id).option_groups.some(g=>g.choices.some(c=>c.id===cup)));assert.ok(!JSON.stringify(view).includes('Synthetic integration guest'));assert.ok(!JSON.stringify(view).includes(stay.folio_id));
  const guestQuote=await rpc('bite_room_guest_quote_v1',[session.token,rid,lines]);assert.equal(guestQuote.status,'quote_only');assert.equal(Number(guestQuote.food_subtotal),40.10);
  pass('anonymous active-stay token can see only own outlet menu and canonical room-option quote without guest identity');
  await rejected('room identifier is not guest authorization',()=>rpc('bite_room_guest_view_v1',[room]),/invalid or expired/);
@@ -146,6 +147,7 @@ async function main(){
  const requestKey=randomUUID();
  const send=()=>rpc('bite_guest_food_submit_v1',[serviceSession.token,rid,requestKey,lines,pq.quote_token]);
  await anon();const pending=await send();assert.equal(pending.status,'requested');assert.equal(pending.posted,false);assert.equal(Number(pending.quoted_total),40.10);assert.deepEqual(await send(),pending);
+ const recovered=await rpc('bite_guest_food_list_v1',[serviceSession.token]);assert.equal(recovered.length,1);assert.equal(recovered[0].request_key,requestKey);assert.equal(recovered[0].id,pending.id);pass('guest recovers lost response from own stay request list');
  await rejected('same guest key with changed quantity rejected',()=>rpc('bite_guest_food_submit_v1',[serviceSession.token,rid,requestKey,[{...lines[0],quantity:3}],pq.quote_token]),/different details/);
  await rejected('anon cannot fulfill',()=>rpc('bite_guest_food_staff_v1',[pid,pending.id,'fulfill','ready','']),/permission denied/);
  await rejected('foreign request identity rejected',()=>rpc('bite_guest_food_status_v1',[serviceSession.token,randomUUID()]),/unavailable/);

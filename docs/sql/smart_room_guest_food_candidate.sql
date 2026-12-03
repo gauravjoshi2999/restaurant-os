@@ -182,4 +182,19 @@ revoke all on function private.bite_guest_food_lock_v1(text),private.bite_guest_
 revoke all on function public.bite_guest_food_submit_v1(text,uuid,uuid,jsonb,text),public.bite_guest_food_status_v1(text,uuid),public.bite_guest_food_staff_v1(uuid,uuid,text,text,text),public.bite_guest_food_queue_v1(uuid) from public,anon,authenticated;
 grant execute on function public.bite_guest_food_submit_v1(text,uuid,uuid,jsonb,text),public.bite_guest_food_status_v1(text,uuid) to anon,authenticated;
 grant execute on function public.bite_guest_food_staff_v1(uuid,uuid,text,text,text),public.bite_guest_food_queue_v1(uuid) to authenticated;
+-- The guest can recover a lost submission response from its own stay only.
+create or replace function private.bite_guest_food_list_v1(p_token text)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare g private.bite_room_guest_sessions;
+begin
+ g:=private.bite_room_guest_assert_v1(p_token);
+ return (select coalesce(jsonb_agg(row_data order by created_at desc),'[]'::jsonb) from(
+ select private.bite_guest_food_result_v1(q.task_id)||jsonb_build_object('request_key',q.request_key) row_data,q.created_at
+ from private.bite_guest_food_requests q where q.property_id=g.property_id and q.stay_id=g.stay_id
+ order by q.created_at desc,q.task_id limit 100) z);
+end $fn$;
+create or replace function public.bite_guest_food_list_v1(p_token text)
+returns jsonb language sql stable security definer set search_path='' as $select private.bite_guest_food_list_v1(p_token)$;
+revoke all on function private.bite_guest_food_list_v1(text),public.bite_guest_food_list_v1(text) from public,anon,authenticated;
+grant execute on function public.bite_guest_food_list_v1(text) to anon,authenticated;
 commit;
