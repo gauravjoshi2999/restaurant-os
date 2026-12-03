@@ -194,7 +194,7 @@ begin
  order by q.created_at desc,q.task_id limit 100) z);
 end $fn$;
 create or replace function public.bite_guest_food_list_v1(p_token text)
-returns jsonb language sql stable security definer set search_path='' as $select private.bite_guest_food_list_v1(p_token)$;
+returns jsonb language sql stable security definer set search_path='' as $$select private.bite_guest_food_list_v1(p_token)$$;
 revoke all on function private.bite_guest_food_list_v1(text),public.bite_guest_food_list_v1(text) from public,anon,authenticated;
 grant execute on function public.bite_guest_food_list_v1(text) to anon,authenticated;
 commit;
