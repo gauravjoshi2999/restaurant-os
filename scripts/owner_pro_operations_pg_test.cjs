@@ -159,7 +159,7 @@ async function main(){
   for(const historicalScope of ['property_id','restaurant_id']){
    await c.query('begin');
    try{
-    await c.query('reset role');await c.query('insert into public.bite_owner_historical_entries('+historicalScope+') values($1)',[historicalScope==='property_id'?ids.p:ids.r]);await sign(c);
+    await c.query('reset role');if(historicalScope==='property_id')await c.query("insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,room_number,amount,created_by) values($1,'room',$2,$3::date-2,$3::date-1,'Synthetic cutover','Fixture room',100,$4)",[randomUUID(),ids.p,dates.day,ids.owner]);else await c.query("insert into public.bite_owner_historical_entries(request_id,entry_kind,restaurant_id,record_date,customer_name,amount,visit_type,items,created_by) values($1,'pos',$2,$3::date-1,'Synthetic cutover',100,'takeaway','[{\"name\":\"Fixture\",\"quantity\":1,\"unit_price\":100}]'::jsonb,$4)",[randomUUID(),ids.r,dates.day,ids.owner]);await sign(c);
     await rejectedOpening(()=>open(),/Existing financial records require a reconciled historical cutover/);
     await c.query('reset role');assert.equal((await c.query("select count(*)::int n from bite_daily_book_entries where property_id=$1 and kind='opening'",[ids.p])).rows[0].n,0);
    } finally{await c.query('rollback');await sign(c);}
@@ -194,6 +194,25 @@ async function main(){
   workspace=await ws();let expense=workspace.expenses.find(x=>x.id===bill);assert.equal(expense.payments.length,1);assert.equal(expense.payments[0].amountPaise,5000);
   await reject(()=>call('expense_payment',{...exp,amount:'151'}),/exceeds/);
   await reject(()=>call('expense_save',{id:bill,title:expense.title,amount:'40',day:dates.day,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Cannot erase paid',expectedUpdated:expense.updatedAt}),/immutable|below payments/);
+  // The ₹200 bill is incurred once. Its ₹50 allocation is a payment, not another ₹50 expense.
+  let evidence=await accountingReview(),parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'20000');
+  assert.equal(parts.selected_bills_paid_asof,'5000');
+  assert.equal(parts.selected_bills_due_asof,'15000');
+  assert.equal(parts.legacy_restaurant_expense,'0','linked payment must not appear as another incurred expense');
+  assert.equal(parts.legacy_hotel_expense,'0');
+  assert.equal(evidence.period_components.net_profit,null);
+  // Later payments must not reduce the historical as-of outstanding amount.
+  const monthEnd=new Date(dates.month+'T12:00:00Z');monthEnd.setUTCMonth(monthEnd.getUTCMonth()+1);monthEnd.setUTCDate(0);
+  const endOfPrior=monthEnd.toISOString().slice(0,10);
+  await c.query('begin');try{
+  const priorBill=(await call('expense_save',{title:'Synthetic prior month expense',amount:'300',day:dates.month,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Later payment',initialMethod:'unpaid'})).id;
+  await call('expense_payment',{id:priorBill,amount:'100',day:dates.day,method:'cash',reference:'SYNTH-PRIOR-EXP-2'});
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'30000');assert.equal(parts.selected_bills_paid_asof,'0');assert.equal(parts.selected_bills_due_asof,'30000');
+  assert.equal(parts.legacy_restaurant_expense,'0');
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS period expense evidence: bill once, as-of payment, historical payable, no fabricated profit');
   console.log('PASS payable expense separates bill/receipt/cash and caps duplicate payments');
   // Disposable demo-data correction: independently created unpaid manual bill.
   const demoBill=(await call('expense_save',{title:'Synthetic mistaken expense',amount:'125.05',day:dates.yesterday,category:'Other',workspace:'restaurant',initialMethod:'unpaid'})).id;
@@ -296,6 +315,13 @@ async function main(){
   const recipe=(await call('recipe_save',{name:'Synthetic recipe',menuId:menu,servings:1,ingredients:[{stockId:stock,quantity:.5}],note:'One ingredient'})).id;
   const useReq=randomUUID();await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);assert.equal((await ws()).stock[0].quantity,16);
   const blocked=await call('recipe_use',{id:recipe,portions:100,reference:'SYNTH-BATCH-SHORT'});assert.equal(blocked.status,'blocked');assert.equal((await ws()).stock[0].quantity,16);
+  const stockEvidence=extra(await accountingReview());
+  assert.equal(stockEvidence.recipe_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.recipe_recorded_cost.count,1);
+  assert.equal(stockEvidence.waste_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.other_stock_out_cost.amount_paise,'20000');
+  assert.equal(stockEvidence.online_provider_fee.amount_paise,null);
+  console.log('PASS original recipe, waste, other stock-out valuation evidence without purchase/opening duplication');
   console.log('PASS physical count stale review, wastage and recipe atomic shortage/replay');
   // Exercise exact deployed staff guard. Only the server-created, transaction-bound
   // authorization marker permits a cashier's canonical recipe consumption.
@@ -344,6 +370,13 @@ async function main(){
 
   const salaryReq=randomUUID(),salary={staffId:employee,month,amount:'600',day:dates.day,method:'cash',reference:'SYNTH-SALARY-1'};await call('salary_payment',salary,salaryReq);await call('salary_payment',salary,salaryReq);await reject(()=>call('salary_payment',{...salary,amount:'401'}),/balance|due|approved/i);
   await reject(()=>call('payroll_recall',{month,reason:'Cannot recall after payment'}),/Paid payroll/);
+
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(evidence.period_components.full_payroll_months,true);
+  assert.equal(parts.approved_salary_gross,'100000');assert.equal(parts.approved_salary_bonus,'0');
+  assert.equal(parts.approved_salary_deductions,'0');
+  assert.equal(components(await accountingReview()).approved_salary_gross,undefined,'partial month must not report approved salary as zero');
+  console.log('PASS period payroll evidence: approved earned month, later payment independent');
   console.log('PASS attendance conflict/correction, leave cancel, payroll recall/reapprove/payment cap');
   // Isolated salary/advance correction; roll back all changes to shared fixtures.
   await c.query('begin');
@@ -402,6 +435,22 @@ async function main(){
   await c.query('reset role');await c.query("update order_financials set payment_status='partially_refunded',refund_amount_actual=100 where order_id=$1",[online]);assert.equal((await ws()).ledger.find(x=>x.id==='sale:'+online).amountPaise,90000,'provider refund cannot erase the verified food basis');
   await c.query('reset role');await c.query("update order_financials set payment_status='pending' where order_id=$1",[online]);assert(!(await ws()).ledger.some(x=>x.id==='sale:'+online));
   await c.query('reset role');await c.query("update order_financials set payment_status='paid',refund_amount_actual=0 where order_id=$1",[online]);await sign(c);
+  let onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_recorded_commission.amount_paise,'9000');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'0');
+  assert.equal(onlineEvidence.online_provider_fee.known_count,0);
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,null);
+  assert.equal(onlineEvidence.settlement_recorded_commission.amount_paise,'5000');
+  assert.equal(onlineEvidence.settlement_owner_matched_receipt.amount_paise,'45000');
+  assert.equal(onlineEvidence.standalone_pos_tax_missing.amount_paise,null);
+  await c.query('begin');try{await c.query('reset role');
+  await c.query("update order_financials set provider_fee_actual=12.34,tax_amount=45 where order_id=$1",[online]);
+  await sign(c);onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,'1234');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'4500');
+  assert.equal((await accountingReview()).supplemental_evidence.profit_verified,false);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS recorded online tax/commission/actual fees and settlement evidence separated; unknown not zero');
   console.log('PASS online food value excludes delivery/platform payment and keeps provider receipts separate');
   await sign(c,ids.cashier);for(const table of ['order_financials','restaurant_settlements','restaurant_suppliers','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'cashier direct finance denied: '+table);
   await sign(c,ids.manager);for(const table of ['order_financials','restaurant_settlements','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'inventory-only manager finance denied: '+table);
