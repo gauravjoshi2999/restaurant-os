@@ -15,7 +15,7 @@ begin
   raise exception 'Property-wide owner financial review required' using errcode='42501';end if;
  if p_month is null or p_month<'2000-01-01'::date or p_month<>date_trunc('month',p_month::timestamp)::date or p_month>=today then
   raise exception 'Choose a completed business month starting on day one' using errcode='22023';end if;
- last_day:=(p_month+interval '1 month-1 day')::date;
+ last_day:=(p_month+interval '1 month' - interval '1 day')::date;
  if last_day>=today then raise exception 'Choose a completed business month' using errcode='22023';end if;
  with dates as (select p_month+i as day from generate_series(0,last_day-p_month)i),
  ledger as materialized (select * from private.owner_ops_ledger(p_property,p_month,last_day)),
