@@ -395,6 +395,12 @@ try {
   const serviceActor={token:config.SERVICE_ROLE_KEY};
   await db.query("update private.bite_subscription_offers set sale_enabled=true where catalog_version=1 and offer_code='starter_year'");
   const subscriptionArgs={p_property:property,p_actor:owner.id,p_request:randomUUID(),p_catalog_version:1,p_offer_code:'starter_year'};
+  // Existing production pilot restriction must deny an unenrolled property.
+  await deniedRpc(config,serviceActor,'bite_prepare_paid_subscription',subscriptionArgs,['22023']);
+  assert.equal((await db.query('select count(*)::int n from private.bite_paid_subscription_attempts where property_id=$1',[property])).rows[0].n,0);
+  // Enroll only the synthetic property in this disposable native stack.
+  await db.query('insert into private.bite_paid_subscription_pilot_properties(property_id,enabled) values($1,true) on conflict(property_id) do update set enabled=true',[property]);
+  assert.equal((await db.query('select private.bite_paid_subscription_pilot_allowed($1) allowed',[property])).rows[0].allowed,true);
   const preparedSubscription=await rpc(config,serviceActor,'bite_prepare_paid_subscription',subscriptionArgs);
   assert.equal(preparedSubscription.amount_paise,149900);
   const subscriptionPayment={p_property:property,p_actor:owner.id,p_attempt:preparedSubscription.attempt_id,p_payment_id:'990000000001',p_amount_paise:149900,p_currency:'INR'};
