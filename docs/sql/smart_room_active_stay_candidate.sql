@@ -117,7 +117,9 @@ begin
  end if;
  return jsonb_build_object('property',jsonb_build_object('name',p.name,'phone',p.phone),
   'room_number',(select number from public.bite_rooms where id=g.room_id and property_id=g.property_id),
-  'expires_at',g.expires_at,'food_enabled',jsonb_array_length(outlets)>0,'outlets',outlets);
+  'expires_at',g.expires_at,'food_enabled',jsonb_array_length(outlets)>0,'outlets',outlets,
+  'services',jsonb_build_array('water','assistance','checkout')||
+  case when 'housekeeping'=any(p.capabilities) and coalesce((select show_housekeeping from public.bite_property_ui_preferences where property_id=p.id),false) then '["housekeeping"]'::jsonb else '[]'::jsonb end);
 end $fn$;
 
 -- Reuse the existing exact menu pricing and option validation. Quote only:
