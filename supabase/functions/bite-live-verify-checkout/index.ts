@@ -16,7 +16,7 @@ Deno.serve(async(req)=>{
  const id=String(body?.intent_id||"");
  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return respond({error:"Invalid intent ID"},400);
  const db=createClient(url,service);
- const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,customer_id,restaurant_id,amount,currency,status,provider_order_id,activated_order_id,created_at").eq("id",id).maybeSingle();
+ const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,customer_id,restaurant_id,amount,currency,status,provider_order_id,provider_attempted_at,activated_order_id,created_at").eq("id",id).maybeSingle();
  if(ie)return respond({error:"Database unavailable"},503);
  if(!intent||intent.customer_id!==user.id)return respond({error:"Checkout not found"},404);
  const unresolved=(verified:boolean)=>respond({status:"payment_check_required",verified,error:"Checkout changed during verification. Keep this checkout reference and contact support before paying again."},503);
@@ -27,19 +27,22 @@ Deno.serve(async(req)=>{
  };
  // A failed compare-and-set means the earlier provider observation cannot be
  // returned as the current checkout state. Never clear a potentially paid cart.
- const reconcileRace=async(providerPaid:boolean)=>{
+ const reconcileRace=async(providerPaid:boolean,nonTerminal=false)=>{
   const {data:latest,error}=await db.from("bite_live_checkout_intents").select("status,activated_order_id").eq("id",id).eq("customer_id",user.id).maybeSingle();
   if(error||!latest)return unresolved(providerPaid);
   if(latest.status==="activated")return latest.activated_order_id?respond({status:"activated",order_id:latest.activated_order_id,verified:true}):unresolved(true);
   if(latest.status==="payment_verified")return await finalize();
-  if(latest.status==="expired"&&!providerPaid)return respond({status:"expired",verified:false});
+  if(latest.status==="expired"&&!providerPaid&&!nonTerminal)return respond({status:"expired",verified:false});
   // PAID versus local expiry requires controlled reconciliation, not a new
   // payment, a fabricated order, or automatic resurrection of the intent.
   return unresolved(providerPaid);
  };
  if(intent.status==="activated")return intent.activated_order_id?respond({status:"activated",order_id:intent.activated_order_id}):unresolved(true);
  if(intent.status==="payment_verified")return await finalize();
- if(intent.status!=="awaiting_payment")return respond({status:intent.status,verified:false});
+ // A provider-attempted expired intent is not evidence that money did not move.
+ // Repeat status checks must not undo the preceding conflict safety response.
+ const recheckingExpired=intent.status==="expired"&&!!(intent.provider_order_id||intent.provider_attempted_at);
+ if(intent.status!=="awaiting_payment"&&!recheckingExpired)return respond({status:intent.status,verified:false});
  const canonicalId="bite_live_"+id.replaceAll("-","");
  if(intent.provider_order_id&&intent.provider_order_id!==canonicalId)return respond({error:"Valid provider reference missing"},409);
  intent.provider_order_id=canonicalId;
@@ -58,6 +61,7 @@ Deno.serve(async(req)=>{
   if(!expired)return await reconcileRace(false);
   return respond({status:"expired",verified:false});
  }
+ if(recheckingExpired)return await reconcileRace(cf.order_status==="PAID" ? true : false, true);
  if(cf.order_status!=="PAID")return respond({status:"awaiting_payment",verified:false});
  const {data:updated,error:ue}=await db.from("bite_live_checkout_intents").update({status:"payment_verified",provider_order_id:canonicalId,updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").select("id,status").maybeSingle();
  if(ue)return respond({error:"Could not record verification"},503);
