@@ -241,12 +241,18 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         try{this.assertCurrent(scope);const result=await send(saved.id);this.assertCurrent(scope);root.localStorage.removeItem(key);return result;}
         catch(error){if(['P0001','42501','P0002','40001'].includes(error.code)||/^(22|23)/.test(error.code||''))root.localStorage.removeItem(key);throw error;}
       },
+      hasPendingRequest(action){
+        const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
+        try{return root.localStorage.getItem(key)!==null;}catch{return false;}
+      },
       async recoverRequest(action,findConfirmed){
         const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
-        let saved;try{saved=JSON.parse(root.localStorage.getItem(key)||'null');}catch{return false;}
+        this.assertCurrent(scope);
+        let saved,raw;try{raw=root.localStorage.getItem(key);saved=JSON.parse(raw||'null');}catch{return false;}
         if(!saved?.id)return false;
         const confirmed=await findConfirmed(saved.id);this.assertCurrent(scope);
-        if(confirmed===true){root.localStorage.removeItem(key);return true;}return false;
+        // A delayed recovery response must not remove a replacement request.
+        if(confirmed===true&&root.localStorage.getItem(key)===raw){root.localStorage.removeItem(key);return true;}return false;
       },
       async mutate(key,operation,options={}){
         if(locks.has(key)||locks.size)return false;
