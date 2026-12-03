@@ -238,6 +238,29 @@ async function main(){
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_remove(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_append(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');workspace=await ws();assert.equal(workspace.stock[0].quantity,14);
   await c.query('reset role');assert.equal((await c.query('select count(*)::int n from private.owner_recipe_write_authorizations')).rows[0].n,0);
+  // P117 partial: exercise a cancelled source after actual canonical recipe consumption.
+  // A status change must not return cooked ingredients to stock or post a second movement.
+  await c.query('begin');try{
+   const cancelled=randomUUID();
+   await c.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,created_by)values($1,$2,$3,'Own Platform',400,'Preparing',$4)",[cancelled,ids.r,'SYNTH-CANCEL-'+cancelled.slice(0,8),ids.owner]);
+   await c.query("insert into order_items(order_id,item_name,quantity,unit_price,line_total,menu_item_id)values($1,'Synthetic cooked dish',2,200,400,$2)",[cancelled,menu]);
+   await sign(c);const before=(await ws()).stock[0].quantity;
+   const applied=await hook(cancelled);assert.equal(applied.status,'applied');
+   assert.equal((await ws()).stock[0].quantity,before-1);
+   await c.query('reset role');
+   const movementsBefore=(await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n;
+   assert(movementsBefore>0);
+   // Simulates persisted cancellation status, not the provider/Owner cancellation RPC.
+   await c.query("update orders set status='Cancelled' where id=$1",[cancelled]);
+   await sign(c);await c.query('savepoint cancelled_retry');
+   try{await reject(()=>hook(cancelled),/Eligible order required/);}finally{await c.query('rollback to savepoint cancelled_retry');await c.query('release savepoint cancelled_retry');}
+   assert.equal((await ws()).stock[0].quantity,before-1,'cooked consumption must not be blindly reversed');
+   await c.query('reset role');
+   assert.equal((await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n,movementsBefore);
+   assert.equal((await c.query('select status from private.owner_recipe_uses where id=$1',[applied.id])).rows[0].status,'applied');
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P117 partial: cooked recipe consumption remains after persisted cancellation and cancelled source retry denied; actual cancellation workflow/return-waste review separate');
+  await c.query('reset role');
   // Legacy full receipt remains one full posting. New deferred receipt headers cannot
   // be edited by a legacy API or an arbitrary direct update after receiving.
   const legacy=randomUUID();await c.query("insert into restaurant_purchases(id,restaurant_id,supplier_id,purchase_date,total_amount,payment_method,created_by)values($1,$2,$3,$4,200,'Unpaid',$5)",[legacy,ids.r,supplier,dates.day,ids.owner]);
@@ -328,6 +351,26 @@ async function main(){
   await c.query('reset role');await c.query("select set_config('fixture.admin','true',false)");await sign(c);assert.equal((await c.query('select count(*)::int n from order_financials where restaurant_id=$1',[ids.r])).rows[0].n,1,'platform admin finance access retained');await c.query("select set_config('fixture.admin','false',false)");
   await c.query('reset role');await c.query("insert into restaurant_members(restaurant_id,user_id,role)values($1,$2,'manager')",[ids.r,ids.other]);await sign(c,ids.other);assert.equal((await c.query('select count(*)::int n from order_financials where restaurant_id=$1',[ids.r])).rows[0].n,1,'independent legacy restaurant membership is deliberately preserved');await sign(c);
   console.log('PASS direct SELECT finance boundaries for cashier/inventory manager; Admin and independent legacy membership preserved');
+  // P130: keep one authenticated manager connection open while the independent
+  // fixture administrator revokes its membership. Do not refresh its JWT.
+  const openManager=await connect();
+  try{
+   await sign(openManager,ids.manager);
+   const managerRead=async()=>(await openManager.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;
+   const visible=await managerRead();assert.equal(visible.rights.inventory,true);assert.equal(visible.rights.finance,false);
+   const claimBefore=(await openManager.query("select current_setting('request.jwt.claim.sub',true) sub")).rows[0].sub;
+   await c.query('reset role');
+   await c.query('update public.bite_property_members set active=false where property_id=$1 and user_id=$2',[ids.p,ids.manager]);
+   try{
+    await reject(managerRead,/Active property membership required/i);
+    await reject(()=>call('stock_save',{name:'Denied stale manager',category:'Pantry',unit:'kg',min:'0',rate:'0',opening:'0',day:dates.day},randomUUID(),openManager),/membership|required|permission/i);
+    assert.equal((await openManager.query("select current_setting('request.jwt.claim.sub',true) sub")).rows[0].sub,claimBefore);
+    assert.equal((await c.query("select count(*)::int n from public.restaurant_inventory_items where restaurant_id=$1 and name='Denied stale manager'",[ids.r])).rows[0].n,0);
+   }finally{await c.query('update public.bite_property_members set active=true where property_id=$1 and user_id=$2',[ids.p,ids.manager]);}
+   assert.equal((await managerRead()).rights.inventory,true);
+  }finally{await openManager.end();await sign(c);}
+  console.log('PASS P130 same authenticated manager connection rejects next workspace read and stock mutation after membership revocation; no new stock row');
+
   workspace=await ws();let snap=workspace.cashSnapshots[dates.day];const cash=workspace.ledger.filter(x=>x.day===dates.day&&x.method==='cash'&&!x.depositApplied).reduce((n,x)=>n+(x.direction==='in'?1:x.direction==='out'?-1:0)*x.amountPaise,0);const openingCash=5000,expected=openingCash*100+cash;
   await reject(()=>call('cash_close',{day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:'stale',reviewed:'on',note:'Closing check'}),/changed/);
   const closeReq=randomUUID(),close={day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:snap.sourceHash,reviewed:'on',note:'Count and source reviewed'};
