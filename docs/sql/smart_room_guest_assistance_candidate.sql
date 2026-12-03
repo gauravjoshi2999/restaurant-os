@@ -204,4 +204,11 @@ begin
 end $fn$;
 revoke all on function public.bite_guest_service_inbox_v1(uuid) from public,anon,authenticated;
 grant execute on function public.bite_guest_service_inbox_v1(uuid) to authenticated;
+create or replace function public.bite_owner_pro_hotel_workspace(p_property uuid)
+returns jsonb language sql stable security definer set search_path='' as $fn$
+ select private.bite_owner_pro_hotel_workspace(p_property)||
+ case when private.bite_can(p_property,'hotel_rooms') then jsonb_build_object('guest_service_inbox',public.bite_guest_service_inbox_v1(p_property)) else '{}'::jsonb end
+$fn$;
+revoke all on function public.bite_owner_pro_hotel_workspace(uuid) from public,anon;
+grant execute on function public.bite_owner_pro_hotel_workspace(uuid) to authenticated;
 commit;

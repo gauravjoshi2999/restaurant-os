@@ -248,5 +248,5 @@ test('enabled Smart Room queue coalesces in-flight notifications and ignores rev
  const {app,access}=setup(ctx=>ctx.BiteOwnerProfessional.register('hotel',A=>{A.route('room-service',{},()=> '');return {queueEnabled:()=>enabled,load:async()=>{if(++reads===2)await new Promise(resolve=>release=resolve);}};}));
  await app.go('room-service');const first=app.refreshOpenOrderQueue();const next=app.refreshOpenOrderQueue(),again=app.refreshOpenOrderQueue();assert.equal(reads,2);release();await Promise.all([first,next,again]);assert.equal(reads,3);
  enabled=false;await app.refreshOpenOrderQueue();assert.equal(reads,3);
- enabled=true;access.property.id='other-property';await app.refreshOpenOrderQueue();assert.equal(reads,3);
+ enabled=true;app._mountedKey=app.scope().key;access.property.id='other-property';await app.refreshOpenOrderQueue();assert.equal(reads,3);
 });
