@@ -106,11 +106,11 @@ begin
  if p.business_type='hybrid' and array['room_service','charge_to_room']::text[] <@ p.capabilities then
   select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,'menu',
    (select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'name',m.name,'price',m.price,'variant_group_id',m.owner_variant_group_id,'option_groups',
-     (select coalesce(jsonb_agg(jsonb_build_object('id',g.id,'name',g.name,'min_select',g.min_select,'max_select',g.max_select,'choices',
+     (select coalesce(jsonb_agg(jsonb_build_object('id',og.id,'name',og.name,'min_select',og.min_select,'max_select',og.max_select,'choices',
         (select coalesce(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'price_delta',c.price_delta) order by c.sort_order,c.id),'[]'::jsonb)
-         from public.menu_option_choices c where c.restaurant_id=m.restaurant_id and c.option_group_id=g.id and c.is_available)) order by link.sort_order,g.id),'[]'::jsonb)
-      from public.menu_item_option_groups link join public.menu_option_groups g on g.id=link.option_group_id and g.restaurant_id=link.restaurant_id
-      where link.restaurant_id=m.restaurant_id and link.menu_item_id=m.id and link.is_available and g.is_available)) order by m.sort_order,m.id),'[]'::jsonb)
+         from public.menu_option_choices c where c.restaurant_id=m.restaurant_id and c.option_group_id=og.id and c.is_available)) order by link.sort_order,og.id),'[]'::jsonb)
+      from public.menu_item_option_groups link join public.menu_option_groups og on og.id=link.option_group_id and og.restaurant_id=link.restaurant_id
+      where link.restaurant_id=m.restaurant_id and link.menu_item_id=m.id and link.is_available and og.is_available)) order by m.sort_order,m.id),'[]'::jsonb)
     from public.menu_items m where m.restaurant_id=r.id and m.is_available and m.owner_room)) order by r.id),'[]'::jsonb)
   into outlets from public.bite_property_outlets o join public.restaurants r on r.id=o.restaurant_id
   where o.property_id=g.property_id and public.is_restaurant_public(r.id) and private.bite_outlet_enabled(r.id,'room_service');
