@@ -220,7 +220,7 @@ async function main(){
  // Only this explicitly disposable loopback database may commit synthetic
  // setup for the multi-connection cases; never use an actual operator database.
  const boyA='44444444-4444-4444-8444-444444444444',boyB='55555555-5555-4555-8555-555555555555';
- for(const actor of [boyA,boyB])await rpc('bite_save_staff_access',[pid,actor,'','housekeeping',true,['hotel_rooms','housekeeping','housekeeping_work']]);
+ for(const actor of [boyA,boyB])await q("select public.bite_save_staff_access($1,$2,'','housekeeping',true,$3::text[])",[pid,actor,['hotel_rooms','housekeeping','housekeeping_work']]);
  const secondSpec={...spec,rooms:[{...spec.rooms[0],room_id:nextRoom}]};
  const secondQuote=await rpc('bite_owner_pro_hotel_quote',[pid,secondSpec]);
  const secondBooking=await rpc('bite_owner_pro_hotel_command',[pid,'book',{quote:secondSpec,quote_hash:secondQuote.hash,guest_id:guest,registration},randomUUID()]);
