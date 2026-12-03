@@ -1,3 +1,4 @@
+import {durableCheckoutEnabled,claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 import {REFUND_EVENTS,syncVerifiedRefund} from "./refund-event-sync.mjs";
@@ -62,6 +63,10 @@ Deno.serve(async req=>{
  if(!provider||!provider.ok)return json({error:"Provider verification unavailable"},503);
  let verified;try{verified=await provider.json()}catch{return json({error:"Invalid provider response"},503)}
  if(verified?.order_id!==cfId||verified.order_status!=="PAID"||verified.order_currency!=="INR"||intent.currency!=="INR"||verified.order_amount==null||intent.amount==null||!Number.isFinite(Number(verified.order_amount))||!Number.isFinite(Number(intent.amount))||Math.abs(Number(verified.order_amount)-Number(intent.amount))>0.001)return json({error:"Payment not verified"},409);
+ if(durableCheckoutEnabled(Deno.env)){
+  const result=await reconcileDurablePaid({db,intent,order:verified});
+  return json({...result,ok:result.status==="activated"},result.status==="activated"?200:503);
+ }
  if(intent.status==="awaiting_payment"){
   const {data:marked,error:ue}=await db.from("bite_live_checkout_intents").update({status:"payment_verified",provider_order_id:cfId,updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",intent.customer_id).eq("status","awaiting_payment").select("id").maybeSingle();
   if(ue)return json({error:"Verification update failed"},503);

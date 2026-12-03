@@ -1,3 +1,4 @@
+import {durableCheckoutEnabled,claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
@@ -17,6 +18,7 @@ Deno.serve(async(req:Request)=>{
  const id=String(data?.intent_id||"");
  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return reply({error:"Invalid checkout ID"},400);
  const db=createClient(url,service);
+ const durable=durableCheckoutEnabled(Deno.env);
  const {data:intent,error:dbError}=await db.from("bite_live_checkout_intents").select("id,customer_id,status,provider_order_id,provider_attempted_at,activated_order_id,created_at,amount,currency").eq("id",id).maybeSingle();
  if(dbError)return reply({error:"Payment records temporarily unavailable"},503);
  if(!intent||intent.customer_id!==user.id)return reply({error:"Checkout not found"},404);
@@ -62,7 +64,7 @@ Deno.serve(async(req:Request)=>{
  try{provider=await fetch(endpoint,{headers,signal:AbortSignal.timeout(12000)})}
  catch{return reply({error:"Cashfree status could not be checked. Checkout was not cancelled."},503)}
  if(provider.status===404){
-  if(recheckingExpired)return unresolved();
+  if(durable||recheckingExpired)return unresolved();
   // Cashfree confirms the canonical order is absent. Do not cancel a recent in-flight attempt.
   const attemptMs=intent.provider_attempted_at?new Date(intent.provider_attempted_at).getTime():Date.now();
   if(!Number.isFinite(attemptMs)||Date.now()-attemptMs<120000)return reply({error:"Cashfree request may still be processing. Retry cancellation after checking status.",cancelled:false},409);
@@ -83,7 +85,19 @@ Deno.serve(async(req:Request)=>{
  if(!checkOrder(order))return reply({error:"Payment details mismatch; cancellation blocked for safety"},409);
  // An already-expired attempted checkout may have conflicting provider evidence.
  // Recheck it without modifying its history or sending a cancellation request.
- if(recheckingExpired)return await reconcileRace(["EXPIRED","TERMINATED"].includes(order.order_status));
+ const durableTerminal=async(value:any)=>{
+  const result=await reconcileDurableUnpaid({db,intent,order:value,headers});
+  return reply({...result,cancelled:result.status==="expired"},["expired","activated"].includes(result.status)?200:503);
+ };
+ const durablePaid=async(value:any)=>{
+  const result=await reconcileDurablePaid({db,intent,order:value});
+  return reply({...result,cancelled:false},result.status==="activated"?200:503);
+ };
+ if(recheckingExpired){
+  if(durable&&["EXPIRED","TERMINATED"].includes(order.order_status))return await durableTerminal(order);
+  if(durable&&order.order_status==="PAID")return await durablePaid(order);
+  return await reconcileRace(!durable&&["EXPIRED","TERMINATED"].includes(order.order_status));
+ }
  // Cashfree can return TERMINATION_REQUESTED (not yet terminated). Wait for a
  // verified terminal provider state, in the SAME user-initiated cancellation request.
  // Never treat ACTIVE/TERMINATION_REQUESTED as safe to create a fresh charge.
@@ -100,8 +114,8 @@ Deno.serve(async(req:Request)=>{
   if(!checkOrder(current))throw Error("Payment details changed");
   return current;
  };
- if(order.order_status==="PAID")return await paymentFound();
- if(order.order_status==="EXPIRED"||order.order_status==="TERMINATED")return await expire();
+ if(order.order_status==="PAID")return durable?await durablePaid(order):await paymentFound();
+ if(order.order_status==="EXPIRED"||order.order_status==="TERMINATED")return durable?await durableTerminal(order):await expire();
  if(order.order_status==="ACTIVE"){
   let terminated:Response;
   try{terminated=await fetch(endpoint,{method:"PATCH",headers:{"content-type":"application/json",...headers},body:JSON.stringify({order_status:"TERMINATED"}),signal:AbortSignal.timeout(10000)})}
@@ -110,8 +124,8 @@ Deno.serve(async(req:Request)=>{
   if(terminated.ok){
    let outcome:any;try{outcome=await terminated.json()}catch{outcome=null;}
    if(outcome&&!checkOrder(outcome))return reply({status:"payment_check_required",cancelled:false,error:"Payment details mismatch; cancellation blocked."},409);
-   if(outcome?.order_status==="PAID")return await paymentFound();
-   if(["TERMINATED","EXPIRED"].includes(outcome?.order_status))return await expire();
+   if(outcome?.order_status==="PAID")return durable?await durablePaid(outcome):await paymentFound();
+   if(["TERMINATED","EXPIRED"].includes(outcome?.order_status))return durable?await durableTerminal(outcome):await expire();
   }
  }
  // Termination is asynchronous. Recheck up to several times automatically
@@ -120,8 +134,8 @@ Deno.serve(async(req:Request)=>{
   if(delay)await new Promise(resolve=>setTimeout(resolve,delay));
   try{
    const current=await getUpdatedOrder();
-   if(current.order_status==="PAID")return await paymentFound();
-   if(["TERMINATED","EXPIRED"].includes(current.order_status))return await expire();
+   if(current.order_status==="PAID")return durable?await durablePaid(current):await paymentFound();
+   if(["TERMINATED","EXPIRED"].includes(current.order_status))return durable?await durableTerminal(current):await expire();
    if(!["ACTIVE","TERMINATION_REQUESTED"].includes(current.order_status))
     return reply({status:"payment_check_required",cancelled:false,error:"Payment needs verification. A new charge is blocked."});
   }catch(error){

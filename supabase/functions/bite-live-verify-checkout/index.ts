@@ -1,3 +1,4 @@
+import {durableCheckoutEnabled,claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
@@ -16,6 +17,7 @@ Deno.serve(async(req)=>{
  const id=String(body?.intent_id||"");
  if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return respond({error:"Invalid intent ID"},400);
  const db=createClient(url,service);
+ const durable=durableCheckoutEnabled(Deno.env);
  const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,customer_id,restaurant_id,amount,currency,status,provider_order_id,provider_attempted_at,activated_order_id,created_at").eq("id",id).maybeSingle();
  if(ie)return respond({error:"Database unavailable"},503);
  if(!intent||intent.customer_id!==user.id)return respond({error:"Checkout not found"},404);
@@ -45,6 +47,7 @@ Deno.serve(async(req)=>{
  if(intent.status!=="awaiting_payment"&&!recheckingExpired)return respond({status:intent.status,verified:false});
  const canonicalId="bite_live_"+id.replaceAll("-","");
  if(intent.provider_order_id&&intent.provider_order_id!==canonicalId)return respond({error:"Valid provider reference missing"},409);
+ const originalIntent={...intent};
  intent.provider_order_id=canonicalId;
  const app=Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");
  if(!app||!secret)return respond({error:"Live payment provider not configured"},503);
@@ -55,6 +58,14 @@ Deno.serve(async(req)=>{
  if(!response.ok)return respond({error:"Payment verification unavailable"},503);
  const cf=await response.json();
  if(cf.order_id!==intent.provider_order_id||cf.order_currency!=="INR"||intent.currency!=="INR"||!Number.isFinite(Number(cf.order_amount))||Math.abs(Number(cf.order_amount)-Number(intent.amount))>0.001)return respond({error:"Payment amount or currency mismatch"},409);
+ if(durable&&["EXPIRED","TERMINATED"].includes(cf.order_status)){
+  const result=await reconcileDurableUnpaid({db,intent:originalIntent,order:cf,headers:{"x-api-version":"2023-08-01","x-client-id":app,"x-client-secret":secret}});
+  return respond(result,["expired","activated"].includes(result.status)?200:503);
+ }
+ if(durable&&cf.order_status==="PAID"){
+  const result=await reconcileDurablePaid({db,intent:originalIntent,order:cf});
+  return respond(result,result.status==="activated"?200:503);
+ }
  if(["EXPIRED","TERMINATED"].includes(cf.order_status)){
   const {data:expired,error:expireError}=await db.from("bite_live_checkout_intents").update({status:"expired",updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").select("id").maybeSingle();
   if(expireError)return respond({error:"Could not record checkout expiry"},503);

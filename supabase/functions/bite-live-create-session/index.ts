@@ -1,3 +1,4 @@
+import {durableCheckoutEnabled,claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
@@ -16,6 +17,7 @@ Deno.serve(async req=>{
  if(body?.action==="readiness")return json({ready:true,provider:"cashfree",environment:"production"});
  const id=String(body?.intent_id||"");if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return json({error:"Invalid checkout"},400);
  const db=createClient(url,service);
+ const durable=durableCheckoutEnabled(Deno.env);
  const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,customer_id,restaurant_id,amount,currency,status,confirmation_required,provider_order_id,provider_attempted_at,priced_items,food_subtotal,delivery_fee,discount_amount,customer_snapshot,created_at").eq("id",id).maybeSingle();
  if(ie)return json({error:"Database unavailable"},503);
  if(!intent||intent.customer_id!==user.id)return json({error:"Checkout not found"},404);
@@ -46,6 +48,7 @@ Deno.serve(async req=>{
   if(intent.provider_order_id)return json({error:"Old checkout has a provider reference. Verify or cancel before starting over.",status:"awaiting_payment"},409);
   const cutoff=new Date(Date.now()-120000).toISOString();
   if(intent.provider_attempted_at){
+   if(durable)return json({error:"Previous payment requires verification before replacement.",status:"payment_check_required"},409);
    if(new Date(intent.provider_attempted_at).getTime()>Date.parse(cutoff))
     return json({error:"Payment request is still settling. Check status before cancelling.",status:"awaiting_payment"},409);
    const ref="bite_live_"+id.replaceAll("-","");
@@ -78,13 +81,20 @@ Deno.serve(async req=>{
  const payload={order_id:cfId,order_amount:amount,order_currency:"INR",order_expiry_time:new Date(Date.now()+20*60*1000).toISOString(),customer_details:{customer_id:user.id,customer_name:contact.full_name||"Customer",customer_phone:contact.phone,customer_email:user.email||"customer@example.com"},order_meta:{return_url:"https://gauravjoshi2999.github.io/restaurant-os/customer.html?live_checkout_return="+encodeURIComponent(id)}};
  // Claim the exact observed intent state before making an external request.
  // A zero-row UPDATE is not success: cancellation or another claim may have won.
- const claimTime=new Date(Math.max(Date.now(),Number.isFinite(previousAttemptMs)?previousAttemptMs+1:0)).toISOString();
+ let claimTime:string;
+ if(durable){
+  const result=await claimDurableCheckout(db,intent);
+  if(result.status!=="claimed")return json({...result,error:"Review the previous payment or order before paying again."},409);
+  claimTime=result.claimed_at;
+ }else{
+ claimTime=new Date(Math.max(Date.now(),Number.isFinite(previousAttemptMs)?previousAttemptMs+1:0)).toISOString();
  let claim=db.from("bite_live_checkout_intents").update({provider_attempted_at:claimTime}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment");
  claim=intent.provider_attempted_at?claim.eq("provider_attempted_at",intent.provider_attempted_at):claim.is("provider_attempted_at",null);
  claim=intent.provider_order_id?claim.eq("provider_order_id",intent.provider_order_id):claim.is("provider_order_id",null);
  const {data:claimed,error:attemptError}=await claim.select("id").maybeSingle();
  if(attemptError)return json({error:"Could not record provider attempt; no payment session requested"},503);
  if(!claimed)return json({error:"Checkout changed before payment session creation. Verify payment status before retrying.",status:"payment_check_required"},409);
+ }
  let res:Response;let data:any;
  const providerHeaders={"content-type":"application/json","x-api-version":"2023-08-01","x-client-id":app,"x-client-secret":secret};
  try{
@@ -114,6 +124,10 @@ Deno.serve(async req=>{
  // Never forward a stale or already-paid provider session to Cashfree SDK.
  if(data.order_status==="PAID")return json({error:"Cashfree reports payment paid. Verify order status instead of paying again.",status:"payment_check_required"},409);
  if(["EXPIRED","TERMINATED"].includes(data.order_status)){
+  if(durable){
+   const result=await reconcileDurableUnpaid({db,intent:{...intent,provider_attempted_at:claimTime},order:data,headers:providerHeaders});
+   return json({...result,error:"Previous checkout status reviewed. Check payment before trying again."},409);
+  }
   const {data:expirySaved,error:expiryError}=await db.from("bite_live_checkout_intents").update({status:"expired",updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").eq("provider_attempted_at",claimTime).select("id").maybeSingle();
   if(expiryError)return json({error:"Provider expiry confirmed but status update failed. Verify payment status.",status:"payment_check_required"},503);
   if(!expirySaved)return json({error:"Checkout status changed while checking provider expiry. Verify payment status.",status:"payment_check_required"},409);
