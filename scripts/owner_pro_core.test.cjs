@@ -203,3 +203,42 @@ test('open professional queue recovers durable orders without a push and preserv
  await app.go('orders');const before=reads.length;access.memberships=[];
  await app.refreshOpenOrderQueue();assert.equal(reads.length,before);
 });
+
+
+test('events during an in-flight order snapshot coalesce into one trailing read',async()=>{
+ const durable=[],reads=[];let release;
+ const {app}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=>durable.join(','));
+  return {load:async()=>{const snapshot=[...durable];reads.push(snapshot);
+   if(reads.length===2)await new Promise(resolve=>{release=resolve;});
+   A.queue=snapshot;
+  }};
+ }));
+ await app.go('orders');
+ const first=app.refreshOpenOrderQueue();
+ durable.push('new-paid-order');
+ const next=app.refreshOpenOrderQueue(),duplicate=app.refreshOpenOrderQueue();
+ assert.equal(reads.length,2);
+ release();await Promise.all([first,next,duplicate]);
+ assert.equal(reads.length,3);assert.deepEqual(app.queue,['new-paid-order']);
+});
+test('queued follow-up cannot read the old workspace after navigation',async()=>{
+ let release,reads=0;
+ const {app}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=> '');
+  return {load:async()=>{if(++reads===2)await new Promise(resolve=>{release=resolve;});}};
+ }));
+ await app.go('orders');const first=app.refreshOpenOrderQueue();
+ const queued=app.refreshOpenOrderQueue();await app.go('next');
+ release();await Promise.all([first,queued]);assert.equal(reads,2);
+});
+test('queued follow-up cannot read after outlet permission is revoked',async()=>{
+ let release,reads=0;
+ const {app,access}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=> '');
+  return {load:async()=>{if(++reads===2)await new Promise(resolve=>{release=resolve;});}};
+ }));
+ await app.go('orders');const first=app.refreshOpenOrderQueue();
+ const queued=app.refreshOpenOrderQueue();access.memberships=[];
+ release();await Promise.all([first,queued]);assert.equal(reads,2);
+});

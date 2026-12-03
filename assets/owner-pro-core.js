@@ -68,7 +68,7 @@
   }
   function makeApp(shadow) {
     const resources=new Map(),locks=new Set(),invalid=new Set();
-    let orderPoll=null;
+    let orderPoll=null,queuedOrderRead=null;
     const readKey=(resource,request)=>JSON.stringify(resource.readKey?resource.readKey(request):[request.view,request.params||{}]);
     // Partitioned reads are opt-in: each partial projection must update disjoint
     // data. A complete projection supersedes the partial slots; any partial
@@ -173,11 +173,28 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         return resource.promise;
       },
       async refreshOpenOrderQueue(){
-        const view=this.view;
-        if(!['orders','order-detail'].includes(view)||!this.allowed(view)||!this.current(this.scope())||
-           this.busy||this.modalOptions||this.loading?.restaurant||root.navigator?.onLine===false||
+        const view=this.view,scope=this.scope(),navigation=this._navigationSequence;
+        if(!['orders','order-detail'].includes(view)||!this.allowed(view)||!this.current(scope)||
+           this.busy||this.modalOptions||root.navigator?.onLine===false||
            realDocument?.visibilityState==='hidden')return;
-        const scope=this.scope(),navigation=this._navigationSequence;
+        const pending=resources.get('restaurant')?.promise;
+        if(pending){
+          // A new event can arrive after the in-flight SELECT captured its snapshot.
+          // Coalesce such events into one trailing read, not an overlapping request.
+          if(queuedOrderRead?.pending===pending&&queuedOrderRead.scope.key===scope.key&&
+             queuedOrderRead.navigation===navigation)return queuedOrderRead.followup;
+          const ticket={pending,scope,navigation};
+          queuedOrderRead=ticket;
+          ticket.followup=(async()=>{
+            try{await pending;}catch{} // One event-driven retry after a failed read.
+            if(queuedOrderRead!==ticket)return;
+            queuedOrderRead=null;
+            if(this.current(scope)&&this._navigationSequence===navigation)
+              await this.refreshOpenOrderQueue();
+          })();
+          return ticket.followup;
+        }
+        if(this.loading?.restaurant)return;
         try{
           await this.loadModule('restaurant',true,{view,params:this.p},{initialRenderDone:true});
         }catch(error){
