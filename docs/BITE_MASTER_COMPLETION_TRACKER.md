@@ -1,5 +1,19 @@
 # Bite master completion tracker
 
+## 3 December 2026 — Chat continuation checkpoint (read-only baseline)
+
+- Baseline main: `4ce3f01910d094bce2eae5024be1fe69060eeec7` (#427). PRs #423–427 are merged; do not recreate their changes.
+- Last independently observed successful actual deploy job: [47009929460](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47009929460), SHA `adce283b90517d9f105e83b724b5cef4b938a451`. Live-build attestation and public guest browser checks passed in that run. [47012660497](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47012660497) reported overall success but skipped deploy; it does not establish that #427 is live. Recheck the current public marker and exact-head [QA 47011984518](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47011984518) before another runtime release (21 successful jobs, static job still running at checkpoint).
+- Existing Supabase project healthy; 169 recorded migrations, latest three are group arrival, customer stay requests and prearrival identity. No schema, business data, payment, provider, or pilot flag changes in this checkpoint. Review existing security/performance warnings individually; do not blanket revoke grants.
+- See [pilot checkpoint](launch/V1_PILOT_20261203.md) for prior synthetic tests and isolated PostgreSQL restore evidence. This is not a production backup or real operator sign-off.
+- Next independent implementation: verify paid food order persistence, scoped Owner queue and missed-event recovery across reconnect, then identify an actual gap before changing code. Existing #424 recovery and compact Book Hotels entry must be preserved. The read-only guest folio and existing service-task infrastructure are foundations, not evidence of working Smart Room authorization/order posting.
+
+### Ordered small batches
+
+01. Release/database baseline; 02. Paid food order visibility; 03. Accept/reject/refund/delivery/notifications; 04. Group and single reservations; 05. Booking advance/receipt/welcome; 06. Check-in/IDs/register; 07. Transfer/extension/checkout; 08. Folio/GST/split; 09. Secure Smart Room session; 10. Room food/folio source-once; 11. Guest service tasks; 12. POS/receipt; 13. Master Menu; 14. Accounts/Daily Book; 15. Historical import/corrections; 16. Closing/reconciliation; 17. Inventory/purchasing; 18. Staff/payroll; 19. Permissions/security; 20. Customer hotel requests and food regressions; 21. Subscription/Super Admin; 22. Localization/performance; 23. Recovery and 100-scenario acceptance register; 24. Seven-business-day pilot and launch decision.
+
+For each batch: inspect existing source and tests, implement only a verified gap, run scoped and regression QA, require exact-head CI, verify actual deployment and compatible backend, record lifecycle and remaining acceptance. Existing draft PRs are candidates, not automatic merge targets. Cashfree sandbox, approved messaging provider, physical Android/printer, actual production recovery and operator acceptance remain distinct gates. Do not make synthetic production sales or guest records. No broad launch approval yet.
+
 ## 2 December 2026 — V1 launch implementation batch 1 (candidate)
 
 - Group booking now has an explicit Phone/WhatsApp or Walk-in source, a date/time-sensitive preview of available rooms, and clears invalid selected rooms when dates change. The existing atomic server quote and reservation transaction remain authoritative. External booking reference support is not enabled in this form because the current canonical wrapper requires a separate verified reference contract.
