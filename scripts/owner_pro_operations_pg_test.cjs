@@ -423,6 +423,10 @@ async function main(){
   workspace=await ws();let snap=workspace.cashSnapshots[dates.day];const cash=workspace.ledger.filter(x=>x.day===dates.day&&x.method==='cash'&&!x.depositApplied).reduce((n,x)=>n+(x.direction==='in'?1:x.direction==='out'?-1:0)*x.amountPaise,0);const openingCash=5000,expected=openingCash*100+cash;
   await reject(()=>call('cash_close',{day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:'stale',reviewed:'on',note:'Closing check'}),/changed/);
   const closeReq=randomUUID(),close={day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:snap.sourceHash,reviewed:'on',note:'Count and source reviewed'};
+  const closingCount=(await ws()).cashClosings.length;
+  await reject(()=>call('cash_close',{...close,countedPaise:expected+100,note:''}),/reason|variance|difference|note/i);
+  assert.equal((await ws()).cashClosings.length,closingCount);
+  console.log('PASS workflow L018');
   await call('cash_close',close,closeReq);await call('cash_close',close,closeReq);assert.equal((await ws()).cashClosings.length,1);
   await reject(()=>call('customer_receipt',{id:cust,amount:'10',day:dates.day,method:'cash',reference:'AFTER-CLOSE'}),/locked/);
   const originalClosing=(await ws()).cashClosings.find(x=>x.status==='closed');const reopenReq=randomUUID();await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);
