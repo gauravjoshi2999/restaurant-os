@@ -51,7 +51,23 @@ async function main(){
  await assert.rejects(async()=>A.actions['op-expense-delete']({id:demoExpense.id}),/cannot be deleted/);
  const manual={id:'manual-synthetic-id',ledgerId:'daybook:manual-synthetic-id',source:'hotel',day,direction:'in',category:'Synthetic',description:'Synthetic manual record',amountPaise:12505,method:'Cash',accountNote:'',version:'demo-version'};
  const manualFixture={...fixture,rights:{...fixture.rights,financeWrite:true},manualCorrectionVersion:1,manualCorrectionRows:[manual],ledger:[...fixture.ledger,{id:manual.ledgerId,ref:manual.id,day,kind:'collection',source:'manual',method:'cash',amountPaise:manual.amountPaise,direction:'in',description:manual.description}]};
- A.rpc=async()=>manualFixture;await opsModule.load(A.scope());await A.actions['op-ledger-detail']({id:manual.ledgerId});assert.match(lastModal.body,/op-manual-edit/);assert.match(lastModal.body,/op-manual-delete/);
+ A.rpc=async()=>manualFixture;await opsModule.load(A.scope());
+ // A manual inflow is not a verified customer receipt. Keep its row and export,
+ // but do not describe the broad ledger collection total as actual collections.
+ const sourcePeriod=A.s.period,sourceLanguage=A.s.uiLanguage,sourceCsv=A.csv,sourceDownload=A.download;
+ A.s.period={from:day,to:day};A.s.uiLanguage='en';A.view='daily-book';
+ const dailyInflow=A.routes['daily-book'].render();
+ assert.match(dailyInflow,/Recorded inflows/);assert.match(dailyInflow,/opening balances and manual entries/i);
+ assert.doesNotMatch(dailyInflow,/Actual collections/);assert.match(dailyInflow,/Synthetic manual record/);
+ A.view='reports';await A.actions['op-filter-reports']({value:'collections'});
+ const reportInflow=A.routes.reports.render();
+ assert.match(reportInflow,/Recorded inflows/);assert.match(reportInflow,/not verified customer receipts/i);assert.match(reportInflow,/Synthetic manual record/);
+ let inflowExport;A.csv=rows=>JSON.stringify(rows);A.download=(name,content)=>{inflowExport=JSON.parse(content);};
+ await A.actions['op-export']({kind:'report'});
+ assert(inflowExport.some(row=>row[1]===manual.id&&row[2]==='collection'&&row[6]===125.05),'original manual source is retained unchanged in export');
+ A.s.uiLanguage='hi';assert.match(A.routes.reports.render(),/दर्ज जमा/);
+ await A.actions['op-filter-reports']({value:'sales'});A.view='daily-book';A.s.period=sourcePeriod;A.s.uiLanguage=sourceLanguage;A.csv=sourceCsv;A.download=sourceDownload;
+ await A.actions['op-ledger-detail']({id:manual.ledgerId});assert.match(lastModal.body,/op-manual-edit/);assert.match(lastModal.body,/op-manual-delete/);
  await A.actions['op-manual-edit']({ledgerId:manual.ledgerId});assert.match(lastModal.body,/name="amount"/);assert.match(lastModal.body,/name="reason"/);
  await A.actions['op-manual-delete']({ledgerId:manual.ledgerId});assert.match(lastModal.body,/name="reviewed"/);
  await assert.rejects(async()=>A.forms['op-manual-edit-save']({id:manual.id,ledgerId:manual.ledgerId,source:'hotel',expectedVersion:'stale',reviewed:'on',reason:'Test'}),/Review the current manual entry/);
