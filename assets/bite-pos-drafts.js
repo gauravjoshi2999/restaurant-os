@@ -4,6 +4,8 @@
 'use strict';
 let ctx=null,activeId=null,activeOwner=null,suspend=false,saveTimer=null,cloudBusy=false,deleteBusy=false,deleteAgain=false;
 const deletedThisSession=new Set(),unpersistedDeletions=new Map();
+// True only for the current open draft when its latest edit was not persisted.
+let localSaveFailed=false;
 const $=id=>document.getElementById(id);
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function identity(){
@@ -114,7 +116,8 @@ function remember(id,payload){
  const ident=identity();if(!ident||!id||deletionExists(ident,id))return null;
  const list=readCache(ident).filter(d=>d.id!==id);
  const rec={id,restaurant_id:ident.restaurantId,created_by:ident.uid,payload,updated_at:new Date().toISOString(),dirty:true};
- list.unshift(rec);writeCache(ident,list);renderDrafts();return rec;
+ list.unshift(rec);if(!writeCache(ident,list))return null;
+ renderDrafts();return rec;
 }
 function markClean(ident,id,version){
  const list=readCache(ident);
@@ -148,8 +151,8 @@ async function syncPending(){
   const list=readCache(ident).filter(d=>d.dirty&&!deletionExists(ident,d.id));
   for(const rec of list){
    if(!sameIdentity(ident))break;
-   try{await syncOne(rec);if(sameIdentity(ident)&&activeId===rec.id)setStatus('Draft saved securely ✓')}
-   catch(err){if(sameIdentity(ident)&&activeId===rec.id)setStatus('Draft saved on this device; cloud pending');console.warn('POS draft cloud sync failed:',err.message)}
+   try{await syncOne(rec);if(sameIdentity(ident)&&activeId===rec.id&&!localSaveFailed){const latest=readCache(ident).find(x=>x.id===rec.id);if(latest&&!latest.dirty)setStatus('Draft saved securely ✓')}}
+   catch(err){if(sameIdentity(ident)&&activeId===rec.id&&!localSaveFailed)setStatus('Draft saved on this device; cloud pending');console.warn('POS draft cloud sync failed:',err.message)}
   }
  }finally{cloudBusy=false}
 }
@@ -158,8 +161,11 @@ function touch(){
  const payload=fields();
  if(!payload||!hasContent(payload))return;
  const rec=remember(activeId,payload);
- if(rec)setStatus('Draft saved on this device · syncing...');
- clearTimeout(saveTimer);saveTimer=setTimeout(()=>{void syncPending()},650);
+ clearTimeout(saveTimer);
+ localSaveFailed=!rec;
+ if(!rec){setStatus('Latest draft changes not saved. Keep bill open; free storage and retry Save Draft.');return false}
+ setStatus('Draft saved on this device · syncing...');
+ saveTimer=setTimeout(()=>{void syncPending()},650);return true;
 }
 async function saveNow(){
  if(activeId&&!sameIdentity(activeOwner)){
@@ -167,14 +173,16 @@ async function saveNow(){
   setStatus('Owner session changed. Reopen the bill before saving.');
   return;
  }
- touch();clearTimeout(saveTimer);await syncPending();
- if(!activeId){setStatus('Add an item or customer detail to save a draft');return}
- if(!sameIdentity(activeOwner))return;
- const ident=identity(),r=ident&&readCache(ident).find(x=>x.id===activeId);
+ const id=activeId,owner=activeOwner;
+ if(touch()!==true){if(!id)setStatus('Add an item or customer detail to save a draft');return false}
+ clearTimeout(saveTimer);await syncPending();
+ if(activeId!==id||!sameIdentity(owner)||localSaveFailed)return false;
+ const ident=identity(),r=ident&&readCache(ident).find(x=>x.id===id);
  if(r)setStatus(r.dirty?'Saved on this device (cloud pending)':'Draft saved ✓');
+ return !!r;
 }
 function newBill(){
- clearTimeout(saveTimer);activeOwner=identity();activeId=crypto.randomUUID();
+ clearTimeout(saveTimer);activeOwner=identity();activeId=crypto.randomUUID();localSaveFailed=false;
  if($('posReplaceOrderId'))$('posReplaceOrderId').value='';
  if($('orderModalTitle'))$('orderModalTitle').textContent='New POS Bill';
  setStatus('Auto-save enabled · add items to create a draft');
@@ -222,7 +230,7 @@ async function openDraft(id){
  await window.openOrder();
  // openOrder may itself be async; do not fill one Owner's customer details in another Owner's bill.
  if(!sameIdentity(ident)||deletionExists(ident,id))return;
- activeOwner=ident;activeId=rec.id;fill(rec.payload||{});
+ activeOwner=ident;activeId=rec.id;localSaveFailed=false;fill(rec.payload||{});
  setStatus(rec.dirty?'Draft restored · cloud sync pending':'Draft restored ✓');
 }
 async function discardDraft(id){
@@ -304,7 +312,7 @@ async function editSavedPos(orderId){
  if(!sameIdentity(ident))return;
  const visit=window.BitePOSVisits?.detail?.(orderId);
  fill({customerName:o.customerName,customerPhone:o.customerPhone,items,replaceOrderId:orderId,paidAmount:'0',balanceAction:'udhar',visitType:visit?.visit_type||'dine_in',guestCount:visit?.guest_count||1});
- touch();setStatus('Correction draft saved automatically · original bill replaces only on Save');
+ if(touch()===true)setStatus('Correction draft saved automatically · original bill replaces only on Save');
 }
 async function voidSavedPos(orderId){
  const a=ctx?.getAccess(),s=ctx?.getState(),o=s?.orders.find(x=>x.id===orderId);
