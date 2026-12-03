@@ -135,6 +135,18 @@ async function main(){
  }
  A.rpc=async()=>{throw Error('Not deployed');};await A.actions['op-accounting-review']();assert.match(lastModal.body,/No estimated zero or profit/);
  A.rpc=async()=>{A._modalSequence++;lastModal={title:'Other dialog'};return review;};await A.actions['op-accounting-review']();assert.equal(lastModal.title,'Other dialog');
+ // P126: a delayed response from property A cannot overwrite property B's report.
+ let sameProperty=true;A.current=()=>sameProperty;
+ A.rpc=async()=>{sameProperty=false;lastModal={title:'Property B report'};return review;};
+ await A.actions['op-accounting-review']();assert.equal(lastModal.title,'Property B report');
+ sameProperty=true;A.current=()=>true;
+ // Revoked reporting rights during the in-flight read must also discard the result.
+ A.rpc=async()=>{A.can=()=>false;lastModal={title:'Reporting access revoked'};return review;};
+ await A.actions['op-accounting-review']();assert.equal(lastModal.title,'Reporting access revoked');
+ A.can=()=>true;
+ A.rpc=async()=>{A.s.period={from:'2020-01-01',to:'2020-01-01'};lastModal={title:'Different report period'};return review;};
+ await A.actions['op-accounting-review']();assert.equal(lastModal.title,'Different report period');A.s.period=priorPeriod;
+ console.log('PASS P126 accounting review discards property, permission and period changes during a pending response');
  A.can=()=>false;A.rpc=async()=>{throw Error('Denied actions must not read');};await A.actions['op-accounting-review']();assert.equal(lastModal.title,'इस काम की अनुमति चाहिए');
  A.can=()=>true;A.s.uiLanguage='hi';A.rpc=async()=>fixture;
  const base=new Date(A.businessDay+'T12:00:00Z'),expectedEnd=new Date(base);expectedEnd.setUTCDate(0);base.setUTCDate(1);base.setUTCMonth(base.getUTCMonth()-1);
