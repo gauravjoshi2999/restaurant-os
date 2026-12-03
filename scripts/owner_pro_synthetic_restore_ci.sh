@@ -32,9 +32,9 @@ union all select 'permissions',count(*),md5(coalesce(string_agg(to_jsonb(t)::tex
 union all select 'audit',count(*),md5(coalesce(string_agg(to_jsonb(t)::text,'|' order by to_jsonb(t)::text),'')) from public.bite_operation_audit t
 order by 1;
 select 'constraints',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||c.conname||':'||pg_get_constraintdef(c.oid)||':'||c.convalidated::text,'|' order by n.nspname,r.relname,c.conname),'')) from pg_constraint c join pg_class r on r.oid=c.conrelid join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private');
-select 'rls',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||r.relrowsecurity::text||':'||r.relforcerowsecurity::text||':'||coalesce(r.relacl::text,''),'|' order by n.nspname,r.relname),'')) from pg_class r join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private') and r.relkind in('r','p');
+select 'rls',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||r.relrowsecurity::text||':'||r.relforcerowsecurity::text||':'||coalesce((select string_agg(a.grantor::text||':'||a.grantee::text||':'||a.privilege_type||':'||a.is_grantable::text,',' order by a.grantor,a.grantee,a.privilege_type,a.is_grantable) from aclexplode(coalesce(r.relacl,acldefault('r',r.relowner))) a),''),'|' order by n.nspname,r.relname),'')) from pg_class r join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private') and r.relkind in('r','p');
 select 'policies',count(*),md5(coalesce(string_agg(to_jsonb(p)::text,'|' order by schemaname,tablename,policyname),'')) from pg_policies p where schemaname in('public','private');
-select 'rpc',count(*),md5(coalesce(string_agg(n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||pg_get_functiondef(p.oid)||':'||coalesce(p.proacl::text,''),'|' order by n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),'')) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private') and p.prokind='f' and p.proname like 'owner_%';
+select 'rpc',count(*),md5(coalesce(string_agg(n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||pg_get_functiondef(p.oid)||':'||coalesce((select string_agg(a.grantor::text||':'||a.grantee::text||':'||a.privilege_type||':'||a.is_grantable::text,',' order by a.grantor,a.grantee,a.privilege_type,a.is_grantable) from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a),''),'|' order by n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),'')) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private') and p.prokind='f' and p.proname like 'owner_%';
 SQL
 }
 fingerprint "$source_db" > "$tmp/before"
@@ -45,12 +45,16 @@ docker exec "$container" pg_dump -U postgres -d "$source_db" --format=custom > "
 [[ -s "$tmp/synthetic.dump" ]]
 docker exec -i "$container" pg_restore -U postgres -d "$target_db" --exit-on-error --single-transaction < "$tmp/synthetic.dump"
 fingerprint "$target_db" > "$tmp/after"
-cmp -s "$tmp/before" "$tmp/after" || { echo 'Restored row/schema/RLS fingerprint mismatch'; exit 1; }
+if ! cmp -s "$tmp/before" "$tmp/after"; then
+  echo 'Restored row/schema/RLS fingerprint mismatch (synthetic category, count, digest only)'
+  diff -u "$tmp/before" "$tmp/after" || true
+  exit 1
+fi
 # Verify a real scoped read on the restored database with an unchanged fixture
 # JWT claim. No mutation, and no synthetic IDs or row contents in logs.
 sql "$target_db" <<'SQL'
 begin;
-select set_config('request.jwt.claim.sub',m.user_id::text,true),set_config('bite.qa.restore_property',m.property_id::text,true),set_config('bite.qa.restore_restaurant',o.restaurant_id::text,true) from public.bite_property_members m join public.bite_property_outlets o on o.property_id=m.property_id where m.role='owner' and m.active and exists(select 1 from private.owner_cash_closings c where c.property_id=m.property_id) limit 1 \gset
+select set_config('request.jwt.claim.sub',m.user_id::text,true) as qa_actor,set_config('bite.qa.restore_property',m.property_id::text,true) as qa_property,set_config('bite.qa.restore_restaurant',o.restaurant_id::text,true) as qa_outlet from public.bite_property_members m join public.bite_property_outlets o on o.property_id=m.property_id where m.role='owner' and m.active and exists(select 1 from private.owner_cash_closings c where c.property_id=m.property_id) limit 1 \gset
 set local role authenticated;
 do $$
 declare r jsonb;
