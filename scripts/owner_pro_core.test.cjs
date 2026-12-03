@@ -257,3 +257,12 @@ test('L022 hotel route checks the property capability as well as staff permissio
  property.permissions=['hotel_rooms'];
  assert.equal(app.allowed('hotel'),true);
 });
+
+test('P135 confirmed recovery cannot clear a replacement local request',async()=>{
+ const {app,storage}=setup();await assert.rejects(app.idempotent('sale',{amount:100},async()=>{throw Error('Lost response');}));
+ assert.equal(app.hasPendingRequest('sale'),true);const key=[...storage.keys()][0],replacement=JSON.stringify({id:'replacement-request',fingerprint:'new-fingerprint'});
+ assert.equal(await app.recoverRequest('sale',async()=>{storage.set(key,replacement);return true;}),false);
+ assert.equal(storage.get(key),replacement);assert.equal(app.hasPendingRequest('sale'),true);
+ assert.equal(await app.recoverRequest('sale',async id=>id==='replacement-request'),true);
+ assert.equal(storage.size,0);assert.equal(app.hasPendingRequest('sale'),false);
+});

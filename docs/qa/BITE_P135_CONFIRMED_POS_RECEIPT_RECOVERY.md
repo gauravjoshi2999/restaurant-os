@@ -1,0 +1,11 @@
+# P135 confirmed POS receipt recovery candidate — 3 December 2026
+
+The exact #450 native run 47098394598/job/144225372248 proves concurrent actual REST POS retry creates one sale and two exact original tenders. Core idempotent preserves request ID/fingerprint after unknown transport failure. Source review found the Professional restaurant's in-memory new bill draft creates a new order code after reload, but does not call existing recoverRequest; do not clear unresolved metadata or mint a replacement.
+
+Read-only production catalog inspection confirmed public.bite_owner_restaurant_requests has RLS, SELECT for authenticated only (no anon SELECT or authenticated INSERT/UPDATE/DELETE); SELECT policy requires current property/outlet membership, original actor, role and POS permission. Existing bite_owner_pos_issue_details has RLS and authenticated POS-scoped SELECT. No request data/IDs were read.
+
+Candidate adds contextual explicit Check previous receipt action for the pending POS issue only. Existing local request identity, current scope and original actor must match the authoritative request result, POS issue link and canonical POS order. Bounded read-only lookups; unknown, missing, foreign, changed scope or mismatched record leaves request intact. Do not create or resend a payment/order. Preserve other unsaved draft; clear only already issued draft. Core recovery rechecks exact saved metadata before clearing it. Tests added for confirmed original receipt, unresolved/missing/foreign source, scope permission denial, unchanged independent draft, and replacement metadata guard. Full exact CI pending; not full P135 acceptance. Unknown-before-commit draft recreation, cross-device recovery and physical operator acceptance remain separate. No schema, payment, provider, flags or production data changed.
+
+Independent candidate because #450 exact-head CI already in flight and #437/#429/#433 gated runtime changes must not be merged for a read-only receipt recovery. No unrelated changes to their branches.
+
+Evidence: https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47098394598/job/144225372248 and https://github.com/gauravjoshi2999/restaurant-os/pull/450#issuecomment-7377146075
