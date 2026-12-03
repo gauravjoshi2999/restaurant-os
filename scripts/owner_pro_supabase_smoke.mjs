@@ -98,6 +98,49 @@ try {
   assert.equal((await preferences(owner, property)).workspace, 'legacy');
   done('Preference persistence, exact replay, changed-payload rejection, stale revision and protected rollout flag');
 
+  // P127: a real receptionist JWT cannot change GST, invoice numbering or
+  // its own access by bypassing Owner navigation and calling the Data API.
+  const financialState=async()=>({
+    property:(await db.query('select tax_profile from public.bite_properties where id=$1',[property])).rows,
+    series:(await db.query('select financial_year,prefix,next_number,last_number from public.bite_invoice_series where property_id=$1 order by financial_year',[property])).rows,
+    member:(await db.query('select role,active from public.bite_property_members where property_id=$1 and user_id=$2',[property,reception.id])).rows,
+    grants:(await db.query('select permissions from public.bite_property_staff_permissions where property_id=$1 and user_id=$2',[property,reception.id])).rows
+  });
+  const beforeBilling=await financialState();
+  const billing={tax_profile:{reviewed:true,gstin:'',room_rate:0,food_rate:0,incidental_rate:0},prefix:'QA',next_number:900000,primary_account:'Synthetic denied account'};
+  await deniedRpc(config,reception,'bite_property_command',{p_property:property,p_action:'billing_settings',p_payload:billing,p_request:randomUUID()});
+  await deniedRpc(config,reception,'bite_save_owner_professional_preferences',{p_property:property,p_changes:{sound:true},p_expected:1,p_request:randomUUID()});
+  await deniedRpc(config,reception,'bite_save_staff_access',{p_property:property,p_user:reception.id,p_email:null,p_role:'manager',p_active:true,p_permissions:['manage_modules','reporting']});
+  await deniedRpc(config,other,'bite_property_command',{p_property:property,p_action:'billing_settings',p_payload:billing,p_request:randomUUID()});
+  assert.deepEqual(await financialState(),beforeBilling,'denied direct requests must leave financial settings and permissions unchanged');
+  done('P127 real receptionist JWT: direct GST/invoice setting and self-elevation RPCs denied, no settings/permission change; other owner denied');
+
+  // P130: use the actual Owner Settings RPC rather than a direct fixture
+  // membership update; retain the manager's original Auth session.
+  const manager=await account('departing-manager');
+  const staffAccess=(active,permissions)=>rpc(config,owner,'bite_save_staff_access',{p_property:property,p_user:manager.id,p_email:null,p_role:'manager',p_active:active,p_permissions:permissions});
+  const assigned=await staffAccess(true,['stock_entry']);
+  assert.equal(assigned.id,manager.id);
+  assert.ok(assigned.permissions.includes('inventory'));
+  const scopeDay=(await db.query("select (now() at time zone 'Asia/Kolkata')::date::text as day")).rows[0].day;
+  const wsArgs={p_property:property,p_restaurant:restaurant,p_from:scopeDay,p_to:scopeDay,p_cash_day:scopeDay,p_attendance_day:scopeDay,p_month:scopeDay.slice(0,7)+'-01'};
+  assert.equal((await rpc(config,manager,'owner_operations_workspace',wsArgs)).rights.inventory,true);
+  const originalManagerToken=manager.token;
+  const revoked=await staffAccess(false,[]);
+  assert.equal(revoked.active,false);
+  assert.equal(manager.token,originalManagerToken);
+  assert.deepEqual((await db.query('select active from public.bite_property_members where property_id=$1 and user_id=$2',[property,manager.id])).rows,[{active:false}]);
+  for(const table of ['restaurant_members','bite_cashier_outlet_grants']){
+    assert.equal((await db.query('select count(*)::int n from public.'+table+' where restaurant_id=$1 and user_id=$2',[restaurant,manager.id])).rows[0].n,0);
+  }
+  await deniedRpc(config,manager,'owner_operations_workspace',wsArgs);
+  const deniedName='Synthetic revoked manager stock';
+  await deniedRpc(config,manager,'owner_operations_command',{p_property:property,p_restaurant:restaurant,p_action:'stock_save',p_payload:{name:deniedName,category:'Pantry',unit:'kg',min:'0',rate:'0',opening:'0',day:scopeDay},p_request:randomUUID()});
+  assert.equal((await db.query('select count(*)::int n from public.restaurant_inventory_items where restaurant_id=$1 and name=$2',[restaurant,deniedName])).rows[0].n,0);
+  assert.ok((await db.query("select count(*)::int n from public.bite_property_audit where property_id=$1 and actor_id=$2 and entity_id=$3 and action='staff_permissions_saved'",[property,owner.id,manager.id])).rows[0].n>=2);
+  done('P130 actual Owner staff-access revoke removes outlet grants, same real manager JWT denies next read/write, audited and no stock mutation');
+
+
   const logoPath = `${property}/${randomUUID()}.png`;
   expectOK(await upload(owner, 'bite-property-logos', logoPath), 'Actual public logo upload');
   const logo = await download(null, 'bite-property-logos', logoPath, 'public');
