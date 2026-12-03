@@ -267,6 +267,13 @@ def main():
                 page.locator('select[name="language"]').select_option('en')
                 page.locator('form[data-form="save-interface-language"] button[type="submit"]').click()
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
+                for mobile_width in (320, 360, 390, 430):
+                    page.set_viewport_size({'width': mobile_width, 'height': 900})
+                    page.evaluate('async () => { await window.qaOwner.app.go("notification-settings"); }')
+                    panel = page.locator('[data-device-panel]')
+                    assert panel.is_visible(), mobile_width
+                    assert not any('\u0900' <= char <= '\u097f' for char in panel.inner_text()), (mobile_width, panel.inner_text())
+                page.set_viewport_size({'width': 390, 'height': 900})
                 english_audit = []
                 for route in routes:
                     result = page.evaluate(r'''async id => {
