@@ -18,3 +18,16 @@ test('RPC failure is never an unpaid result',async()=>{const x=await setup({rpcE
 test('durable claim forwards exact observed scope and returns the authoritative claim',async()=>{const x=await setup();assert.equal((await x.m.claimDurableCheckout(x.db,intent)).status,'claimed');assert.equal(x.rpcs[0].args.p_customer,intent.customer_id);assert.equal(x.rpcs[0].args.p_expected_reference,ref);});
 test('durable claim failure cannot fall back to a direct provider attempt',async()=>{const x=await setup({rpcError:true});assert.equal((await x.m.claimDurableCheckout(x.db,intent)).status,'payment_check_required');});
 test('expired PAID reconciliation does not create a second order or unpaid proof',async()=>{const x=await setup();const result=await x.m.reconcileDurablePaid({db:x.db,intent,order:{...order,order_status:'PAID'}});assert.equal(result.status,'payment_check_required');assert.equal(x.rpcs.length,1);assert.match(x.rpcs[0].name,/paid_conflict/);});
+
+test('P139 strict positive paise rejects malformed provider amount before recording paid or unpaid proof',async()=>{
+ const x=await setup();
+ for(const amount of [[100],{value:100},'1e2',' 100 ','100.000',100.0001,null,true,NaN,Infinity]){
+  assert.equal(x.m.matchingProviderOrder(intent,{...order,order_amount:amount}),false);
+  assert.equal((await x.m.reconcileDurablePaid({db:x.db,intent,order:{...order,order_amount:amount,order_status:'PAID'}})).status,'payment_check_required');
+ }
+ assert.equal(x.rpcs.length,0);assert.equal(x.calls.length,0);
+ assert.equal(x.m.matchingProviderOrder(intent,{...order,order_amount:'100.00'}),true);
+ assert.equal(x.m.matchingProviderOrder({...intent,amount:true},{...order,order_amount:1}),false);
+ assert.equal(x.m.matchingProviderOrder({...intent,amount:0},{...order,order_amount:0}),false);
+ for(const amount of [[100],'1e2',100.0001]){const y=await setup({latest:{...order,order_amount:amount}});assert.equal((await y.run()).status,'payment_check_required');assert.equal(y.rpcs.length,0);}
+});

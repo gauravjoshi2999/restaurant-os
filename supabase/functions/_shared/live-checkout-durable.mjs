@@ -2,7 +2,12 @@
 const pending=()=>({status:'payment_check_required'});
 const terminal=new Set(['EXPIRED','TERMINATED']);
 const unpaid=new Set(['FAILED','USER_DROPPED','NOT_ATTEMPTED']);
-const exact=(value,amount)=>value!==null&&value!==undefined&&String(value).trim()!==''&&Number.isFinite(Number(value))&&Number.isFinite(Number(amount))&&Math.abs(Number(value)-Number(amount))<=0.001;
+const money=value=>{
+ if(typeof value!=='number'&&(typeof value!=='string'||!/^\d+(?:\.\d{1,2})?$/.test(value)))return null;
+ const amount=Number(value),paise=Math.round(amount*100);
+ return Number.isSafeInteger(paise)&&paise>0&&Math.abs(amount*100-paise)<0.000001?paise:null;
+};
+const exact=(value,amount)=>{const expected=money(amount);return expected!==null&&money(value)===expected;};
 const refFor=i=>'bite_live_'+i.id.replaceAll('-','');
 export function durableCheckoutEnabled(env){return env.get('BITE_DURABLE_CHECKOUT_GUARD_ENABLED')==='true';}
 export async function claimDurableCheckout(db,i){
