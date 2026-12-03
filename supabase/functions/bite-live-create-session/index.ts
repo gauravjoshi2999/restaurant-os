@@ -76,8 +76,15 @@ Deno.serve(async req=>{
  if(!contact?.phone)return json({error:"Customer phone required"},409);
  const amount=Number(intent.amount);if(!Number.isFinite(amount)||amount<1||amount>1000000||intent.currency!=="INR")return json({error:"Invalid checkout amount"},409);
  const payload={order_id:cfId,order_amount:amount,order_currency:"INR",order_expiry_time:new Date(Date.now()+20*60*1000).toISOString(),customer_details:{customer_id:user.id,customer_name:contact.full_name||"Customer",customer_phone:contact.phone,customer_email:user.email||"customer@example.com"},order_meta:{return_url:"https://gauravjoshi2999.github.io/restaurant-os/customer.html?live_checkout_return="+encodeURIComponent(id)}};
- const {error:attemptError}=await db.from("bite_live_checkout_intents").update({provider_attempted_at:new Date().toISOString()}).eq("id",id).eq("status","awaiting_payment");
+ // Claim the exact observed intent state before making an external request.
+ // A zero-row UPDATE is not success: cancellation or another claim may have won.
+ const claimTime=new Date(Math.max(Date.now(),Number.isFinite(previousAttemptMs)?previousAttemptMs+1:0)).toISOString();
+ let claim=db.from("bite_live_checkout_intents").update({provider_attempted_at:claimTime}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment");
+ claim=intent.provider_attempted_at?claim.eq("provider_attempted_at",intent.provider_attempted_at):claim.is("provider_attempted_at",null);
+ claim=intent.provider_order_id?claim.eq("provider_order_id",intent.provider_order_id):claim.is("provider_order_id",null);
+ const {data:claimed,error:attemptError}=await claim.select("id").maybeSingle();
  if(attemptError)return json({error:"Could not record provider attempt; no payment session requested"},503);
+ if(!claimed)return json({error:"Checkout changed before payment session creation. Verify payment status before retrying.",status:"payment_check_required"},409);
  let res:Response;let data:any;
  const providerHeaders={"content-type":"application/json","x-api-version":"2023-08-01","x-client-id":app,"x-client-secret":secret};
  try{
@@ -107,7 +114,7 @@ Deno.serve(async req=>{
  // Never forward a stale or already-paid provider session to Cashfree SDK.
  if(data.order_status==="PAID")return json({error:"Cashfree reports payment paid. Verify order status instead of paying again.",status:"payment_check_required"},409);
  if(["EXPIRED","TERMINATED"].includes(data.order_status)){
-  const {data:expirySaved,error:expiryError}=await db.from("bite_live_checkout_intents").update({status:"expired",updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").select("id").maybeSingle();
+  const {data:expirySaved,error:expiryError}=await db.from("bite_live_checkout_intents").update({status:"expired",updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").eq("provider_attempted_at",claimTime).select("id").maybeSingle();
   if(expiryError)return json({error:"Provider expiry confirmed but status update failed. Verify payment status.",status:"payment_check_required"},503);
   if(!expirySaved)return json({error:"Checkout status changed while checking provider expiry. Verify payment status.",status:"payment_check_required"},409);
   return json({error:"Cashfree order has expired. Check status then start a new checkout.",status:"expired"},409);
@@ -116,7 +123,7 @@ Deno.serve(async req=>{
  const expiryMs=Date.parse(String(data.order_expiry_time||""));
  if(!Number.isFinite(expiryMs))return json({error:"Cashfree expiry was not supplied. Payment session withheld.",status:"payment_check_required"},409);
  if(expiryMs<Date.now()+5*60*1000)return json({error:"Cashfree order is too close to expiry. Check or cancel the previous checkout.",status:"session_expiring"},409);
- const {data:savedIntent,error:ue}=await db.from("bite_live_checkout_intents").update({provider_order_id:cfId,updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").select("id").maybeSingle();
+ const {data:savedIntent,error:ue}=await db.from("bite_live_checkout_intents").update({provider_order_id:cfId,updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").eq("provider_attempted_at",claimTime).select("id").maybeSingle();
  if(ue||!savedIntent)return json({error:"Checkout was cancelled or expired before session confirmation; no payment session was issued"},409);
  return json({intent_id:id,order_id:cfId,payment_session_id:data.payment_session_id,amount,priced_items:intent.priced_items,delivery_fee:Number(intent.delivery_fee),discount_amount:Number(intent.discount_amount||0),currency:"INR",environment:"production",issued_at:new Date().toISOString(),expires_at:data.order_expiry_time});
 });
