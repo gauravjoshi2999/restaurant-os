@@ -393,7 +393,12 @@ try {
 // The local service call represents fixture evidence, not a Cashfree payment.
 // Do not change production entitlement policy or gate an occupied stay.
   const serviceActor={token:config.SERVICE_ROLE_KEY};
-  await db.query("update private.bite_subscription_offers set sale_enabled=true where catalog_version=1 and offer_code='starter_year'");
+  // The reviewed baseline is schema-only; the approved catalog seed from
+  // 20261128154000_paid_subscription_offers.sql is not part of that snapshot.
+  assert.equal((await db.query('select count(*)::int n from private.bite_subscription_offers')).rows[0].n,0);
+  await db.query("insert into private.bite_subscription_offers(catalog_version,offer_code,tier,amount_paise,billing_months,pos_bill_limit,room_limit,extra_pos_bills,hotel_checkout_unlimited,sale_enabled) values(1,'starter_year','starter',149900,12,1000,15,null,true,false)");
+  const enabledOffer=await db.query("update private.bite_subscription_offers set sale_enabled=true where catalog_version=1 and offer_code='starter_year' returning amount_paise");
+  assert.deepEqual(enabledOffer.rows,[{amount_paise:149900}]);
   const subscriptionArgs={p_property:property,p_actor:owner.id,p_request:randomUUID(),p_catalog_version:1,p_offer_code:'starter_year'};
   // Existing production pilot restriction must deny an unenrolled property.
   await deniedRpc(config,serviceActor,'bite_prepare_paid_subscription',subscriptionArgs,['22023']);
