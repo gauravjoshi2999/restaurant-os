@@ -3,7 +3,14 @@
  'use strict';
  let sb,token='',timer=null,version=0,returnFocus=null;
  const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const money=n=>'₹'+Number(n||0).toLocaleString('en-IN',{maximumFractionDigits:2});
+ const incomplete='The hotel bill response is incomplete. Retry or contact the hotel.';
+ function paise(value){
+  if(!['number','string'].includes(typeof value)||!(/^-?\d+(?:\.\d{1,2})?$/).test(String(value)))throw Error(incomplete);
+  const minor=Math.round(Number(value)*100);
+  if(!Number.isSafeInteger(minor))throw Error(incomplete);
+  return minor;
+ }
+ const money=minor=>'₹'+(minor/100).toLocaleString('en-IN',{maximumFractionDigits:2});
  const $=id=>document.getElementById(id);
  function fromLink(value){
   const raw=String(value||'').trim();if(/^[a-f0-9]{64}$/.test(raw))return raw;
@@ -15,7 +22,11 @@
   document.body.append(dialog);$('biteGuestStayClose').onclick=close;dialog.addEventListener('cancel',e=>{e.preventDefault();close()});
   $('biteGuestStayForm').onsubmit=e=>{e.preventDefault();open(fromLink($('biteGuestStayLink').value))};
   const account=$('accountView');if(account){const button=document.createElement('button');button.type='button';button.className='secondary';button.id='biteGuestStayAccount';button.textContent='Hotel bill & refund progress';button.onclick=()=>open('');account.append(button)}
-  root.addEventListener('hashchange',()=>{const t=new URLSearchParams(root.location.hash.slice(1)).get('stay');if(t)open(t)});
+  root.addEventListener('hashchange',event=>{
+   const next=new URLSearchParams(root.location.hash.slice(1)).get('stay');
+   if(next)open(next);
+   else if(dialog.open&&new URLSearchParams(new URL(event.oldURL).hash.slice(1)).has('stay'))close();
+  });
   const t=new URLSearchParams(root.location.hash.slice(1)).get('stay');if(t)open(t);
  }
  function open(value){
@@ -35,9 +46,9 @@
   }catch(error){if(v!==version||t!==token)return;$('biteGuestStayContent').replaceChildren();status.textContent=error.message||'Unable to load this bill.';const retry=document.createElement('button');retry.type='button';retry.textContent='Retry';retry.onclick=()=>void refresh();$('biteGuestStayContent').append(retry);$('biteGuestStayForm').hidden=false}
  }
  function render(v){
-  if(!v||!v.property||!v.totals)throw Error('The hotel bill response is incomplete. Retry or contact the hotel.');
+  if(!v?.property?.name||!v.totals||!Array.isArray(v.entries)||!Array.isArray(v.refunds))throw Error(incomplete);
   const total=v.totals,refunds=v.refunds||[],content=$('biteGuestStayContent');
-  content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>'+esc(v.number)+' · '+esc(v.status)+'<br>'+esc(v.arrival)+' → '+esc(v.departure)+'</p><div class="bite-guest-stay-totals">'+[['Charges',total.charges],['Applied payments',total.paid],['Balance due',total.balance],['Held deposit',total.deposit_held],['Verification pending',total.pending]].map(([label,n])=>'<div><span>'+label+'</span><strong>'+money(n)+'</strong></div>').join('')+'</div><h3>Itemized statement</h3><div class="bite-guest-stay-lines">'+(v.entries||[]).map(e=>'<div><span>'+esc(e.description)+'<small>'+esc(e.kind)+' · '+esc(e.status)+(e.method?' · '+esc(e.method):'')+(e.reference_tail?' · reference ending '+esc(e.reference_tail):'')+'</small></span><strong>'+(['payment','advance','discount','reversal','deposit_apply'].includes(e.kind)?'−':'')+money(Number(e.amount)+Number(e.tax||0))+'</strong></div>').join('')+'</div><h3>Hotel refund progress</h3>'+(refunds.length?refunds.map(j=>'<article class="bite-guest-refund"><strong>'+money(j.amount)+' · '+esc(({requested:'Requested — awaiting hotel action',processing:'Processing by hotel',failed:'Return needs hotel follow-up',paid:'Return recorded as paid by hotel',cancelled:'Request cancelled'})[j.status]||j.status)+'</strong><p>'+esc(j.method)+(j.reference_tail?' · reference ending '+esc(j.reference_tail):'')+'</p></article>').join(''):'<p>No hotel refund request has been recorded for this bill.</p>')+'<p>Online food order refunds appear in your food order details.</p><p>For questions, contact '+esc(v.property.name)+(v.property.phone?' · '+esc(v.property.phone):'')+'. Link expires '+esc(new Date(v.expires_at).toLocaleString('en-IN'))+'.</p><div class="bite-guest-stay-actions"><button type="button" data-guest-refresh>Refresh progress</button><button type="button" data-guest-print>Print / Save PDF</button></div></section>';
+  content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>'+esc(v.number)+' · '+esc(v.status)+'<br>'+esc(v.arrival)+' → '+esc(v.departure)+'</p><div class="bite-guest-stay-totals">'+[['Charges',total.charges],['Applied payments',total.paid],['Balance due',total.balance],['Held deposit',total.deposit_held],['Verification pending',total.pending]].map(([label,n])=>'<div><span>'+label+'</span><strong>'+money(paise(n))+'</strong></div>').join('')+'</div><h3>Itemized statement</h3><div class="bite-guest-stay-lines">'+(v.entries||[]).map(e=>'<div><span>'+esc(e.description)+'<small>'+esc(e.kind)+' · '+esc(e.status)+(e.method?' · '+esc(e.method):'')+(e.reference_tail?' · reference ending '+esc(e.reference_tail):'')+'</small></span><strong>'+(['payment','advance','discount','reversal','deposit_apply'].includes(e.kind)?'−':'')+money(paise(e.amount)+paise(e.tax))+'</strong></div>').join('')+'</div><h3>Hotel refund progress</h3>'+(refunds.length?refunds.map(j=>'<article class="bite-guest-refund"><strong>'+money(paise(j.amount))+' · '+esc(({requested:'Requested — awaiting hotel action',processing:'Processing by hotel',failed:'Return needs hotel follow-up',paid:'Return recorded as paid by hotel',cancelled:'Request cancelled'})[j.status]||j.status)+'</strong><p>'+esc(j.method)+(j.reference_tail?' · reference ending '+esc(j.reference_tail):'')+'</p></article>').join(''):'<p>No hotel refund request has been recorded for this bill.</p>')+'<p>Online food order refunds appear in your food order details.</p><p>For questions, contact '+esc(v.property.name)+(v.property.phone?' · '+esc(v.property.phone):'')+'. Link expires '+esc(new Date(v.expires_at).toLocaleString('en-IN'))+'.</p><div class="bite-guest-stay-actions"><button type="button" data-guest-refresh>Refresh progress</button><button type="button" data-guest-print>Print / Save PDF</button></div></section>';
   content.querySelector('[data-guest-refresh]').onclick=()=>void refresh();content.querySelector('[data-guest-print]').onclick=()=>root.print();
  }
  root.BiteGuestStay={init,open,close,fromLink};

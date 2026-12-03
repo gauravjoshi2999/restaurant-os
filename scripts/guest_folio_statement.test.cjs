@@ -1,0 +1,44 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm'),path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../assets/customer-guest-stay.js'),'utf8');
+const link='a'.repeat(64),url='https://example.invalid/customer.html';
+const valid={property:{name:'Fixture hotel'},number:'TEST',status:'open',totals:{charges:100.25,paid:120.50,balance:-20.25,deposit_held:0,pending:0},entries:[{kind:'charge',description:'Room',amount:'100.00',tax:'0.25'}],refunds:[]};
+function setup(read){
+ const nodes=new Map(),events={},client={rpc:read};
+ function element(){
+  return {innerHTML:'',textContent:'',open:false,classList:{remove(){}},dataset:{},
+   replaceChildren(){this.innerHTML='';},append(){},setAttribute(){},addEventListener(){},querySelector(){return {};},
+   showModal(){this.open=true;},close(){this.open=false;}};
+ }
+ const doc={body:element(),createElement:element,getElementById(id){
+  if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);
+ }};
+ doc.body.append=node=>nodes.set(node.id,node);
+ const root={location:new URL(url),addEventListener:(key,fn)=>events[key]=fn};
+ vm.runInNewContext(source,{window:root,document:doc,URL,URLSearchParams,setInterval:()=>1,clearInterval(){},history:{replaceState(){}}});
+ root.BiteGuestStay.init(client);
+ return {root,events,open:()=>root.BiteGuestStay.open(link),get:id=>doc.getElementById(id)};
+}
+const settled=()=>new Promise(resolve=>setImmediate(resolve));
+test('guest statement preserves explicit zero and credit while rejecting missing amounts, tax or lists',async()=>{
+ let data=structuredClone(valid);
+ const view=setup(async()=>({data}));view.open();await settled();
+ assert.match(view.get('biteGuestStayContent').innerHTML,/₹-20.25/);
+ assert.match(view.get('biteGuestStayContent').innerHTML,/₹100.25/);
+ assert.match(view.get('biteGuestStayContent').innerHTML,/₹0/);
+ for(const change of [v=>delete v.totals.balance,v=>v.totals.paid=null,v=>v.entries[0].amount='',v=>delete v.entries[0].tax,v=>v.refunds=null,v=>v.refunds=[{amount:'NaN'}]]){
+  data=structuredClone(valid);change(data);view.open();await settled();
+  assert.match(view.get('biteGuestStayStatus').textContent,/incomplete/);
+  assert.equal(view.get('biteGuestStayContent').innerHTML,'');
+ }
+});
+test('leaving a private bill link clears the statement and ignores a late read',async()=>{
+ let finish;
+ const view=setup(()=>new Promise(resolve=>finish=resolve));view.open();
+ view.events.hashchange({oldURL:url+'#stay='+link,newURL:url});
+ finish({data:valid});await settled();
+ assert.equal(view.get('biteGuestStayDialog').open,false);
+ assert.equal(view.get('biteGuestStayContent').innerHTML,'');
+ assert.equal(view.get('biteGuestStayLink').value,'');
+});
