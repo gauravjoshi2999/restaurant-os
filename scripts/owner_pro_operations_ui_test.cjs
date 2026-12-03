@@ -14,6 +14,24 @@ vm.runInNewContext(fs.readFileSync(path.join(root,'assets/owner-pro-operations.j
 async function main(){
  await opsModule.load(A.scope());
  assert.equal(lastLoad.p_cash_day,A.businessDay,'cash defaults to 11AM business bucket');assert.equal(lastLoad.p_attendance_day,A.today,'attendance retains calendar date');
+ // Professional cash closing: invalid note counts and stale same-total source
+ // must be rejected before a reviewed confirmation can issue a financial RPC.
+ const cashFixture=JSON.parse(JSON.stringify(fixture));cashFixture.cashClosings=[];cashFixture.legacyCashLocks=[];
+ const cashDay=day;const savedRPC=A.rpc,savedMutate=A.mutate,savedIdempotent=A.idempotent,savedToast=A.toast;
+ let writes=[],messages=[];A.toast=x=>messages.push(String(x));A.rpc=async(name,args)=>{if(name==='owner_operations_command'){writes.push(args);return{id:'synthetic-closing'};}return cashFixture;};A.mutate=async(_key,fn)=>fn();A.idempotent=async(_key,_payload,fn)=>fn('synthetic-cash-request');
+ await A.actions['op-cash-day']({}, {value:cashDay});await opsModule.load(A.scope());A.view='cashbook';
+ const amount=(A.ops.cashExpected(cashDay)/100).toFixed(2),opening=(A.ops.cashOpening(cashDay)/100).toFixed(2),reviewInput={day:cashDay,opening,counted:amount,note:'',token:'synthetic-review'};
+ lastModal=null;await A.forms['op-cash-review']({...reviewInput,counted:'',n500:'1',n100:'-1',note:'Synthetic count review'});assert.equal(lastModal,null,'negative denominations cannot open a confirmation');
+ lastModal=null;await A.forms['op-cash-review']({...reviewInput,counted:'',n500:'0.5',note:'Synthetic count review'});assert.equal(lastModal,null,'fractional denominations cannot open a confirmation');
+ lastModal=null;await A.forms['op-cash-review']({...reviewInput,counted:'1.001',note:'Synthetic count review'});assert.equal(lastModal,null,'sub-paise amount cannot open a confirmation');
+ lastModal=null;await A.forms['op-cash-review'](reviewInput);assert(lastModal?.body.includes('op-cash-save'),'valid counted amount opens a review');
+ const confirm=Object.fromEntries([...lastModal.body.matchAll(/type="hidden" name="([^"]+)" value="([^"]*)"/g)].map(x=>[x[1],x[2]]));confirm.reviewed='on';
+ cashFixture.cashSnapshots[cashDay].sourceHash='123456789012345678901234567890ab';await opsModule.load(A.scope());
+ await assert.rejects(()=>A.forms['op-cash-save'](confirm),/review|changed|Review/i);assert.equal(writes.length,0,'same total but different source cannot silently refresh review proof');
+ await A.forms['op-cash-review']({...reviewInput,token:'synthetic-reviewed-again'});const fresh=Object.fromEntries([...lastModal.body.matchAll(/type="hidden" name="([^"]+)" value="([^"]*)"/g)].map(x=>[x[1],x[2]]));fresh.reviewed='on';
+ await A.forms['op-cash-save'](fresh);assert.equal(writes.length,1);assert.equal(writes[0].p_payload.sourceHash,cashFixture.cashSnapshots[cashDay].sourceHash);
+ A.rpc=savedRPC;A.mutate=savedMutate;A.idempotent=savedIdempotent;A.toast=savedToast;await opsModule.load(A.scope());A.view='daily-book';
+ console.log('PASS Professional cash closing rejects malformed counts and stale same-total source before financial RPC.');
  const originalMin=fixture.stock[0].min;fixture.stock[0].min=fixture.stock[0].quantity+1;assert(opsModule.notices().some(x=>x.id==='ops-stock-low:'+fixture.stock[0].id&&x.route==='stock-ledger'));A.s.settings.inventory=false;assert.equal(opsModule.notices().length,0);A.s.settings.inventory=true;fixture.stock[0].min=originalMin;
  const expected=['daily-book','expenses','khata','customer-ledger','cashbook','settlements','suppliers','purchases','inventory','stock-ledger','recipes','wastage','staff','staff-profile','attendance','leave','payroll','reports','expense-entry'];
  assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,43);assert.equal(Object.keys(A.actions).length,77);assert.equal(typeof A.forms['op-pnl-calculate'],'function');assert.equal(typeof A.forms['op-bank-review-check'],'function');assert.equal(typeof A.forms['op-month-review-load'],'function');
