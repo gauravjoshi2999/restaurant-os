@@ -238,11 +238,14 @@ async function main(){
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_remove(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_append(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');workspace=await ws();assert.equal(workspace.stock[0].quantity,14);
   await c.query('reset role');assert.equal((await c.query('select count(*)::int n from private.owner_recipe_write_authorizations')).rows[0].n,0);
-  // P117 partial: exercise a cancelled source after actual canonical recipe consumption.
-  // A status change must not return cooked ingredients to stock or post a second movement.
+  // P117: the actual customer request and Owner decision must retain cooked stock consumption.
   await c.query('begin');try{
-   const cancelled=randomUUID();
-   await c.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,created_by)values($1,$2,$3,'Own Platform',400,'Preparing',$4)",[cancelled,ids.r,'SYNTH-CANCEL-'+cancelled.slice(0,8),ids.owner]);
+   for(const file of ['supabase/20261107155000_customer_order_requests.sql','supabase/20261108071820_bite_owner_only_cancellation_decisions.sql','supabase/migrations/20261109164846_bite_customer_order_null_ownership_guard.sql']){
+    await c.query(fs.readFileSync(path.join(root,file),'utf8'));
+   }
+   const cancelled=randomUUID(),customer=randomUUID();
+   await c.query('insert into auth.users(id)values($1)',[customer]);
+   await c.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,created_by,customer_id)values($1,$2,$3,'Own Platform',400,'Preparing',$4,$5)",[cancelled,ids.r,'SYNTH-CANCEL-'+cancelled.slice(0,8),ids.owner,customer]);
    await c.query("insert into order_items(order_id,item_name,quantity,unit_price,line_total,menu_item_id)values($1,'Synthetic cooked dish',2,200,400,$2)",[cancelled,menu]);
    await sign(c);const before=(await ws()).stock[0].quantity;
    const applied=await hook(cancelled);assert.equal(applied.status,'applied');
@@ -250,8 +253,21 @@ async function main(){
    await c.query('reset role');
    const movementsBefore=(await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n;
    assert(movementsBefore>0);
-   // Simulates persisted cancellation status, not the provider/Owner cancellation RPC.
-   await c.query("update orders set status='Cancelled' where id=$1",[cancelled]);
+   await sign(c,customer);
+   const request=(await c.query("select public.create_customer_order_request($1,'cancel_request','Please cancel this order') as id",[cancelled])).rows[0].id;
+   const approve=()=>c.query("select public.respond_customer_order_request($1,'Approved','Order cancelled after cooking') as approved",[request]);
+   await sign(c,ids.manager);
+   await c.query('savepoint cancel_decision');
+   await assert.rejects(approve,/Only the restaurant Owner/);
+   await c.query('rollback to savepoint cancel_decision');
+   await sign(c);
+   assert.equal((await approve()).rows[0].approved,true);
+   await c.query('savepoint cancel_replay');
+   await assert.rejects(approve,/already been handled/);
+   await c.query('rollback to savepoint cancel_replay');
+   await c.query('reset role');
+   const decision=(await c.query('select o.status as order_status,r.status as decision,r.responded_by from orders o join restaurant_customer_order_requests r on r.order_id=o.id where r.id=$1',[request])).rows[0];
+   assert.deepEqual(decision,{order_status:'Cancelled',decision:'Approved',responded_by:ids.owner});
    await sign(c);await c.query('savepoint cancelled_retry');
    try{await reject(()=>hook(cancelled),/Eligible order required/);}finally{await c.query('rollback to savepoint cancelled_retry');await c.query('release savepoint cancelled_retry');}
    assert.equal((await ws()).stock[0].quantity,before-1,'cooked consumption must not be blindly reversed');
@@ -259,7 +275,7 @@ async function main(){
    assert.equal((await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n,movementsBefore);
    assert.equal((await c.query('select status from private.owner_recipe_uses where id=$1',[applied.id])).rows[0].status,'applied');
   }finally{await c.query('rollback');await sign(c);}
-  console.log('PASS P117 partial: cooked recipe consumption remains after persisted cancellation and cancelled source retry denied; actual cancellation workflow/return-waste review separate');
+  console.log('PASS P117: customer cancellation and Owner approval after cooking preserve the single recipe deduction; manager approval and decision replay denied');
   await c.query('reset role');
   // Legacy full receipt remains one full posting. New deferred receipt headers cannot
   // be edited by a legacy API or an arbitrary direct update after receiving.
@@ -359,6 +375,7 @@ async function main(){
   }finally{await c.query('rollback');await sign(c);}
   const cust=(await call('customer_save',{name:'Synthetic Customer',note:'Opening debt fixture',opening:'100',day:dates.day})).id;
   const custReq=randomUUID();await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);assert.equal((await ws()).customers[0].balancePaise,7000);
+  await require('./owner_pro_workflow_boundaries.cjs')({db:c,call,workspace:ws,dates,stock,supplierPayment:pay,customer:cust});
   await call('report_preset',{name:'Synthetic sales filter',kind:'sales',period:{from:dates.month,to:dates.day},query:''});assert.equal((await ws()).presets.length,1);
   await reject(()=>call('supplier_save',{name:'Foreign supplier',opening:'0'},randomUUID(),c,ids.p,ids.r2),/outside selected property/);
   const mgr=await ws(c,ids.manager);assert.equal(mgr.rights.inventory,true);assert.equal(mgr.rights.payroll,false);assert.equal(mgr.expenses,undefined);await reject(()=>call('supplier_payment',pay),/permission denied/);
