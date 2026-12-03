@@ -19,6 +19,51 @@ module.exports = async function checkStayBoundaries({db, admin, api, cmd, quote,
     const ws = await api('bite_owner_pro_hotel_workspace', [property]);
     return Number(ws.folios.find(folio => folio.id === id).totals.paid);
   };
+  const plusDays = offset => {
+    const value = new Date(day + 'T00:00:00Z');
+    value.setUTCDate(value.getUTCDate() + offset);
+    return value.toISOString().slice(0, 10);
+  };
+  const housekeepingOn = () => admin("insert into public.bite_property_ui_preferences(property_id,show_housekeeping) values ($1,true) on conflict(property_id) do update set show_housekeeping=true", [property]);
+  for (const [id, state, targetNumber] of [['L007','occupied','102'],['L009','reserved','103'],['L027','occupied','101'],
+    ['L028','occupied','102'],['L029','reserved','104'],['L030','cleaning','201'],['L031','blocked','203'],['L008','ready','106']]) {
+    await isolated(id, async () => {
+      await housekeepingOn();
+      const sourceSpec=spec(rooms[6],{arrival_time:'00:01',departure:plusDays(2),departure_time:'11:00'});
+      const source=(await book(sourceSpec,{advance:{amount:300,method:'Cash'},security:{amount:100,method:'Cash'}})).stays[0];
+      let target=rooms[Number(targetNumber)-101];
+      if(!target)target=(await hotelCommand('room_save',{number:targetNumber,room_type:'Synthetic',nightly_rate:1000,adults:2,children:0})).id;
+      if(state==='occupied'&&target!==rooms[0])await book(spec(target,{arrival_time:'00:01',departure:plusDays(2),departure_time:'11:00'}));
+      if(state==='reserved')await book(spec(target,{mode:'reserve',arrival:plusDays(1),departure:plusDays(2)}));
+      if(['cleaning','blocked'].includes(state))await hotelCommand('room_status',{id:target,status:state,note:'Verified synthetic room readiness'});
+      const ws=()=>api('bite_owner_pro_hotel_workspace',[property]);
+      const initial=await ws();
+      const stay=initial.stays.find(row=>row.id===source.id);
+      const moveSpec=spec(target,{mode:'amend',move:true,stay_id:source.id,arrival_time:'00:01',departure:plusDays(2),departure_time:'11:00'});
+      const move=async()=>{
+        const request=await quote(moveSpec);
+        return cmd('room_move',{id:source.id,expected_version:stay.owner_pro_version,quote:moveSpec,quote_hash:request.hash,reason:'Guest requested room change'});
+      };
+      if(state!=='ready') {
+        await assert.rejects(move,/room|occupied|unavailable|overlap|ready|clean|inspect/i);
+      } else {
+        await move();
+        const after=await ws();
+        assert.equal(after.stays.find(row=>row.id===source.id).room_id,target);
+        const beforeTotals=initial.folios.find(f=>f.id===source.folio_id).totals;
+        assert.deepEqual(after.folios.find(f=>f.id===source.folio_id).totals,beforeTotals);
+      }
+    });
+  }
+  await isolated('L013',async()=>{
+    await housekeepingOn();
+    const occupied=(await book(spec(rooms[5]),{advance:{amount:1000,method:'Cash'}})).stays[0];
+    const request=randomUUID(),payload={stay_ids:[occupied.id],expected_balance:0,cash:0,upi:0,card:0,apply_deposit:false};
+    const first=await cmd('checkout',payload,request);
+    assert.deepEqual(await cmd('checkout',payload,request),first);
+    const tasks=await admin("select count(*)::int n from public.bite_service_tasks where property_id=$1 and room_id=$2 and kind='cleaning' and status not in('cancelled','completed')",[property,rooms[5]]);
+    assert.equal(tasks[0].n,1);
+  });
   for (const [roomIndex, firstId] of [[0, 35], [1, 38]]) {
     for (const [offset, amount] of [0, -1, 1000000, 100].entries()) {
       const id = 'L' + String(offset === 3 ? 41 + roomIndex : firstId + offset).padStart(3, '0');
