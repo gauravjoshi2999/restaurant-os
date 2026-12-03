@@ -391,6 +391,9 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/cashfree_vendor_candidates_fixture.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/cashfree_vendor_candidates_staging_proposal.sql
           psql -v ON_ERROR_STOP=1 -f scripts/cashfree_vendor_candidates_db_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/live_checkout_durable_guard_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_pg_test.sql
 
   delivery-handoff-postgres-qa:
     runs-on: ubuntu-latest
