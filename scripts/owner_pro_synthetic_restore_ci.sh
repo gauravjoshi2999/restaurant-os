@@ -68,7 +68,7 @@ with ws as (
  select public.owner_operations_workspace(current_setting('bite.qa.restore_property')::uuid,current_setting('bite.qa.restore_restaurant')::uuid,current_date-30,current_date,current_date,current_date,date_trunc('month',current_date)::date) r
 )
 select 'workspace_closings',count(*),md5(coalesce(string_agg(j::text,'|' order by j::text),'')) from ws cross join lateral jsonb_array_elements(ws.r->'cashClosings') j;
-do $
+do $restore_check$
 declare r jsonb;
 begin
  r:=public.owner_operations_workspace(current_setting('bite.qa.restore_property')::uuid,current_setting('bite.qa.restore_restaurant')::uuid,current_date-30,current_date,current_date,current_date,date_trunc('month',current_date)::date);
@@ -82,7 +82,7 @@ begin
  exception when others then
   if sqlerrm not ilike '%Active property membership required%' then raise; end if;
  end;
-end $;
+end $restore_check$;
 rollback;
 SQL
 }
