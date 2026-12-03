@@ -134,7 +134,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         this.view=id;this.p=params;this.close(true);this._pageError='';
         root.clearInterval?.(orderPoll);
         orderPoll=null;
-        if(['orders','order-detail'].includes(id)&&this.allowed(id)){
+        if(['orders','order-detail','hotel','housekeeping','room-service'].includes(id)&&this.allowed(id)){
           orderPoll=root.setInterval?.(()=>void this.refreshOpenOrderQueue(),30000);
         }
         const method=options.replace?'replaceState':'pushState';
@@ -174,10 +174,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       },
       async refreshOpenOrderQueue(){
         const view=this.view,scope=this.scope(),navigation=this._navigationSequence;
-        if(!['orders','order-detail'].includes(view)||!this.allowed(view)||!this.current(scope)||
+        const module=['orders','order-detail'].includes(view)?'restaurant':['hotel','housekeeping','room-service'].includes(view)&&resources.get('hotel')?.queueEnabled?.()?'hotel':null;
+        if(!module||!this.allowed(view)||!this.current(scope)||
            this.busy||this.modalOptions||root.navigator?.onLine===false||
            realDocument?.visibilityState==='hidden')return;
-        const pending=resources.get('restaurant')?.promise;
+        const pending=resources.get(module)?.promise;
         if(pending){
           // A new event can arrive after the in-flight SELECT captured its snapshot.
           // Coalesce such events into one trailing read, not an overlapping request.
@@ -194,9 +195,9 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
           })();
           return ticket.followup;
         }
-        if(this.loading?.restaurant)return;
+        if(this.loading?.[module])return;
         try{
-          await this.loadModule('restaurant',true,{view,params:this.p},{initialRenderDone:true});
+          await this.loadModule(module,true,{view,params:this.p},{initialRenderDone:true});
         }catch(error){
           if(error.code==='BITE_STALE_SCOPE')return;
           // loadModule records the read failure and exposes the existing Retry action.
@@ -381,7 +382,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
   let orderRefreshTimer;
   function scheduleQueueRead(){
     const target=app;
-    if(!target||!['orders','order-detail'].includes(target.view)||orderRefreshTimer)return;
+    if(!target||!['orders','order-detail','hotel','housekeeping','room-service'].includes(target.view)||orderRefreshTimer)return;
     orderRefreshTimer=root.setTimeout(()=>{
       orderRefreshTimer=null;
       if(target===app)void target.refreshOpenOrderQueue();

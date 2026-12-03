@@ -125,7 +125,7 @@ returns jsonb language plpgsql stable security definer set search_path='' as $fn
 begin
  if auth.uid() is null or not private.bite_can(p_property,'hotel_rooms') then raise exception 'Guest service permission required' using errcode='42501';end if;
  return (select coalesce(jsonb_agg(row_data order by created_at),'[]'::jsonb) from(
- select private.bite_guest_assistance_result_v1(q.task_id)||jsonb_build_object('room_number',r.number) row_data,q.created_at
+ select private.bite_guest_assistance_result_v1(q.task_id)||jsonb_build_object('room_number',r.number,'assigned_to',q.assignee,'stay_id',case when q.service='checkout' then q.stay_id else null end) row_data,q.created_at
  from private.bite_guest_assistance_requests q join public.bite_rooms r on r.id=q.room_id and r.property_id=q.property_id
  where q.property_id=p_property and q.phase in('requested','in_progress') and private.bite_guest_assistance_staff_allowed_v1(p_property,q.service)
  and (q.assignee is null or q.assignee=auth.uid() or private.bite_property_role(p_property) in('owner','manager'))
@@ -164,4 +164,44 @@ revoke all on function private.bite_guest_assistance_staff_allowed_v1(uuid,text)
 revoke all on function public.bite_guest_assistance_submit_v1(text,uuid,text,text),public.bite_guest_assistance_manual_v1(uuid,uuid,uuid,text,text),public.bite_guest_assistance_list_v1(text),public.bite_guest_assistance_staff_v1(uuid,uuid,text,text,text),public.bite_guest_assistance_queue_v1(uuid) from public,anon,authenticated;
 grant execute on function public.bite_guest_assistance_submit_v1(text,uuid,text,text),public.bite_guest_assistance_list_v1(text) to anon,authenticated;
 grant execute on function public.bite_guest_assistance_manual_v1(uuid,uuid,uuid,text,text),public.bite_guest_assistance_staff_v1(uuid,uuid,text,text,text),public.bite_guest_assistance_queue_v1(uuid) to authenticated;
+-- Explicit pre-accept assignment by an authorized manager/owner.
+create or replace function private.bite_guest_assistance_assign_v1(p_property uuid,p_task uuid,p_target uuid,p_expected text)
+returns jsonb language plpgsql security definer set search_path='' as $fn$
+declare q private.bite_guest_assistance_requests;role_name text;actor uuid:=auth.uid();
+begin
+ perform 1 from public.bite_properties where id=p_property for update;
+ role_name:=private.bite_property_role(p_property);
+ if actor is null or role_name is null or role_name not in('owner','manager') then raise exception 'Guest service assignment denied' using errcode='42501';end if;
+ select * into q from private.bite_guest_assistance_requests where property_id=p_property and task_id=p_task for update;
+ if not found or not private.bite_guest_assistance_staff_allowed_v1(p_property,q.service) or q.service='checkout' then raise exception 'Guest service assignment denied' using errcode='42501';end if;
+ if q.phase<>'requested' or p_expected is distinct from 'requested' then raise exception 'Request changed; reload current status' using errcode='40001';end if;
+ if not exists(select 1 from public.bite_property_members m
+ join public.bite_properties p on p.id=m.property_id
+ left join public.bite_property_staff_permissions sp on sp.property_id=m.property_id and sp.user_id=m.user_id
+ where m.property_id=p_property and m.user_id=p_target and m.active and m.role='housekeeping'
+ and array['hotel_rooms','housekeeping']::text[] <@ p.capabilities
+ and array['hotel_rooms','housekeeping','housekeeping_work']::text[] <@ coalesce(sp.permissions,private.bite_staff_defaults(m.role))) then
+  raise exception 'Selected staff cannot handle this service' using errcode='42501';end if;
+ if q.assignee=p_target then return private.bite_guest_assistance_result_v1(q.task_id);end if;
+ update private.bite_guest_assistance_requests set assignee=p_target where task_id=q.task_id;
+ update public.bite_service_tasks set assigned_to=p_target,updated_at=clock_timestamp() where id=q.task_id;
+ insert into public.bite_property_audit(property_id,actor_id,action,entity_id,request_id)values(p_property,actor,'guest_service_assign',q.task_id,gen_random_uuid());
+ return private.bite_guest_assistance_result_v1(q.task_id);
+end $fn$;
+create or replace function public.bite_guest_assistance_assign_v1(p_property uuid,p_task uuid,p_target uuid,p_expected text)
+returns jsonb language sql security definer set search_path='' as $$select private.bite_guest_assistance_assign_v1(p_property,p_task,p_target,p_expected)$$;
+revoke all on function private.bite_guest_assistance_assign_v1(uuid,uuid,uuid,text),public.bite_guest_assistance_assign_v1(uuid,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.bite_guest_assistance_assign_v1(uuid,uuid,uuid,text) to authenticated;
+-- Bounded service inbox for authorized staff. Private data and guest token never included.
+create or replace function public.bite_guest_service_inbox_v1(p_property uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare food jsonb:='[]';free jsonb:='[]';
+begin
+ if auth.uid() is null or not private.bite_can(p_property,'hotel_rooms') then raise exception 'Guest service permission required' using errcode='42501';end if;
+ if private.bite_can(p_property,'room_service') and private.bite_staff_can(p_property,'room_service_work') then food:=private.bite_guest_food_queue_v1(p_property);end if;
+ free:=private.bite_guest_assistance_queue_v1(p_property);
+ return jsonb_build_object('food',food,'assistance',free);
+end $fn$;
+revoke all on function public.bite_guest_service_inbox_v1(uuid) from public,anon,authenticated;
+grant execute on function public.bite_guest_service_inbox_v1(uuid) to authenticated;
 commit;
