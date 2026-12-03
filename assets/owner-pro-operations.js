@@ -405,7 +405,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
    const title=T('रकम का वर्गीकरण','Accounting review');
    A.modal({title,subtitle:selected.from+' — '+selected.to,body:A.note(T('चुनी हुई तारीखों के दर्ज हिसाब की जाँच हो रही है।','Checking recorded sources for the selected period.'))});
    const modalSequence=A._modalSequence;
-   const current=()=>A.current(scope)&&A.can('finance')&&A.view===view&&A._modalSequence===modalSequence&&period().from===selected.from&&period().to===selected.to;
+   const current=()=>O.ready&&O.rights.finance===true&&A.current(scope)&&A.can('finance')&&A.view===view&&A._modalSequence===modalSequence&&period().from===selected.from&&period().to===selected.to;
    try{
     const data=await A.rpc('owner_accounting_review',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:selected.from,p_to:selected.to});
     if(!current())return;

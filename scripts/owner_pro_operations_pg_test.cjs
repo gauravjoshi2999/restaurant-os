@@ -470,6 +470,20 @@ async function main(){
   await c.query('reset role');await c.query('insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)',[ids.r,dates.yesterday,ids.owner]);await sign(c);
   const legacyDay=(await c.query('select owner_operations_workspace($1,$2,$3::date,$4::date,$5::date,$4::date,$3::date)r',[ids.p,ids.r,dates.month,dates.day,dates.yesterday])).rows[0].r;assert.equal(legacyDay.legacyCashLocks.length,1);assert.equal(legacyDay.legacyCashLocks[0].source,'Restaurant cashbook');
   await reject(()=>call('cash_close',{...close,day:dates.yesterday}),/Legacy day closing is locked/);
+  // Read-only historical date-basis regression, separate from live occupancy and postings.
+  await c.query('begin');try{
+   await c.query('reset role');
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,room_number,amount,received_amount,created_by) values($1,'room',$2,$3,$4,'Synthetic history','Synthetic R',100,50,$5)",[randomUUID(),ids.p,dates.yesterday,dates.day,ids.owner]);
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,restaurant_id,record_date,customer_name,amount,received_amount,received_date,payment_method,visit_type,items,created_by) values($1,'pos',$2,$3,'Synthetic history',75,75,$4,'UPI','takeaway',$5,$6)",[randomUUID(),ids.r,dates.yesterday,dates.day,JSON.stringify([{name:'Synthetic item',quantity:1,unit_price:75}]),ids.owner]);
+   await sign(c);
+   const readiness=(await accountingReview(ids.p,ids.r,dates.yesterday,dates.day)).monthly_preparation;
+   assert.equal(readiness.history_room_bills,1);assert.equal(readiness.history_pos_bills,1);
+   assert.equal(readiness.history_dated_receipts,1);assert.equal(readiness.history_undated_receipts,1);
+   assert.equal(readiness.final_close_available,false);assert.equal(readiness.historical_postings_verified,false);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_pos_bills,0);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_dated_receipts,1);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS historical register bill and receipt dates remain independent in read-only accounting review');
   const fixtureDir=path.join(root,'scripts/fixtures');fs.mkdirSync(fixtureDir,{recursive:true});fs.writeFileSync(path.join(fixtureDir,'owner_pro_operations_data.json'),JSON.stringify({...workspace,_fixture:'SYNTHETIC ONLY: isolated PostgreSQL regression data; no real business/person records'},null,2)+'\n');
 
   await c.query('reset role');const before=(await c.query("select private.owner_ops_business_day('2026-11-30 05:29:59+00')::text d")).rows[0].d,after=(await c.query("select private.owner_ops_business_day('2026-11-30 05:30:00+00')::text d")).rows[0].d;assert.equal(before,'2026-11-29');assert.equal(after,'2026-11-30');
