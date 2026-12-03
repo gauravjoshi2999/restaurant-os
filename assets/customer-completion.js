@@ -79,6 +79,14 @@
     confirmationRequired:!!data.confirmation_required||!!saved.confirmationRequired,expectedAmount:Number(data.amount)
    };
    savePendingCheckout();
+   if(saved.recoveredEarlierPayment){
+    // A recovered prior payment must never overwrite the newer cart/address.
+    if(window.BiteCheckoutUX)window.BiteCheckoutUX.freshCartRequested=true;
+    renderPendingPaymentBanner();
+    if(typeof syncCheckoutPaymentButton==='function')syncCheckoutPaymentButton();
+    verifiedRead=true;
+    return;
+   }
    $('checkoutRestaurant').textContent=(restaurants.find(r=>r.id===data.restaurant_id)?.name||'Pending restaurant checkout')+' · Saved payment';
    $('checkoutSummary').innerHTML=lines.map(i=>
     '<div class="summaryrow"><span>'+safe(i.item_name)+' × '+Number(i.quantity)+'</span><strong>'+

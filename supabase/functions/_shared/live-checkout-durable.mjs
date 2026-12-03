@@ -48,7 +48,7 @@ export async function reconcileDurableUnpaid({db,intent:i,order,headers,provider
  }catch{return pending();}
 }
 export async function reconcileDurablePaid({db,intent:i,order}){
- if(!matchingProviderOrder(i,order)||order.order_status!=='PAID')return pending();
+ if(!matchingProviderOrder(i,order)||order.order_status!=='PAID'||(!i.provider_order_id&&!i.provider_attempted_at))return pending();
  try{
   if(i.status==='expired'){await recordDurablePaidConflict(db,i,order);return pending();}
   if(i.status==='awaiting_payment'){

@@ -2079,7 +2079,7 @@ async function finishVerifiedCheckout(result,options={}){
  // A late verification belongs to the OLD intent, even when the customer
  // re-added exactly the same dishes and quantities to a fresh cart.
  // Cart preservation must not depend on whether the new checkout modal is open.
- const preserveFreshCart=options?.background===true&&window.BiteCheckoutUX?.freshCartRequested===true;
+ const preserveFreshCart=pendingLiveCheckout?.recoveredEarlierPayment===true||(options?.background===true&&window.BiteCheckoutUX?.freshCartRequested===true);
  const preserveNewCheckout=preserveFreshCart&&
   !$('checkoutFormPanel').classList.contains('hidden')&&$('checkoutModal').classList.contains('show');
  const completedRestaurantId=pendingLiveCheckout?.restaurantId;
