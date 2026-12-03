@@ -63,7 +63,7 @@ async function refresh({initial=false}={}){
   if(!current(seq,token))return;
   if(state.attempt&&requests.some(x=>x.request_key===state.attempt.key)){state.attempt=null;state.lines=[];state.quote=null;persist();}
   render();status.textContent='Hotel access verified.';
- }catch(e){if(!current(seq,token))return;clearView();status.textContent=e.code==='42501'?'Guest access expired or revoked. Ask reception for a new link.':safeError();}
+ }catch(e){if(!current(seq,token))return;clearView();status.textContent=e.code==='42501'?'Guest access expired or revoked. Ask reception for a new link.':safeError();content.innerHTML='<button type="button" data-sr="refresh">Retry access</button>';}
 }
 async function mutate(action){
  if(state.busy||!state.view)return;
@@ -86,18 +86,17 @@ async function mutate(action){
    await refresh();
   }
  }catch(e){if(current(seq,token)){status.textContent=state.attempt?'Request outcome is unknown. Refresh status or retry the same request. Do not submit a duplicate.':(e.message||safeError());}}
- finally{state.busy=false;if(state.token===token&&dialog.open&&document.visibilityState!=='hidden')render();}
+ finally{if(state.token===token){state.busy=false;if(dialog.open&&document.visibilityState!=='hidden')render();}}
 }
 function close(){
  state.sequence++;state.token='';state.attempt=null;state.storageKey=null;state.lines=[];state.outlet=null;state.busy=false;clearView();dialog.close();clearInterval(timer);delete document.body.dataset.guestStayOpen;
  if(new URLSearchParams(root.location.hash.slice(1)).has('room'))history.replaceState(null,'',root.location.pathname+root.location.search);returnFocus?.focus?.();
 }
 function open(token){
- if(!tokenPattern.test(token))return;
  if(!dialog.open){returnFocus=document.activeElement;dialog.showModal();}
  if(state.token!==token){state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.busy=false;clearView();}
  document.body.dataset.guestStayOpen='true';const sheet=document.getElementById('biteLocationSheet');if(sheet){sheet.hidden=true;document.body.classList.remove('bite-location-locked');}
- clearInterval(timer);void refresh({initial:true});timer=setInterval(()=>{if(!state.busy&&!state.lines.length&&!state.attempt&&document.visibilityState==='visible')void refresh();},30000);
+ clearInterval(timer);if(!tokenPattern.test(token)){clearView();status.textContent='Invalid guest link. Ask reception for a valid stay link.';return;}void refresh({initial:true});timer=setInterval(()=>{if(!state.busy&&!state.lines.length&&!state.attempt&&document.visibilityState==='visible')void refresh();},30000);
 }
 function init(client){
  sb=client;dialog=document.createElement('dialog');dialog.id='biteSmartRoomDialog';dialog.className='bite-guest-stay';dialog.setAttribute('aria-labelledby','biteSmartRoomTitle');
