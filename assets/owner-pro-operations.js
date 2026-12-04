@@ -357,6 +357,12 @@ window.BiteOwnerProfessional.register('operations', function(A){
    if(!Number.isInteger(dayCount)||dayCount<1||dayCount>367||data.days!==dayCount||
     counts.some(k=>!Number.isSafeInteger(data[k])||data[k]<0)||counts.slice(0,7).some(k=>data[k]>dayCount)||
     data.cash_days_without_current_close>data.cash_activity_days||data.cash_days_without_current_close>dayCount-data.locked_days||data.changed_locked_days>data.locked_days||data.variance_days>data.locked_days)throw Error('Invalid monthly readiness counts.');
+   const historicalFields=[['history_room_bills','history_room_billed_paise',T('पुराने होटल बिल · सेवा तारीख','Historical hotel bills · service date')],['history_pos_bills','history_pos_billed_paise',T('पुराने POS बिल · बिल तारीख','Historical POS bills · bill date')],['history_dated_receipts','history_dated_received_paise',T('पुरानी प्राप्ति · वास्तविक प्राप्ति तारीख','Historical receipts · actual receipt date')],['history_undated_receipts','history_undated_received_paise',T('बिना तारीख की प्राप्ति · केवल मूल बिल तारीख से खोज','Undated receipts · selected original bill date only')]];
+   const historicalRows=historicalFields.map(([count,key,label])=>{
+    const value=data[key];
+    if(typeof value!=='string'||!/^(0|[1-9]\d*)$/.test(value)||!Number.isSafeInteger(Number(value))||(data[count]===0&&value!=='0')||(key.includes('received')&&data[count]>0&&Number(value)<=0))throw Error('Invalid historical register amount.');
+    return [E(label),E(data[count]),M(Number(value))];
+   });
    const missingClosings=dayCount-data.locked_days;
    const keys=['missing_close','changed_source','variance','reopened','legacy_record'];
    const totals=Object.fromEntries(keys.map(k=>[k,0]));let previous='',pending=0;
@@ -386,12 +392,11 @@ window.BiteOwnerProfessional.register('operations', function(A){
      [E(T('नकद अंतर वाले दिन','Days with cash variance')),E(data.variance_days)],
      [E(T('पहले खोले गए दिन','Previously reopened days')),E(data.reopened_days)],
      [E(T('पुरानी closing के रिकॉर्ड','Days with legacy closing records')),E(data.legacy_record_days)],
-     [E(T('Pending receipts','Pending receipts')),E(data.pending_receipts)],
-     [E(T('पुराने होटल बिल (सिर्फ रजिस्टर)','Historical hotel register bills')),E(data.history_room_bills)],
-     [E(T('पुराने POS बिल (सिर्फ रजिस्टर)','Historical POS register bills')),E(data.history_pos_bills)],
-     [E(T('तारीख वाली पुरानी प्राप्ति','Historical receipts with a date')),E(data.history_dated_receipts)],
-     [E(T('बिना तारीख की पुरानी प्राप्ति','Historical receipts without a date')),E(data.history_undated_receipts)]
+     [E(T('Pending receipts','Pending receipts')),E(data.pending_receipts)]
     ])+
+    A.panel(T('पुराना रजिस्टर · केवल दर्ज संदर्भ','Historical register · recorded references only'),
+     table([T('आधार','Basis'),T('रिकॉर्ड','Records'),T('रकम','Amount')],historicalRows)+
+     A.note(T('बिल और प्राप्ति अलग तारीखों से गिने गए हैं। बिना तारीख की प्राप्ति नकद या बैंक की इस अवधि की रकम नहीं है। ये रकम वर्तमान बिक्री, Daily Book या Closing में नहीं जोड़ी गई हैं।','Bills and receipts use separate date bases. Undated receipts are not cash or bank collections for this period. These register-only amounts are not added to current sales, Daily Book or closing.')))+
     (missingClosings?A.note(T('कुछ दिनों की वर्तमान closing नहीं है। जिन दिनों नकद गतिविधि दर्ज नहीं है, उनके लिए भी यह शून्य नकद या मिलान का प्रमाण नहीं है।','Current closing evidence is missing for some days. No recorded cash movement does not prove zero cash or reconciliation.'),'warning'):'')+
     (data.history_undated_receipts?A.note(T('पुराने बिलों की बिना तारीख वाली प्राप्ति के लिए मूल रसीद या बैंक रिकॉर्ड जाँचें। भुगतान की तारीख बिल की तारीख से अपने आप न भरें।','Verify original receipts or bank records for undated historical receipts. Do not substitute the bill date for the payment date.'),'warning'):'')+
     (rows.length?table([T('तारीख','Date'),T('बाकी जाँच','Review required')],rows):A.note(T('इन सीमित दैनिक जाँचों के लिए कोई exception row नहीं मिली। यह खाते के मिलान या closing का प्रमाण नहीं है।','No exception rows returned by these limited daily checks. This does not establish closing or account reconciliation.')))+

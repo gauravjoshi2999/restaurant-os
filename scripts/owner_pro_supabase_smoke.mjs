@@ -238,10 +238,17 @@ try {
   assert.equal(receiptBasis.history_room_bills,0);
   assert.equal(receiptBasis.history_dated_receipts,1);
   assert.equal(receiptBasis.history_undated_receipts,0);
+  assert.equal(serviceBasis.history_room_billed_paise,'20000');
+  assert.equal(serviceBasis.history_dated_received_paise,'0');assert.equal(serviceBasis.history_undated_received_paise,'5000');
+  assert.equal(receiptBasis.history_room_billed_paise,'0');
+  assert.equal(receiptBasis.history_dated_received_paise,'5000');assert.equal(receiptBasis.history_undated_received_paise,'0');
   const historicalMonth=await accounting(oldMonth,'2020-02-29');
   assert.equal(historicalMonth.monthly_preparation.history_room_bills,2);
   assert.equal(historicalMonth.monthly_preparation.history_dated_receipts,1);
   assert.equal(historicalMonth.monthly_preparation.history_undated_receipts,1);
+  assert.equal(historicalMonth.monthly_preparation.history_room_billed_paise,'20000');
+  assert.equal(historicalMonth.monthly_preparation.history_dated_received_paise,'5000');
+  assert.equal(historicalMonth.monthly_preparation.history_undated_received_paise,'5000');
   assert.equal(historicalMonth.monthly_preparation.historical_postings_verified,false);
   assert.equal(historicalMonth.monthly_preparation.final_close_available,false);
   assert.deepEqual((await oldWs()).ledger,historyBefore.ledger);

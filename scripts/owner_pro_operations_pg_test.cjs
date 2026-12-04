@@ -593,11 +593,17 @@ async function main(){
    const readiness=(await accountingReview(ids.p,ids.r,dates.yesterday,dates.day)).monthly_preparation;
    assert.equal(readiness.history_room_bills,1);assert.equal(readiness.history_pos_bills,1);
    assert.equal(readiness.history_dated_receipts,1);assert.equal(readiness.history_undated_receipts,1);
+   assert.equal(readiness.history_room_billed_paise,'10000');assert.equal(readiness.history_pos_billed_paise,'7500');
+   assert.equal(readiness.history_dated_received_paise,'7500');assert.equal(readiness.history_undated_received_paise,'5000');
+   const service=(await accountingReview(ids.p,ids.r,dates.yesterday,dates.yesterday)).monthly_preparation;
+   assert.equal(service.history_room_billed_paise,'10000');assert.equal(service.history_pos_billed_paise,'7500');assert.equal(service.history_dated_received_paise,'0');assert.equal(service.history_undated_received_paise,'5000');
+   const receipt=(await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation;
+   assert.equal(receipt.history_room_billed_paise,'0');assert.equal(receipt.history_pos_billed_paise,'0');assert.equal(receipt.history_dated_received_paise,'7500');assert.equal(receipt.history_undated_received_paise,'0');
    assert.equal(readiness.final_close_available,false);assert.equal(readiness.historical_postings_verified,false);
    assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_pos_bills,0);
    assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_dated_receipts,1);
   }finally{await c.query('rollback');await sign(c);}
-  console.log('PASS historical register bill and receipt dates remain independent in read-only accounting review');
+  console.log('PASS P111/P125 historical register bill and receipt dates AND exact amount bases remain independent in read-only accounting review');
   const fixtureDir=path.join(root,'scripts/fixtures');fs.mkdirSync(fixtureDir,{recursive:true});fs.writeFileSync(path.join(fixtureDir,'owner_pro_operations_data.json'),JSON.stringify({...workspace,_fixture:'SYNTHETIC ONLY: isolated PostgreSQL regression data; no real business/person records'},null,2)+'\n');
 
   await c.query('reset role');const before=(await c.query("select private.owner_ops_business_day('2026-11-30 05:29:59+00')::text d")).rows[0].d,after=(await c.query("select private.owner_ops_business_day('2026-11-30 05:30:00+00')::text d")).rows[0].d;assert.equal(before,'2026-11-29');assert.equal(after,'2026-11-30');

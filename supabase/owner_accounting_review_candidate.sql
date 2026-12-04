@@ -252,7 +252,7 @@ begin
   from days d left join hashes h on h.day=d.day
   left join private.owner_cash_closings c on c.property_id=p_property and c.day=d.day and c.locked
  ), history as materialized (
-  select h.entry_kind,h.record_date,h.received_date,h.received_amount
+  select h.entry_kind,h.record_date,h.received_date,h.received_amount,h.amount
   from public.bite_owner_historical_entries h where
    ((h.entry_kind='room' and h.property_id=p_property) or
     (h.entry_kind='pos' and exists(select 1 from public.bite_property_outlets o where o.property_id=p_property and o.restaurant_id=h.restaurant_id)))
@@ -275,6 +275,12 @@ begin
   'history_pos_bills',(select count(*) from history h where h.entry_kind='pos' and h.record_date between p_from and p_to),
   'history_dated_receipts',(select count(*) from history h where h.received_amount>0 and h.received_date between p_from and p_to),
   'history_undated_receipts',(select count(*) from history h where h.received_amount>0 and h.received_date is null and h.record_date between p_from and p_to),
+  -- Historical register amounts are reference metadata only. Do not post or
+  -- combine the distinct service-date and actual receipt-date projections.
+  'history_room_billed_paise',(select trunc(coalesce(sum(h.amount),0)*100)::text from history h where h.entry_kind='room' and h.record_date between p_from and p_to),
+  'history_pos_billed_paise',(select trunc(coalesce(sum(h.amount),0)*100)::text from history h where h.entry_kind='pos' and h.record_date between p_from and p_to),
+  'history_dated_received_paise',(select trunc(coalesce(sum(h.received_amount),0)*100)::text from history h where h.received_amount>0 and h.received_date between p_from and p_to),
+  'history_undated_received_paise',(select trunc(coalesce(sum(h.received_amount),0)*100)::text from history h where h.received_amount>0 and h.received_date is null and h.record_date between p_from and p_to),
   'review_days',coalesce(jsonb_agg(jsonb_build_object('day',d.day,'missing_close',d.cash_activity and not d.locked,
    'changed_source',d.changed_source,'variance',d.locked and d.difference<>0,'reopened',d.reopened,
    'legacy_record',d.legacy_record,'pending_receipts',d.pending_receipts) order by d.day)
