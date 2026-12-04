@@ -171,6 +171,7 @@ async function runMore(ctx){
   const delivery=randomUUID();await admin.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,delivery_type,created_by)values($1,$2,$3,'Own Platform',100,'Received','delivery',$4)",[delivery,ids.rid,'DELIVERY-'+delivery,ids.owner]);await admin.query("insert into order_financials(order_id,restaurant_id,channel,customer_payable_amount,payment_status)values($1,$2,'Own Platform',100,'paid')",[delivery,ids.rid]);await rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Received',eta:15}),p_action:'accept'});await rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Preparing'}),p_action:'ready'});await expectFail(()=>rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Ready',receiver:'Synthetic courier',confirmed:'yes'}),p_action:'handover'}),/handoff link/);
   report.push('Online actions enforce verified paid gate, exact expected status, persistent ETA and actual delivery handoff requirement');
 
+  {
   // P077/P078: exact same request replay after a discarded response and competing
   // independent authorized Owner sessions; do not weaken the Owner-only guard.
   const retryOrder=randomUUID();
@@ -207,6 +208,7 @@ async function runMore(ctx){
   assert.deepEqual((await admin.query('select * from order_financials where order_id=$1',[delivery])).rows,financialBefore);
   assert.equal((await admin.query('select count(*)::int n from restaurant_order_refunds where order_id=$1',[delivery])).rows[0].n,refundBefore);
   report.push('P081 late cancel after handover or completed pickup rejected; delivery status, preparation, financial snapshot and refund rows unchanged');
+  }
 
   await admin.query('alter table order_financials enable row level security');
   await admin.query("create policy qa_finance_owner_read on order_financials for select to authenticated using(public.has_restaurant_role(restaurant_id,array['owner']))");
