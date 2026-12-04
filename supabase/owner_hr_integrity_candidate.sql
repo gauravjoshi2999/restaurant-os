@@ -36,4 +36,14 @@ revoke all on function private.bite_guard_approved_attendance() from public,anon
 create trigger zz_bite_approved_attendance_guard
  before insert or update or delete on public.restaurant_employee_attendance
  for each row execute function private.bite_guard_approved_attendance();
+-- Keep the original recorder immutable on Professional corrections. The existing
+-- private.owner_attendance_history insert retains the actual correction actor.
+do $patch$
+declare f regprocedure:=to_regprocedure('public.owner_operations_command(uuid,uuid,text,jsonb,uuid)');s text;a text:='notes=excluded.notes,recorded_by=excluded.recorded_by,updated_at=now()';b text:='notes=excluded.notes,updated_at=now()';
+begin
+ if f is null then raise exception 'Required owner_operations_command missing';end if;
+ s:=pg_get_functiondef(f);
+ if (length(s)-length(replace(s,a,'')))/length(a)<>1 then raise exception 'Attendance recorder compatibility anchor changed';end if;
+ execute replace(s,a,b);
+end $patch$;
 commit;

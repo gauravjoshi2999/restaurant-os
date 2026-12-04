@@ -488,6 +488,70 @@ async function main(){
   console.log('PASS unpaid expense posting paused without deleting canonical bills');
 
 
+  // P120/P123 candidate, exercised only in this disposable operations database.
+  // Install production's existing tenant trigger (fixture contains its exact body).
+  await c.query('create schema if not exists extensions');
+  await c.query('create trigger restaurant_employee_attendance_tenant_guard before insert or update on public.restaurant_employee_attendance for each row execute function public.guard_employee_record_tenant()');
+  await c.query('create trigger restaurant_employee_leaves_tenant_guard before insert or update on public.restaurant_employee_leaves for each row execute function public.guard_employee_record_tenant()');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_hr_integrity_candidate.sql'),'utf8'));
+  await sign(c);
+  const raceStaff=(await call('staff_save',{name:'Synthetic HR race',role:'Chef',joined:dates.month,salary:'1000',note:'Disposable candidate tests'})).id;
+  const raceDay=dates.month;
+  const raceAttendance=(await call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Initial owner shift',expectedUpdated:null})).id;
+  await c.query('reset role');
+  const initial=(await c.query('select updated_at,recorded_by from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
+  await sign(c,ids.manager);
+  await call('attendance_save',{id:raceStaff,day:raceDay,status:'Absent',inTime:'',outTime:'',note:'Manager correction with reason',expectedUpdated:initial.updated_at.toISOString()});
+  await c.query('reset role');
+  const corrected=(await c.query('select status,recorded_by,updated_at from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
+  assert.equal(corrected.status,'Absent');assert.equal(corrected.recorded_by,ids.owner);
+  assert.equal((await c.query('select actor_id from private.owner_attendance_history where attendance_id=$1 order by created_at desc limit 1',[raceAttendance])).rows[0].actor_id,ids.manager);
+  await sign(c);
+  const lv={staffId:raceStaff,from:dates.day,to:dates.day,type:'Unpaid',reason:'Synthetic race leave'};
+  const l1=(await call('leave_save',lv)).id,l2=(await call('leave_save',{...lv,reason:'Second pending leave'})).id;
+  await c.query('reset role');
+  // No external credentials: independent local PostgreSQL sessions; observe actual lock blocking.
+  const writer=await connect(),contender=await connect();
+  const waitBlocked=async(pid,blocker)=>{
+   for(let i=0;i<100;i++){
+    const q=await c.query('select $2::int=any(pg_blocking_pids($1::int)) blocked',[pid,blocker]);
+    if(q.rows[0].blocked)return;
+    await new Promise(r=>setTimeout(r,30));
+   }
+   throw Error('Expected simultaneous database lock was not observed');
+  };
+  const race=async(first,second,expectedCode)=>{
+   let p;
+   try{
+    await writer.query('begin');await writer.query("set local statement_timeout='8s'");
+    await contender.query('begin');await contender.query("set local statement_timeout='8s'");
+    await writer.query("select set_config('request.jwt.claim.sub',$1,true)",[ids.owner]);
+    await contender.query("select set_config('request.jwt.claim.sub',$1,true)",[ids.owner]);
+    await first(writer);
+    p=second(contender).then(()=>({ok:true}),e=>({ok:false,code:e.code,message:e.message}));
+    await waitBlocked(contender.processID,writer.processID);
+    await writer.query('commit');
+    const actual=await p;assert.equal(actual.ok,false,JSON.stringify(actual));assert.equal(actual.code,expectedCode,actual.message);
+   }finally{
+    await writer.query('rollback').catch(()=>{});await contender.query('rollback').catch(()=>{});
+    if(p)await p.catch(()=>{});
+   }
+  };
+  try{
+   await race(w=>w.query("update public.restaurant_employee_leaves set status='Approved' where id=$1",[l1]),s=>s.query("update public.restaurant_employee_leaves set status='Approved' where id=$1",[l2]),'23P01');
+   const leaves=(await c.query('select id,status from restaurant_employee_leaves where id=any($1::uuid[])',[[l1,l2]])).rows;
+   assert.equal(leaves.find(x=>x.id===l1).status,'Approved');assert.equal(leaves.find(x=>x.id===l2).status,'Pending');
+   // Use the actual legacy payroll RPC; the candidate shares its employee lock.
+   await race(w=>w.query("select public.owner_close_employee_salary_month($1,$2,$3,1000,0,0,0,0,0,$4,'Synthetic race approval')",[ids.r,raceStaff,dates.month,randomUUID()]),s=>s.query("update public.restaurant_employee_attendance set status='Present' where id=$1",[raceAttendance]),'23514');
+   assert.equal((await c.query('select status from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0].status,'Absent');
+   await sign(c);
+   await reject(()=>call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Approved month must stay locked',expectedUpdated:corrected.updated_at.toISOString()}),/Attendance locked by approved salary/);
+   await c.query('reset role');
+   assert.equal((await c.query('select count(*)::int n from restaurant_employee_salary_closings where employee_id=$1 and owner_recalled_at is null',[raceStaff])).rows[0].n,1);
+   console.log('PASS P120/P123 actual two-session lock overlap: one leave approval, payroll versus attendance, original recorder and Professional audit actor');
+   summary.checks.push('P120/P123 candidate actual concurrent lock overlap, legacy payroll RPC and Professional recorder compatibility');
+  }finally{await writer.end();await contender.end();}
+
   fs.writeFileSync(path.join(root,'docs/owner-professional/operations-test-evidence.json'),JSON.stringify(summary,null,2)+'\n');
 
  }finally{await c.end();}
