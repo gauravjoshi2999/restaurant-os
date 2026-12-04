@@ -86,6 +86,33 @@ async function main(){
  await A.actions['op-salary-correct']({id:staffPayment.id,kind:'void'});assert.match(lastModal.body,/name="reviewed"/);
  await assert.rejects(async()=>A.forms['op-salary-correct-save']({id:staffPayment.id,expectedVersion:'stale',correctionKind:'void',reason:'Synthetic reason',reviewed:'on',mistakenRecord:'on'}),/Review the current incorrect staff payment/);
  A.rpc=async()=>fixture;await opsModule.load(A.scope());await assert.rejects(async()=>A.actions['op-salary-correct']({id:staffPayment.id,kind:'void'}),/unavailable/);
+
+ { // Synthetic paid salary review and audited decision; no production calls.
+ const savedModal=A.modal,savedCurrent=A.current,savedScope=A.scope,savedRPC=A.rpc,savedMutate=A.mutate,savedIdempotent=A.idempotent;
+ const p=fixture.payrolls[0],line=p.lines[0],closing='11111111-1111-4111-8111-111111111111';
+ const adjustmentFixture={...fixture,paidPayrollAdjustmentVersion:1,paidPayrollAdjustmentRows:[{id:closing,staffId:line.staffId,month:p.month,grossPaise:line.earnedPaise,bonusPaise:line.bonusPaise,deductionPaise:line.deductionPaise}],paidPayrollAdjustmentHistory:[]};
+ A.s.uiLanguage='en';A.view='payroll';A.current=()=>true;A._modalSequence=0;A.modal=o=>{A._modalSequence++;lastModal=o;};
+ A.rpc=async()=>adjustmentFixture;await A.actions['op-payroll-month']({}, {value:p.month});await opsModule.load(A.scope());
+ assert.match(A.routes.payroll.render(),/Review paid salary/);
+ await A.actions['op-payroll-paid-review']({id:closing});assert.match(lastModal.body,/name="gross"/);
+ let payload,blocked=false;
+ const response=()=>({version:1,basis:'paid_payroll_review_only',closing_id:closing,employee_id:line.staffId,period_month:p.month+'-01',source_version:'a'.repeat(32),approval_changed:false,payment_changed:false,bank_reconciled:false,apply_available:!blocked,apply_blocker:blocked?'excess_payment_review':null,original_net_paise:'100000',original_due_paise:'40000',recorded_paid_paise:'60000',advance_applied_paise:'0',proposed_gross_paise:blocked?'40000':'120000',proposed_bonus_paise:'0',proposed_deduction_paise:'0',proposed_net_paise:blocked?'40000':'120000',proposed_due_paise:blocked?'0':'60000',proposed_excess_paise:blocked?'20000':'0',requires_overpayment_review:blocked});
+ A.rpc=async(n,args)=>{if(n==='owner_paid_payroll_review_v1')return response();payload=args;return {id:closing,decision:args.p_payload.decision,original_retained:true,payment_changed:false,cash_changed:false,approval_changed:false,new_closing_id:null,status:'review_recorded_not_applied'};};
+ await A.forms['op-payroll-paid-preview']({id:closing,gross:'1200',bonus:'0',deduction:'0'});assert.match(lastModal.body,/Revised due/);assert.match(lastModal.body,/name="decision"/);
+ const token=lastModal.body.match(/name="reviewToken" value="([^"]+)"/)[1];
+ await assert.rejects(async()=>A.forms['op-payroll-paid-save']({id:closing,reviewToken:'bad',reason:'Synthetic reviewed correction',reviewed:'on',decision:'apply_open'}),/Review current paid salary/);
+ A.mutate=async(k,fn)=>fn();A.idempotent=async(k,p,fn)=>fn('synthetic-key');
+ await A.forms['op-payroll-paid-save']({id:closing,reviewToken:token,reason:'Synthetic reviewed correction',reviewed:'on',decision:'record_review'});
+ assert.equal(payload.p_action,'paid_payroll_adjustment');assert.equal(payload.p_payload.grossPaise,120000);assert.equal(payload.p_payload.sourceVersion,'a'.repeat(32));
+ blocked=true;await A.actions['op-payroll-paid-review']({id:closing});await A.forms['op-payroll-paid-preview']({id:closing,gross:'400',bonus:'0',deduction:'0'});assert.match(lastModal.body,/Excess payment needs separate review/);
+ const token2=lastModal.body.match(/name="reviewToken" value="([^"]+)"/)[1];
+ await assert.rejects(async()=>A.forms['op-payroll-paid-save']({id:closing,reviewToken:token2,reason:'Synthetic reviewed correction',reviewed:'on',decision:'apply_open'}),/Review current paid salary/);
+ A._modalSequence++;await assert.rejects(async()=>A.forms['op-payroll-paid-save']({id:closing,reviewToken:token2,reason:'Synthetic reviewed correction',reviewed:'on',decision:'record_review'}),/Review current paid salary/);
+ A.modal=savedModal;A.current=savedCurrent;A.scope=savedScope;A.rpc=savedRPC;A.mutate=savedMutate;A.idempotent=savedIdempotent;A.s.uiLanguage=undefined;
+ A.rpc=async()=>fixture;await opsModule.load(A.scope());assert.doesNotMatch(A.routes.payroll.render(),/Review paid salary|दिए गए वेतन का सुधार/);
+ console.log('PASS P120/P121 paid payroll UI reviewed exact amounts, audited review command, excess/stale confirmation blocked');
+ }
+
  A.view='reports';assert.match(A.routes.reports.render(),/Monthly review/);await A.actions['op-month-review']({});assert.match(lastModal.body,/name="month"/);assert.match(lastModal.body,/Read-only review/);assert.match(A.routes.reports.render(),/Bank \/ UPI statement check/);await A.actions['op-bank-review']({});assert.match(lastModal.body,/name="csv"/);assert.match(lastModal.body,/stay on this device/);assert.match(A.routes.reports.render(),/Profit &amp; Loss draft|Profit & Loss draft/);await A.actions['op-pnl-review']({});assert.match(lastModal.body,/name="roomRevenue"/);assert.match(lastModal.body,/name="closingStock"/);assert.match(lastModal.body,/Nothing is automatically copied/);
 
  // Exercise the working statement's form, result, edit, export and expired scope,

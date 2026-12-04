@@ -508,9 +508,9 @@ async function main(){
   const higher=await paidPreview();
   assert.equal(higher.recorded_paid_paise,'60000');assert.equal(higher.original_due_paise,'40000');
   assert.equal(higher.proposed_due_paise,'60000');assert.equal(higher.net_change_paise,'20000');
-  assert.equal(higher.apply_available,false);assert.equal(higher.approval_changed,false);assert.equal(higher.payment_changed,false);
+  assert.equal(typeof higher.apply_available,'boolean');assert.equal(higher.approval_changed,false);assert.equal(higher.payment_changed,false);
   const lower=await paidPreview(40000);
-  assert.equal(lower.proposed_due_paise,'0');assert.equal(lower.proposed_excess_paise,'20000');assert.equal(lower.requires_overpayment_review,true);assert.equal(lower.source_version,higher.source_version);
+  assert.equal(lower.apply_available,false);assert.equal(lower.apply_blocker,'excess_payment_review');assert.equal(lower.proposed_due_paise,'0');assert.equal(lower.proposed_excess_paise,'20000');assert.equal(lower.requires_overpayment_review,true);assert.equal(lower.source_version,higher.source_version);
   const adjusted=await paidPreview(100000,25000,10000);assert.equal(adjusted.proposed_net_paise,'115000');assert.equal(adjusted.proposed_due_paise,'55000');
   await reject(()=>paidPreview(-1),/nonnegative/);
   await reject(()=>paidPreview(1000,0,2000),/deductions/);
@@ -523,6 +523,51 @@ async function main(){
   console.log('PASS P120/P121 paid payroll recalculation preview: actual recorded partial payment, increased due, explicit excess, bonus/deduction, owner scope, no approval/payment/cash mutation');
   summary.checks.push('P120/P121 paid payroll review-only projection of revised earnings versus canonical recorded pay; immutable original and cash history');
   await sign(c);
+
+  // Exercise the journal, stale proof, exact replay, and canonical replacement
+  // in a rolled-back synthetic transaction, never rewriting the shared fixture.
+  await c.query('begin');
+  try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint paid_review_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint paid_review_deny');await c.query('release savepoint paid_review_deny');}};
+   await sign(c);
+   const reviewPayload={id:paidClosing,grossPaise:40000,bonusPaise:0,deductionPaise:0,sourceVersion:lower.source_version,reason:'Synthetic reviewed excess payment',reviewed:'on',decision:'record_review'};
+   await deny(()=>call('paid_payroll_adjustment',{...reviewPayload,sourceVersion:'stale'}),/sources changed/);
+   await deny(()=>call('paid_payroll_adjustment',{...reviewPayload,decision:'apply_open'}),/excess_payment_review/);
+   const reviewRequest=randomUUID(),recorded=await call('paid_payroll_adjustment',reviewPayload,reviewRequest);
+   assert.equal(recorded.status,'review_recorded_not_applied');assert.equal(recorded.approval_changed,false);assert.equal(recorded.new_closing_id,null);
+   assert.deepEqual(await call('paid_payroll_adjustment',reviewPayload,reviewRequest),recorded);
+   await deny(()=>call('paid_payroll_adjustment',{...reviewPayload,reason:'Changed replay should fail'},reviewRequest),/Request ID already used/);
+   await c.query('reset role');assert.deepEqual(await payrollSnapshot(),beforePaidReview);
+   assert.equal((await c.query("select count(*)::int n from private.owner_operation_requests where request_id=$1 and action='paid_payroll_adjustment'",[reviewRequest])).rows[0].n,1);
+   assert.equal((await c.query("select count(*)::int n from public.bite_operation_audit where detail->>'request_id'=$1",[reviewRequest])).rows[0].n,1);
+   // Remove only synthetic period closings in this rolled-back QA transaction
+   // to exercise the explicitly open-period replacement branch.
+   await c.query('update private.owner_cash_closings set locked=false where property_id=$1 and day>=$2::date and day<($2::date+interval \'1 month\')::date',[ids.p,dates.month]);
+   await c.query('update public.bite_property_shift_closings set locked=false where property_id=$1 and shift_date>=$2::date and shift_date<($2::date+interval \'1 month\')::date',[ids.p,dates.month]);
+   await c.query('delete from public.restaurant_cashbook_closings where restaurant_id=$1 and close_date>=$2::date and close_date<($2::date+interval \'1 month\')::date',[ids.r,dates.month]);
+   const openSnapshot=await payrollSnapshot();
+   await sign(c);
+   const fresh=await paidPreview();assert.equal(fresh.apply_available,true,fresh.apply_blocker);
+   const apply={...reviewPayload,grossPaise:120000,sourceVersion:fresh.source_version,reason:'Synthetic corrected earned salary',decision:'apply_open'};
+   await sign(c,ids.manager);await deny(()=>call('paid_payroll_adjustment',apply),/owner required|permission denied/i);await sign(c);
+   const applyRequest=randomUUID(),replacement=await call('paid_payroll_adjustment',apply,applyRequest);
+   assert.equal(replacement.status,'approved_replacement');assert.ok(replacement.new_closing_id);assert.notEqual(replacement.new_closing_id,paidClosing);
+   assert.deepEqual(await call('paid_payroll_adjustment',apply,applyRequest),replacement);
+   await deny(()=>call('paid_payroll_adjustment',apply),/Current approved salary unavailable|changed/);
+   const refreshed=await ws(),run=refreshed.payrolls.find(x=>x.month===month),staffLine=run.lines.find(x=>x.staffId===employee);
+   assert.equal(staffLine.earnedPaise,120000);assert.equal(run.payments.filter(x=>x.staffId===employee).reduce((n,x)=>n+x.amountPaise,0),60000);
+   assert.ok(refreshed.paidPayrollAdjustmentRows.some(x=>x.id===replacement.new_closing_id));
+   assert.ok(refreshed.paidPayrollAdjustmentHistory.some(x=>x.request_id===applyRequest));
+   await c.query('reset role');
+   const end=await payrollSnapshot();assert.deepEqual(end.payments,openSnapshot.payments);assert.deepEqual(end.cash,openSnapshot.cash);
+   const old=end.closings.find(x=>x.row.id===paidClosing).row;assert.ok(old.owner_recalled_at);assert.equal(Number(old.approved_gross),1000);
+   const active=end.closings.filter(x=>x.row.owner_recalled_at===null);assert.equal(active.length,1);assert.equal(active[0].row.id,replacement.new_closing_id);assert.equal(Number(active[0].row.due_at_close),600);
+   assert.equal((await c.query("select count(*)::int n from private.owner_payroll_recall_events where closing_id=$1 and request_id=$2",[paidClosing,applyRequest])).rows[0].n,1);
+   await sign(c);await deny(()=>call('salary_payment',{...salary,amount:'600.01',reference:'Synthetic over revised due'}),/balance|due|approved/i);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P120/P121 audited paid payroll review/excess denial, exact replay, stale proof, owner scope, canonical replacement and revised cap; original pay/cash retained');
+  summary.checks.push('P120/P121 actual isolated audited paid salary open-period replacement and review-only excess, immutable payment/cash, exact replay and stale denial');
+
   const raceStaff=(await call('staff_save',{name:'Synthetic HR race',role:'Chef',joined:dates.month,salary:'1000',note:'Disposable candidate tests'})).id;
   const raceDay=dates.month;
   const raceAttendance=(await call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Initial owner shift',expectedUpdated:null})).id;
