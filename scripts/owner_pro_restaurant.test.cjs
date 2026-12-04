@@ -435,3 +435,38 @@ test('P055 last-line removal and starting another bill require review; failed Ho
  await h.A.actions['r-remove-line']({id});await h.A.forms['r-line-remove']({id,reason:'Synthetic owner-confirmed removal'});
  assert.equal(h.A.s.restaurant.draft.lines.length,0);assert.equal(writes(),before);
 });
+
+test('P081 handover and completion hide direct cancel and reject stale UI calls without mutation',async()=>{
+ const h=harness();await h.resource.load(h.scope);
+ const o=h.A.s.restaurant.orders.find(x=>x.type==='Delivery');assert(o);
+ h.A.view='order-detail';h.A.p={id:o.id};
+ const calls=()=>h.calls.filter(x=>x.rpc==='bite_owner_order_action_v1').length;
+ const before=calls();
+ for(const [status,originalStatus] of [['handed-over','Handed Over'],['completed','Completed']]){
+  Object.assign(o,{status,originalStatus});
+  const html=h.A.routes['order-detail'].render();
+  assert.doesNotMatch(html,/data-act="r-order-cancel"/);
+  assert.match(html,/refund review \/ support/);
+  await h.A.actions['r-order-cancel']({id:o.id});assert(h.A.lastUnavailable);
+  await assert.rejects(async()=>h.A.forms['r-order-cancel']({id:o.id,reason:'Synthetic stale cancellation'}),/refund review \/ support/);
+  assert.equal(calls(),before);
+ }
+ Object.assign(o,{status:'preparing',originalStatus:'Preparing'});
+ assert.match(h.A.routes['order-detail'].render(),/data-act="r-order-cancel"/);
+ await h.A.actions['r-order-cancel']({id:o.id});assert.match(h.A.lastModal.body,/r-order-cancel/);assert.equal(calls(),before);
+});
+test('P053 unavailable item from stale draft cannot enter payment review and remains editable',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});
+ const before=copy(h.A.s.restaurant.draft);
+ h.setRPC(name=>{if(name==='bite_owner_pos_quote_v1')throw Error('Item unavailable');});
+ await assert.rejects(()=>h.A.actions['r-payment'](),/unavailable/);
+ assert.deepEqual(copy(h.A.s.restaurant.draft),before);assert.equal(h.A.s.restaurant.quote,null);
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
+ await h.A.actions['r-remove-line']({id:before.lines[0].id});
+ assert.match(h.A.lastModal.body,/r-line-remove/);
+ await h.A.forms['r-line-remove']({id:before.lines[0].id,reason:'Item unavailable'});
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
+});
