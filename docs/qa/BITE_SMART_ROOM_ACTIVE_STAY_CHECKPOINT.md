@@ -20,3 +20,8 @@ Integrated the Smart Room candidate with main `af6110410e26f8deb5c1405771facdb35
 
 ## Guest request retry storage integrity
 The staged portal previously swallowed failed/invalid sessionStorage recovery and treated the missing in-memory request as permission to create another key. The candidate now distinguishes genuinely absent state from a malformed or unreadable pending record; blocked recovery prevents new quote, food and service mutations and does not overwrite the unknown request. Existing well-formed food and complimentary retry keys are retained; identifier and note validation is stricter. Added isolated pure-state regression tests, no production activation. Device reload, storage denial, cross-device recovery and actual operator acceptance are still required; exact-head CI pending.
+
+
+## P102 — staged manual food intake
+
+Existing guest assistance already has a manual reception path; food did not. Added authenticated scoped manual quote/submit using the same pending service task, source-once request key, original menu price checks, property lock and fulfillment path as guest requests. Manual intake preserves its recording actor and audit event; it does not issue/rotate a guest token or post money. Added isolated P102 anonymous/foreign/wrong-stay/stale quote/replay/fulfillment assertions. Candidate only: exact integrated CI, operator menu/cart UI, separate-connection manual checkout race, role review, private-outlet eligibility and recovery must still be verified. No production migration/activation or whole scenario PASS.

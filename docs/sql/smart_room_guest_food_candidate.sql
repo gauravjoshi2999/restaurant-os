@@ -7,6 +7,7 @@ create table if not exists private.bite_guest_food_requests(
  property_id uuid not null,stay_id uuid not null,room_id uuid not null,
  restaurant_id uuid not null references public.restaurants(id),
  request_key uuid not null,issue_key uuid not null unique default gen_random_uuid(),
+ recorded_by uuid references auth.users(id),
  lines jsonb not null,quote jsonb not null,quote_token text not null,
  phase text not null default 'requested' check(phase in('requested','in_progress','ready','completed','cancelled')),
  assignee uuid references auth.users(id),order_id uuid unique references public.orders(id),
@@ -37,34 +38,87 @@ returns jsonb language sql stable security definer set search_path='' as $fn$
  from private.bite_guest_food_requests g join public.bite_service_tasks t on t.id=g.task_id where t.id=p_task
 $fn$;
 
-create or replace function private.bite_guest_food_submit_v1(p_token text,p_restaurant uuid,p_request uuid,p_lines jsonb,p_quote_token text)
+create or replace function private.bite_guest_food_create_v1(p_property uuid,p_stay uuid,p_room uuid,p_restaurant uuid,p_request uuid,p_lines jsonb,p_quote_token text,p_actor uuid)
 returns jsonb language plpgsql security definer set search_path='' as $fn$
-declare g private.bite_room_guest_sessions;prior private.bite_guest_food_requests;q jsonb;tid uuid:=gen_random_uuid();
+declare prior private.bite_guest_food_requests;q jsonb;tid uuid:=gen_random_uuid();
 begin
- g:=private.bite_guest_food_lock_v1(p_token);
  if p_request is null then raise exception 'Request key required' using errcode='22023';end if;
- select * into prior from private.bite_guest_food_requests where stay_id=g.stay_id and request_key=p_request;
+ select * into prior from private.bite_guest_food_requests where stay_id=p_stay and request_key=p_request;
  if found then
-  if prior.restaurant_id<>p_restaurant or prior.lines is distinct from p_lines or prior.quote_token is distinct from p_quote_token then
+  if prior.recorded_by is distinct from p_actor or prior.restaurant_id is distinct from p_restaurant or prior.lines is distinct from p_lines or prior.quote_token is distinct from p_quote_token then
    raise exception 'Request key reused with different details' using errcode='23505';end if;
   return private.bite_guest_food_result_v1(prior.task_id);
  end if;
- if (select count(*) from private.bite_guest_food_requests where stay_id=g.stay_id and phase in('requested','in_progress','ready'))>=10 then
+ if (select count(*) from private.bite_guest_food_requests where stay_id=p_stay and phase in('requested','in_progress','ready'))>=10 then
   raise exception 'Review outstanding requests with reception first' using errcode='22023';end if;
  -- Verify own-outlet scope before acquiring any menu lock.
- q:=private.bite_room_guest_quote_v1(p_token,p_restaurant,p_lines);
+ q:=private.bite_room_food_quote_scoped_v1(p_property,p_restaurant,p_lines);
  perform 1 from public.menu_items where restaurant_id=p_restaurant and id in(select (l->>'menu_item_id')::uuid from jsonb_array_elements(p_lines) l) order by id for share;
  perform 1 from public.menu_option_groups where restaurant_id=p_restaurant order by id for share;
  perform 1 from public.menu_option_choices where restaurant_id=p_restaurant order by id for share;
- q:=private.bite_room_guest_quote_v1(p_token,p_restaurant,p_lines);
+ q:=private.bite_room_food_quote_scoped_v1(p_property,p_restaurant,p_lines);
  if p_quote_token is distinct from q->>'quote_token' or coalesce((q->>'food_subtotal')::numeric,0)<=0 then
   raise exception 'Review current food price before requesting' using errcode='40001';end if;
  insert into public.bite_service_tasks(id,property_id,kind,room_id,stay_id,status,note,owner_title)
- values(tid,g.property_id,'room_service',g.room_id,g.stay_id,'requested','','Guest food request');
- insert into private.bite_guest_food_requests(task_id,property_id,stay_id,room_id,restaurant_id,request_key,lines,quote,quote_token)
- values(tid,g.property_id,g.stay_id,g.room_id,p_restaurant,p_request,p_lines,q,p_quote_token);
+ values(tid,p_property,'room_service',p_room,p_stay,'requested','','Guest food request');
+ insert into private.bite_guest_food_requests(task_id,property_id,stay_id,room_id,restaurant_id,request_key,lines,quote,quote_token,recorded_by)
+ values(tid,p_property,p_stay,p_room,p_restaurant,p_request,p_lines,q,p_quote_token,p_actor);
+ if p_actor is not null then
+  insert into public.bite_property_audit(property_id,actor_id,action,entity_id,request_id)values(p_property,p_actor,'guest_food_manual_recorded',tid,p_request);
+ end if;
  return private.bite_guest_food_result_v1(tid);
 end $fn$;
+create or replace function private.bite_guest_food_submit_v1(p_token text,p_restaurant uuid,p_request uuid,p_lines jsonb,p_quote_token text)
+returns jsonb language plpgsql security definer set search_path='' as $fn$
+declare g private.bite_room_guest_sessions;
+begin
+ g:=private.bite_guest_food_lock_v1(p_token);
+ return private.bite_guest_food_create_v1(g.property_id,g.stay_id,g.room_id,p_restaurant,p_request,p_lines,p_quote_token,null);
+end $fn$;
+
+-- Manual reception intake uses an authenticated, scoped active stay, never a
+-- fabricated or rotated guest token. It shares the pending task and posting path.
+create or replace function private.bite_guest_food_manual_stay_v1(p_property uuid,p_stay uuid)
+returns public.bite_stays language plpgsql stable security definer set search_path='' as $fn$
+declare s public.bite_stays;
+begin
+ if auth.uid() is null or coalesce(private.bite_property_role(p_property),'') not in('owner','manager','receptionist')
+ or not coalesce(private.bite_can(p_property,'hotel_rooms'),false)
+ or not (coalesce(private.bite_staff_can(p_property,'checkin'),false) or coalesce(private.bite_staff_can(p_property,'stay_manage'),false)) then
+  raise exception 'Reception permission required' using errcode='42501';end if;
+ select * into s from public.bite_stays where property_id=p_property and id=p_stay and status='in_house';
+ if not found or not exists(select 1 from public.bite_rooms where property_id=p_property and id=s.room_id and active)
+ or not exists(select 1 from public.bite_folios where property_id=p_property and stay_id=s.id and status='open') then
+  raise exception 'Active stay required' using errcode='42501';end if;
+ return s;
+end $fn$;
+
+create or replace function private.bite_guest_food_manual_quote_v1(p_property uuid,p_stay uuid,p_restaurant uuid,p_lines jsonb)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare s public.bite_stays;
+begin
+ s:=private.bite_guest_food_manual_stay_v1(p_property,p_stay);
+ return private.bite_room_food_quote_scoped_v1(s.property_id,p_restaurant,p_lines);
+end $fn$;
+
+create or replace function private.bite_guest_food_manual_submit_v1(p_property uuid,p_stay uuid,p_restaurant uuid,p_request uuid,p_lines jsonb,p_quote_token text)
+returns jsonb language plpgsql security definer set search_path='' as $fn$
+declare s public.bite_stays;
+begin
+ s:=private.bite_guest_food_manual_stay_v1(p_property,p_stay);
+ perform 1 from public.bite_properties where id=p_property for update;
+ s:=private.bite_guest_food_manual_stay_v1(p_property,p_stay);
+ return private.bite_guest_food_create_v1(s.property_id,s.id,s.room_id,p_restaurant,p_request,p_lines,p_quote_token,auth.uid());
+end $fn$;
+
+create or replace function public.bite_guest_food_manual_quote_v1(p_property uuid,p_stay uuid,p_restaurant uuid,p_lines jsonb)
+returns jsonb language sql stable security definer set search_path='' as $select private.bite_guest_food_manual_quote_v1(p_property,p_stay,p_restaurant,p_lines)$;
+create or replace function public.bite_guest_food_manual_submit_v1(p_property uuid,p_stay uuid,p_restaurant uuid,p_request uuid,p_lines jsonb,p_quote_token text)
+returns jsonb language sql security definer set search_path='' as $select private.bite_guest_food_manual_submit_v1(p_property,p_stay,p_restaurant,p_request,p_lines,p_quote_token)$;
+revoke all on function private.bite_guest_food_create_v1(uuid,uuid,uuid,uuid,uuid,jsonb,text,uuid),private.bite_guest_food_manual_stay_v1(uuid,uuid),private.bite_guest_food_manual_quote_v1(uuid,uuid,uuid,jsonb),private.bite_guest_food_manual_submit_v1(uuid,uuid,uuid,uuid,jsonb,text) from public,anon,authenticated;
+revoke all on function public.bite_guest_food_manual_quote_v1(uuid,uuid,uuid,jsonb),public.bite_guest_food_manual_submit_v1(uuid,uuid,uuid,uuid,jsonb,text) from public,anon,authenticated;
+grant execute on function public.bite_guest_food_manual_quote_v1(uuid,uuid,uuid,jsonb),public.bite_guest_food_manual_submit_v1(uuid,uuid,uuid,uuid,jsonb,text) to authenticated;
+
 
 create or replace function private.bite_guest_food_status_v1(p_token text,p_task uuid)
 returns jsonb language plpgsql stable security definer set search_path='' as $fn$
