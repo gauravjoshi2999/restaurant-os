@@ -14,11 +14,12 @@
    allPeople.add(e.id);
    if(e.status==='Active')people.set(e.id,e);
   }
-  const byPerson=new Map();
+  const byPerson=new Map(),seenPeople=new Set(),seenRows=new Set();
   for(const a of records){
    if(!a?.id||a.restaurant_id!==restaurantId||a.attendance_date!==date||!allPeople.has(a.employee_id)||
-      !statuses.includes(a.status)||byPerson.has(a.employee_id))
+      !statuses.includes(a.status)||seenPeople.has(a.employee_id)||seenRows.has(a.id))
     throw Error('Incomplete or inconsistent attendance day: do not guess missing staff status.');
+   seenPeople.add(a.employee_id);seenRows.add(a.id);
    if(people.has(a.employee_id))byPerson.set(a.employee_id,a);
   }
   let present=0,half=0,absent=0,leave=0,holiday=0;
