@@ -120,6 +120,51 @@ await c.query('savepoint family_scenario');const companion=crypto.randomUUID(),c
  assert.deepEqual(await scopeCounts(),blockedBefore);
  ok('P015 stale maintenance quote leaves no stay, folio, group or receipt');
  await c.query('rollback to v1_maintenance_quote');await c.query('release v1_maintenance_quote');
+ // P025: actual next-reservation conflict; separate safe move then extension.
+ await c.query('savepoint v1_extension_overlap');
+ const extendRoom=rooms[4],alternativeRoom=rooms[5];
+ const extendBase=spec(extendRoom,{arrival_time:'00:01',departure:tomorrow,departure_time:'11:00'});
+ const extendStay=(await book(extendBase,{advance:{amount:300,method:'Cash'}})).stays[0];
+ const nextBooking=(await book(spec(extendRoom,{mode:'reserve',arrival:tomorrow,departure:next,arrival_time:'12:00',departure_time:'11:00'}))).stays[0];
+ const extBefore=await api('bite_owner_pro_hotel_workspace',[property]);
+ const extVersion=extBefore.stays.find(x=>x.id===extendStay.id).owner_pro_version;
+ const extSpec={...extendBase,mode:'amend',stay_id:extendStay.id,departure:next};
+ const extCounts=await scopeCounts();
+ await bad('P025 extending into next reserved interval is denied',()=>quote(extSpec),/unavailable|overlap|reserved/i);
+ const denied=await api('bite_owner_pro_hotel_workspace',[property]);
+ assert.equal(denied.stays.find(x=>x.id===extendStay.id).owner_pro_version,extVersion);
+ assert.deepEqual(denied.folios.find(x=>x.id===extendStay.folio_id).totals,extBefore.folios.find(x=>x.id===extendStay.folio_id).totals);
+ assert.deepEqual(await scopeCounts(),extCounts);
+ const moveSpec={...extendBase,mode:'amend',move:true,stay_id:extendStay.id,rooms:[{...extendBase.rooms[0],room_id:alternativeRoom}]};
+ const moveQuote=await quote(moveSpec);
+ await cmd('room_move',{id:extendStay.id,expected_version:extVersion,quote:moveSpec,quote_hash:moveQuote.hash,reason:'Synthetic move to available room'});
+ const moved=await api('bite_owner_pro_hotel_workspace',[property]);
+ assert.equal(moved.stays.find(x=>x.id===extendStay.id).room_id,alternativeRoom);
+ const newSpec={...extSpec,rooms:moveSpec.rooms},newQuote=await quote(newSpec);
+ await cmd('stay_amend',{id:extendStay.id,expected_version:moved.stays.find(x=>x.id===extendStay.id).owner_pro_version,quote:newSpec,quote_hash:newQuote.hash,reason:'Synthetic extension after safe move'});
+ const extended=await api('bite_owner_pro_hotel_workspace',[property]);
+ assert.equal(extended.stays.find(x=>x.id===extendStay.id).departure,next);
+ assert.equal(extended.stays.find(x=>x.id===nextBooking.id).status,'reserved');
+ assert.equal(extended.stays.find(x=>x.id===nextBooking.id).room_id,extendRoom);
+ assert.equal(Number(extended.folios.find(x=>x.id===extendStay.folio_id).totals.paid),300);
+ assert.equal(Number(extended.folios.find(x=>x.id===extendStay.folio_id).totals.charges),2000);
+ ok('P025 safe move and extension preserve original advance and next reservation');
+ await c.query('rollback to v1_extension_overlap');await c.query('release v1_extension_overlap');
+ // P028: the current backend records a manual external source and reference,
+ // using its existing compliance note. No remote provider integration.
+ await c.query('savepoint v1_manual_ota');
+ const otaSpec=spec(rooms[5],{mode:'reserve',arrival:tomorrow,departure:next}),otaQuote=await quote(otaSpec);
+ const otaNotes='Synthetic OTA | reference QA-OTA-42',otaKey=crypto.randomUUID();
+ const otaPayload={quote:otaSpec,quote_hash:otaQuote.hash,guest_id:guest,source:'external_booking',notes:otaNotes};
+ const otaBefore=await scopeCounts(),ota=await cmd('book',otaPayload,otaKey);
+ assert.deepEqual(await cmd('book',otaPayload,otaKey),ota);
+ const otaRow=(await admin('select booking_source,compliance_note,status from public.bite_stays where property_id=$1 and id=$2',[property,ota.stays[0].id]))[0];
+ assert.deepEqual(otaRow,{booking_source:'external_booking',compliance_note:otaNotes,status:'reserved'});
+ const otaAfter=await scopeCounts();
+ assert.equal(otaAfter.stays,otaBefore.stays+1);assert.equal(otaAfter.entries,otaBefore.entries);
+ ok('P028 manual OTA source/reference retained exactly, replay creates no extra stay or receipt');
+ await c.query('rollback to v1_manual_ota');await c.query('release v1_manual_ota');
+
 
 await c.query('savepoint group_arrival');
 const gaAcl=(await admin("select has_function_privilege('anon','public.bite_owner_pro_group_arrival(uuid,uuid,jsonb,uuid)','execute') as anonymous,has_function_privilege('authenticated','public.bite_owner_pro_group_arrival(uuid,uuid,jsonb,uuid)','execute') as authenticated"))[0];
