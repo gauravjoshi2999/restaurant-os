@@ -330,6 +330,21 @@ try {
   // Native hotel reservation/cancellation and settled guest registration correction.
   const hotelGuest=(await propertyCommand(owner,property,'guest_save',{full_name:'Synthetic Booking Guest',phone:'9000000012',address:'Synthetic permanent address',country:'India'})).id;
   const room=(await propertyCommand(owner,property,'room_save',{number:'QA-BOOKING-71',room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:2,children:1})).id;
+  // P007: the same real room code in separate synthetic tenants must remain
+  // distinct, including direct known-ID reads and the Professional workspace.
+  const otherRoom=(await propertyCommand(other,otherProperty,'room_save',{number:'QA-BOOKING-71',room_type:'Other synthetic room',floor:'2',nightly_rate:1735,adults:2,children:1})).id;
+  assert.notEqual(room,otherRoom);
+  const scopedRoomRows=actor=>getRows(actor,'bite_rooms?number=eq.QA-BOOKING-71&select=id,property_id,number');
+  assert.deepEqual(await scopedRoomRows(owner),[{id:room,property_id:property,number:'QA-BOOKING-71'}]);
+  assert.deepEqual(await scopedRoomRows(other),[{id:otherRoom,property_id:otherProperty,number:'QA-BOOKING-71'}]);
+  assert.deepEqual(await getRows(owner,`bite_rooms?id=eq.${otherRoom}&select=id`),[]);
+  assert.deepEqual(await getRows(other,`bite_rooms?id=eq.${room}&select=id`),[]);
+  for(const [actor,own,foreign,ownRoom,foreignRoom] of [[owner,property,otherProperty,room,otherRoom],[other,otherProperty,property,otherRoom,room]]){
+    const workspace=await rpc(config,actor,'bite_owner_pro_hotel_workspace',{p_property:own});
+    assert.ok(workspace.rooms.some(x=>x.id===ownRoom&&x.number==='QA-BOOKING-71'));
+    assert.ok(!workspace.rooms.some(x=>x.id===foreignRoom));
+    await deniedRpc(config,actor,'bite_owner_pro_hotel_workspace',{p_property:foreign});
+  }
   const adjacentRoom=(await propertyCommand(owner,property,'room_save',{number:'QA-BOOKING-72',room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:2,children:1})).id;
   const hotelDocumentIds=[];
   for(const side of ['front','back']){
@@ -344,6 +359,9 @@ try {
   const bookSpec={mode:'reserve',...reservationDates,arrival_time:'12:00',departure_time:'11:00',rooms:[room,adjacentRoom].map(room_id=>({room_id,nightly_rate:1000,adults:1,children:0}))};
   const bookQuoteArgs={p_property:property,p_payload:bookSpec};
   await deniedRpc(config,other,'bite_owner_pro_hotel_quote',bookQuoteArgs);
+  await deniedRpc(config,owner,'bite_owner_pro_hotel_quote',{p_property:property,p_payload:{...bookSpec,rooms:[{...bookSpec.rooms[0],room_id:otherRoom}]}},['P0001']);
+  await deniedRpc(config,other,'bite_owner_pro_hotel_quote',{p_property:otherProperty,p_payload:{...bookSpec,rooms:[{...bookSpec.rooms[0],room_id:room}]}},['P0001']);
+  done('P007 native same room code isolated across real Auth tenants: direct number/known-ID reads, workspace and forged room quote denial');
   const bookQuote=await rpc(config,owner,'bite_owner_pro_hotel_quote',bookQuoteArgs);
   const hotelArgs=(action,payload,request=randomUUID())=>({p_property:property,p_action:action,p_payload:payload,p_request:request});
   const hotelCmd=(actor,action,payload,request)=>rpc(config,actor,'bite_owner_pro_hotel_command',hotelArgs(action,payload,request));
