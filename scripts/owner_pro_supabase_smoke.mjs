@@ -371,9 +371,16 @@ try {
   const arrivalVersion=(await hotelWorkspace()).stays.find(x=>x.id===arrivalStay.id).owner_pro_version;
   const checkinSpec={...arrivalSpec,mode:'checkin',stay_id:arrivalStay.id};
   const checkinQuote=await rpc(config,owner,'bite_owner_pro_hotel_quote',{p_property:property,p_payload:checkinSpec});
-  const arrivalPayload={guest_id:hotelGuest,quote:checkinSpec,quote_hash:checkinQuote.hash,expected_version:arrivalVersion,registration};
+  const arrivalPayload={guest_id:hotelGuest,quote:checkinSpec,quote_hash:checkinQuote.hash,expected_version:arrivalVersion,registration:{...registration,transport:'Car',vehicle_number:''},
+    advance:{amount:75,method:'Bank Transfer',account_note:'Synthetic Receiver',reference:'',verified:false},
+    security:{amount:30,method:'Bank Transfer',account_note:'Synthetic Receiver',reference:'',verified:false}};
   await deniedRpc(config,owner,'bite_owner_pro_hotel_command',hotelArgs('book',{...arrivalPayload,registration:{...registration,id_back:null}}),['P0001']);
-  const checkedIn=await hotelCmd(owner,'book',arrivalPayload);
+  assert.equal((await hotelWorkspace()).named_checkin_receipts,true);
+  const arrivalRequest=randomUUID(),checkedIn=await hotelCmd(owner,'book',arrivalPayload,arrivalRequest);
+  assert.deepEqual(await hotelCmd(owner,'book',arrivalPayload,arrivalRequest),checkedIn);
+  const named=(await db.query("select kind,account_note,status,amount::int as amount from public.bite_folio_entries where folio_id=$1 and kind in ('payment','deposit_hold') order by kind",[arrivalStay.folio_id])).rows;
+  assert.deepEqual(named,[{kind:'deposit_hold',account_note:'Synthetic Receiver',status:'pending',amount:30},{kind:'payment',account_note:'Synthetic Receiver',status:'pending',amount:75}]);
+  done('Car without plate and two distinct named pending receipts survive a check-in retry');
   assert.equal(checkedIn.stays[0].id,arrivalStay.id);
   const checkedInStay=(await hotelWorkspace()).stays.find(x=>x.id===arrivalStay.id);
   assert.equal(checkedInStay.status,'in_house');
