@@ -925,7 +925,7 @@ function manualFoodMoney(n){return '₹'+Number(n).toFixed(2);}
 function manualFoodCart(d){
  const out=d.outlets.find(o=>o.id===d.outlet);
  if(!out)throw Error('Menu unavailable.');
- const rows=d.lines.map((l,i)=>{const m=out.menu.find(x=>x.id===l.menu_item_id),choices=m.option_groups.flatMap(g=>g.choices).filter(c=>l.option_choice_ids.includes(c.id));return '<div class="record"><div class="record-main"><strong>'+e(l.quantity)+' × '+e(m.name)+'</strong><small>'+e(choices.map(c=>c.name).join(', '))+'</small></div>'+b(T('हटाएँ','Remove'),'h-manual-food-remove',{i},'ghost')+'</div>';}).join('');
+ const rows=d.lines.map((l,i)=>{const m=out.menu.find(x=>x.id===l.menu_item_id),choices=m.option_groups.flatMap(g=>g.choices).filter(c=>l.option_choice_ids.includes(c.id));return '<div class="record"><div class="record-main"><strong>'+e(l.quantity)+' × '+e(m.name)+'</strong><small>'+e(choices.map(c=>c.name).join(', '))+'</small></div>'+'<div class="actions">'+b('−','h-manual-food-quantity',{i,delta:-1},'secondary')+b('+','h-manual-food-quantity',{i,delta:1},'secondary')+b(T('हटाएँ','Remove'),'h-manual-food-remove',{i},'ghost')+'</div></div>';}).join('');
  const outletButtons=d.lines.length||d.outlets.length===1?'':d.outlets.map(o=>b(o.name,'h-manual-food-outlet',{id:o.id},o.id===d.outlet?'primary':'secondary')).join('');
  const menu=out.menu.length?'<form data-form="h-manual-food-pick">'+field(T('खाना चुनें','Select item'),'item',out.menu[0].id,{type:'select',required:true,options:out.menu.map(m=>({value:m.id,label:m.name+' · '+manualFoodMoney(m.price)}))})+'<div class="form-actions"><button type="submit" class="btn primary">'+e(T('चुनें','Choose'))+'</button></div></form>':A.note(T('यहाँ उपलब्ध खाना नहीं है।','No eligible items at this outlet.'),'warning');
  manualFoodModal(d,{title:T('कमरे का खाना दर्ज करें','Enter room food request'),subtitle:T('कमरा ','Room ')+roomLabel(stay(d.id).roomId)+' · '+out.name,body:A.note(T('यह केवल खाने का अनुरोध है। Delivery पूरी होने पर ही bill में charge जुड़ता है।','This is a food request only. The folio charge is posted only after fulfillment.'))+(outletButtons?'<div class="actions">'+outletButtons+'</div>':'')+menu+A.panel(T('चुना हुआ खाना','Selected food'),rows||'<p>'+e(T('अभी कुछ नहीं चुना।','No items selected.'))+'</p>'),footer:(d.lines.length?b(T('रकम जाँचें','Review price'),'h-manual-food-quote',{},'primary'):'')+b(T('वापस','Back'),'close-modal',{},'secondary')});
@@ -965,6 +965,13 @@ formHotel('h-manual-food-add','hotel_rooms',v=>{
  else{if(d.lines.length>=30)throw Error('Review the current cart first.');d.lines.push(line);}
  d.quote=null;manualFoodCart(d);
 });
+actionHotel('h-manual-food-quantity','hotel_rooms',({i,delta})=>{
+ const d=currentManualFood();
+ if(!Number.isInteger(i)||i<0||i>=d.lines.length||![-1,1].includes(delta))throw Error('Invalid selection.');
+ const quantity=d.lines[i].quantity+delta;
+ if(quantity<1||quantity>20)throw Error(T('मात्रा 1 से 20 तक रखें। हटाने के लिए हटाएँ चुनें।','Keep quantity between 1 and 20. Use Remove to delete the item.'));
+ d.lines[i]={...d.lines[i],quantity};d.quote=null;manualFoodCart(d);
+});
 actionHotel('h-manual-food-remove','hotel_rooms',({i})=>{const d=currentManualFood();if(!Number.isInteger(i)||i<0||i>=d.lines.length)throw Error('Invalid selection.');d.lines.splice(i,1);d.quote=null;manualFoodCart(d);});
 actionHotel('h-manual-food-quote','hotel_rooms',async()=>{
  const d=currentManualFood();if(!d.lines.length||d.reading)return;if(A.manualFoodPending())throw Error(T('पहले पुराने अनुरोध की जाँच करें।','Check the previous request first.'));
@@ -974,7 +981,7 @@ actionHotel('h-manual-food-quote','hotel_rooms',async()=>{
  if(JSON.stringify(lines)!==JSON.stringify(d.lines))return;
  if(q?.status!=='quote_only'||!Array.isArray(q.lines)||!q.lines.length||!/^[a-f0-9]{32}$/.test(q.quote_token||'')||!Number.isFinite(Number(q.food_subtotal))||Number(q.food_subtotal)<=0)throw Error(T('रकम की पुष्टि नहीं हुई।','Price could not be verified.'));
  d.quote={stay:d.id,restaurant:d.outlet,lines,quoteToken:q.quote_token};
- manualFoodModal(d,{title:T('खाने की अंतिम जाँच','Review food request'),subtitle:T('कमरा ','Room ')+roomLabel(stay(d.id).roomId),body:'<ul class="h-service-items">'+q.lines.map(l=>'<li>'+e(l.quantity)+' × '+e(l.item_name)+'</li>').join('')+'</ul><p><strong>'+e(T('Server से पुष्टि की गई खाने की रकम','Server-reviewed food subtotal'))+': '+e(manualFoodMoney(q.food_subtotal))+'</strong></p>'+A.note(T('यह final bill नहीं है। लागू tax और charge fulfillment पर जुड़ेंगे।','Not a final bill. Applicable tax and charge are posted at fulfillment.')),footer:b(T('अनुरोध दर्ज करें','Record request'),'h-manual-food-submit',{},'primary')+b(T('बदलें','Edit'),'h-manual-food-cart',{},'secondary')+b(T('पिछला अनुरोध जाँचें','Check previous request'),'h-manual-food-retry',{},'ghost')});
+ manualFoodModal(d,{title:T('खाने की अंतिम जाँच','Review food request'),subtitle:T('कमरा ','Room ')+roomLabel(stay(d.id).roomId),body:'<ul class="h-service-items">'+q.lines.map(l=>'<li>'+e(l.quantity)+' × '+e(l.item_name)+(Array.isArray(l.options)&&l.options.length?'<small> · '+e(l.options.map(o=>o.name).join(', '))+'</small>':'')+'</li>').join('')+'</ul><p><strong>'+e(T('Server से पुष्टि की गई खाने की रकम','Server-reviewed food subtotal'))+': '+e(manualFoodMoney(q.food_subtotal))+'</strong></p>'+A.note(T('यह final bill नहीं है। लागू tax और charge fulfillment पर जुड़ेंगे।','Not a final bill. Applicable tax and charge are posted at fulfillment.')),footer:b(T('अनुरोध दर्ज करें','Record request'),'h-manual-food-submit',{},'primary')+b(T('बदलें','Edit'),'h-manual-food-cart',{},'secondary')+b(T('पिछला अनुरोध जाँचें','Check previous request'),'h-manual-food-retry',{},'ghost')});
  }finally{d.reading=false;}
 });
 actionHotel('h-manual-food-submit','hotel_rooms',()=>{

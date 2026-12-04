@@ -6,7 +6,7 @@ async function setup(){
  const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/owner_pro_hotel_data.json'),'utf8'));fixture.guest_service_inbox={food:[],assistance:[]};
  const h=harness(fixture,{role:'receptionist',perms:['hotel_rooms','checkin','guest_entry']});const A=h.A;A.s.uiLanguage='en';A._modalSequence=0;A.modal=o=>{A._modalSequence++;A.dialog=o;};A.close=()=>{A._modalSequence++;A.dialog=null;};A.manualFoodPermission=()=>A.can('perm:hotel_rooms')&&A.can('perm:checkin')&&h.state.role==='receptionist';A.manualFoodPending=()=>null;
  const calls=[];let submitted;A.manualFoodSend=async p=>{submitted=p;return {id:'request',status:'requested',posted:false};};
- const rpc=A.rpc.bind(A);A.rpc=async(n,args)=>{if(n==='bite_guest_food_manual_menu_v1'){calls.push(n);return {outlets:[{id:outlet,name:'Synthetic restaurant',menu:[{id:item,name:'Chai',price:20,option_groups:[{id:group,name:'Size',min_select:1,max_select:1,choices:[{id:choice,name:'Cup',price_delta:0}]}]}]}]};}if(n==='bite_guest_food_manual_quote_v1'){calls.push(n);assert.equal(args.p_lines[0].quantity,2);assert.equal(args.p_lines[0].option_choice_ids[0],choice);return {status:'quote_only',food_subtotal:40,quote_token:'a'.repeat(32),lines:[{item_name:'Chai',quantity:2}]};}return rpc(n,args);};
+ const rpc=A.rpc.bind(A);A.rpc=async(n,args)=>{if(n==='bite_guest_food_manual_menu_v1'){calls.push(n);return {outlets:[{id:outlet,name:'Synthetic restaurant',menu:[{id:item,name:'Chai',price:20,option_groups:[{id:group,name:'Size',min_select:1,max_select:1,choices:[{id:choice,name:'Cup',price_delta:0}]}]}]}]};}if(n==='bite_guest_food_manual_quote_v1'){calls.push(n);assert.equal(args.p_lines[0].quantity,2);assert.equal(args.p_lines[0].option_choice_ids[0],choice);return {status:'quote_only',food_subtotal:40,quote_token:'a'.repeat(32),lines:[{item_name:'Chai',quantity:2,options:[{name:'Cup'}]}]};}return rpc(n,args);};
  await h.module.load(A.scope());const s=A.s.hotel.stays.find(s=>s.status==='inhouse');assert.ok(s);
  return {...h,A,s,calls,getSubmitted:()=>submitted};
 }
@@ -17,7 +17,7 @@ test('P102 entry-only reception selects options and quantity, reviews canonical 
  await A.forms['h-manual-food-pick']({item});
  await assert.rejects(A.forms['h-manual-food-add']({item,quantity:'2'}),/options/);
  await A.forms['h-manual-food-add']({item,quantity:'2',choices:choice});assert.match(A.dialog.body,/2 × Chai/);
- await A.actions['h-manual-food-quote']({});assert.match(A.dialog.body,/40.00/);assert.equal(getSubmitted(),undefined);
+ await A.actions['h-manual-food-quote']({});assert.match(A.dialog.body,/40.00/);assert.match(A.dialog.body,/Cup/);assert.equal(getSubmitted(),undefined);
  await A.actions['h-manual-food-submit']({});const p=getSubmitted();assert.equal(p.stay,s.id);assert.equal(p.restaurant,outlet);assert.equal(p.quoteToken,'a'.repeat(32));assert.deepEqual(calls,['bite_guest_food_manual_menu_v1','bite_guest_food_manual_quote_v1']);
 });
 test('P102 pre-upgrade, revoked permission, pending attempt and late menu read fail closed',async()=>{
@@ -25,4 +25,25 @@ test('P102 pre-upgrade, revoked permission, pending attempt and late menu read f
  A.manualFoodPending=()=>({request:'pending'});await assert.rejects(A.actions['h-manual-food-open']({id:s.id}),/previous request/);assert.match(A.routes.hotel.render(),/h-manual-food-retry/);A.manualFoodPending=()=>null;
  state.perms=['hotel_rooms'];await assert.rejects(A.actions['h-manual-food-open']({id:s.id}),/permission/);assert.equal(calls.length,0);state.perms.push('checkin');
  let release;const rpc=A.rpc;A.rpc=async(n,args)=>n==='bite_guest_food_manual_menu_v1'?new Promise(resolve=>release=resolve):rpc(n,args);const pending=A.actions['h-manual-food-open']({id:s.id});A.close();release({outlets:[]});await pending;assert.equal(A.dialog,null);
+});
+
+test('P102 cart quantities are editable; changed selection invalidates prior reviewed quote',async()=>{
+ const {A,s,getSubmitted}=await setup();
+ await A.actions['h-manual-food-open']({id:s.id});
+ await A.forms['h-manual-food-pick']({item});
+ await A.forms['h-manual-food-add']({item,quantity:'2',choices:choice});
+ await A.actions['h-manual-food-quote']({});
+ await A.actions['h-manual-food-quantity']({i:0,delta:1});
+ assert.match(A.dialog.body,/3 × Chai/);
+ await assert.rejects(async()=>A.actions['h-manual-food-submit']({}),/Review current price/);
+ assert.equal(getSubmitted(),undefined);
+ await A.actions['h-manual-food-quantity']({i:0,delta:-1});
+ await A.actions['h-manual-food-quote']({});
+ assert.match(A.dialog.body,/2 × Chai/);
+ await A.actions['h-manual-food-cart']({});
+ await A.actions['h-manual-food-quantity']({i:0,delta:-1});
+ await assert.rejects(async()=>A.actions['h-manual-food-quantity']({i:0,delta:-1}),/between 1 and 20/);
+ assert.match(A.dialog.body,/1 × Chai/);
+ await A.actions['h-manual-food-remove']({i:0});
+ assert.match(A.dialog.body,/No items selected/);
 });
