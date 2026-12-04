@@ -9,6 +9,21 @@ const money=value=>{
 };
 const exact=(value,amount)=>{const expected=money(amount);return expected!==null&&money(value)===expected;};
 const refFor=i=>'bite_live_'+i.id.replaceAll('-','');
+// Cashfree's payment entity supplies a transaction identity, order ID,
+// currency and order amount. Missing/malformed or duplicate identities
+// cannot certify a complete terminal attempt list. Do not use payment_amount
+// as order_amount: payment discounts/fees can differ.
+const paymentId=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0?String(value):typeof value==='string'&&/^[1-9]\d{0,39}$/.test(value)?value:null;
+function terminalAttempts(i,attempts){
+ if(!Array.isArray(attempts))return false;
+ const ids=new Set();
+ for(const a of attempts){
+  const id=paymentId(a?.cf_payment_id);
+  if(!id||ids.has(id)||a.order_id!==refFor(i)||a.payment_currency!=='INR'||!exact(a.order_amount,i.amount)||!unpaid.has(a.payment_status))return false;
+  ids.add(id);
+ }
+ return true;
+}
 export function durableCheckoutEnabled(env){return env.get('BITE_DURABLE_CHECKOUT_GUARD_ENABLED')==='true';}
 export async function claimDurableCheckout(db,i){
  try{
@@ -36,7 +51,7 @@ export async function reconcileDurableUnpaid({db,intent:i,order,headers,provider
   const response=await providerFetch(url+'/payments',{headers,signal:AbortSignal.timeout(10000)});
   if(!response.ok)return pending();
   const attempts=await response.json();
-  if(!Array.isArray(attempts)||attempts.some(a=>!a||a.order_id!==refFor(i)||typeof a.payment_status!=='string'||!unpaid.has(a.payment_status)))return pending();
+  if(!terminalAttempts(i,attempts))return pending();
   // A PATCH response can be stale; obtain fresh provider order truth after
   // the attempts read. Late PAID evidence invalidates any prior unpaid proof.
   const latestResponse=await providerFetch(url,{headers,signal:AbortSignal.timeout(10000)});
