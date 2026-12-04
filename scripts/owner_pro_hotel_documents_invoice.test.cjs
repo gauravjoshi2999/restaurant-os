@@ -7,8 +7,8 @@ const {harness}=require('./owner_pro_hotel.test.cjs');
 const base=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/owner_pro_hotel_data.json'),'utf8'));
 const fixturePDF=()=>new File(['%PDF-1.4\nsynthetic private test copy\n%%EOF'],'private-test.pdf',{type:'application/pdf',lastModified:1000});
 
-async function setup(){
- const workspace=structuredClone(base),h=harness(workspace),{A,root,state,context}=h;
+async function setup(prepare=()=>{}){
+ const workspace=structuredClone(base);prepare(workspace);const h=harness(workspace),{A,root,state,context}=h;
  const events=[],documents=new Map(),objects=new Map(),requests=new Map(),control={finishFailures:0},timers=[];
  let modal,createdURLs=0;
  const doc={
@@ -157,4 +157,32 @@ test('WhatsApp is explicit text handoff; revoked finance or closed share cannot 
  await h.A.actions['h-invoice-whatsapp']({},el);const url=new URL(h.events.find(x=>x.type==='handoff').url);assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/919876543210');assert(url.searchParams.get('text').includes(s.invoice.number));assert(!url.searchParams.get('text').includes('blob:'));
  h.state.role='receptionist';h.state.perms=['guest_register'];await assert.rejects(()=>h.A.actions['h-invoice-whatsapp']({},el),/Folio access/);assert.equal(h.events.filter(x=>x.type==='handoff').length,1);
  h.state.role='owner';h.A.close();await assert.rejects(()=>h.A.forms['h-invoice-share-native'](form.values,{}),/फिर खोलें/);assert.equal(h.events.filter(x=>x.type==='native-share').length,0);
+});
+
+test('P049 issued guest PDF drawing, native share and WhatsApp text omit private identity and token fields',async()=>{
+ const markers=['SYNTHETIC_PRIVATE_FULL_ID_049','SYNTHETIC_PRIVATE_ID_PHOTO_049','SYNTHETIC_PRIVATE_STAY_TOKEN_049','SYNTHETIC_PRIVATE_ACCOUNT_NOTE_049'];
+ const [id,photo,token,note]=markers;
+ const h=await setup(w=>{
+  const folio=w.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),snapshot=folio.invoice_snapshot;
+  snapshot.guest={...snapshot.guest,id_number:id,id_front:photo,id_back:photo,private_guest_token:token};
+  snapshot.registration={full_id_number:id,id_photo:photo,guest_token:token};
+  snapshot.guest_token=token;snapshot.private_documents=[{object_path:photo}];
+  for(const entry of snapshot.entries||[])entry.account_note=note;
+  const stay=w.stays.find(s=>s.folio_id===folio.id||s.id===folio.stay_id);
+  if(stay)stay.registration={...stay.registration,id_front:photo,id_back:photo,full_id_number:id,guest_token:token};
+  for(const guest of w.guests||[])Object.assign(guest,{id_number:id,private_document:photo,guest_token:token});
+ });
+ const folio=h.workspace.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),s=h.A.s.hotel.stays.find(x=>x.folioId===folio.id);
+ assert(s?.invoice?.number);
+ await h.A.actions['h-invoice']({ids:[s.id]});await h.A.actions['h-invoice-download']({});
+ const form={values:{phone:'9876543210',reviewed:'yes'}};
+ await h.A.actions['h-invoice-share']({});
+ await h.A.actions['h-invoice-whatsapp']({}, {closest:()=>form});
+ await h.A.forms['h-invoice-share-native'](form.values,{querySelector:()=>null});
+ const native=h.events.find(e=>e.type==='native-share'),wa=new URL(h.events.find(e=>e.type==='handoff').url),waText=wa.searchParams.get('text');
+ const html=h.events.filter(e=>e.type==='invoice-html').map(e=>e.html).join(' '),rendered=h.events.filter(e=>e.type==='pdf-text').map(e=>e.text).join(' ');
+ assert.equal(native.data.files[0].type,'application/pdf');
+ assert(html.includes(s.invoice.number));assert(rendered.includes(s.invoice.number));assert(waText.includes(s.invoice.number));assert(native.data.text.includes(s.invoice.number));
+ for(const mark of markers)for(const exported of [html,rendered,waText,native.data.text])assert(!exported.includes(mark),'Private identity marker must never enter guest-facing export');
+ assert(!waText.includes('blob:'));assert(!waText.includes('token='));
 });
