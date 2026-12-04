@@ -403,6 +403,27 @@ window.BiteOwnerProfessional.register('operations', function(A){
     A.note(T('अंतिम मासिक closing अभी उपलब्ध नहीं है। बैंक/UPI, पुराना हिसाब, टैक्स, COGS और देनदारियों का सत्यापन बाकी है। कोई period lock या net profit नहीं बनाया गया।','Final monthly closing is not available. Bank/UPI, historical postings, tax, COGS and liabilities need verification. No period lock or net profit has been created.'),'warning'));
   }
 
+  // Export only the exact, validated on-screen review. Keep each financial
+  // basis separate; blank means unknown, never zero. No persistent draft.
+  let accountingReviewExport=null;
+  function accountingReviewRows(data){
+   const m=data.monthly_preparation,rows=[
+    ['BITE Accounting Review','Reference only; not bank reconciliation, posting, certified profit or final closing'],
+    ['From',data.from,'To',data.to],['Scope','Combined property and linked outlets'],['Currency','INR'],[],
+    ['Section','Source / basis','Records','Known records','Amount (integer paise)','Status']];
+   for(const g of data.groups)rows.push(['Source classification',g.classification,g.count,g.count,g.amount_paise,needsReview.has(g.classification)?'Review required':'Recorded only']);
+   for(const g of data.period_components.rows)rows.push(['Income and cost evidence',g.key,g.count,g.count,g.amount_paise,'Different bases; do not sum as profit']);
+   for(const g of data.supplemental_evidence.rows)rows.push(['Tax, stock and settlement evidence',g.key,g.count,g.known_count,g.amount_paise??'',g.known_count===0?'Unknown / no evidence':g.known_count<g.count?'Partial':'Recorded only']);
+   for(const [count,amount,label] of [['history_room_bills','history_room_billed_paise','Room bills by original service date'],['history_pos_bills','history_pos_billed_paise','POS bills by original bill date'],['history_dated_receipts','history_dated_received_paise','Receipts by actual receipt date'],['history_undated_receipts','history_undated_received_paise','Undated receipts by original bill date only']]){
+    rows.push(['Historical register reference only',label,m[count],m[count],m[amount],'Not posted to current ledger']);
+   }
+   rows.push([],['Monthly preparation','Count'],['Calendar days',m.days],['Current locked closings',m.locked_days],['All days without current closing',m.days-m.locked_days]);
+   for(const k of ['cash_activity_days','cash_days_without_current_close','changed_locked_days','variance_days','reopened_days','legacy_record_days','pending_receipts'])rows.push([k,m[k]]);
+   rows.push([],['Daily exception date','Missing cash close','Closing evidence mismatch','Cash variance','Reopened','Legacy closing','Pending receipts']);
+   for(const d of m.review_days)rows.push([d.day,Number(d.missing_close),Number(d.changed_source),Number(d.variance),Number(d.reopened),Number(d.legacy_record),d.pending_receipts]);
+   rows.push([],['Final monthly closing','Unavailable'],['Bank reconciliation','Not verified'],['Historical posting','Not verified'],['Profit','Not verified']);
+   return rows;
+  }
   function accountingReviewAvailable(){
    return O.ready&&O.accountingReviewVersion===1&&O.rights.finance===true&&A.can('finance');
   }
@@ -413,6 +434,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   }
   A.on('op-accounting-review',async()=>{
    if(!accountingReviewAvailable()||!['daily-book','reports'].includes(A.view))return permissionDenied();
+   accountingReviewExport=null;
    const scope=A.scope(),view=A.view,selected={...period()};
    const title=T('रकम का वर्गीकरण','Accounting review');
    A.modal({title,subtitle:selected.from+' — '+selected.to,body:A.note(T('चुनी हुई तारीखों के दर्ज हिसाब की जाँच हो रही है।','Checking recorded sources for the selected period.'))});
@@ -428,13 +450,20 @@ window.BiteOwnerProfessional.register('operations', function(A){
      (reviewed.unknown?A.note(T('कुछ रकम की जाँच बाकी है। इसे प्रमाणित बिक्री या खर्च न मानें।','Some movements need source review. Do not treat them as verified sales or expenses.')+' ('+reviewed.unknown+')','warning'):'')+
      (reviewed.groups.length?table([T('रकम का प्रकार','Classification'),T('रिकॉर्ड','Records'),T('रकम','Amount')],reviewed.groups.map(g=>[E(T(...reviewLabels[g.classification])),E(g.count),M(g.amount)])):
       A.note(T('चुनी अवधि में दर्ज स्रोत नहीं मिले। यह पूरे पुराने हिसाब का प्रमाण नहीं है।','No recorded sources for this period. This does not establish completeness of old registers or bank balances.')));
-    A.modal({title,subtitle:selected.from+' — '+selected.to,body,wide:true});
+    const snapshot={scope,view,selected,rows:accountingReviewRows(data),sequence:null};
+    A.modal({title,subtitle:selected.from+' — '+selected.to,body:body+rowActions(B(T('जाँची गई रकम CSV में डाउनलोड करें','Download reviewed amounts CSV'),'op-accounting-review-export',{},'secondary','download')),wide:true,onClose:()=>{if(accountingReviewExport===snapshot)accountingReviewExport=null;}});
+    snapshot.sequence=A._modalSequence;accountingReviewExport=snapshot;
    }catch{
     if(!current())return;
     A.modal({title,subtitle:selected.from+' — '+selected.to,body:A.note(T('रकम का वर्गीकरण अभी सत्यापित नहीं हो सका। कोई अनुमानित शून्य या मुनाफा नहीं दिखाया गया है।','Accounting review is unavailable or could not be verified. No estimated zero or profit is displayed.'),'warning')+B(T('फिर जाँचें','Try again'),'op-accounting-review',{},'secondary')});
    }
   });
 
+  A.on('op-accounting-review-export',()=>{
+   const p=accountingReviewExport;
+   if(!accountingReviewAvailable()||!p||!A.current(p.scope)||A.view!==p.view||A._modalSequence!==p.sequence||period().from!==p.selected.from||period().to!==p.selected.to)throw Error('Open the current accounting review again.');
+   A.download('bite-accounting-REVIEW-'+p.selected.from+'-to-'+p.selected.to+'.csv',A.csv(p.rows));
+  });
   // REPORTS: the visible filtered row set is the exported dataset.
   if(state('reports').status==='all')state('reports').status='sales';
   const reportKind=()=>state('reports').status;
@@ -625,7 +654,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   function permissionDenied(){A.modal({title:'इस काम की अनुमति चाहिए',body:A.note('आपकी असली account permissions को यह जानकारी या बदलाव करने की अनुमति नहीं है। Owner Settings में अनुमति बदल सकते हैं।')+N('सभी काम','more')});return false;}
   // Production boundary: only UI filters and open drafts live in this module.
   function emptyState(){return {ready:false,rights:{},accountingReviewVersion:0,expenseDeleteVersion:0,expenseDeleteIds:[],manualCorrectionVersion:0,manualCorrectionRows:[],expensePaymentCorrectionVersion:0,expensePaymentCorrectionRows:[],staffPaymentCorrectionVersion:0,staffPaymentCorrectionRows:[],filters:{},legacyCashLocks:[],legacyCashReview:null,legacyCashReopens:[],cashClosings:[],cashSnapshots:{},expenses:[],suppliers:[],supplierPayments:[],purchases:[],stock:[],recipes:[],recipeUses:[],wastes:[],staff:[],attendance:[],leaves:[],advances:[],payrolls:[],settlements:[],presets:[],ledger:[],sales:[],customers:[],customerLedger:[],menu:[],depositHeldPaise:0,selectedMonth:new Date(new Date().getFullYear(),new Date().getMonth()-1,1,12).toISOString().slice(0,7),attendanceDay:DAY,cashDay:BUSINESS_DAY};}
-  const rightFor=name=>['op-cash-day','op-cash-view','op-accounting-review'].includes(name)?'finance':/^(op-payroll|op-salary|op-advance)/.test(name)?'payroll':/^(op-staff|op-attendance|op-leave)/.test(name)?'staff':/^op-(stock|recipe|waste|purchase)/.test(name)?'inventory':/^op-supplier-payment/.test(name)?'owner':/^op-supplier/.test(name)?'inventory':/^op-customer/.test(name)?'customers':/^op-expense-(save|edit)/.test(name)?'expenseEntry':/^(op-expense-(payment|delete|deleted)|op-manual-(edit|delete)(-save)?|op-payment-correct(-save)?)$/.test(name)?'financeWrite':/^op-cash/.test(name)?'closeDay':/^op-settlement-save/.test(name)?'owner':/^op-report-preset-save/.test(name)?'finance':null;
+  const rightFor=name=>['op-cash-day','op-cash-view','op-accounting-review','op-accounting-review-export'].includes(name)?'finance':/^(op-payroll|op-salary|op-advance)/.test(name)?'payroll':/^(op-staff|op-attendance|op-leave)/.test(name)?'staff':/^op-(stock|recipe|waste|purchase)/.test(name)?'inventory':/^op-supplier-payment/.test(name)?'owner':/^op-supplier/.test(name)?'inventory':/^op-customer/.test(name)?'customers':/^op-expense-(save|edit)/.test(name)?'expenseEntry':/^(op-expense-(payment|delete|deleted)|op-manual-(edit|delete)(-save)?|op-payment-correct(-save)?)$/.test(name)?'financeWrite':/^op-cash/.test(name)?'closeDay':/^op-settlement-save/.test(name)?'owner':/^op-report-preset-save/.test(name)?'finance':null;
   const commandNames={
     'op-expense-save':'expense_save','op-expense-payment':'expense_payment','op-expense-deleted':'expense_delete','op-payment-correct-save':'expense_payment_correct','op-manual-edit-save':'manual_cashbook_edit','op-manual-delete-save':'manual_cashbook_delete','op-customer-save':'customer_save','op-customer-due-save':'customer_due','op-customer-payment':'customer_receipt','op-supplier-save':'supplier_save','op-supplier-payment':'supplier_payment','op-purchase-save':'purchase_save','op-purchase-received':'purchase_receive','op-purchase-cancelled':'purchase_cancel','op-stock-save':'stock_save','op-stock-count-save':'stock_count','op-waste-save':'stock_waste','op-recipe-save':'recipe_save','op-recipe-use-save':'recipe_use','op-staff-save':'staff_save','op-staff-status-save':'staff_status','op-attendance-save':'attendance_save','op-leave-save':'leave_save','op-leave-review':'leave_review','op-leave-cancel':'leave_cancel','op-advance-save':'staff_advance','op-payroll-line-save':'payroll_line','op-payroll-approved':'payroll_approve','op-salary-payment':'salary_payment','op-salary-correct-save':'staff_payment_correct','op-cash-save':'cash_close','op-cash-reopen-save':'cash_reopen','op-payroll-recalled':'payroll_recall','op-settlement-save':'settlement_review','op-report-preset-save':'report_preset'
   };
@@ -721,5 +750,5 @@ window.BiteOwnerProfessional.register('operations', function(A){
     if(!O.ready||!O.rights.inventory||!A.can('cap:inventory')||A.s.settings.inventory===false)return [];
     return O.stock.filter(x=>x.active!==false&&stockQty(x)<Number(x.min||0)).map(x=>({id:'ops-stock-low:'+x.id,title:x.name+' का stock कम है',body:`उपलब्ध ${stockQty(x)} ${x.unit} · चुनी हुई न्यूनतम मात्रा ${x.min} ${x.unit}`,route:'stock-ledger',params:{id:x.id},kind:'stock'}));
   }
-  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){cashReview=null;pnlResult=null;Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
+  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){cashReview=null;pnlResult=null;accountingReviewExport=null;Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
 });
