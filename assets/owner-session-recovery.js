@@ -36,11 +36,17 @@
     };
   }
 
+  const bootEpochs = new WeakMap();
   function watchBoot(doc, options = {}) {
     if (!doc?.body) return;
+    const epoch = (bootEpochs.get(doc) || 0) + 1;
+    bootEpochs.set(doc, epoch);
+    const recovery = doc.getElementById('biteBootRecovery');
+    if (recovery) recovery.hidden = true;
+    doc.querySelectorAll('[data-bite-boot-loading]').forEach(el => { el.hidden = false; });
     const schedule = options.setTimeout ?? setTimeout;
     schedule(() => {
-      if (!doc.body.classList.contains('bite-session-check')) return;
+      if (bootEpochs.get(doc) !== epoch || !doc.body.classList.contains('bite-session-check')) return;
       // Runs before CDN scripts: even a stalled script or access-context read
       // leaves a usable reload action, without exposing the private workspace.
       const recovery = doc.getElementById('biteBootRecovery');

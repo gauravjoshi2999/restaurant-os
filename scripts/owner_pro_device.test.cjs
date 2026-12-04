@@ -113,3 +113,11 @@ test('English notification settings retain the selected language across test res
  assert.match(a.lastModal.body,/अगला test 59 seconds बाद/);
  assert.doesNotMatch(a.lastModal.body,/Test scheduled for/);
 });
+
+test('P136 notification denial guidance keeps the durable Orders fallback available without sending a push',async()=>{
+ const h=setup(),a=h.A;a.s={uiLanguage:'en'};
+ const english=a.devices.panel();assert.match(english,/If notifications are blocked or silent/);assert.match(english,/open Orders and refresh when connected/);assert.match(english,/sound are not guaranteed/);
+ await a.actions['device-settings']();assert.match(a.lastModal.body,/open Orders and refresh/);
+ a.s.uiLanguage='hi';assert.match(a.devices.panel(),/Orders खोलें/);assert.match(a.devices.panel(),/गारंटी नहीं/);assert.equal(h.calls.length,0);
+ const hotel=setup({restaurantId:null});hotel.A.s={uiLanguage:'en'};assert.doesNotMatch(hotel.A.devices.panel(),/open Orders and refresh/);assert.equal(hotel.calls.length,0);
+});

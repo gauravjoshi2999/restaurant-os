@@ -101,6 +101,22 @@ async function main(){
  await rejected('guest cannot supply a price',()=>rpc('bite_room_guest_quote_v1',[session.token,rid,[{...lines[0],unit_price:1}]]),/prices must be calculated/);
  await sign(other);await rejected('other property owner cannot issue guest token',()=>rpc('bite_room_guest_issue_v1',[pid,stay.id]),/denied/);
  await sign();
+ // P091: own-outlet association must not bypass the deliberately conservative
+ // approved-public eligibility boundary. Keep private outlet ordering disabled.
+ await c.query('savepoint smart_private_outlet');
+ await sign('66666666-6666-4666-8666-666666666666');
+ await admin("update public.restaurants set is_published=false where id=$1",[rid]);
+ await anon();
+ const privateOutletView=await guestView();
+ assert.equal(privateOutletView.food_enabled,false);
+ assert.deepEqual(privateOutletView.outlets,[]);
+ await rejected('P091 linked but unpublished outlet cannot be quoted by guest',()=>rpc('bite_room_guest_quote_v1',[session.token,rid,lines]),/unavailable/);
+ await sign();
+ await c.query('rollback to smart_private_outlet');
+ await c.query('release smart_private_outlet');
+ await anon();
+ assert.equal((await guestView()).food_enabled,true);
+ await sign();
  const nextSession=await rpc('bite_room_guest_issue_v1',[pid,stay.id]);assert.notEqual(nextSession.token,session.token);
  await anon();await rejected('rotating session invalidates old token',guestView,/invalid or expired/);
  const nextView=()=>rpc('bite_room_guest_view_v1',[nextSession.token]);assert.equal((await nextView()).room_number,'701');
