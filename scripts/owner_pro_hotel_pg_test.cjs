@@ -121,6 +121,7 @@ await c.query('savepoint family_scenario');const companion=crypto.randomUUID(),c
  ok('P015 stale maintenance quote leaves no stay, folio, group or receipt');
  await c.query('rollback to v1_maintenance_quote');await c.query('release v1_maintenance_quote');
  // P025: actual next-reservation conflict; separate safe move then extension.
+ {
  await c.query('savepoint v1_extension_overlap');
  const extendRoom=rooms[4],alternativeRoom=rooms[5];
  const extendBase=spec(extendRoom,{arrival_time:'00:01',departure:tomorrow,departure_time:'11:00'});
@@ -164,6 +165,7 @@ await c.query('savepoint family_scenario');const companion=crypto.randomUUID(),c
  assert.equal(otaAfter.stays,otaBefore.stays+1);assert.equal(otaAfter.entries,otaBefore.entries);
  ok('P028 manual OTA source/reference retained exactly, replay creates no extra stay or receipt');
  await c.query('rollback to v1_manual_ota');await c.query('release v1_manual_ota');
+ }
 
 
 await c.query('savepoint group_arrival');
