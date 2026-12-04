@@ -59,6 +59,28 @@ def check_premium_ui(page):
     check(not suggestion_box.is_visible(), "Clearing search removes suggestions")
 
 
+def check_stays_return_to_food(page):
+    entry = page.locator('#homeView [data-open-stay-booking]')
+    check(entry.inner_text().strip() == "Book Hotels", "Single home hotel entry is available")
+    query = page.locator("#homeSearchInput")
+    query.fill("paneer")
+    before = page.evaluate("() => [location.href, JSON.stringify(cart), activeCustomerId, currentDiscoveryPin]")
+    entry.click()
+    dialog = page.locator("#biteStayBooking")
+    check(dialog.is_visible(), "Hotel stays opens over the food homepage")
+    dialog.get_by_role("button", name="Find rooms").click()
+    page.wait_for_function("""() => {
+        const d = document.querySelector('#biteStayBooking');
+        return d.querySelector('[data-stay-results] article') ||
+            d.querySelector('[data-stay-status]').textContent.startsWith('No rooms are available');
+    }""")
+    dialog.get_by_role("button", name="Close hotel stays").click()
+    check(query.input_value() == "paneer", "Food search survives hotel availability lookup")
+    check(before == page.evaluate("() => [location.href, JSON.stringify(cart), activeCustomerId, currentDiscoveryPin]"),
+          "Food cart, session, location and route survive native dialog close")
+    query.fill("")
+
+
 def check_history_filters(page):
     """Synthetic DOM-only browser test; no customer identity or database writes."""
     page.evaluate("""() => {
@@ -271,6 +293,8 @@ def check_scheduled_picker_no_charge(page):
         }""")
 
 try:
+    from customer_stay_booking_browser import run as check_isolated_hotel_requests
+    check_isolated_hotel_requests()
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(viewport={"width": 1365, "height": 900})
@@ -295,6 +319,8 @@ try:
             ['is_temporarily_closed','temporary_closure_until','delivery_paused','opening_time','closing_time'].every(k => Object.prototype.hasOwnProperty.call(r,k)))""")
         check(availability_fields, "Public restaurant listing returns the new availability fields from Supabase")
         check_premium_ui(page)
+        if page.locator('#biteStayBooking').get_attribute('data-rollout') == 'enabled':
+            check_stays_return_to_food(page)
 
         # Exercise the customer-visible closure state using the live restaurant record.
         original = page.evaluate("() => ({id:restaurants[0].id,closed:restaurants[0].is_temporarily_closed,until:restaurants[0].temporary_closure_until})")

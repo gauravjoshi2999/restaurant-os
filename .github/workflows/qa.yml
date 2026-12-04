@@ -138,12 +138,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/customer_reorder_pg_test.sql
 
   static-qa:
-    runs-on: ubuntu-latest
+    # Keep browser dependencies on a stable supported runner.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -157,7 +158,7 @@ jobs:
           python scripts/build_static_site.py
       - name: Install browser test dependencies
         run: |
-          python -m pip install playwright
+          python -m pip install playwright==1.65.3
           python -m playwright install --with-deps chromium
       - name: Run Chromium customer journey smoke tests
         run: |
@@ -338,6 +339,19 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_receipt_dates_pg_test.sql
           psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_overlap_guard.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_overlap_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_same_day_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_overlap_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_same_day_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_bulk_live_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_bulk_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_bulk_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_pos_bulk_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/pos_historical_bulk_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_pos_bulk_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_release_pause_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_reference_correction_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/owner_historical_reference_correction_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_reference_correction_pg_test.sql
 
   cashbook-postgres-qa:
     runs-on: ubuntu-latest
@@ -617,6 +631,9 @@ jobs:
         run: npm install --no-save --ignore-scripts --package-lock=false pg@8.23.1
       - name: Test scoped Owner transactions on disposable PostgreSQL 17
         run: node scripts/owner_pro_${{ matrix.module }}_pg_test.cjs
+      - name: Rehearse synthetic PostgreSQL logical recovery
+        if: matrix.module == 'operations'
+        run: bash scripts/owner_pro_synthetic_restore_ci.sh "${{ job.services.postgres.id }}"
       - name: Verify legacy cash reopens on the serialized source-close variant
         if: matrix.module == 'legacy_cash'
         env:

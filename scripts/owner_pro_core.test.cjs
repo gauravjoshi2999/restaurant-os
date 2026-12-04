@@ -102,3 +102,177 @@ test('a failed forced refresh cannot turn into a cache hit on retry',async()=>{
  let reads=0;const {app}=setup(context=>context.BiteOwnerProfessional.register('shared',()=>({readKey:()=>['same'],load:async()=>{reads++;if(reads===2)throw Error('Temporary read failure');}})));
  await app.loadModule('shared');await assert.rejects(app.loadModule('shared',true),/Temporary read failure/);await app.loadModule('shared');assert.equal(reads,3);assert.equal(app._errors.shared,undefined);
 });
+
+
+test('partial editor prefetch leaves Home selected and joins the foreground request without reading twice',async()=>{
+ let release,reads=[];const pending=new Promise(resolve=>release=resolve);
+ const {app}=setup(context=>context.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('new-bill',{permission:'pos'},()=>'<div>Editor</div>');
+  A.route('pos-history',{permission:'pos'},()=>'<div>History</div>');
+  return {readKey:r=>[r.view==='new-bill'?'editor':'full'],readCovers:(a,b)=>a[0]==='full'&&b[0]==='editor',readTtlMs:r=>r.view==='new-bill'?30000:10000,load:async(scope,request)=>{reads.push(request.view);if(reads.length===1)await pending;}};
+ }));
+ const pre=app.preloadRoute('new-bill');assert.equal(app.view,'home');assert.equal(reads.length,1);
+ const foreground=app.go('new-bill');await new Promise(resolve=>setImmediate(resolve));assert.equal(app.view,'new-bill');assert.equal(reads.length,1);
+ release();await Promise.all([pre,foreground]);assert.equal(app.ready('restaurant'),true);
+ await app.go('pos-history');assert.deepEqual(reads,['new-bill','pos-history'],'editor cannot satisfy full history');
+ await app.go('new-bill');assert.equal(reads.length,2,'fresh full projection covers editor');
+ app.invalidate('restaurant');await app.go('new-bill');assert.equal(reads.length,3,'writes still invalidate editor');
+});
+test('idle prefetch respects permission, offline state, dialogs and changed property',async()=>{
+ let reads=0,release;
+ const {app,context,access}=setup(c=>c.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('new-bill',{permission:'pos'},()=>'<div>Editor</div>');
+  return {load:async()=>{reads++;await new Promise(resolve=>release=resolve);}};
+ }));
+ context.navigator.onLine=false;assert.equal(await app.preloadRoute('new-bill'),false);
+ context.navigator.onLine=true;access.memberships=[];assert.equal(await app.preloadRoute('new-bill'),false);
+ access.memberships=[{restaurant_id:'restaurant-a',role:'owner'}];
+ app.modalOptions={};assert.equal(await app.preloadRoute('new-bill'),false);app.modalOptions=null;
+ const request=app.preloadRoute('new-bill');assert.equal(reads,1);access.property.id='property-b';release();
+ assert.equal(await request,false);
+});
+
+
+test('independent editor and online cache slots survive switching; full route always requires its own complete snapshot',async()=>{
+ const calls=[];
+ const {app,access}=setup(context=>context.BiteOwnerProfessional.register('restaurant',A=>{
+  for(const id of ['new-bill','orders','pos-history'])A.route(id,{},()=>id);
+  const part=r=>r.view==='new-bill'?'editor':r.view==='orders'?'online':'full';
+  return {readPartition:part,readKey:r=>[part(r)],readCovers:(a,b)=>a[0]==='full'&&b[0]!=='full',load:async(scope,request)=>calls.push(request.view)};
+ }));
+ await app.go('new-bill');await app.go('orders');await app.go('new-bill');await app.go('orders');
+ assert.deepEqual(calls,['new-bill','orders']);assert.equal(app.ready('restaurant'),true);
+ await app.go('pos-history');assert.deepEqual(calls,['new-bill','orders','pos-history']);
+ await app.go('new-bill');await app.go('orders');assert.equal(calls.length,3,'complete snapshot covers both narrow routes');
+ app.invalidate('restaurant');await app.go('orders');await app.go('new-bill');assert.equal(calls.length,5);
+ await app.go('orders');assert.equal(calls.length,5,'partial refresh keeps the other partial slot');
+ access.property.permissions.push('expense_entry');await app.go('orders');assert.equal(calls.length,6,'permissions are part of every cache key');
+});
+test('failed background editor read does not replace a verified online page with its error',async()=>{
+ let release;const {app}=setup(context=>context.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('new-bill',{},()=>'<div>Editor</div>');A.route('orders',{},()=>'<div>Orders</div>');
+  return {readPartition:r=>r.view,readKey:r=>[r.view],load:async(scope,r)=>{if(r.view==='new-bill'){await new Promise(resolve=>release=resolve);throw Error('Editor temporarily unavailable');}}};
+ }));
+ await app.go('orders');await app.go('home');const pref=app.preloadRoute('new-bill');
+ const online=app.go('orders');await new Promise(resolve=>setImmediate(resolve));release();
+ await Promise.all([pref,online]);assert.equal(app.view,'orders');assert.equal(app.ready('restaurant'),true);assert.equal(app._errors.restaurant,undefined);
+});
+
+
+test('cold route shows one initial paint, then the confirmed records',async()=>{
+ let release;const {app}=setup(c=>c.BiteOwnerProfessional.register('shared',A=>{
+  A.route('fixture-rooms',{},()=>'<div>Rooms</div>');
+  return {readKey:()=>['rooms'],load:()=>new Promise(resolve=>release=resolve)};
+ }));
+ const paints=[];app.render=()=>paints.push(app.ready('shared'));
+ const opening=app.go('fixture-rooms');await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(paints,[false]);release();await opening;assert.deepEqual(paints,[false,true]);
+ paints.length=0;await app.go('fixture-rooms');assert.deepEqual(paints,[true]);
+});
+test('failed explicit retry repaints the visible error and a successful retry clears it',async()=>{
+ let fail=true;const {app}=setup(c=>c.BiteOwnerProfessional.register('shared',A=>{
+  A.route('fixture-rooms',{},()=>'<div>Rooms</div>');
+  return {readKey:()=>['rooms'],load:async()=>{if(fail)throw Error('Connection unavailable');}};
+ }));
+ const paints=[];app.render=()=>paints.push(app._errors.shared||'');
+ await app.go('fixture-rooms');assert.equal(paints.at(-1),'Connection unavailable');
+ paints.length=0;await assert.rejects(app.reload(),/Connection unavailable/);
+ assert.equal(paints.at(-1),'Connection unavailable');assert.equal(paints.length,2);
+ fail=false;await app.reload();assert.equal(paints.at(-1),'');assert.equal(app.ready('shared'),true);
+});
+
+test('open professional queue recovers durable orders without a push and preserves an open form',async()=>{
+ const durable=[],reads=[];
+ const {app,access,context}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=>durable.join(','));
+  return {load:async scope=>{reads.push(scope.restaurantId);A.queue=[...durable];}};
+ }));
+ await app.go('orders');
+ durable.push('synthetic-paid');
+ await app.refreshOpenOrderQueue();
+ assert.deepEqual(app.queue,['synthetic-paid']);
+ const count=reads.length;
+ for(const field of ['busy','modalOptions']){
+  app[field]=true;await app.refreshOpenOrderQueue();app[field]=false;
+ }
+ context.document.visibilityState='hidden';await app.refreshOpenOrderQueue();
+ context.document.visibilityState='visible';context.navigator.onLine=false;await app.refreshOpenOrderQueue();
+ context.navigator.onLine=true;
+ assert.equal(reads.length,count);
+ await app.go('next');await app.refreshOpenOrderQueue();assert.equal(reads.length,count);
+ await app.go('orders');const before=reads.length;access.memberships=[];
+ await app.refreshOpenOrderQueue();assert.equal(reads.length,before);
+});
+
+
+test('events during an in-flight order snapshot coalesce into one trailing read',async()=>{
+ const durable=[],reads=[];let release;
+ const {app}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=>durable.join(','));
+  return {load:async()=>{const snapshot=[...durable];reads.push(snapshot);
+   if(reads.length===2)await new Promise(resolve=>{release=resolve;});
+   A.queue=snapshot;
+  }};
+ }));
+ await app.go('orders');
+ const first=app.refreshOpenOrderQueue();
+ durable.push('new-paid-order');
+ const next=app.refreshOpenOrderQueue(),duplicate=app.refreshOpenOrderQueue();
+ assert.equal(reads.length,2);
+ release();await Promise.all([first,next,duplicate]);
+ assert.equal(reads.length,3);assert.deepEqual(app.queue,['new-paid-order']);
+});
+test('queued follow-up cannot read the old workspace after navigation',async()=>{
+ let release,reads=0;
+ const {app}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=> '');
+  return {load:async()=>{if(++reads===2)await new Promise(resolve=>{release=resolve;});}};
+ }));
+ await app.go('orders');const first=app.refreshOpenOrderQueue();
+ const queued=app.refreshOpenOrderQueue();await app.go('next');
+ release();await Promise.all([first,queued]);assert.equal(reads,2);
+});
+test('queued follow-up cannot read after outlet permission is revoked',async()=>{
+ let release,reads=0;
+ const {app,access}=setup(ctx=>ctx.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'orders'},()=> '');
+  return {load:async()=>{if(++reads===2)await new Promise(resolve=>{release=resolve;});}};
+ }));
+ await app.go('orders');const first=app.refreshOpenOrderQueue();
+ const queued=app.refreshOpenOrderQueue();access.memberships=[];
+ release();await Promise.all([first,queued]);assert.equal(reads,2);
+});
+
+test('L022 hotel route checks the property capability as well as staff permission',()=>{
+ const {app,access}=setup();
+ app.route('hotel',{section:'hotel',module:'hotel',permission:'perm:hotel_rooms'},()=>'<p>Rooms</p>');
+ const property=access.property;
+ property.capabilities=property.capabilities.filter(cap=>cap!=='hotel_rooms');
+ assert.equal(app.allowed('hotel'),false);
+ property.capabilities.push('hotel_rooms');
+ assert.equal(app.allowed('hotel'),true);
+ property.role='receptionist';
+ property.permissions=[];
+ assert.equal(app.allowed('hotel'),false);
+ property.permissions=['hotel_rooms'];
+ assert.equal(app.allowed('hotel'),true);
+});
+
+test('P135 confirmed recovery cannot clear a replacement local request',async()=>{
+ const {app,storage}=setup();await assert.rejects(app.idempotent('sale',{amount:100},async()=>{throw Error('Lost response');}));
+ assert.equal(app.hasPendingRequest('sale'),true);const key=[...storage.keys()][0],replacement=JSON.stringify({id:'replacement-request',fingerprint:'new-fingerprint'});
+ assert.equal(await app.recoverRequest('sale',async()=>{storage.set(key,replacement);return true;}),false);
+ assert.equal(storage.get(key),replacement);assert.equal(app.hasPendingRequest('sale'),true);
+ assert.equal(await app.recoverRequest('sale',async id=>id==='replacement-request'),true);
+ assert.equal(storage.size,0);assert.equal(app.hasPendingRequest('sale'),false);
+});
+
+test('P133 date presentation follows saved user/property language without changing the date key',()=>{
+ const hindi=setup(),english=setup(context=>context.localStorage.setItem('bite_owner_ui_language:user-a:property-a','en'));
+ const other=setup(context=>context.localStorage.setItem('bite_owner_ui_language:user-a:other-property','en'));
+ assert.equal(hindi.app.s.uiLanguage,'hi');assert.equal(english.app.s.uiLanguage,'en');assert.equal(other.app.s.uiLanguage,'hi');
+ const value='2026-11-30';assert.match(hindi.app.date(value),/[\u0900-\u097f]/);assert.doesNotMatch(english.app.date(value),/[\u0900-\u097f]/);
+ assert.match(hindi.app.date(value),/30/);assert.match(english.app.date(value),/30/);assert.match(hindi.app.date(value),/2026/);assert.match(english.app.date(value),/2026/);
+ assert.equal(english.app.date(''),'—');assert.equal(hindi.app.date('invalid-date'),'invalid-date');
+ const before=hindi.app.businessDay;hindi.app.s.uiLanguage='en';assert.equal(hindi.app.date(value),english.app.date(value));assert.equal(hindi.app.businessDay,before);
+});

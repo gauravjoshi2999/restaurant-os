@@ -110,6 +110,25 @@ def main():
                 assert len(routes) == 71, routes
                 assert not set(routes) & {'market-comparison','preview-guide','function-explorer','layout-guide','empty-state','loading-state','offline-state'}
                 assert 'language-settings' in routes
+                visibility = page.evaluate('''async () => {
+                    const app = window.qaOwner.app;
+                    const previous = app.s.settings.roomService;
+                    const visible = () => Array.from(app.dom.querySelectorAll('.menu-item'))
+                        .some(button => JSON.parse(button.dataset.args).id === 'room-service');
+                    try {
+                        app.s.settings.roomService = true;
+                        await app.go('more');
+                        const enabled = visible();
+                        app.s.settings.roomService = false;
+                        await app.go('more');
+                        return [enabled, visible()];
+                    } finally {
+                        app.s.settings.roomService = previous;
+                        await app.go('home');
+                    }
+                }''')
+                assert visibility == [True, False], ('L120', visibility)
+
                 assert page.locator('[data-act="screen-improvement"]').count() == 0
                 for retired in ['market-comparison','preview-guide','function-explorer','loading-state']:
                     page.evaluate('async id => { await window.qaOwner.app.go(id); }', retired)
@@ -121,6 +140,15 @@ def main():
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
                 page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
                 assert 'Today’s work' in page.locator('.home-welcome').inner_text()
+                # P133: reload the same local fixture, not just its DOM. The selected
+                # user/property preference must survive a new app instance.
+                page.reload(wait_until='domcontentloaded')
+                page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
+                assert page.evaluate('window.qaOwner.app.s.uiLanguage') == 'en'
+                assert 'Today’s work' in page.locator('.home-welcome').inner_text()
+                english_date = page.evaluate('window.qaOwner.app.date("2026-11-30")')
+                assert not any('\u0900' <= char <= '\u097f' for char in english_date), english_date
+                assert '30' in english_date and '2026' in english_date, english_date
                 # Reproduce the reported English Rooms screen at phone width.
                 # This region contains only system-generated UI, not guest names or room notes.
                 page.set_viewport_size({'width': 390, 'height': 900})
@@ -139,6 +167,8 @@ def main():
                 page.evaluate('async () => { await window.qaOwner.app.go("checkin"); }')
                 assert page.locator('label').filter(has_text='Guest name').count() > 0
                 assert 'Guest & ID' in page.locator('.h-stepper').inner_text()
+                assert 'Add both photos.' in page.locator('.h-file-note').inner_text()
+                assert not any('\u0900' <= char <= '\u097f' for char in page.locator('.h-summary').inner_text())
                 assert page.locator('.h-doc-card input[type="file"][capture="environment"]').count() >= 2
                 assert page.locator('.h-doc-card input[type="file"][accept="image/jpeg,image/png,application/pdf"]').count() >= 2
                 page.evaluate('async () => { await window.qaOwner.app.go("pos"); }')
@@ -152,6 +182,14 @@ def main():
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "hi"')
                 page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
                 assert 'आज का काम' in page.locator('.home-welcome').inner_text()
+                page.reload(wait_until='domcontentloaded')
+                page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
+                assert page.evaluate('window.qaOwner.app.s.uiLanguage') == 'hi'
+                assert 'आज का काम' in page.locator('.home-welcome').inner_text()
+                hindi_date = page.evaluate('window.qaOwner.app.date("2026-11-30")')
+                assert any('\u0900' <= char <= '\u097f' for char in hindi_date), hindi_date
+                assert '30' in hindi_date and '2026' in hindi_date, hindi_date
+                print('PASS P133 English/Hindi Settings choice survives reload; shared date presentation follows language.',flush=True)
                 page.evaluate('async () => { await window.qaOwner.app.go("hotel"); }')
                 hindi_board = page.locator('.h-command').inner_text()
                 assert 'कमरे और मेहमान' in hindi_board and 'कमरे भरे' in hindi_board and 'नया चेक-इन' in hindi_board, hindi_board
@@ -183,6 +221,71 @@ def main():
                 }''')
                 assert all(v == {'shared': 1, 'forced': 2} for v in workspace_reads.values()), workspace_reads
                 print('PASS shared workspace read counts (3 pages, one shared read, one forced refresh):', workspace_reads, flush=True)
+                # Exercise the exact reported route sequence in actual Chromium.
+                # The data transport is synthetic and read-only; no order is issued.
+                fast_switch = page.evaluate('''async () => {
+                    const q=window.qaOwner,a=q.app,rpc='bite_owner_restaurant_contract_v1';
+                    const count=()=>q.calls.filter(c=>c.name===rpc).length;
+                    const main=()=>document.getElementById('biteOwnerProfessional').shadowRoot.getElementById('main');
+                    const open=async(id,p={})=>{
+                        await a.go(id,p);
+                        if(a.view!==id||!a.ready('restaurant')||a._errors.restaurant||a._pageError||main().querySelector('.state-skeleton'))throw Error('Route not usable: '+id);
+                    };
+                    a.invalidate('restaurant');const initial=count();
+                    await open('new-bill');
+                    if(!main().querySelector('.r-menu-grid button[data-act="r-item"]'))throw Error('POS menu missing');
+                    await open('orders');
+                    if(!main().querySelector('.r-order-board'))throw Error('Online queue missing');
+                    const cold=count()-initial;
+                    await open('new-bill');await open('orders');
+                    const warm=count()-initial;
+                    const id=a.s.restaurant.orders[0]?.id;if(!id)throw Error('Expected synthetic order');
+                    await open('order-detail',{id});await open('orders');
+                    const detail=count()-initial;
+                    await open('pos-history');const full=count()-initial;
+                    if(!a.s.restaurant.bills.length)throw Error('Full ledger missing');
+                    await open('new-bill');await open('orders');const covered=count()-initial;
+                    return {cold,warm,detail,full,covered};
+                }''')
+                assert fast_switch == {'cold':2,'warm':2,'detail':2,'full':3,'covered':3}, fast_switch
+                print('PASS independent New POS Bill and Bite orders read reuse, cached detail and complete receipt history:',fast_switch,flush=True)
+                # P126: capture an actual pending scoped report request, then retire
+                # its workspace. An old export action and late response must fail closed.
+                # This simulates the scope boundary in memory; production switches reload.
+                report_switch = page.evaluate('''async () => {
+                    const q=window.qaOwner,a=q.app,oldProperty=q.access.property,oldRpc=a.ctx.sb.rpc;
+                    await a.go('reports');
+                    const scope=a.scope(),host=document.getElementById('biteOwnerProfessional');
+                    let release,started,exports=0,pending;
+                    const gate=new Promise(resolve=>release=resolve);
+                    const began=new Promise(resolve=>started=resolve);
+                    try{
+                        a.download=()=>{exports++;};
+                        a.ctx.sb.rpc=async(name,args)=>{
+                            if(name==='owner_operations_workspace'&&args.p_property===scope.propertyId){started(args);await gate;}
+                            return oldRpc(name,args);
+                        };
+                        pending=a.reload('operations').then(()=>null,error=>error.code||error.message);
+                        const args=await began;
+                        q.access.property={...oldProperty,id:'f6300000-0000-4000-8000-000000000001'};
+                        const oldScopeCurrent=a.current(scope);
+                        await a.dispatch('action','op-export',{kind:'report'},null);
+                        window.BiteOwnerProfessional.clear();
+                        release();
+                        const late=await pending;
+                        return {oldScopeCurrent,exports,oldHostRemoved:!host.isConnected,late,originalProperty:args.p_property===scope.propertyId};
+                    }finally{
+                        release();
+                        if(pending)await pending;
+                        a.ctx.sb.rpc=oldRpc;q.access.property=oldProperty;
+                        window.BiteOwnerProfessional.clear();
+                        await window.BiteOwnerProfessional.sync();
+                        q.app=window.BiteOwnerProfessional.getApp();
+                        await q.app.go('home');
+                    }
+                }''')
+                assert report_switch == {'oldScopeCurrent':False,'exports':0,'oldHostRemoved':True,'late':'BITE_STALE_SCOPE','originalProperty':True}, report_switch
+                print('PASS P126 delayed report response and stale export blocked; old host retired:',report_switch,flush=True)
                 host_checks = check_legacy_host_layout(page, artifacts)
                 print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:
@@ -229,6 +332,54 @@ def main():
                         page.screenshot(path=str(artifacts/f'{width}-dialog-{action}.png'),full_page=True)
                         page.get_by_role('button',name='बंद करें',exact=True).click()
                         assert page.locator('dialog[open]').count()==0
+                # Audit every registered route in English at the reported phone width.
+                # This synthetic read-only pass reports candidate UI text, not real guest data.
+                # Do not silently treat bilingual language choices or business content as translation failures.
+                page.set_viewport_size({'width': 390, 'height': 900})
+                page.evaluate('async () => { await window.qaOwner.app.go("language-settings"); }')
+                page.locator('select[name="language"]').select_option('en')
+                page.locator('form[data-form="save-interface-language"] button[type="submit"]').click()
+                page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
+                for mobile_width in (320, 360, 390, 430):
+                    page.set_viewport_size({'width': mobile_width, 'height': 900})
+                    page.evaluate('async () => { await window.qaOwner.app.go("notification-settings"); }')
+                    panel = page.locator('[data-device-panel]')
+                    assert panel.is_visible(), mobile_width
+                    assert not any('\u0900' <= char <= '\u097f' for char in panel.inner_text()), (mobile_width, panel.inner_text())
+                page.set_viewport_size({'width': 390, 'height': 900})
+                english_audit = []
+                for route in routes:
+                    result = page.evaluate(r'''async id => {
+                        const q=window.qaOwner,a=q.app,start=performance.now(),before=q.calls.length;
+                        await a.go(id,q.routeParams[id]||{});
+                        const s=document.getElementById('biteOwnerProfessional').shadowRoot,m=s.getElementById('main');
+                        const candidates=new Set();
+                        const protectedSelector='.record-main,.record-title,.record-meta,.h-stay-identity,.order-card,.guest-profile,.data-table tbody,.invoice-preview,.receipt-preview,[data-bite-user-value]';
+                        for(const el of m.querySelectorAll('h1,h2,h3,h4,button,label,legend,th,.note span,.metric-label,.metric-note,.eyebrow,.h-section-title')){
+                            if(el.closest(protectedSelector)||el.getClientRects().length===0)continue;
+                            const nodes=document.createTreeWalker(el,NodeFilter.SHOW_TEXT);
+                            while(nodes.nextNode()){
+                                const node=nodes.currentNode,parent=node.parentElement;
+                                if(parent?.closest(protectedSelector)||parent?.closest('option,textarea,input'))continue;
+                                const value=(node.nodeValue||'').trim();
+                                if(/[\u0900-\u097f]/u.test(value))candidates.add(value);
+                            }
+                        }
+                        const module=a.routes[a.view].module;
+                        return {route:a.view,expectedRoute:id,language:a.s.uiLanguage,ready:a.ready(module),
+                            loadError:a._errors[module]||a._pageError||null,
+                            overflow:m.scrollWidth>m.clientWidth+1,
+                            bodyOverflow:document.documentElement.scrollWidth>innerWidth+1,
+                            syntheticElapsedMs:Math.round(performance.now()-start),syntheticRpcCalls:q.calls.length-before,
+                            reviewCandidates:[...candidates].sort()};
+                    }''', route)
+                    english_audit.append(result)
+                assert len(english_audit) == len(routes)
+                english_route_failures = [row for row in english_audit if row['route'] != row['expectedRoute'] or row['language'] != 'en' or not row['ready'] or row['loadError'] or row['overflow'] or row['bodyOverflow']]
+                english_report = {'scope': 'Synthetic authenticated Owner fixture, 390px viewport; not physical-device latency or full translation certification', 'routes': len(english_audit), 'route_failures': english_route_failures, 'routes_with_review_candidates': sum(bool(row['reviewCandidates']) for row in english_audit), 'checks': english_audit}
+                print('English mobile audit:', json.dumps({'routes':english_report['routes'],'routes_with_review_candidates':english_report['routes_with_review_candidates'],'route_failures':len(english_route_failures)}), flush=True)
+                (artifacts / 'english-owner-audit.json').write_text(json.dumps(english_report, ensure_ascii=False, indent=2))
+                assert not english_route_failures, json.dumps(english_route_failures, ensure_ascii=False)
                 # Read-only approved reference screenshots for visual comparison.
                 ref = browser.new_page(viewport={'width': 1440, 'height': 1000})
                 ref.goto(base + '/reference.html')
@@ -237,7 +388,7 @@ def main():
                 ref.screenshot(path=str(artifacts / 'reference-390-home.png'), full_page=True)
                 browser.close()
             failed = [row for row in checks if row['route'] != row['expectedRoute'] or row['issues'] or row['loadError'] or row['overflow'] or row['bodyOverflow'] or row['missingActions'] or row['missingForms'] or row.get('missingContent')]
-            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'legacy_host_checks': host_checks, 'runtime_errors': errors, 'failures': failed, 'checks': checks}
+            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'legacy_host_checks': host_checks, 'english_owner_audit': english_report, 'runtime_errors': errors, 'failures': failed, 'checks': checks}
             (artifacts / 'browser-evidence.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
             assert not errors, errors
             assert not failed, json.dumps(failed, ensure_ascii=False, indent=2)

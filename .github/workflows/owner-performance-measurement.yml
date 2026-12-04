@@ -2,7 +2,7 @@ name: Owner performance measurement
 on:
   pull_request:
     branches:
-      - fix/owner-startup-defer-admin-map-20261201
+      - main
     paths:
       - scripts/owner_performance_benchmark.py
       - scripts/owner_saved_session_benchmark.py

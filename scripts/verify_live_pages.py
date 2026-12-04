@@ -21,6 +21,12 @@ from urllib.request import Request, urlopen
 PUBLIC_FILES = (
     "index.html",
     "customer.html",
+    "assets/bite-live-refresh.js",
+    "assets/customer-completion.js",
+    "assets/customer-payment-status.js",
+    "assets/customer-notification-center.js",
+    "assets/customer-stay-booking.js",
+    "assets/customer-stay-booking.css",
     "delivery.html",
     "menu-qr.html",
     "assets/admin-cashfree-audit.js",

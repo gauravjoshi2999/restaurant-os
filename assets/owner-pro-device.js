@@ -6,6 +6,7 @@ root.BiteOwnerProfessional.register('devices',function(A){
   const D=A.dom,E=A.e;
   let epoch=0,timer=null,dialogSequence=0;
   const S={scope:null,health:null,healthAt:null,healthError:'',healthBusy:false,testBusy:false,test:null,cooldownUntil:0,dialog:null,testIntent:null};
+  const localize=text=>A.localize?.(text)??text;
   const native=()=>root.Capacitor?.Plugins?.BiteOwnerPush;
   const remaining=()=>Math.max(0,Math.ceil((S.cooldownUntil-Date.now())/1000));
   function owner(scope=A.scope()){
@@ -39,8 +40,20 @@ root.BiteOwnerProfessional.register('devices',function(A){
     if(typeof bridge?.enable!=='function')return 'इस device में Partner phone push की सुविधा नहीं मिली। Browser में यह सामान्य है; phone push के लिए signed Bite Partner APK चाहिए।';
     return typeof bridge.openNotificationSettings==='function'?'इस device में Partner phone push और Android notification settings shortcut उपलब्ध हैं। Permission की वास्तविक स्थिति Android में जाँचें।':'Partner phone push की सुविधा उपलब्ध है। Notification settings shortcut के लिए नया APK चाहिए; Android settings से permission और sound देखें।';
   }
-  function guidance(){return A.note('Android Settings → Apps → Bite Partner → Notifications → New restaurant orders में permission, sound और lock-screen visibility जाँचें। Browser का sound और Android phone push अलग settings हैं।');}
-  function testLabel(){return S.testBusy?'Test request की पुष्टि बाकी…':remaining()>0?'अगला test '+remaining()+'s बाद':'Lock-screen push test';}
+  function guidance(){
+    const settings=A.note('Android Settings → Apps → Bite Partner → Notifications → New restaurant orders में permission, sound और lock-screen visibility जाँचें। Browser का sound और Android phone push अलग settings हैं।');
+    // OS permission is not inferred from a bridge or registered server device.
+    // A restaurant Owner can continue from the persisted Orders screen.
+    const fallback=owner()?A.note(A.s?.uiLanguage==='en'
+      ? 'If notifications are blocked or silent, open Orders and refresh when connected to review confirmed pending orders. Lock-screen alerts and sound are not guaranteed.'
+      : 'Notifications बंद हों या आवाज़ न आए तो Orders खोलें। इंटरनेट मिलने पर refresh करके confirmed pending orders देखें। Lock-screen alert और आवाज़ की गारंटी नहीं है।','warning'):'';
+    return settings+fallback;
+  }
+  function nextTest(seconds, short=false){
+    if(A.s?.uiLanguage==='en')return short?`Next test in ${seconds}s`:`You can start another test in ${seconds} seconds.`;
+    return short?'अगला test '+seconds+'s बाद':'अगला test '+seconds+' seconds बाद किया जा सकता है।';
+  }
+  function testLabel(){return S.testBusy?'Test request की पुष्टि बाकी…':remaining()>0?nextTest(remaining(),true):'Lock-screen push test';}
   function testButton(){
     return A.btn(testLabel(),'device-test-open',{},'secondary','bell').replace('<button ','<button data-device-test-button'+(S.testBusy||remaining()>0?' disabled aria-disabled="true"':'')+' ');
   }
@@ -67,9 +80,12 @@ root.BiteOwnerProfessional.register('devices',function(A){
     const seconds=remaining();
     for(const button of D.querySelectorAll?.('[data-device-test-button]')||[]){
       button.disabled=S.testBusy||seconds>0;button.setAttribute('aria-disabled',String(button.disabled));
-      const label=button.querySelector?.('span:last-child');if(label)label.textContent=testLabel();
+      const label=button.querySelector?.('span:last-child');if(label)label.textContent=localize(testLabel());
     }
-    for(const node of D.querySelectorAll?.('[data-device-cooldown]')||[])node.textContent=seconds>0?'अगला test '+seconds+' seconds बाद किया जा सकता है।':'Cooldown पूरा हुआ। नया test शुरू करने के लिए settings panel का बटन दबाएँ।';
+    for(const node of D.querySelectorAll?.('[data-device-cooldown]')||[]){
+      const message=seconds>0?nextTest(seconds):'Cooldown पूरा हुआ। नया test शुरू करने के लिए settings panel का बटन दबाएँ।';
+      node.textContent=localize(message);
+    }
   }
   function scheduleCountdown(){
     stopTimer();updateCountdown();
@@ -90,8 +106,8 @@ root.BiteOwnerProfessional.register('devices',function(A){
     if(!h)return A.note(S.healthError||'Server से current outlet की aggregate device और push-event स्थिति पढ़ रहे हैं…',S.healthError?'warning':'info')+guidance();
     return healthSummary()+'<div class="grid cols-2">'+A.panel('Device registration','<div class="detail-grid">'+[
       ['Registered devices',h.devices.registered],['Active devices',h.devices.enabled],['Order-action support',h.devices.supports_order_actions],['पिछले 48h में देखे',h.devices.seen_within_48h]
-    ].map(([label,value])=>'<div class="detail-item"><span>'+E(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div>')+
-      A.panel('हाल के push events','<div class="detail-grid">'+[['Sampled events',h.outbox.sampled_events],['FCM submitted',h.outbox.submitted_to_fcm],['Failed',h.outbox.failed],['Queued / retry / processing',h.outbox.queued+h.outbox.retry+h.outbox.processing],['No device',h.outbox.no_devices]].map(([label,value])=>'<div class="detail-item"><span>'+E(label)+'</span><strong>'+value+'</strong></div>').join('')+'</div>')+'</div>'+
+    ].map(([label,value])=>'<div class="detail-item"><span>'+E(localize(label))+'</span><strong>'+value+'</strong></div>').join('')+'</div>')+
+      A.panel('हाल के push events','<div class="detail-grid">'+[['Sampled events',h.outbox.sampled_events],['FCM submitted',h.outbox.submitted_to_fcm],['Failed',h.outbox.failed],['Queued / retry / processing',h.outbox.queued+h.outbox.retry+h.outbox.processing],['No device',h.outbox.no_devices]].map(([label,value])=>'<div class="detail-item"><span>'+E(localize(label))+'</span><strong>'+value+'</strong></div>').join('')+'</div>')+'</div>'+
       A.note(h.devices.enabled?'यह server पर Owner के registered devices का aggregate है। इससे इस browser या phone की permission पुष्ट नहीं होती।':'कोई active Partner device registered नहीं मिला। Signed Partner APK खोलें और notification permission जाँचें।')+A.note(nativeSummary())+guidance();
   }
   async function openSettings(){
@@ -117,9 +133,15 @@ root.BiteOwnerProfessional.register('devices',function(A){
   function testBody(){
     const result=S.test;
     if(!result)return A.note('यह वास्तविक test notification आपके इस restaurant के registered Partner device(s) के लिए schedule करेगा। कोई customer order या payment नहीं बनेगा।')+A.note('पुष्टि मिलने पर phone lock करें और लगभग 8 seconds बाद notification स्वयं जाँचें। यह स्क्रीन phone delivery की पुष्टि नहीं कर सकती।')+A.note(nativeSummary());
-    return A.note(result.message,result.kind==='scheduled'?'success':result.kind==='unconfirmed'?'warning':'info')+
+    let message=result.message;
+    if(result.kind==='scheduled'){
+      message=A.s?.uiLanguage==='en'
+        ? `Test scheduled for ${result.devices} registered ${result.devices===1?'device':'devices'}. Lock the phone and check for a notification after about ${result.delay} seconds.`
+        : result.devices+' registered device(s) के लिए test server ने schedule किया है। अब phone lock करें; लगभग '+result.delay+' seconds बाद notification स्वयं जाँचें।';
+    }
+    return A.note(message,result.kind==='scheduled'?'success':result.kind==='unconfirmed'?'warning':'info')+
       (result.kind==='scheduled'?A.note('Scheduled का अर्थ request server ने स्वीकार की है। Firebase submission या phone delivery की पुष्टि इस response में नहीं है।'):'')+
-      (remaining()>0?'<div class="small muted" data-device-cooldown>अगला test '+remaining()+' seconds बाद किया जा सकता है।</div>':'')+guidance();
+      (remaining()>0?'<div class="small muted" data-device-cooldown>'+E(nextTest(remaining()))+'</div>':'')+guidance();
   }
   function openTest(){
     const scope=activate(),token=epoch;assertOwner(scope,token);
@@ -159,7 +181,8 @@ root.BiteOwnerProfessional.register('devices',function(A){
       }else{
         const data=result.data;
         if(data?.scheduled!==true||!Number.isSafeInteger(data.delay_seconds)||data.delay_seconds<1||data.delay_seconds>120||!Number.isSafeInteger(data.device_count)||data.device_count<1||data.device_count>100)throw Error('Unconfirmed test response');
-        S.cooldownUntil=Date.now()+60000;S.test={kind:'scheduled',message:data.device_count+' registered device(s) के लिए test server ने schedule किया है। अब phone lock करें; लगभग '+data.delay_seconds+' seconds बाद notification स्वयं जाँचें।'};
+        S.cooldownUntil=Date.now()+60000;
+        S.test={kind:'scheduled',devices:data.device_count,delay:data.delay_seconds};
       }
       if(S.dialog?.ticket===ticket)ticket=show('test','Lock-screen test की स्थिति',testBody());return S.test.kind==='scheduled';
     }catch(error){

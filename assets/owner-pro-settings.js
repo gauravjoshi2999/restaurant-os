@@ -4,8 +4,8 @@
 root.BiteOwnerProfessionalSettings=function(A,reference){
   const D=A.dom,E=A.e,F=A.field,P=A.panel,B=A.badge,btn=A.btn,nav=A.nav;
   const T=(hi,en)=>A.s.uiLanguage==='en'?en:hi;
-  A.form('save-interface-language',v=>{requireOwner();if(!['hi','en'].includes(v.language))throw Error('Invalid language');const scope=A.scope();root.localStorage.setItem('bite_owner_ui_language:'+scope.userId+':'+scope.propertyId,v.language);A.s.uiLanguage=v.language;A.refresh();A.toast(T('भाषा सेव हो गई','Language saved'));},'settings');
-  const S={loaded:false,preferences:null,restaurant:null,members:[],catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
+  A.form('save-interface-language',v=>{requireOwner();if(!['hi','en'].includes(v.language))throw Error('Invalid language');const scope=A.scope();root.localStorage.setItem('bite_owner_ui_language:'+scope.userId+':'+scope.propertyId,v.language);try{root.localStorage.setItem('bite_owner_boot_language',v.language);}catch{}root.biteSetOwnerBootLanguage?.(v.language);A.s.uiLanguage=v.language;A.refresh();A.toast(T('भाषा सेव हो गई','Language saved'));},'settings');
+  const S={loaded:false,preferences:null,restaurant:null,members:[],membersVerified:false,auditVerified:false,catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
   const footer=(label='सेव करें')=>'<div class="form-actions">'+btn('रद्द करें','close-modal',{},'secondary')+'<button class="btn primary" type="submit">'+E(label)+'</button></div>';
   const property=()=>A.ctx.getAccess().property;
   const restaurantOwner=()=>{const a=A.ctx.getAccess();return !a.isPlatformAdmin&&(a.memberships||[]).some(m=>m.restaurant_id===a.restaurantId&&m.role==='owner');};
@@ -18,7 +18,19 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   function readPending(){try{return JSON.parse(root.localStorage.getItem(pendingKey())||'null');}catch{throw Error('Saved payment reference पढ़ा नहीं जा रहा। नया payment शुरू न करें।');}}
   function rememberPending(value){if(value)root.localStorage.setItem(pendingKey(),JSON.stringify(value));else root.localStorage.removeItem(pendingKey());S.pendingCheckout=value;}
   async function subscriptionCall(name,action,fields={}){const scope=A.scope(),result=await A.ctx.sb.functions.invoke(name,{body:{action,property_id:scope.propertyId,...fields}});A.assertCurrent(scope);if(result.error)throw Error('Subscription service से पुष्टि नहीं मिली।');if(result.data?.environment!=='production')throw Error('Production subscription response उपलब्ध नहीं है।');return result.data;}
-  const quickViews=new Set(['home','more','settings','language-settings','account-settings','property-profile','business-modules','hotel-settings','billing-settings','notification-settings','integrations','data-tools']);
+  const quickViews=new Set(['home','more','settings','language-settings','account-settings','property-profile','business-modules','hotel-settings','billing-settings','notification-settings','integrations']);
+  // Only fetch feature-specific records when their screen consumes them.
+  // Unknown/non-shell reload contexts retain the conservative full read.
+  const scopedViews=Object.freeze({
+    'operating-hours':['delivery-zones'],
+    'access-settings':['members'],
+    'subscription':['subscription','subscription-history'],
+    'support':['support'],
+    'change-requests':['requests'],
+    'audit-log':['audit'],
+    'data-tools':['audit'],
+    'notifications':[]
+  });
   const settingsReadKey=request=>quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
   async function load(scope,request={view:A.view,params:A.p}){
     const p=property();A.s.mode=p.business_type;A.s.role=p.role;A.s.property.id=p.id;A.s.property.name=p.name;A.s.property.address=p.address||'';A.s.property.phone=p.phone||'';
@@ -27,6 +39,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     // Home/More only need property settings. Defer finance, support and plan requests
     // until a feature page is opened; no business command or mutation is deferred.
     const quick=quickViews.has(request.view);
+    const needs=key=>!quick&&(!Object.hasOwn(scopedViews,request.view)||scopedViews[request.view].includes(key));
     const jobs=[];
     function task(key,operation){jobs.push((async()=>{try{await operation();delete S.errors[key];}catch(error){A.assertCurrent(scope);S.errors[key]=error.message||'Current records उपलब्ध नहीं हैं।';}})());}
     task('preferences',async()=>{
@@ -42,7 +55,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       A.s.hours={open:String(r.opening_time||'').slice(0,5),close:String(r.closing_time||'').slice(0,5),days:(r.owner_open_weekdays||[1,2,3,4,5,6,7]).map(n=>['Mon','Tue','Wed','Thu','Fri','Sat','Sun'][n-1]),online:r.is_temporarily_closed!==true};
       await A.recoverRequest('restaurant-cover',async id=>r.cover_image_path===scope.restaurantId+'/covers/'+id+'.webp');
     });
-    if(scope.restaurantId&&!quick)task('delivery-zones',async()=>{
+    if(scope.restaurantId&&needs('delivery-zones'))task('delivery-zones',async()=>{
       const [zones,pins]=await Promise.all([
         query(A.ctx.sb.from('restaurant_delivery_zones').select('id,restaurant_id,name,delivery_fee,minimum_order_amount,is_active,updated_at').eq('restaurant_id',scope.restaurantId).order('name'),scope),
         query(A.ctx.sb.from('restaurant_delivery_zone_pincodes').select('zone_id,restaurant_id,postal_code').eq('restaurant_id',scope.restaurantId),scope)
@@ -53,8 +66,8 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       A.s.serviceZones=S.zones.map(z=>({id:z.id,pin:z.postal_codes.join(', '),fee:z.delivery_fee,min:z.minimum_order_amount,active:z.is_active}));
     });
     if(A.can('settings')&&!quick){
-      task('members',async()=>{const data=await A.rpc('bite_hotel_workspace',{p_property:p.id});S.members=data?.members||[];});
-      task('subscription',async()=>{
+      if(needs('members'))task('members',async()=>{S.membersVerified=false;const data=await A.rpc('bite_hotel_workspace',{p_property:p.id});if(!Array.isArray(data?.members))throw Error('Staff access records unavailable.');S.members=data.members;S.membersVerified=true;});
+      if(needs('subscription'))task('subscription',async()=>{
         const [catalog,usage]=await Promise.all([A.rpc('bite_owner_subscription_catalog',{p_property:p.id}),A.rpc('bite_property_trial_usage',{p_property:p.id})]);
         S.catalog=root.BiteOwnerSubscription.normalizeCatalog(catalog);S.usage=root.BiteOwnerSubscription.normalize(usage);
         for(const [id,name] of [['starter','Starter'],['plus','Plus'],['pro','Pro']]){const yr=S.catalog[id+'_year'],mo=S.catalog[id+'_month'];reference.plans[id]={name,yearly:yr.amount_paise/100,monthly:mo?mo.amount_paise/100:null,rooms:yr.room_limit,bills:yr.pos_bill_limit,features:[yr.room_limit+' rooms तक',yr.pos_bill_limit==null?'Unlimited POS bills':yr.pos_bill_limit.toLocaleString('en-IN')+' POS bills / year','Hotel checkout bills unlimited']};}
@@ -62,13 +75,13 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
         try{const data=await subscriptionCall('bite-paid-subscription-verify','status');S.paid=data.subscription;S.paidAvailable=data.sales_available===true;if(S.paid?.pending_checkout)rememberPending({...S.paid.pending_checkout,check_only:S.pendingCheckout?.attempt_id===S.paid.pending_checkout.attempt_id&&S.pendingCheckout?.check_only});else if(S.pendingCheckout?.attempt_id)rememberPending(null);delete S.errors.paid;}
         catch(error){S.paidAvailable=false;S.errors.paid=error.message;}
       });
-      task('audit',async()=>{S.audit=await query(A.ctx.sb.from('bite_property_audit').select('id,property_id,actor_id,action,entity_id,request_id,created_at').eq('property_id',p.id).order('created_at',{ascending:false}).limit(200),scope);A.s.audit=S.audit.map(x=>({id:x.id,actor:x.actor_id,action:x.action,entity:x.entity_id||'',time:x.created_at,detail:x.request_id?'Request '+x.request_id:''}));});
-      task('subscription-history',async()=>{const history=await A.rpc('bite_owner_subscription_history',{p_property:p.id});if(history?.version!==1||!Array.isArray(history.receipts)||!Array.isArray(history.usage))throw Error('Subscription history verify नहीं हुई।');S.history=history;});
-      if(restaurantOwner()){
+      if(needs('audit'))task('audit',async()=>{S.auditVerified=false;S.audit=await query(A.ctx.sb.from('bite_property_audit').select('id,property_id,actor_id,action,entity_id,request_id,created_at').eq('property_id',p.id).order('created_at',{ascending:false}).limit(200),scope);A.s.audit=S.audit.map(x=>({id:x.id,actor:x.actor_id,action:x.action,entity:x.entity_id||'',time:x.created_at,detail:x.request_id?'Request '+x.request_id:''}));S.auditVerified=true;});
+      if(needs('subscription-history'))task('subscription-history',async()=>{const history=await A.rpc('bite_owner_subscription_history',{p_property:p.id});if(history?.version!==1||!Array.isArray(history.receipts)||!Array.isArray(history.usage))throw Error('Subscription history verify नहीं हुई।');S.history=history;});
+      if(restaurantOwner()&&needs('requests')){
         task('requests',async()=>{S.requests=await query(A.ctx.sb.from('restaurant_change_requests').select('id,restaurant_id,request_type,proposed_values,status,review_note,created_at,reviewed_at').eq('restaurant_id',scope.restaurantId).order('created_at',{ascending:false}).limit(100),scope);A.s.changeRequests=S.requests.map(x=>({id:x.id,type:x.request_type==='profile'?'Business profile':'Bank details',note:x.request_type==='profile'?(x.proposed_values?.name||''):'Payout details approval',status:x.status,created:x.created_at}));});
 
       }
-      task('support',async()=>{let q=A.ctx.sb.from('owner_support_tickets').select('id,property_id,restaurant_id,owner_id,category,subject,message,status,admin_response,created_at,updated_at').eq('owner_id',scope.userId);q=scope.restaurantId?q.or('property_id.eq.'+p.id+',restaurant_id.eq.'+scope.restaurantId):q.eq('property_id',p.id);S.tickets=await query(q.order('created_at',{ascending:false}).limit(100),scope);A.s.supportTickets=S.tickets.map(x=>({id:x.id,subject:x.subject,date:x.created_at,status:x.status,module:x.category}));await A.recoverRequest('support-create',async id=>S.tickets.some(t=>t.id===id));});
+      if(needs('support'))task('support',async()=>{let q=A.ctx.sb.from('owner_support_tickets').select('id,property_id,restaurant_id,owner_id,category,subject,message,status,admin_response,created_at,updated_at').eq('owner_id',scope.userId);q=scope.restaurantId?q.or('property_id.eq.'+p.id+',restaurant_id.eq.'+scope.restaurantId):q.eq('property_id',p.id);S.tickets=await query(q.order('created_at',{ascending:false}).limit(100),scope);A.s.supportTickets=S.tickets.map(x=>({id:x.id,subject:x.subject,date:x.created_at,status:x.status,module:x.category}));await A.recoverRequest('support-create',async id=>S.tickets.some(t=>t.id===id));});
     }
     await Promise.all(jobs);A.assertCurrent(scope);if(request.view==='notifications'){const names=[A.can('cap:hotel_rooms')?'hotel':null,A.can('orders')?'restaurant':null,A.can('cap:inventory')?'operations':null].filter(Boolean);const results=await Promise.allSettled(names.map(name=>A.loadModule(name,true)));results.forEach((result,index)=>{if(result.status==='rejected')S.errors['inbox-'+names[index]]=result.reason.message;else delete S.errors['inbox-'+names[index]];});}A.assertCurrent(scope);S.loaded=true;
     A.s.inbox=(root.BiteOwnerSubscription?.notices?.()||[]).map(x=>({id:x.id,title:x.title,body:x.subtitle||'',route:'subscription',kind:'subscription',read:(S.preferences?.preferences.notificationReads||[]).includes(x.id)}));
@@ -108,16 +121,99 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   changed('hotel-settings',()=>disableFields(original['hotel-settings'](),['businessStart','dayUse'],'कार्यदिवस की सीमा 11:00 IST है। Same-day stay की उपलब्धता server booking contract से तय होगी।'));
   changed('billing-settings',()=>errorPanel('preferences')+disableFields(original['billing-settings'](),['invoicePrefix','foodTax'],'Invoice numbering server तय करता है। Restaurant food tax को hotel incidental tax से नहीं बदला जाता। Room tax बदलने से पहले लागू दर की समीक्षा करें।'));
   changed('notification-settings',()=>errorPanel('preferences')+P('Alert display preferences','<form data-form="save-notifications">'+[['notifications','Alerts दिखाएँ'],['sound','Order sound'],['orderAlerts','Order alerts'],['guestAlerts','Guest reminders'],['paymentAlerts','Payment reminders'],['lowStock','Low stock reminders']].map(([key,label])=>F(label,key,A.s.settings[key]===true,{type:'checkbox',...(key==='sound'?{change:'pro-order-sound'}:{})})).join('')+A.note('Sound इस device के current session पर लागू होता है। Inbox filters नीचे के event types नियंत्रित करते हैं; phone push के लिए अलग device registration चाहिए।')+footer('Preferences सेव करें')+'</form>')+(A.devices?.panel()||''));
-  changed('access-settings',()=>P('Staff access',S.members.length?'<div class="table-wrap"><table class="data-table permission-grid"><thead><tr><th>Staff</th><th>Role</th><th>Access</th><th>Action</th></tr></thead><tbody>'+S.members.map(m=>'<tr><td><strong>'+E(m.display_name||m.email||m.user_id)+'</strong><br><small>'+E(m.email||'')+'</small></td><td>'+E(m.role)+'</td><td>'+B(m.active?'Active':'Revoked',m.active?'green':'gray')+'</td><td>'+(m.role!=='owner'?btn('Permissions','staff-access-edit',{id:m.user_id},'secondary','shield'):'Owner')+'</td></tr>').join('')+'</tbody></table></div>':A.empty('कोई staff account नहीं','Registered account को verified email से access दें।'),btn('Account जोड़ें','staff-access-edit',{},'primary','plus'))+A.note('Property permissions और restaurant outlet membership अलग हैं। Finance और payment rights को केवल ज़रूरत के अनुसार दें।'));
+  changed('access-settings',()=>!S.membersVerified?(errorPanel('members')||A.note('Staff access records unavailable.')):P('Staff access',S.members.length?'<div class="table-wrap"><table class="data-table permission-grid"><thead><tr><th>Staff</th><th>Role</th><th>Access</th><th>Action</th></tr></thead><tbody>'+S.members.map(m=>'<tr><td><strong>'+E(m.display_name||m.email||m.user_id)+'</strong><br><small>'+E(m.email||'')+'</small></td><td>'+E(m.role)+'</td><td>'+B(m.active?'Active':'Revoked',m.active?'green':'gray')+'</td><td>'+(m.role!=='owner'?btn('Permissions','staff-access-edit',{id:m.user_id},'secondary','shield'):'Owner')+'</td></tr>').join('')+'</tbody></table></div>':A.empty('कोई staff account नहीं','Registered account को verified email से access दें।'),btn('Account जोड़ें','staff-access-edit',{},'primary','plus'))+A.note('Property permissions और restaurant outlet membership अलग हैं। Finance और payment rights को केवल ज़रूरत के अनुसार दें।'));
   changed('account-settings',()=>'<div class="grid cols-2">'+P('Owner account','<div class="detail-grid"><div class="detail-item"><small>Display name</small><strong>'+E(A.s.ownerName)+'</strong></div><div class="detail-item"><small>Workspace role</small><strong>'+E(A.scope().role)+'</strong></div><div class="detail-item"><small>Account</small><strong>'+E(A.ctx.getUser().email||'')+'</strong></div></div><div class="divider"></div>'+btn('Sign out','owner-signout',{},'secondary'))+P('Data & access','<div class="setting-list">'+nav('Data exports','data-tools',{},'secondary','download')+nav('Staff access','access-settings',{},'secondary','shield')+nav('Business change requests','change-requests',{},'secondary','document')+'</div>')+'</div>');
   function migrationPanel(){
     if(!A.can('settings')||!root.BiteHistoricalCsv)return '';
-    const kinds=[...(A.can('cap:hotel_rooms')?[{value:'room',label:T('पुराना Hotel Register','Historical hotel register')}]:[]),...(A.can('pos')?[{value:'pos',label:T('पुराने POS बिल','Historical POS bill summary')}]:[]),{value:'opening',label:T('Opening Balance','Opening balance')}];
-    return P(T('पुराने डेटा की जाँच','Check existing business data'),A.note(T('Excel में template भरकर CSV UTF-8 में Save As करें। फाइल की जाँच इसी device पर होगी। पुराने register से संभावित मिलान भी देखा जाएगा। अभी कोई record import या payment post नहीं होगा।','Fill the template in Excel and save as CSV UTF-8. CSV validation stays on this device. BITE also reads existing historical records for possible matches. Nothing is imported or posted.'))+'<div class="form-actions" style="flex-wrap:wrap">'+kinds.map(k=>btn(T('Template डाउनलोड','Download template')+' · '+k.label,'history-csv-template',{kind:k.value},'secondary','download')).join('')+'</div><form data-form="history-csv-preview"><div class="form-grid">'+F(T('रिकॉर्ड प्रकार','Record type'),'kind',kinds[0].value,{type:'select',options:kinds})+F(T('CSV फाइल','CSV file'),'csv','',{type:'file',accept:'.csv,text/csv',required:true})+'</div><p class="muted">'+E(T('तारीख YYYY-MM-DD या DD/MM/YYYY में लिखें। अधिकतम 5,000 rows / 1 MB.','Use YYYY-MM-DD or DD/MM/YYYY. Maximum 5,000 rows / 1 MB.'))+'</p><button type="submit" class="btn primary">'+E(T('फाइल जाँचें','Validate file'))+'</button></form>');
+    const kinds=[...(A.can('cap:hotel_rooms')?[{value:'room',label:T('पुराना Hotel Register','Historical hotel register')}]:[]),...(A.can('pos')?[{value:'pos',label:T('पुराने POS बिल · केवल सारांश','Historical POS bill summary')},{value:'pos_items',label:T('पुराने POS बिल · सभी आइटम','Historical POS itemized bills')}]:[]),{value:'expense',label:T('पुराने खर्च','Historical expenses')},{value:'payroll',label:T('पुराने स्टाफ भुगतान','Historical staff payments')},{value:'opening',label:T('Opening Balance','Opening balance')}];
+    return P(T('पुराने डेटा की जाँच','Check existing business data'),A.note(T('Excel में template भरकर CSV UTF-8 में Save As करें। फाइल की जाँच इसी device पर होगी। Hotel, POS और पुराने Cashbook / Staff records से संभावित मिलान भी देखा जाएगा। फाइल की जाँच से कोई record save या payment post नहीं होगा। पुराने Hotel/POS की प्रतियाँ तभी सेव होंगी जब server import की अनुमति दे और Owner पुष्टि करे।','Fill the template in Excel and save as CSV UTF-8. CSV validation stays on this device. BITE also checks possible matches against existing hotel/POS and legacy cashbook/staff records. Validation does not save or post anything. Original hotel/POS snapshots can be saved only when the server enables import and the owner confirms.'))+'<div class="form-actions" style="flex-wrap:wrap">'+kinds.map(k=>btn(T('Template डाउनलोड','Download template')+' · '+k.label,'history-csv-template',{kind:k.value},'secondary','download')).join('')+'</div><form data-form="history-csv-preview"><div class="form-grid">'+F(T('रिकॉर्ड प्रकार','Record type'),'kind',kinds[0].value,{type:'select',options:kinds})+F(T('CSV फाइल','CSV file'),'csv','',{type:'file',accept:'.csv,text/csv',required:true})+'</div><p class="muted">'+E(T('तारीख YYYY-MM-DD या DD/MM/YYYY में लिखें। अधिकतम 5,000 rows / 1 MB.','Use YYYY-MM-DD or DD/MM/YYYY. Maximum 5,000 rows / 1 MB.'))+'</p><button type="submit" class="btn primary">'+E(T('फाइल जाँचें','Validate file'))+'</button></form>');
   }
   function allowedMigrationKind(kind){
-    requireOwner();if(!root.BiteHistoricalCsv||!(kind==='opening'||kind==='room'&&A.can('cap:hotel_rooms')||kind==='pos'&&A.can('pos')))throw Error('This template is unavailable for the current property.');
+    requireOwner();if(!root.BiteHistoricalCsv||!(['opening','expense','payroll'].includes(kind)||kind==='room'&&A.can('cap:hotel_rooms')||['pos','pos_items'].includes(kind)&&A.can('pos')))throw Error('This template is unavailable for the current property.');
   }
+  // Hold a reviewed file only in the current dialog; never persist guest data to browser storage.
+  let pendingRoomImport=null,pendingPosImport=null,pendingUnpaidExpense=null;
+  const canRoomImport=()=>A.scope().role==='owner'&&A.can('settings')&&A.can('finance')&&A.can('cap:hotel_rooms')&&A.can('perm:reservations')&&A.view==='data-tools';
+  A.form('history-room-prepare',async v=>{
+    const draft=pendingRoomImport;
+    if(!draft||v.token!==draft.token||!canRoomImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence)throw Error('Reopen the CSV preview for this property.');
+    const batch=await root.BiteHistoricalCsv.prepareRoomBatch({text:draft.content,today:A.today,propertyId:draft.scope.propertyId,userId:draft.scope.userId,source:v.source,sameDay:draft.sameDay===true});
+    if(!canRoomImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence||pendingRoomImport!==draft)return false;
+    A.confirm({title:T('पुराना होटल रजिस्टर सेव करें?','Save historical hotel register?'),label:T('पुष्टि करके सेव करें','Confirm and save'),body:A.note(T('केवल पुराने रजिस्टर की प्रतियाँ बनेंगी। नई booking, invoice, receipt, cashbook या stock entry नहीं बनेगी।','Only historical register snapshots will be saved. No new booking, invoice, receipt, cashbook or stock posting will be created.'))+
+     '<p>'+E(T('रिकॉर्ड','Records')+': '+batch.count+' · '+T('मूल बिल','Original bills')+': '+A.moneyPaise(batch.totals.billed)+' · '+T('मूल प्राप्ति','Written receipts')+': '+A.moneyPaise(batch.totals.received))+'</p>'+
+     '<p>'+E(T('मूल स्रोत','Source')+': '+batch.source)+'</p>'+
+     (draft.possibleCount?A.note(T('संभावित मिलान मिले हैं। Server नई duplicate entries रोक देगा; केवल ठीक उसी पुराने batch की retry स्वीकार हो सकती है।','Possible matches were found. The server rejects new conflicts; only an exact previously saved batch can replay.'),'warning'):'')+
+     A.note(T('पुष्टि के बाद इस batch को edit/delete नहीं किया जा सकता। यदि response न मिले तो वही file और source key फिर इस्तेमाल करें।','The confirmed batch cannot be edited or deleted. If the response is uncertain, reuse the identical file and source key.')),
+     onConfirm:async()=>{
+      A.assertCurrent(draft.scope);if(!canRoomImport())throw Error('Owner import permission changed.');
+      const result=await A.mutate('historical-room-bulk',async()=>{
+       const ready=await A.rpc('bite_historical_room_bulk_ready',{p_property:draft.scope.propertyId});
+       A.assertCurrent(draft.scope);
+       if(!root.BiteHistoricalCsv.roomBatchReady(ready,draft.scope.propertyId)||!canRoomImport()||(batch.rows.some(r=>r.arrival_date===r.departure_date)&&ready.same_day!==true))throw Error('Historical import is not available for this property or stay type.');
+       const response=await A.rpc('bite_historical_room_bulk_import',{p_property:draft.scope.propertyId,p_batch:batch.batchId,p_source:batch.source,p_rows:batch.rows,p_confirm:true});
+       return root.BiteHistoricalCsv.confirmRoomBatchResponse(response,batch);
+      },{permission:'settings',invalidate:['hotel','operations','shell']});
+      if(!result||!A.current(draft.scope))return false;
+      A.modal({title:T('पुराना रजिस्टर सुरक्षित हुआ','Historical register confirmed'),body:A.note(result.replayed?T('यही batch पहले सेव हुआ था। कोई duplicate नहीं बना।','This exact batch was already saved; no duplicate was created.'):T('Server ने सभी रिकॉर्ड की पुष्टि की।','The server confirmed every record.'),'success')+'<p>'+E(T('रिकॉर्ड','Records')+': '+result.count)+'</p><p>'+E(T('Batch reference','Batch reference')+': '+result.batchId)+'</p>'+A.note(T('यह accounting posting नहीं है।','These are register-only records, not accounting postings.'))});
+      return false;
+     }});
+    return false;
+  },'settings');
+
+
+  const canPosImport=()=>A.scope().role==='owner'&&A.can('settings')&&A.can('finance')&&A.can('pos')&&!!A.scope().restaurantId&&restaurantOwner()&&A.view==='data-tools';
+  A.form('history-pos-prepare',async v=>{
+    const draft=pendingPosImport;
+    if(!draft||v.token!==draft.token||!canPosImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence)throw Error('Reopen the itemized POS preview.');
+    const batch=await root.BiteHistoricalCsv.preparePosBatch({text:draft.content,today:A.today,restaurantId:draft.scope.restaurantId,userId:draft.scope.userId,source:v.source});
+    if(!canPosImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence||pendingPosImport!==draft)return false;
+    A.confirm({title:T('पुराने POS बिल सुरक्षित करें?','Save historical POS bills?'),label:T('पुष्टि करके सेव करें','Confirm and save'),body:A.note(T('सिर्फ मूल बिल की प्रतियाँ सुरक्षित होंगी। नई बिक्री, स्टॉक, कर चालान या पेमेंट नहीं बनेगा।','Save original bill snapshots only. No live sale, stock movement, tax invoice or payment is created.'))+
+     '<p>'+E(T('बिल','Bills')+': '+batch.count+' · '+T('मूल रकम','Original total')+': '+A.moneyPaise(batch.totals.billed)+' · '+T('मिली रकम','Written received')+': '+A.moneyPaise(batch.totals.received))+'</p>'+
+     (draft.possibleCount?A.note(T('संभावित मिलान पाए गए। नया duplicate या अस्पष्ट मिलान server रोकेगा।','Possible matches found. The server rejects new duplicate or ambiguous records.'),'warning'):'')+
+     A.note(T('ठीक उसी file और source key से ही retry करें। इन snapshots से accounting posting नहीं होती।','Retry with the identical file and source key. These snapshots do not post accounting.')),
+     onConfirm:async()=>{
+      A.assertCurrent(draft.scope);if(!canPosImport())throw Error('POS owner permission changed.');
+      const result=await A.mutate('historical-pos-bulk',async()=>{
+       const ready=await A.rpc('bite_historical_pos_bulk_ready',{p_restaurant:draft.scope.restaurantId});
+       A.assertCurrent(draft.scope);
+       if(!root.BiteHistoricalCsv.posBatchReady(ready,draft.scope.restaurantId)||!canPosImport())throw Error('Historical POS import unavailable.');
+       const response=await A.rpc('bite_historical_pos_bulk_import',{p_restaurant:draft.scope.restaurantId,p_batch:batch.batchId,p_source:batch.source,p_rows:batch.rows,p_confirm:true});
+       return root.BiteHistoricalCsv.confirmRoomBatchResponse(response,batch);
+      },{permission:'settings',invalidate:['restaurant','operations','shell']});
+      if(!result||!A.current(draft.scope))return false;
+      A.modal({title:T('पुराने POS बिल सुरक्षित हुए','Historical POS bills confirmed'),body:A.note(result.replayed?T('यही batch पहले सुरक्षित था।','Exact batch was already saved.'):T('Server ने सभी बिल की पुष्टि की।','Server confirmed all bills.'),'success')+'<p>'+E(T('बिल','Bills')+': '+result.count)+'</p><p>'+E(T('Batch reference','Batch reference')+': '+result.batchId)+'</p>'+A.note(T('सिर्फ historical records; accounting posting नहीं।','Historical snapshots only; no accounting posting.'))});
+      return false;
+     }});
+    return false;
+  },'settings');
+
+
+  const canUnpaidExpenseImport=()=>A.scope().role==='owner'&&A.can('settings')&&A.can('finance')&&A.can('perm:expenses')&&(!A.scope().restaurantId||restaurantOwner())&&A.view==='data-tools';
+  const expenseBusinessDay=()=>A.businessDay||A.today;
+  A.form('history-unpaid-expense-prepare',async v=>{
+    const draft=pendingUnpaidExpense;
+    if(!draft||v.token!==draft.token||!canUnpaidExpenseImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence)throw Error('Reopen the expense CSV preview.');
+    const batch=await root.BiteHistoricalCsv.prepareUnpaidExpenseBatch({text:draft.content,today:expenseBusinessDay(),propertyId:draft.scope.propertyId,restaurantId:draft.scope.restaurantId||null,userId:draft.scope.userId,source:v.source});
+    if(!canUnpaidExpenseImport()||!A.current(draft.scope)||A._modalSequence!==draft.sequence||pendingUnpaidExpense!==draft)return false;
+    A.confirm({title:T('पुराने बकाया खर्च दर्ज करें?','Post historical unpaid expenses?'),label:T('पुष्टि करके दर्ज करें','Confirm and post'),body:A.note(T('ये मूल तारीख पर वास्तविक बकाया खर्च बनेंगे। पहले सुनिश्चित करें कि इनका भुगतान नहीं हुआ और ये पहले दर्ज नहीं हैं। Cash/UPI या बैंक payment नहीं बनेगा।','This creates actual unpaid expense bills on their original dates. Verify they were not paid or recorded elsewhere. No cash, UPI or bank payment is created.'))+
+      '<p>'+E(T('बिल','Bills')+': '+batch.count+' · '+T('बकाया','Unpaid')+': '+A.moneyPaise(batch.totals.expense))+'</p>'+
+      A.note(T('Server संभावित पुराने मिलान और बंद दिन रोकेगा। वही file और source key retry में इस्तेमाल करें।','The server rejects possible prior expense matches and closed days. Retry with the identical file and source key.'),'warning'),
+      onConfirm:async()=>{
+        A.assertCurrent(draft.scope);if(!canUnpaidExpenseImport())throw Error('Expense owner permission changed.');
+        const result=await A.mutate('historical-unpaid-expenses',async()=>{
+          const ready=await A.rpc('owner_historical_unpaid_expenses_ready',{p_property:draft.scope.propertyId,p_restaurant:draft.scope.restaurantId||null});
+          A.assertCurrent(draft.scope);
+          if(!root.BiteHistoricalCsv.unpaidExpenseReady(ready,draft.scope.propertyId,draft.scope.restaurantId||null)||!canUnpaidExpenseImport())throw Error('Unpaid expense import is unavailable.');
+          const response=await A.rpc('owner_historical_unpaid_expenses',{p_property:draft.scope.propertyId,p_restaurant:draft.scope.restaurantId||null,p_batch:batch.batchId,p_source:batch.source,p_rows:batch.rows,p_confirm:true});
+          return root.BiteHistoricalCsv.confirmUnpaidExpenseResponse(response,batch);
+        },{permission:'settings',invalidate:['operations','restaurant','shell']});
+        if(!result||!A.current(draft.scope))return false;
+        A.modal({title:T('बकाया खर्च दर्ज हुए','Unpaid expenses confirmed'),body:A.note(result.replayed?T('यही batch पहले दर्ज हुआ था।','Exact batch was already posted.'):T('Server ने सभी खर्च की पुष्टि की।','Server confirmed every expense bill.'),'success')+'<p>'+E(T('बिल','Bills')+': '+result.count+' · '+T('Batch reference','Batch reference')+': '+result.batchId)+'</p>'+A.note(T('Expenses में मूल तारीख से देखें। कोई payment नहीं बना।','Review the original dates in Expenses. No payment was created.'))});
+        return false;
+      }});
+    return false;
+  },'settings');
+
   A.on('history-csv-template',({kind})=>{allowedMigrationKind(kind);A.download('bite-'+kind+'-template.csv',root.BiteHistoricalCsv.template(kind));},'settings');
   A.form('history-csv-preview',async(v)=>{
     allowedMigrationKind(v.kind);const scope=A.scope(),file=v.csv,view=A.view,modalSequence=A._modalSequence;
@@ -126,23 +222,72 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     const result=root.BiteHistoricalCsv.validate(v.kind,content,A.today),m=n=>A.moneyPaise(n);
     let comparison=null,comparisonError=false;
     const current=()=>A.current(scope)&&A.view===view&&A._modalSequence===modalSequence&&A.can('settings');
-    if(result.fileValidated&&v.kind!=='opening'){
+    const financeCurrent=()=>current()&&A.can('finance')&&A.can('perm:expenses')&&(!scope.restaurantId||restaurantOwner())&&(v.kind!=='payroll'||A.can('staff'));
+    if(result.fileValidated&&['room','pos','pos_items'].includes(v.kind)){
      try{
       const keys=root.BiteHistoricalCsv.comparisonKeys(v.kind,content,A.today);
-      comparison=await root.BiteHistoricalCsv.compareExisting({client:A.ctx.sb,kind:v.kind,scopeId:v.kind==='room'?scope.propertyId:scope.restaurantId,keys,today:A.today,isCurrent:current});
+      comparison=await root.BiteHistoricalCsv.compareExisting({client:A.ctx.sb,kind:v.kind==='pos_items'?'pos':v.kind,scopeId:v.kind==='room'?scope.propertyId:scope.restaurantId,keys,today:A.today,isCurrent:current});
      }catch{comparisonError=true;}
      if(!current())return;
      A.assertCurrent(scope);allowedMigrationKind(v.kind);
     }
-    const comparisonHtml=comparison?A.note(T('पुराने register का मिलान: ','Historical register comparison: ')+comparison.possibleCount+T(' संभावित मिलान। यह निश्चित duplicate नहीं है।',' possible matches. These are not confirmed duplicates.'),comparison.possibleCount?'warning':'info')+(comparison.issues.length?'<ul>'+comparison.issues.map(x=>'<li>'+E('Line '+x.line+': '+x.reason)+'</li>').join('')+'</ul>':'')+(comparison.possibleCount>comparison.issues.length?'<p>'+E(T('पहले 100 संभावित मिलान दिखाए गए हैं।','First 100 possible matches shown.'))+'</p>':''):comparisonError?A.note(T('पुराने database records की जाँच नहीं हो सकी। कोई मिलान प्रमाणित नहीं हुआ।','Existing historical records could not be checked. No duplicate status is verified.'),'warning'):'';
-    const amounts=v.kind==='opening'?T('Debit','Debit')+' '+m(result.totals.debit)+' · Credit '+m(result.totals.credit):T('बिल','Bills')+' '+m(result.totals.billed)+' · '+T('मिली रकम','Written received')+' '+m(result.totals.received);
-    A.modal({title:T('CSV जाँच परिणाम','CSV validation result'),body:A.note(result.fileValidated?T('फाइल की स्थानीय जाँच सफल। अभी database import नहीं हुआ है।','File checks passed. Nothing has been imported.'):T('कुछ समस्याएँ मिलीं। मूल फाइल ठीक करके दोबारा जाँचें।','Issues found. Correct the source file and validate again.'),result.fileValidated?'success':'warning')+'<p>'+E(T('कुल rows','Total rows')+': '+result.count+' · '+T('मान्य rows','Valid rows')+': '+result.validCount+' · '+T('समस्या वाले entries','Issue entries')+': '+result.issueCount)+'</p><p>'+E(T('केवल मान्य rows का योग','Valid rows only')+': '+amounts)+'</p>'+A.note(T('यह केवल preview है। Live orders/stays, POS items, tax, account mapping और अंतिम reconciliation अलग से सत्यापित होंगे।','Preview only. Live orders/stays, POS line items, tax, account mapping and final reconciliation still require verification.'))+comparisonHtml+(result.issues.length?'<ul>'+result.issues.map(x=>'<li>'+E((x.line?'Line '+x.line+': ':'File: ')+x.errors.join(' '))+'</li>').join('')+'</ul>':'')+(result.issueCount>result.issues.length?'<p>'+E(T('पहली 100 समस्याएँ दिखाई गई हैं।','First 100 issue entries shown.'))+'</p>':'')});
+    if(result.fileValidated&&['expense','payroll'].includes(v.kind)){
+     if(financeCurrent()){
+      try{
+       const keys=root.BiteHistoricalCsv.financialComparisonKeys(v.kind,content,A.today);
+       comparison=await root.BiteHistoricalCsv.compareFinancialExisting({client:A.ctx.sb,kind:v.kind,propertyId:scope.propertyId,restaurantId:scope.restaurantId||null,keys,today:A.today,isCurrent:financeCurrent});
+      }catch{comparisonError=true;}
+      if(!current())return;
+      if(!financeCurrent()){comparison=null;comparisonError=true;}
+      A.assertCurrent(scope);allowedMigrationKind(v.kind);
+     }else comparisonError=true;
+    }
+    const comparisonHtml=comparison?A.note((comparison.legacyOnly?T('पुराने Cashbook / Staff records का संभावित मिलान: ','Legacy cashbook / staff comparison: '):T('पुराने register का मिलान: ','Historical register comparison: '))+comparison.possibleCount+T(' संभावित मिलान। यह निश्चित duplicate नहीं है।',' possible matches. These are not confirmed duplicates.'),comparison.possibleCount?'warning':'info')+(comparison.issues.length?'<ul>'+comparison.issues.map(x=>'<li>'+E('Line '+x.line+': '+x.reason)+'</li>').join('')+'</ul>':'')+(comparison.possibleCount>comparison.issues.length?'<p>'+E(T('पहले 100 संभावित मिलान दिखाए गए हैं।','First 100 possible matches shown.'))+'</p>':''):comparisonError?A.note(T('पुराने database records की जाँच नहीं हो सकी। कोई मिलान प्रमाणित नहीं हुआ।','Existing historical records could not be checked. No duplicate status is verified.'),'warning'):'';
+    let importAvailable=false,sameDayAvailable=false;
+    if(v.kind==='room'&&result.fileValidated&&result.count<=100&&comparison?.checked===true&&canRoomImport()){
+      try{
+       const ready=await A.rpc('bite_historical_room_bulk_ready',{p_property:scope.propertyId});
+       importAvailable=root.BiteHistoricalCsv.roomBatchReady(ready,scope.propertyId);
+       sameDayAvailable=importAvailable&&ready.same_day===true;
+       if(importAvailable&&!sameDayAvailable){
+        // Keep same-day import disabled unless the server confirms the timed constraint and overlap guard.
+        const parsed=root.BiteHistoricalCsv.parse(content),header=parsed.shift().values;
+        const ai=header.indexOf('arrival_date'),di=header.indexOf('departure_date');
+        const normalizeDate=x=>x.includes('/')?x.split('/').reverse().join('-'):x;
+        if(parsed.some(r=>normalizeDate(r.values[ai])===normalizeDate(r.values[di])))importAvailable=false;
+       }
+      }catch{importAvailable=false;}
+      if(!current())return;
+    }
+    let posAvailable=false;
+    if(v.kind==='pos_items'&&result.fileValidated&&result.count<=100&&comparison?.checked===true&&canPosImport()){
+      try{const ready=await A.rpc('bite_historical_pos_bulk_ready',{p_restaurant:scope.restaurantId});posAvailable=root.BiteHistoricalCsv.posBatchReady(ready,scope.restaurantId);}catch{posAvailable=false;}
+      if(!current())return;
+    }
+    let unpaidAvailable=false;
+    if(v.kind==='expense'&&result.fileValidated&&result.count<=100&&result.totals.paid===0&&comparison?.checked===true&&canUnpaidExpenseImport()){
+      try{
+        root.BiteHistoricalCsv.unpaidExpenseRows(content,expenseBusinessDay());
+        const ready=await A.rpc('owner_historical_unpaid_expenses_ready',{p_property:scope.propertyId,p_restaurant:scope.restaurantId||null});
+        unpaidAvailable=root.BiteHistoricalCsv.unpaidExpenseReady(ready,scope.propertyId,scope.restaurantId||null);
+      }catch{unpaidAvailable=false;}
+      if(!current())return;
+    }
+    const token=importAvailable||posAvailable||unpaidAvailable?A.uid():'';
+    const unpaidHtml=unpaidAvailable?'<form data-form="history-unpaid-expense-prepare"><input type="hidden" name="token" value="'+E(token)+'">'+A.note(T('सिर्फ पूर्ण बकाया bills ही दर्ज किए जा सकते हैं।','Only completely unpaid bills can be posted.'))+F(T('मूल स्रोत की पहचान','Stable source key'),'source','',{required:true,maxlength:60,placeholder:'paper-expenses-2026',pattern:'[A-Za-z0-9][A-Za-z0-9_-]{0,59}'})+'<button type="submit" class="btn primary">'+E(T('बकाया खर्च की पुष्टि','Review unpaid expense posting'))+'</button></form>':'';
+    const posHtml=posAvailable?'<form data-form="history-pos-prepare"><input type="hidden" name="token" value="'+E(token)+'">'+F(T('मूल स्रोत की पहचान','Stable source key'),'source','',{required:true,maxlength:60,placeholder:'paper-pos-2026',pattern:'[A-Za-z0-9][A-Za-z0-9_-]{0,59}'})+'<button type="submit" class="btn primary">'+E(T('Import की पुष्टि खोलें','Review POS import'))+'</button></form>':'';
+    const importHtml=importAvailable?'<form data-form="history-room-prepare"><input type="hidden" name="token" value="'+E(token)+'">'+A.note(T('इस file को मूल Hotel Register में सुरक्षित करने के लिए source key लिखें। वही file फिर भेजने पर यही key इस्तेमाल करें।','Enter a stable source key to prepare these original hotel-register records. Reuse the key for identical retries.'))+F(T('मूल स्रोत की पहचान','Stable source key'),'source','',{required:true,maxlength:60,placeholder:'paper-register-2026',pattern:'[A-Za-z0-9][A-Za-z0-9_-]{0,59}'})+'<button type="submit" class="btn primary">'+E(T('Import की पुष्टि खोलें','Review import'))+'</button></form>':'';
+    const amounts=v.kind==='expense'?T('कुल खर्च','Expense amount')+' '+m(result.totals.expense)+' · '+T('भुगतान','Paid')+' '+m(result.totals.paid)+' · '+T('बकाया','Unpaid')+' '+m(result.totals.unpaid):v.kind==='payroll'?T('सैलरी / बोनस भुगतान','Salary / bonus paid')+' '+m(result.totals.salaryBonusPaid)+' · '+T('स्टाफ एडवांस','Staff advance paid')+' '+m(result.totals.advancePaid):v.kind==='opening'?T('Debit','Debit')+' '+m(result.totals.debit)+' · Credit '+m(result.totals.credit):T('बिल','Bills')+' '+m(result.totals.billed)+' · '+T('मिली रकम','Written received')+' '+m(result.totals.received);
+    A.modal({title:T('CSV जाँच परिणाम','CSV validation result'),onClose:()=>{if(pendingRoomImport?.token===token)pendingRoomImport=null;if(pendingPosImport?.token===token)pendingPosImport=null;if(pendingUnpaidExpense?.token===token)pendingUnpaidExpense=null;},body:A.note(result.fileValidated?T('फाइल की स्थानीय जाँच सफल। अभी database import नहीं हुआ है।','File checks passed. Nothing has been imported.'):T('कुछ समस्याएँ मिलीं। मूल फाइल ठीक करके दोबारा जाँचें।','Issues found. Correct the source file and validate again.'),result.fileValidated?'success':'warning')+'<p>'+E((v.kind==='pos_items'?T('कुल बिल','Total bills'):T('कुल rows','Total rows'))+': '+result.count+' · '+(v.kind==='pos_items'?T('मान्य बिल','Valid bills'):T('मान्य rows','Valid rows'))+': '+result.validCount+' · '+T('समस्या वाले entries','Issue entries')+': '+result.issueCount)+'</p><p>'+E(T('केवल मान्य rows का योग','Valid rows only')+': '+amounts)+'</p>'+A.note(T('यह केवल preview है। Live orders/stays, POS items, tax, account mapping और अंतिम reconciliation अलग से सत्यापित होंगे।','Preview only. Live orders/stays, POS line items, tax, account mapping and final reconciliation still require verification.'))+(['expense','payroll'].includes(v.kind)?A.note(T('ये केवल फाइल के योग हैं। पुराने Cashbook और Staff का मिलान सीमित है; निजी Owner Professional खर्च, किस्तें, कर्मचारी और खाते अभी सत्यापित नहीं हैं। एडवांस सैलरी खर्च नहीं है। सैलरी भुगतान से मासिक खर्च तय नहीं होता।','These are file totals only. Legacy comparison is limited; private Owner Professional expense bills, allocations, employee and account mapping remain unverified. Advances are not salary expense. Payments do not establish monthly payroll expense.'),'warning'):'')+comparisonHtml+(result.issues.length?'<ul>'+result.issues.map(x=>'<li>'+E((x.line?'Line '+x.line+': ':'File: ')+x.errors.join(' '))+'</li>').join('')+'</ul>':'')+(result.issueCount>result.issues.length?'<p>'+E(T('पहली 100 समस्याएँ दिखाई गई हैं।','First 100 issue entries shown.'))+'</p>':'')+importHtml+posHtml+unpaidHtml+(v.kind==='pos_items'?A.note(T('एक row में एक मूल item। हर item में वही bill header दोहराएँ; line_no 1 से शुरू करें। अलग GST, discount और split payment का हिसाब अभी import नहीं होता।','One original item per row; repeat the identical bill header and start line_no at 1. Separate GST, discount and split tenders are not imported by this format.')):'' )});
+    if(importAvailable)pendingRoomImport={token,content,scope,sequence:A._modalSequence,possibleCount:comparison.possibleCount,sameDay:sameDayAvailable};
+    if(posAvailable)pendingPosImport={token,content,scope,sequence:A._modalSequence,possibleCount:comparison.possibleCount};
+    if(unpaidAvailable)pendingUnpaidExpense={token,content,scope,sequence:A._modalSequence};
   },'settings');
   changed('data-tools',()=>migrationPanel()+'<div class="grid cols-2">'+P('Authorized exports','<p class="muted">Current property के loaded records को CSV में देखें। Private guest ID images और provider secrets export में शामिल नहीं होते।</p><div class="form-actions">'+nav('Reports और exports','reports',{},'primary','download')+btn('Activity history export','audit-export',{},'secondary')+'</div>')+P('Data protection',A.note('Business records server पर सुरक्षित रहते हैं। Demo reset और browser backup restore production में उपलब्ध नहीं हैं।')+nav('Help & support','support',{},'secondary','help'))+'</div>');
   changed('integrations',()=>original.integrations().replaceAll('Setup reviewed','Setup notes saved').replaceAll('Not connected','Status not verified').replaceAll('Setup preview','Setup details'));
   changed('support',()=>errorPanel('support')+original.support());
   changed('change-requests',()=>!restaurantOwner()?A.empty('Restaurant approval requests','इस काम के लिए mapped restaurant Owner access चाहिए।'):errorPanel('requests')+original['change-requests']());
-  changed('audit-log',()=>errorPanel('audit')+original['audit-log']()+A.note('यह latest 200 property audit records हैं। Domain ledger और payment events अपने detail pages में मिलेंगे।'));
+  changed('audit-log',()=>!S.auditVerified?(errorPanel('audit')||A.note('Verified activity history unavailable.')):original['audit-log']()+A.note('यह latest 200 property audit records हैं। Domain ledger और payment events अपने detail pages में मिलेंगे।'));
   changed('notifications',()=>Object.keys(S.errors).filter(key=>key.startsWith('inbox-')).map(errorPanel).join('')+(A.s.inbox.length?original.notifications():P('Inbox',A.empty(A.s.settings.notifications===false?'Inbox alerts बंद हैं':'अभी कोई action reminder नहीं','Current permitted records refresh करने के लिए नीचे का button दबाएँ।',btn('Refresh inbox','pro-retry',{},'secondary','refresh')))));
   A.routes.support.permission='settings';A.routes['account-settings'].permission=undefined;
   A.on('property-menu',()=>{const access=A.ctx.getAccess();A.modal({title:A.s.property.name,subtitle:reference.labelMode()+' · '+A.scope().role,body:'<div class="setting-list">'+(A.can('settings')?nav('प्रॉपर्टी की जानकारी','property-profile',{},'secondary','hotel')+nav('Plan & usage','subscription',{},'secondary','spark'):'')+nav('Account','account-settings',{},'secondary','user')+'</div>'+((access.properties||[]).length>1?'<div class="divider"></div>'+F('Property बदलें','property',A.scope().propertyId,{type:'select',options:access.properties.map(p=>({value:p.id,label:p.name})),change:'property-switch'}):'')});});
@@ -186,9 +331,9 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       await savePreferences(changes);stages++;
       const fresh=await A.rpc('bite_owner_context',{}),next=fresh.find(x=>x.id===scope.propertyId);if(next)Object.assign(p,{name:next.name,address:next.address,phone:next.phone});
       if(needsApproval)A.toast('Contact details सेव हुईं। Name/address request review में है।');
-    }catch(error){if(stages)throw Error('कुछ profile बदलाव server पर सेव हो चुके हैं। Refresh करके बाकी बदलाव जाँचें। '+error.message);throw error;}
+    }catch(error){if(stages)throw Error(T('कुछ profile बदलाव server पर सेव हो चुके हैं। Refresh करके बाकी बदलाव जाँचें। ','Some profile changes have been saved on the server. Refresh to check remaining changes. ')+error.message);throw error;}
   },{reload:'shell',success:'Profile के saved records अपडेट हो गए।',permission:'settings'}),'settings');
-  A.on('mode-select',({value})=>{if(!['hotel','restaurant','hybrid'].includes(value))throw Error('Invalid business type.');if(value===A.s.mode)return;A.confirm({title:'Business type बदलें?',body:A.note('Saved stays, unpaid balances और active orders की server पर जाँच होगी। Type: '+value),label:'Review और save',onConfirm:async()=>{const result=await A.mutate('business-type',()=>A.command('config',config({business_type:value,capabilities:root.BiteCapabilities.defaults[value]})),{close:true,permission:'settings'});if(result!==false)root.location.reload();return false;}});},'settings');
+  A.on('mode-select',({value})=>{if(!['hotel','restaurant','hybrid'].includes(value))throw Error('Invalid business type.');if(value===A.s.mode)return;A.confirm({title:'Business type बदलें?',body:A.note(T('Saved stays, unpaid balances और active orders की server पर जाँच होगी। Type: ','The server checks saved stays, unpaid balances and active orders. Type: ')+value),label:'Review और save',onConfirm:async()=>{const result=await A.mutate('business-type',()=>A.command('config',config({business_type:value,capabilities:root.BiteCapabilities.defaults[value]})),{close:true,permission:'settings'});if(result!==false)root.location.reload();return false;}});},'settings');
   A.form('save-modules',v=>A.mutate('modules',async()=>{
     requireOwner();const p=property(),caps=new Set(p.configured_capabilities||p.capabilities||[]);
     for(const [key,cap] of [['roomService','room_service'],['tables','dine_in'],['inventory','inventory']]){if(v[key])caps.add(cap);else caps.delete(cap);}
@@ -265,12 +410,13 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   },{reload:'shell',success:'Billing settings server पर सेव हुईं।',permission:'settings'}),'settings');
   const accessRights=[['guest_entry','Guest entry'],['reservation_entry','Reservations'],['checkin','Check-in'],['guest_register','Guest register / IDs'],['hotel_rooms','Room status'],['folios','Guest bills'],['stay_manage','Manage stay'],['room_manage','Manage rooms'],['reservations','Reservation list'],['room_service','Room service view'],['room_service_work','Room service tasks'],['checkout','Checkout'],['payment_entry','Payment entry'],['payment_verify','Verify payment'],['discount','Discount'],['refund','Refund review'],['reporting','Finance reports'],['expenses','Expense history'],['expense_entry','Expense entry only'],['close_day','Close cash day'],['daybook_entry','Daily book entry'],['restaurant_pos','POS view'],['restaurant_menu','Menu view'],['pos_entry','Issue POS bill'],['room_charge','Room posting'],['orders_manage','Manage orders'],['online_food_orders','Online orders'],['menu_manage','Edit menu'],['inventory','Stock view'],['stock_entry','Stock entry'],['staff_management','Staff view'],['staff_entry','Staff entry'],['salary_manage','Payroll'],['housekeeping','Cleaning view'],['housekeeping_work','Cleaning work']];
   A.on('staff-access-edit',({id})=>{
+    if(!S.membersVerified)throw Error('Staff access records unavailable.');
     const member=S.members.find(m=>m.user_id===id);if(member?.role==='owner')throw Error('Owner access इस form से नहीं बदलेगा।');
     S.accessMember=member||null;const rights=new Set(member?.permissions||[]);
     A.modal({title:'Staff access',wide:true,body:'<form data-form="save-permissions"><div class="form-grid">'+F('Registered account email','email',member?.email||'',{type:'email',required:!member,readonly:!!member})+F('Role','role',member?.role||'receptionist',{type:'select',options:['manager','receptionist','cashier','housekeeping','accountant']})+F('Account active','active',member?.active!==false,{type:'checkbox'})+'</div><div class="divider"></div><div class="grid cols-2">'+accessRights.map(([key,label])=>F(label,'permissions',rights.has(key),{type:'checkbox',value:key})).join('')+'</div>'+A.note('Staff इस email से पहले register करें। यह form invitation नहीं भेजता। केवल ज़रूरी permissions चुनें।')+footer('Account access सेव करें')+'</form>'});
     D.querySelectorAll('[name=permissions]').forEach((input,i)=>{input.value=accessRights[i][0];});
   },'settings');
-  A.form('save-permissions',v=>A.mutate('staff-access',async()=>{requireOwner();const permissions=Array.isArray(v.permissions)?v.permissions:v.permissions?[v.permissions]:[];return A.rpc('bite_save_staff_access',{p_property:A.scope().propertyId,p_user:S.accessMember?.user_id||null,p_email:String(v.email||'').trim()||null,p_role:v.role,p_active:!!v.active,p_permissions:permissions});},{reload:'shell',close:true,success:'Staff access server पर अपडेट हो गया।',permission:'settings'}),'settings');
+  A.form('save-permissions',v=>A.mutate('staff-access',async()=>{requireOwner();if(!S.membersVerified)throw Error('Staff access records unavailable.');const permissions=Array.isArray(v.permissions)?v.permissions:v.permissions?[v.permissions]:[];return A.rpc('bite_save_staff_access',{p_property:A.scope().propertyId,p_user:S.accessMember?.user_id||null,p_email:String(v.email||'').trim()||null,p_role:v.role,p_active:!!v.active,p_permissions:permissions});},{reload:'shell',close:true,success:'Staff access server पर अपडेट हो गया।',permission:'settings'}),'settings');
   A.on('connection-open',({id})=>{
     const c=[['cashfree','Cashfree','Payment status backend से verify होता है। Credentials केवल server configuration में रखें।'],['whatsapp','WhatsApp','Receipt share करने से पहले recipient और message review करें।'],['zomato','Zomato','इस workspace में marketplace connection अभी verified नहीं है।'],['swiggy','Swiggy','इस workspace में marketplace connection अभी verified नहीं है।'],['printer','Receipt printer','Browser print से 80mm या A4 layout जाँचें।'],['export','Accounting export','CSV का period और source external import से पहले जाँचें।']].find(x=>x[0]===id);if(!c)return;
     S.connection=id;A.modal({title:c[1]+' setup',body:A.note(c[2])+F('Setup note','connectionNote',A.s.connectionPreviews[id]?.note||'',{type:'textarea',maxlength:1500})+A.note('यह note connection चालू नहीं करता। Password, API key या bank credentials यहाँ न भरें।'),footer:(id==='printer'?btn('Test receipt','test-printer',{},'secondary','print'):'')+btn('Note सेव करें','connection-save',{id},'primary')});
@@ -361,7 +507,14 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     const x=S.requests.find(x=>x.id===id);if(!x)throw Error('Request unavailable.');
     const v=x.proposed_values||{};A.modal({title:x.request_type==='profile'?'Business profile request':'Payout change request',body:'<div class="timeline"><div class="timeline-item"><h3>Request created</h3><p>'+E(x.request_type==='profile'?v.name+' · '+v.address:(v.bank_name||'Bank')+' · Account ending '+String(v.account_number||'').slice(-4))+'</p><small>'+E(A.date(x.created_at))+'</small></div><div class="timeline-item"><h3>Verification review</h3>'+B(x.status,'orange')+(x.review_note?'<p>'+E(x.review_note)+'</p>':'')+(x.reviewed_at?'<small>'+E(A.date(x.reviewed_at))+'</small>':'')+'</div></div>',footer:btn('बंद करें','close-modal',{},'secondary')});
   },'settings');
-  A.on('ticket-new',()=>{requireOwner();S.createdTicket=null;A.modal({title:'नया support ticket',body:'<form data-form="ticket-create"><div class="form-grid">'+F('Module','module','Hotel',{type:'select',options:['Orders','POS','Accounts','Hotel','Technical','Other']})+F('Priority','priority','Normal',{type:'select',options:['Normal','Work blocked']})+F('Subject','subject','',{required:true,minlength:3,maxlength:120})+F('क्या हुआ?','description','',{type:'textarea',required:true,maxlength:1800,hint:'क्या दबाया, क्या दिखा और क्या होना चाहिए था।'})+F('Screenshot (optional)','attachment','',{type:'file',accept:'image/jpeg,image/png,image/webp',hint:'2 MB तक। Private screenshot केवल Owner और Support Admin देख सकते हैं।'})+'</div>'+A.note('Ticket वास्तविक support queue में जाएगा। Password या payment credentials न लिखें।')+footer('Ticket बनाएँ')+'</form>'});},'settings');
+  const supportPrivacyNote=()=>A.note(T('Support Admin ticket और screenshot देख सकते हैं। Guest ID, Aadhaar, passport, password, card या bank details न भेजें। Screenshot में ऐसी जानकारी पूरी तरह छिपाएँ।','Support Admins can view the ticket and screenshot. Do not include guest IDs, Aadhaar, passports, passwords, card or bank details. Remove all such information from screenshots.'),'warning');
+  const screenshotReview=()=>F(T('यदि screenshot जोड़ा है, उसमें निजी जानकारी हटा दी है','If attaching a screenshot, I removed all private information'),'screenshot_redacted',false,{type:'checkbox'});
+  function reviewedSupportFile(v,form){
+    const file=form?.querySelector('[name=attachment]')?.files?.[0];
+    if(file?.size&&v.screenshot_redacted!=='on')throw Error(T('Screenshot से निजी जानकारी हटाने की पुष्टि करें।','Confirm that private information has been removed from the screenshot.'));
+    return file;
+  }
+  A.on('ticket-new',()=>{requireOwner();S.createdTicket=null;A.modal({title:'नया support ticket',body:'<form data-form="ticket-create"><div class="form-grid">'+F('Module','module','Hotel',{type:'select',options:['Orders','POS','Accounts','Hotel','Technical','Other']})+F('Priority','priority','Normal',{type:'select',options:['Normal','Work blocked']})+F('Subject','subject','',{required:true,minlength:3,maxlength:120})+F('क्या हुआ?','description','',{type:'textarea',required:true,maxlength:1800,hint:'क्या दबाया, क्या दिखा और क्या होना चाहिए था।'})+F('Screenshot (optional)','attachment','',{type:'file',accept:'image/jpeg,image/png,image/webp',hint:'2 MB तक। Private screenshot केवल Owner और Support Admin देख सकते हैं।'})+'</div>'+supportPrivacyNote()+screenshotReview()+footer('Ticket बनाएँ')+'</form>'});},'settings');
   async function attachScreenshot(ticket,file){
     if(!file?.size)return;
     if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2097152)throw Error('Screenshot 2 MB तक JPG, PNG या WebP होना चाहिए।');
@@ -375,10 +528,10 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     });S.savedAttachment={ticket,hash,result};return result;
   }
   A.form('ticket-create',(v,form)=>A.mutate('support-create',async()=>{
-    requireOwner();const scope=A.scope(),fields=root.BiteOwnerSupport.normalize(v.module,v.subject,'['+v.priority+'] '+String(v.description||'').trim());
+    requireOwner();const file=reviewedSupportFile(v,form),scope=A.scope(),fields=root.BiteOwnerSupport.normalize(v.module,v.subject,'['+v.priority+'] '+String(v.description||'').trim());
     const fingerprint=JSON.stringify(fields);if(S.createdTicket&&S.createdTicket.fingerprint!==fingerprint)throw Error('Ticket पहले सेव हो चुका है। उसे खोलकर update जोड़ें।');
     const ticket=S.createdTicket||await A.idempotent('support-create',fields,id=>A.rpc('bite_create_owner_support_ticket',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_category:fields.category,p_subject:fields.subject,p_message:fields.message,p_request:id}));S.createdTicket={...ticket,fingerprint};
-    try{await attachScreenshot(ticket.id,form.querySelector('[name=attachment]')?.files?.[0]);}catch(error){throw Error('Ticket सेव हो गया है; screenshot अभी नहीं जुड़ा। उसी file के साथ retry करें या ticket खोलें। '+error.message);}
+    try{await attachScreenshot(ticket.id,file);}catch(error){throw Error(T('Ticket सेव हो गया है; screenshot अभी नहीं जुड़ा। उसी file के साथ retry करें या ticket खोलें। ','Ticket saved; screenshot not attached yet. Retry the same file or open the ticket. ')+error.message);}
     return ticket;
   },{reload:'shell',close:true,success:'Support ticket सेव हो गया।',permission:'settings'}),'settings');
   A.on('ticket-open',async({id})=>{
@@ -386,17 +539,17 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     const scope=A.scope();A.modal({title:ticket.subject,subtitle:ticket.id,body:A.note('Ticket history load हो रही है…')});const sequence=A._modalSequence;
     const [history,messages,attachments]=await Promise.all([root.BiteOwnerSupport.readHistory(A.ctx.sb,id),query(A.ctx.sb.from('owner_support_messages').select('id,ticket_id,actor_id,action,message,created_at,result_status').eq('ticket_id',id).order('created_at'),scope),query(A.ctx.sb.from('owner_support_attachments').select('id,ticket_id,object_path,filename,mime_type,size_bytes,created_at').eq('ticket_id',id).order('created_at'),scope)]);S.ticketAttachments=attachments;await A.recoverRequest('support-attachment:'+id,async request=>attachments.some(x=>x.id===request));for(const action of ['reply','resolve','reopen'])await A.recoverRequest('ticket:'+id+':'+action,async request=>messages.some(x=>x.id===request));A.assertCurrent(scope);if(A._modalSequence!==sequence)return;
     const timeline=[{time:ticket.created_at,role:'Owner',text:ticket.message},...history.events.filter(x=>x.response).map(x=>({time:x.occurred_at,role:'Support',text:x.response})),...messages.map(x=>({time:x.created_at,role:'Owner · '+x.action,text:x.message}))].sort((x,y)=>x.time.localeCompare(y.time));
-    A.modal({title:ticket.subject,subtitle:ticket.id+' · '+ticket.category,body:'<div class="spread">'+B(ticket.status,['Resolved','Closed'].includes(ticket.status)?'green':'orange')+'</div><div class="divider"></div><div class="timeline">'+timeline.map(x=>'<div class="timeline-item"><h3>'+E(x.role)+'</h3><p>'+E(x.text)+'</p><small>'+E(new Date(x.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}))+'</small></div>').join('')+'</div>'+(attachments.length?'<div class="divider"></div><div class="record-list">'+attachments.map(x=>'<div class="record"><div class="record-main"><strong>'+E(x.filename)+'</strong><div class="record-meta">'+Math.ceil(x.size_bytes/1024)+' KB · Private screenshot</div></div>'+btn('देखें','support-screenshot',{id:x.id},'secondary')+'</div>').join('')+'</div>':'')+(!['Closed','Resolved'].includes(ticket.status)?'<div class="divider"></div><form data-form="ticket-reply">'+F('Update जोड़ें','reply','',{type:'textarea',required:true,maxlength:2000})+F('Screenshot जोड़ें','attachment','',{type:'file',accept:'image/jpeg,image/png,image/webp',hint:'Optional · 2 MB तक private image'})+footer('Update सेव करें')+'</form>':''),footer:btn(['Closed','Resolved'].includes(ticket.status)?'Reopen':'Resolve','ticket-resolve',{id},'primary')});
+    A.modal({title:ticket.subject,subtitle:ticket.id+' · '+ticket.category,body:'<div class="spread">'+B(ticket.status,['Resolved','Closed'].includes(ticket.status)?'green':'orange')+'</div><div class="divider"></div><div class="timeline">'+timeline.map(x=>'<div class="timeline-item"><h3>'+E(x.role)+'</h3><p>'+E(x.text)+'</p><small>'+E(new Date(x.time).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}))+'</small></div>').join('')+'</div>'+(attachments.length?'<div class="divider"></div><div class="record-list">'+attachments.map(x=>'<div class="record"><div class="record-main"><strong>'+E(x.filename)+'</strong><div class="record-meta">'+Math.ceil(x.size_bytes/1024)+' KB · Private screenshot</div></div>'+btn('देखें','support-screenshot',{id:x.id},'secondary')+'</div>').join('')+'</div>':'')+(!['Closed','Resolved'].includes(ticket.status)?'<div class="divider"></div><form data-form="ticket-reply">'+F('Update जोड़ें','reply','',{type:'textarea',required:true,maxlength:2000})+F('Screenshot जोड़ें','attachment','',{type:'file',accept:'image/jpeg,image/png,image/webp',hint:'Optional · 2 MB तक private image'})+supportPrivacyNote()+screenshotReview()+footer('Update सेव करें')+'</form>':''),footer:btn(['Closed','Resolved'].includes(ticket.status)?'Reopen':'Resolve','ticket-resolve',{id},'primary')});
   },'settings');
   A.on('support-screenshot',async({id})=>{const attachment=S.ticketAttachments?.find(x=>x.id===id);if(!attachment)throw Error('Screenshot unavailable.');const scope=A.scope(),sequence=A._modalSequence,result=await A.ctx.sb.storage.from('bite-support-screenshots').createSignedUrl(attachment.object_path,120);A.assertCurrent(scope);if(A._modalSequence!==sequence)return;if(result.error||!result.data?.signedUrl)throw Error('Private screenshot अभी खुल नहीं रहा।');A.modal({title:attachment.filename,body:'<img src="'+E(result.data.signedUrl)+'" alt="Private support screenshot" style="display:block;max-width:100%;height:auto">',footer:btn('Ticket वापस खोलें','ticket-open',{id:attachment.ticket_id},'secondary')});},'settings');
   async function ticketCommand(action,message){
     const t=S.ticket;if(!t||!A.can('settings'))throw Error('Ticket unavailable.');
     return A.idempotent('ticket:'+t.id+':'+action,{action,message},id=>A.rpc('bite_owner_support_command',{p_ticket:t.id,p_action:action,p_message:message,p_expected:t.updated_at,p_request:id}));
   }
-  A.form('ticket-reply',(v,form)=>A.mutate('ticket-reply',async()=>{const message=String(v.reply||'').trim();if(!message||message.length>2000)throw Error('Update 1–2000 characters में लिखें।');const ticket=S.ticket,scope=A.scope(),attachment=await attachScreenshot(ticket.id,form.querySelector('[name=attachment]')?.files?.[0]);if(attachment){const latest=await query(A.ctx.sb.from('owner_support_tickets').select('id,updated_at,status').eq('id',ticket.id).eq('owner_id',scope.userId).single(),scope);if(latest.status!==ticket.status)throw Error('Screenshot जुड़ गया है; ticket status बदल गया है। Ticket फिर खोलकर update review करें।');S.ticket={...ticket,updated_at:latest.updated_at};}return ticketCommand('reply',message);},{reload:'shell',close:true,success:'Owner update ticket timeline में सेव हुआ।',permission:'settings'}),'settings');
-  A.on('ticket-resolve',({id})=>{const ticket=S.tickets.find(t=>t.id===id);if(!ticket)throw Error('Ticket unavailable.');S.ticket=ticket;const action=['Closed','Resolved'].includes(ticket.status)?'reopen':'resolve';A.modal({title:action==='resolve'?'Ticket resolve करें':'Ticket फिर खोलें',body:'<form data-form="ticket-state">'+F('कारण / update','message','',{type:'textarea',required:true,maxlength:2000})+'<input type="hidden" name="action" value="'+action+'">'+A.note('यह status change आपके Owner account के नाम से timeline में दर्ज होगा।')+footer('Status सेव करें')+'</form>'});},'settings');
+  A.form('ticket-reply',(v,form)=>A.mutate('ticket-reply',async()=>{const message=String(v.reply||'').trim();if(!message||message.length>2000)throw Error('Update 1–2000 characters में लिखें।');const ticket=S.ticket,scope=A.scope(),attachment=await attachScreenshot(ticket.id,reviewedSupportFile(v,form));if(attachment){const latest=await query(A.ctx.sb.from('owner_support_tickets').select('id,updated_at,status').eq('id',ticket.id).eq('owner_id',scope.userId).single(),scope);if(latest.status!==ticket.status)throw Error('Screenshot जुड़ गया है; ticket status बदल गया है। Ticket फिर खोलकर update review करें।');S.ticket={...ticket,updated_at:latest.updated_at};}return ticketCommand('reply',message);},{reload:'shell',close:true,success:'Owner update ticket timeline में सेव हुआ।',permission:'settings'}),'settings');
+  A.on('ticket-resolve',({id})=>{const ticket=S.tickets.find(t=>t.id===id);if(!ticket)throw Error('Ticket unavailable.');S.ticket=ticket;const action=['Closed','Resolved'].includes(ticket.status)?'reopen':'resolve';A.modal({title:action==='resolve'?'Ticket resolve करें':'Ticket फिर खोलें',body:'<form data-form="ticket-state">'+F('कारण / update','message','',{type:'textarea',required:true,maxlength:2000})+'<input type="hidden" name="action" value="'+action+'">'+supportPrivacyNote()+A.note('यह status change आपके Owner account के नाम से timeline में दर्ज होगा।')+footer('Status सेव करें')+'</form>'});},'settings');
   A.form('ticket-state',v=>A.mutate('ticket-state',()=>ticketCommand(v.action,String(v.message||'').trim()),{reload:'shell',close:true,success:'Ticket status अपडेट हो गया।',permission:'settings'}),'settings');
-  A.on('audit-export',()=>{if(!S.loaded||S.errors.audit)throw Error('Verified activity history पहले load करें।');A.download('bite-property-activity.csv',A.csv([['Time','Actor ID','Action','Entity','Request'],...S.audit.map(x=>[x.created_at,x.actor_id,x.action,x.entity_id,x.request_id])]));},'settings');
+  A.on('audit-export',()=>{if(!S.auditVerified||S.errors.audit)throw Error('Verified activity history पहले load करें।');A.download('bite-property-activity.csv',A.csv([['Time','Actor ID','Action','Entity','Request'],...S.audit.map(x=>[x.created_at,x.actor_id,x.action,x.entity_id,x.request_id])]));},'settings');
   A.on('backup-export',()=>A.go('reports'),'settings');
   A.render=function(){
     const saved=S.preferences?.preferences||{},reads=new Set(saved.notificationReads||[]),derived=A.notices().filter(n=>({order:saved.orderAlerts,guest:saved.guestAlerts,payment:saved.paymentAlerts,stock:saved.lowStock}[n.kind?.startsWith('guest')?'guest':n.kind])!==false),existing=A.s.inbox.filter(n=>n.kind==='subscription');
@@ -420,6 +573,6 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     D.documentElement.lang=A.s.uiLanguage;
     root.document.title=(reference.routeName?reference.routeName(A.view,r.title):r.title)+' · BITE Owner';if(A.busy)A.setPending(true);
   };
-  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;}};
+  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
 };
 })(window);

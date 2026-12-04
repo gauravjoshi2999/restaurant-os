@@ -90,3 +90,34 @@ test('unknown transport or malformed success keeps an honest unconfirmed cooldow
 test('scope change while parsing an error response cannot publish a cooldown into another property',async()=>{
  const h=setup(),pending=deferred();h.setResponse({data:null,error:{context:{status:429,json:()=>pending.promise}}});h.A.actions['device-test-open']();const first=h.A.actions['device-test-send']();await Promise.resolve();await Promise.resolve();h.scope.key='new-property';pending.resolve({code:'test_cooldown',retry_after_seconds:10});assert.equal(await first,false);assert.doesNotMatch(h.A.lastModal.body,/Server cooldown/);h.resource.clear();
 });
+
+test('English notification settings retain the selected language across test responses, cooldown and a language switch',async()=>{
+ const h=setup(),a=h.A;
+ const locale=require('../assets/owner-pro-i18n.js');
+ a.s={uiLanguage:'en'};
+ a.localize=value=>locale.translate(value,a.s.uiLanguage);
+ const note=a.note;
+ a.note=(message,tone)=>note(a.localize(message),tone);
+ assert.match(a.devices.panel(),/Notification status has not been checked for this workspace/);
+ h.setResponse({data:{scheduled:true,delay_seconds:8,device_count:2}});
+ await a.actions['device-test-open']();
+ assert.equal(await a.actions['device-test-send'](),true);
+ assert.match(a.lastModal.body,/2 registered devices/);
+ assert.match(a.lastModal.body,/about 8 seconds/);
+ assert.match(a.lastModal.body,/in 60 seconds/);
+ assert.doesNotMatch(a.lastModal.body,/[\u0900-\u097f]/u);
+ h.advance(1000);
+ assert.match(a.devices.panel(),/Next test in 59s/);
+ a.s.uiLanguage='hi';
+ await a.actions['device-test-open']();
+ assert.match(a.lastModal.body,/अगला test 59 seconds बाद/);
+ assert.doesNotMatch(a.lastModal.body,/Test scheduled for/);
+});
+
+test('P136 notification denial guidance keeps the durable Orders fallback available without sending a push',async()=>{
+ const h=setup(),a=h.A;a.s={uiLanguage:'en'};
+ const english=a.devices.panel();assert.match(english,/If notifications are blocked or silent/);assert.match(english,/open Orders and refresh when connected/);assert.match(english,/sound are not guaranteed/);
+ await a.actions['device-settings']();assert.match(a.lastModal.body,/open Orders and refresh/);
+ a.s.uiLanguage='hi';assert.match(a.devices.panel(),/Orders खोलें/);assert.match(a.devices.panel(),/गारंटी नहीं/);assert.equal(h.calls.length,0);
+ const hotel=setup({restaurantId:null});hotel.A.s={uiLanguage:'en'};assert.doesNotMatch(hotel.A.devices.panel(),/open Orders and refresh/);assert.equal(hotel.calls.length,0);
+});

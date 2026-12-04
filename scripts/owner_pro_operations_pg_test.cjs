@@ -13,7 +13,15 @@ async function main(){
  try{
   await c.query(fs.readFileSync(path.join(root,'scripts/owner_pro_operations_pg_fixture.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
-  console.log('PASS schema + additive migration compiled');
+  // Minimal historical-register scope fixture for this disposable Operations database.
+  // Production supplies the established historical register through its normal migrations.
+  await c.query('create table public.bite_owner_historical_entries(id uuid primary key default gen_random_uuid(),property_id uuid,restaurant_id uuid)');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_initial_money_opening_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_delete_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_manual_cashbook_correction_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_payment_correction_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_staff_payment_correction_candidate.sql'),'utf8'));
+  console.log('PASS schema + additive migration + initial opening and expense correction candidates compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
   await c.query('insert into auth.users(id)select unnest($1::uuid[])',[[ids.owner,ids.manager,ids.cashier,ids.other]]);
@@ -30,6 +38,53 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  // Run the opening flow on a disposable transaction, leaving all existing fixture checks unchanged.
+  const openingId=randomUUID(), openingRows=[{kind:'cash',label:'Cash drawer',amount:'1500.05'},{kind:'bank',label:'Synthetic bank A',amount:'8000.10'},{kind:'bank',label:'Synthetic bank B',amount:'0'}];
+  const open=async(request=openingId,rows=openingRows,confirm=true,prop=ids.p,rest=ids.r)=>
+   (await c.query('select public.owner_initial_money_opening($1,$2,$3,$4::date,$5::jsonb,$6,$7) result',[prop,rest,request,dates.month,JSON.stringify(rows),'Synthetic count and statement',confirm])).rows[0].result;
+  // Each expected failure uses a savepoint so an error never aborts the surrounding fixture.
+  const rejectedOpening=async(fn,pattern)=>{await c.query('savepoint opening_test');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint opening_test');await c.query('release savepoint opening_test');}};
+  await c.query('begin');
+  try {
+   await rejectedOpening(()=>open(openingId,openingRows,false),/confirm actual balances/);
+   await rejectedOpening(()=>open(openingId,[...openingRows,{kind:'bank',label:'synthetic bank a',amount:'1'}]),/unique cash or bank/);
+   await rejectedOpening(()=>open(openingId,[{kind:'cash',label:'Cash drawer',amount:'1.001'}]),/two decimals/);
+   await rejectedOpening(()=>open(openingId,[{kind:'bank',label:'Bank only',amount:'100'}]),/Include the actual cash/);
+   await rejectedOpening(()=>open(openingId,[{kind:'cash',label:'Cash drawer',amount:'100000000.00'}]),/canonical accounting limit/);
+   await c.query('reset role');await c.query("update restaurant_members set role='manager' where restaurant_id=$1 and user_id=$2",[ids.r,ids.owner]);await sign(c);
+   await rejectedOpening(()=>open(),/current reporting-enabled property owner/);
+   await c.query('reset role');await c.query("update restaurant_members set role='owner' where restaurant_id=$1 and user_id=$2",[ids.r,ids.owner]);await sign(c);
+   await rejectedOpening(()=>open(openingId,openingRows,true,ids.p2,ids.r2),/membership|required|permission/i);
+   await sign(c,ids.cashier);await rejectedOpening(()=>open(),/current reporting-enabled property owner/);await sign(c);
+   const result=await open();
+   assert.equal(result.posted_count,2);assert.equal(Number(result.cash_opening),1500.05);assert.equal(Number(result.bank_opening),8000.1);
+   assert.equal(result.balanced_journal_posted,false);assert.equal(result.profit_verified,false);
+   const replay=await open(openingId,[...openingRows].reverse());assert.equal(replay.replayed,true);assert.deepEqual(replay.posted_entries,result.posted_entries);
+   await rejectedOpening(()=>open(openingId,[{...openingRows[0],amount:'1501'},...openingRows.slice(1)]),/already used/);
+   await rejectedOpening(()=>open(randomUUID()),/already recorded/);
+   await c.query('reset role');
+   const saved=(await c.query("select kind,amount::text,method,account_note from bite_daily_book_entries where property_id=$1 order by method",[ids.p])).rows;
+   assert.equal(saved.length,2);assert(saved.every(x=>x.kind==='opening'));assert(saved.some(x=>x.amount==='1500.05'&&x.method==='Cash'));
+   assert(saved.some(x=>x.amount==='8000.10'&&x.method==='Bank Transfer'&&x.account_note==='Synthetic bank A'));
+   assert.equal((await c.query("select count(*)::int n from orders where restaurant_id=$1",[ids.r])).rows[0].n,0);
+  } finally {await c.query('rollback');await sign(c);}
+  await c.query('begin');
+  try {
+   await c.query('reset role');
+   await c.query("insert into bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,'income','Other income','Synthetic existing business record',50,'Cash',$3)",[ids.p,dates.day,ids.owner]);
+   await sign(c);await rejectedOpening(()=>open(),/Existing financial records require a reconciled historical cutover/);
+   await c.query('reset role');assert.equal((await c.query("select count(*)::int n from bite_daily_book_entries where property_id=$1 and kind='opening'",[ids.p])).rows[0].n,0);
+  } finally {await c.query('rollback');await sign(c);}
+  for(const historicalScope of ['property_id','restaurant_id']){
+   await c.query('begin');
+   try{
+    await c.query('reset role');await c.query('insert into public.bite_owner_historical_entries('+historicalScope+') values($1)',[historicalScope==='property_id'?ids.p:ids.r]);await sign(c);
+    await rejectedOpening(()=>open(),/Existing financial records require a reconciled historical cutover/);
+    await c.query('reset role');assert.equal((await c.query("select count(*)::int n from bite_daily_book_entries where property_id=$1 and kind='opening'",[ids.p])).rows[0].n,0);
+   } finally{await c.query('rollback');await sign(c);}
+  }
+  console.log('PASS initial operational cash/bank opening, explicit zero, atomic request, retry, permission and existing-business cutover guard');
+
   const stock=(await call('stock_save',{name:'Synthetic Rice',category:'Pantry',unit:'kg',min:'5',rate:'100',opening:'10',day:dates.day})).id;
   const supplier=(await call('supplier_save',{name:'Synthetic Supplier',category:'Pantry',contact:'',note:'Fixture',opening:'0'})).id;
   const purchase=(await call('purchase_save',{supplierId:supplier,day:dates.day,reference:'SYNTH-PUR-1',note:'Partial delivery test',lines:[{stockId:stock,quantity:10,ratePaise:10000}]})).id;
@@ -59,6 +114,101 @@ async function main(){
   await reject(()=>call('expense_payment',{...exp,amount:'151'}),/exceeds/);
   await reject(()=>call('expense_save',{id:bill,title:expense.title,amount:'40',day:dates.day,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Cannot erase paid',expectedUpdated:expense.updatedAt}),/immutable|below payments/);
   console.log('PASS payable expense separates bill/receipt/cash and caps duplicate payments');
+  // Disposable demo-data correction: independently created unpaid manual bill.
+  const demoBill=(await call('expense_save',{title:'Synthetic mistaken expense',amount:'125.05',day:dates.yesterday,category:'Other',workspace:'restaurant',initialMethod:'unpaid'})).id;
+  workspace=await ws();const demoExpense=workspace.expenses.find(x=>x.id===demoBill);
+  assert.equal(workspace.expenseDeleteVersion,1);assert(workspace.expenseDeleteIds.includes(demoBill));assert(!workspace.expenseDeleteIds.includes(bill));
+  const deletion={id:demoBill,expectedUpdated:demoExpense.updatedAt,reason:'Synthetic mistaken duplicate',reviewed:'on'};
+  const deleteReq=randomUUID();
+  await reject(()=>call('expense_delete',{...deletion,reviewed:'off'}),/Confirm deletion/);
+  await reject(()=>call('expense_delete',{...deletion,expectedUpdated:'2000-01-01T00:00:00Z'}),/Expense changed/);
+  await reject(()=>call('expense_delete',{...deletion,id:bill,expectedUpdated:expense.updatedAt}),/paid, linked, imported|Expense changed/);
+  await sign(c,ids.manager);await reject(()=>call('expense_delete',deletion),/owner required|permission denied/i);
+  await sign(c,ids.other);await reject(()=>call('expense_delete',deletion,randomUUID(),c,ids.p2,ids.r2),/not found|permission/i);
+  await sign(c);
+  const removed=await call('expense_delete',deletion,deleteReq);
+  assert.equal(removed.deleted,true);assert.equal(removed.payment_changed,false);
+  assert.deepEqual(await call('expense_delete',deletion,deleteReq),removed);
+  await reject(()=>call('expense_delete',{...deletion,reason:'Changed reason'},deleteReq),/different details/);
+  assert(!(await ws()).expenses.some(x=>x.id===demoBill));
+  await c.query('reset role');
+  const audit=(await c.query("select detail from public.bite_operation_audit where entity_id=$1 and action='owner_pro_expense_delete'",[demoBill])).rows;
+  assert.equal(audit.length,1);assert.equal(audit[0].detail.before.amount,125.05);assert.equal(audit[0].detail.reason,'Synthetic mistaken duplicate');
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_allocations where bill_id=$1',[demoBill])).rows[0].n,0);
+  await sign(c);
+  console.log('PASS owner-only audited unpaid expense deletion, exact retry, stale and paid denial, tenant isolation');
+  // Disposable manual cashbook corrections: both canonical source tables.
+  const hotelManual=randomUUID(),restaurantManual=randomUUID();
+  await c.query('reset role');
+  await c.query("insert into bite_daily_book_entries(id,property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,$3,'income','Synthetic','Mistaken hotel entry',123.05,'Cash',$4)",[hotelManual,ids.p,dates.yesterday,ids.owner]);
+  await c.query("insert into restaurant_cashbook_manual_entries(id,restaurant_id,entry_date,direction,category,description,amount,payment_method,created_by) values($1,$2,$3,'out','Synthetic','Mistaken restaurant entry',234.05,'Cash',$4)",[restaurantManual,ids.r,dates.yesterday,ids.owner]);
+  await sign(c);
+  for(const [source,manualId,ledgerId] of [['hotel',hotelManual,'daybook:'+hotelManual],['restaurant',restaurantManual,'cashbook:'+restaurantManual]]){
+   let state=await ws(),entry=state.manualCorrectionRows.find(x=>x.ledgerId===ledgerId);
+   assert.equal(state.manualCorrectionVersion,1);assert(entry);assert.equal(entry.source,source);
+   const edit={id:manualId,source,expectedVersion:entry.version,reviewed:'on',reason:'Synthetic corrected cashbook',day:dates.yesterday,amount:'345.09',category:'Synthetic review',description:'Reviewed manual entry',method:'Bank Transfer',accountNote:source==='hotel'?'Synthetic account':''};
+   await reject(()=>call('manual_cashbook_edit',{...edit,reviewed:'off'}),/Confirm the manual/);
+   await reject(()=>call('manual_cashbook_edit',{...edit,amount:'1.001'}),/valid amount/);
+   await sign(c,ids.manager);await reject(()=>call('manual_cashbook_edit',edit),/owner required|permission denied/i);
+   await sign(c,ids.other);await reject(()=>call('manual_cashbook_edit',edit,randomUUID(),c,ids.p2,ids.r2),/not found|permission|owner required/i);
+   await sign(c);
+   const editReq=randomUUID(),changed=await call('manual_cashbook_edit',edit,editReq);
+   assert.equal(changed.ledger_changed,true);assert.equal(changed.payment_changed,false);
+   assert.deepEqual(await call('manual_cashbook_edit',edit,editReq),changed);
+   state=await ws();entry=state.manualCorrectionRows.find(x=>x.ledgerId===ledgerId);assert.equal(entry.amountPaise,34509);assert.equal(state.ledger.find(x=>x.id===ledgerId).amountPaise,34509);
+   await reject(()=>call('manual_cashbook_edit',edit),/entry changed/);
+   const deletion={id:manualId,source,expectedVersion:entry.version,reviewed:'on',reason:'Synthetic duplicate entry'};
+   await c.query('reset role');
+   await c.query("insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)",[ids.r,dates.yesterday,ids.owner]);
+   await sign(c);
+   assert(!(await ws()).manualCorrectionRows.some(x=>x.id===manualId));
+   await reject(()=>call('manual_cashbook_delete',deletion),/open, valid business day|locked/);
+   await c.query('reset role');await c.query("delete from restaurant_cashbook_closings where restaurant_id=$1 and close_date=$2",[ids.r,dates.yesterday]);await sign(c);
+   const deleteReq=randomUUID(),voided=await call('manual_cashbook_delete',deletion,deleteReq);
+   assert.equal(voided.ledger_changed,true);assert.equal(voided.payment_changed,false);assert.deepEqual(await call('manual_cashbook_delete',deletion,deleteReq),voided);
+   assert(!(await ws()).ledger.some(x=>x.id===ledgerId));
+   await c.query('reset role');const original=(await c.query("select action,detail from bite_operation_audit where entity_id=$1 and action in('owner_pro_manual_cashbook_edit','owner_pro_manual_cashbook_delete') order by created_at",[manualId])).rows;
+   assert.equal(original.length,2);assert(original.some(x=>x.action==='owner_pro_manual_cashbook_edit'&&Number(x.detail.before.amount)!==345.09));assert(original.some(x=>x.action==='owner_pro_manual_cashbook_delete'&&Number(x.detail.before.amount)===345.09));await sign(c);
+  }
+  console.log('PASS both manual cashbook sources: audited edit/delete, canonical ledger recalculation, closed-day/tenant/stale rejection and exact retry');
+  // Disposable recorded-payment correction, rolled back to preserve the other fixtures.
+  await c.query('begin');
+  try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint payment_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint payment_deny');await c.query('release savepoint payment_deny');}};
+   for(const dept of ['restaurant','hotel']){
+    const correctedBill=(await call('expense_save',{title:'Synthetic erroneous payment '+dept,amount:'200',day:dates.yesterday,category:'Other',workspace:dept,supplierId:dept==='restaurant'?supplier:'',initialMethod:'unpaid'})).id;
+    const payReq=randomUUID(),old=(await call('expense_payment',{id:correctedBill,amount:'50',day:dates.yesterday,method:'cash',reference:'Synthetic incorrect payment'},payReq)).paymentId;
+    let current=await ws(),row=current.expensePaymentCorrectionRows.find(x=>x.id===old);
+    assert.equal(current.expensePaymentCorrectionVersion,1);assert(row);
+    const beforeDue=current.expenses.find(x=>x.id===correctedBill);assert.equal(beforeDue.payments[0].amountPaise,5000);
+    const edit={id:correctedBill,paymentId:old,correctionKind:'edit',expectedVersion:row.version,reason:'Synthetic incorrect recorded payment',reviewed:'on',mistakenRecord:'on',day:dates.yesterday,amount:'35.05',method:'bank',reference:'Actual synthetic payment'};
+    await deny(()=>call('expense_payment_correct',{...edit,mistakenRecord:'off'}),/incorrectly recorded/);
+    await deny(()=>call('expense_payment_correct',{...edit,amount:'201'}),/exceeds remaining/);
+    await deny(()=>call('expense_payment_correct',{...edit,expectedVersion:'stale'}),/Payment changed/);
+    await sign(c,ids.manager);await deny(()=>call('expense_payment_correct',edit),/owner required|permission denied/i);await sign(c);
+    await c.query('reset role');
+    await c.query("insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)",[ids.r,dates.yesterday,ids.owner]);await sign(c);
+    await deny(()=>call('expense_payment_correct',edit),/open business days|locked/);
+    await c.query('reset role');await c.query("delete from restaurant_cashbook_closings where restaurant_id=$1 and close_date=$2",[ids.r,dates.yesterday]);await sign(c);
+    const correctionReq=randomUUID(),corrected=await call('expense_payment_correct',edit,correctionReq);
+    assert.equal(corrected.original_retained,true);assert.equal(corrected.payment_changed,false);assert(corrected.replacementPaymentId);assert.notEqual(corrected.replacementPaymentId,old);
+    assert.deepEqual(await call('expense_payment_correct',edit,correctionReq),corrected);
+    current=await ws();const updated=current.expenses.find(x=>x.id===correctedBill);assert.equal(updated.payments.length,1);assert.equal(updated.payments[0].amountPaise,3505);assert.equal(updated.payments[0].method,'bank');
+    assert(!current.expensePaymentCorrectionRows.some(x=>x.id===old));row=current.expensePaymentCorrectionRows.find(x=>x.id===corrected.replacementPaymentId);assert(row);
+    // A retry of the original recording cannot recreate an already corrected source.
+    assert.equal((await call('expense_payment',{id:correctedBill,amount:'50',day:dates.yesterday,method:'cash',reference:'Synthetic incorrect payment'},payReq)).paymentId,old);
+    const remove={id:correctedBill,paymentId:row.id,correctionKind:'void',expectedVersion:row.version,reason:'Synthetic duplicate paid record',reviewed:'on',mistakenRecord:'on'};
+    const voidReq=randomUUID(),voided=await call('expense_payment_correct',remove,voidReq);assert.equal(voided.replacementPaymentId,null);assert.deepEqual(await call('expense_payment_correct',remove,voidReq),voided);
+    assert.equal((await ws()).expenses.find(x=>x.id===correctedBill).payments.length,0);
+    await c.query('reset role');const audit=(await c.query("select before_record,after_record,replacement_allocation_id from private.owner_expense_payment_corrections where bill_id=$1 order by created_at",[correctedBill])).rows;
+    assert.equal(audit.length,2);assert(audit.some(x=>Number(x.before_record.allocation.amount)===50&&Number(x.after_record.allocation.amount)===35.05));
+    assert(audit.some(x=>Number(x.before_record.allocation.amount)===35.05&&x.after_record===null));
+    assert.equal((await c.query('select count(*)::int n from private.owner_expense_allocations where bill_id=$1',[correctedBill])).rows[0].n,0);
+    for(const a of audit){const sid=a.before_record.source.id;const table=dept==='restaurant'?'restaurant_expenses':'bite_property_expenses';assert.equal((await c.query('select count(*)::int n from public.'+table+' where id=$1',[sid])).rows[0].n,0);}
+    await sign(c);
+   }
+   console.log('PASS recorded expense payment correction for both source tables; retained originals, actual payable recalculation, stale/permission/closing/overpayment denial and replay');
+  }finally{await c.query('rollback');await sign(c);}
   const countReq=randomUUID();await call('stock_count',{id:stock,before:20,after:18,day:dates.day,reason:'Physical count',note:'Two kg count difference'},countReq);await reject(()=>call('stock_count',{id:stock,before:20,after:19,day:dates.day,reason:'Physical count',note:'Stale review input'}),/Stock changed/);
   await call('stock_waste',{stockId:stock,expected:18,quantity:1,day:dates.day,reason:'Damage',note:'Bag damage confirmed'});assert.equal((await ws()).stock[0].quantity,17);
   await c.query('reset role');const menu=randomUUID();await c.query("insert into menu_items(id,restaurant_id,name,price)values($1,$2,'Synthetic dish',200)",[menu,ids.r]);await sign(c);
@@ -88,6 +238,45 @@ async function main(){
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_remove(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');
   await c.query('reset role');await c.query("update bite_properties set capabilities=array_append(capabilities,'inventory')where id=$1",[ids.p]);await sign(c,ids.cashier);assert.equal((await hook(offOrder)).status,'skipped');workspace=await ws();assert.equal(workspace.stock[0].quantity,14);
   await c.query('reset role');assert.equal((await c.query('select count(*)::int n from private.owner_recipe_write_authorizations')).rows[0].n,0);
+  // P117: the actual customer request and Owner decision must retain cooked stock consumption.
+  await c.query('begin');try{
+   for(const file of ['supabase/20261107155000_customer_order_requests.sql','supabase/20261108071820_bite_owner_only_cancellation_decisions.sql','supabase/migrations/20261109164846_bite_customer_order_null_ownership_guard.sql']){
+    await c.query(fs.readFileSync(path.join(root,file),'utf8'));
+   }
+   const cancelled=randomUUID(),customer=randomUUID();
+   await c.query('insert into auth.users(id)values($1)',[customer]);
+   await c.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,created_by,customer_id)values($1,$2,$3,'Own Platform',400,'Preparing',$4,$5)",[cancelled,ids.r,'SYNTH-CANCEL-'+cancelled.slice(0,8),ids.owner,customer]);
+   await c.query("insert into order_items(order_id,item_name,quantity,unit_price,line_total,menu_item_id)values($1,'Synthetic cooked dish',2,200,400,$2)",[cancelled,menu]);
+   await sign(c);const before=(await ws()).stock[0].quantity;
+   const applied=await hook(cancelled);assert.equal(applied.status,'applied');
+   assert.equal((await ws()).stock[0].quantity,before-1);
+   await c.query('reset role');
+   const movementsBefore=(await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n;
+   assert(movementsBefore>0);
+   await sign(c,customer);
+   const request=(await c.query("select public.create_customer_order_request($1,'cancel_request','Please cancel this order') as id",[cancelled])).rows[0].id;
+   const approve=()=>c.query("select public.respond_customer_order_request($1,'Approved','Order cancelled after cooking') as approved",[request]);
+   await sign(c,ids.manager);
+   await c.query('savepoint cancel_decision');
+   await assert.rejects(approve,/Only the restaurant Owner/);
+   await c.query('rollback to savepoint cancel_decision');
+   await sign(c);
+   assert.equal((await approve()).rows[0].approved,true);
+   await c.query('savepoint cancel_replay');
+   await assert.rejects(approve,/already been handled/);
+   await c.query('rollback to savepoint cancel_replay');
+   await c.query('reset role');
+   const decision=(await c.query('select o.status as order_status,r.status as decision,r.responded_by from orders o join restaurant_customer_order_requests r on r.order_id=o.id where r.id=$1',[request])).rows[0];
+   assert.deepEqual(decision,{order_status:'Cancelled',decision:'Approved',responded_by:ids.owner});
+   await sign(c);await c.query('savepoint cancelled_retry');
+   try{await reject(()=>hook(cancelled),/Eligible order required/);}finally{await c.query('rollback to savepoint cancelled_retry');await c.query('release savepoint cancelled_retry');}
+   assert.equal((await ws()).stock[0].quantity,before-1,'cooked consumption must not be blindly reversed');
+   await c.query('reset role');
+   assert.equal((await c.query('select count(*)::int n from public.restaurant_stock_movements where owner_recipe_use_id=$1',[applied.id])).rows[0].n,movementsBefore);
+   assert.equal((await c.query('select status from private.owner_recipe_uses where id=$1',[applied.id])).rows[0].status,'applied');
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P117: customer cancellation and Owner approval after cooking preserve the single recipe deduction; manager approval and decision replay denied');
+  await c.query('reset role');
   // Legacy full receipt remains one full posting. New deferred receipt headers cannot
   // be edited by a legacy API or an arbitrary direct update after receiving.
   const legacy=randomUUID();await c.query("insert into restaurant_purchases(id,restaurant_id,supplier_id,purchase_date,total_amount,payment_method,created_by)values($1,$2,$3,$4,200,'Unpaid',$5)",[legacy,ids.r,supplier,dates.day,ids.owner]);
@@ -114,8 +303,79 @@ async function main(){
   const salaryReq=randomUUID(),salary={staffId:employee,month,amount:'600',day:dates.day,method:'cash',reference:'SYNTH-SALARY-1'};await call('salary_payment',salary,salaryReq);await call('salary_payment',salary,salaryReq);await reject(()=>call('salary_payment',{...salary,amount:'401'}),/balance|due|approved/i);
   await reject(()=>call('payroll_recall',{month,reason:'Cannot recall after payment'}),/Paid payroll/);
   console.log('PASS attendance conflict/correction, leave cancel, payroll recall/reapprove/payment cap');
+  // Stress P123: overlapping pending requests may coexist, but only one approval
+  // may become effective. Savepoint keeps expected failures isolated.
+  await c.query('begin');try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint leave_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint leave_deny');await c.query('release savepoint leave_deny');}};
+   const staffId=(await call('staff_save',{name:'Synthetic Leave Overlap',role:'Chef',joined:dates.month,salary:'1000',note:'Isolated overlap test'})).id;
+   const payload={staffId,from:dates.day,to:dates.day,type:'Unpaid',reason:'Synthetic requested leave'};
+   const first=(await call('leave_save',payload)).id,second=(await call('leave_save',{...payload,reason:'Second overlapping request'})).id;
+   const firstRow=(await ws()).leaves.find(x=>x.id===first),secondRow=(await ws()).leaves.find(x=>x.id===second);
+   await call('leave_review',{id:first,decision:'Approved',note:'Review first request',expectedUpdated:firstRow.updatedAt});
+   await deny(()=>call('leave_review',{id:second,decision:'Approved',note:'Review overlapping request',expectedUpdated:secondRow.updatedAt}),/overlap/i);
+   await deny(()=>call('leave_save',payload),/overlap/i);
+   const rows=(await ws()).leaves.filter(x=>x.staffId===staffId);
+   assert.equal(rows.filter(x=>x.status==='Approved').length,1);
+   assert.equal(rows.find(x=>x.id===second).status,'Pending');
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P123 overlapping leave approval and new request denied; one effective approved leave');
+  // Stress P122: an employment record may become inactive without deleting
+  // existing attendance or approved salary. Login membership revocation is a
+  // distinct access-control operation, not implied by an employee row status.
+  await c.query('begin');try{
+   const before=(await ws()),oldAttendance=before.attendance.filter(x=>x.staffId===employee),oldPayroll=before.payrolls.find(x=>x.month===month);
+   assert(oldPayroll&&oldPayroll.status==='approved');
+   await call('staff_status',{id:employee,active:false,reason:'Synthetic employee departed',note:'Synthetic employee departed'});
+   const inactive=await ws();assert.equal(inactive.staff.find(x=>x.id===employee).active,false);
+   assert.deepEqual(inactive.attendance.filter(x=>x.staffId===employee),oldAttendance);
+   assert.deepEqual(inactive.payrolls.find(x=>x.month===month),oldPayroll);
+   await call('salary_payment',{...salary,amount:'400',reference:'SYNTH-FINAL-DUE'});
+   const final=(await ws()).payrolls.find(x=>x.month===month);
+   assert.equal(final.payments.filter(x=>x.staffId===employee).reduce((n,x)=>n+x.amountPaise,0),100000);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P122 inactive employment preserves approved salary/attendance and permits remaining due settlement; membership revocation separate');
+
+  // Isolated salary/advance correction; roll back all changes to shared fixtures.
+  await c.query('begin');
+  try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint staff_payment_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint staff_payment_deny');await c.query('release savepoint staff_payment_deny');}};
+   // Read the internal business-day helper as the disposable fixture administrator, not the app client.
+   await c.query('reset role');
+   const businessDay=(await c.query("select private.owner_ops_business_day(now())::text d")).rows[0].d;
+   await sign(c);
+   const freshStaff=(await call('staff_save',{name:'Synthetic Advance Correction',role:'Chef',joined:businessDay,salary:'1000',note:'Isolated test'})).id;
+   const advanceReq=randomUUID(),advanceArgs={id:freshStaff,month:businessDay.slice(0,7),amount:'100',day:businessDay,method:'cash',reference:'SYNTH ADVANCE'};
+   await call('staff_advance',advanceArgs,advanceReq);
+   // Salary payment may have a calendar date ahead of the 11AM business date
+   // on an early runner; normalize only the isolated fixture, preserving the
+   // original approved payment identity. This is not production modification.
+   if(dates.day>businessDay){await c.query('reset role');await c.query('update public.restaurant_employee_payments set payment_date=$1 where id=$2',[businessDay,salaryReq]);await sign(c);}
+   for(const [paymentId,kind,amount] of [[salaryReq,'Salary','400.05'],[advanceReq,'Advance','80.05']]){
+    let state=await ws(),row=state.staffPaymentCorrectionRows.find(x=>x.id===paymentId);assert.equal(state.staffPaymentCorrectionVersion,1);assert(row);assert.equal(row.kind,kind);
+    const edit={id:paymentId,correctionKind:'edit',expectedVersion:row.version,reviewed:'on',mistakenRecord:'on',reason:'Synthetic incorrect staff payment',day:businessDay,amount,method:'bank',reference:'Synthetic corrected staff payment'};
+    await deny(()=>call('staff_payment_correct',{...edit,mistakenRecord:'off'}),/Confirm an incorrect/);
+    await deny(()=>call('staff_payment_correct',{...edit,expectedVersion:'stale'}),/Staff payment changed/);
+    await sign(c,ids.manager);await deny(()=>call('staff_payment_correct',edit),/owner required|permission denied/i);await sign(c);
+    if(kind==='Salary')await deny(()=>call('staff_payment_correct',{...edit,amount:'1001'}),/balance|due/i);
+    const request=randomUUID(),corrected=await call('staff_payment_correct',edit,request);
+    assert.equal(corrected.original_retained,true);assert.equal(corrected.payment_changed,false);assert.equal(corrected.replacementId,request);
+    assert.deepEqual(await call('staff_payment_correct',edit,request),corrected);
+    state=await ws();row=state.staffPaymentCorrectionRows.find(x=>x.id===request);assert(row);assert.equal(row.amountPaise,Math.round(Number(amount)*100));assert(!state.staffPaymentCorrectionRows.some(x=>x.id===paymentId));
+    const remove={id:request,correctionKind:'void',expectedVersion:row.version,reviewed:'on',mistakenRecord:'on',reason:'Synthetic mistaken duplicate'};
+    const voidRequest=randomUUID(),voided=await call('staff_payment_correct',remove,voidRequest);
+    assert.equal(voided.replacementId,null);assert.deepEqual(await call('staff_payment_correct',remove,voidRequest),voided);
+    assert(!(await ws()).staffPaymentCorrectionRows.some(x=>x.id===request));
+    await c.query('reset role');
+    const retained=(await c.query('select before_record,after_record from private.owner_staff_payment_corrections where original_payment_id in($1,$2)',[paymentId,request])).rows;
+    assert.equal(retained.length,2);assert(retained.some(x=>x.after_record&&Number(x.after_record.amount)===Number(amount)));assert(retained.some(x=>x.after_record===null));
+    assert.equal((await c.query('select count(*)::int n from public.restaurant_employee_payments where id in($1,$2)',[paymentId,request])).rows[0].n,0);
+    await sign(c);
+   }
+   console.log('PASS mistaken professional salary and unallocated advance correction, canonical cap, original archive, no actual transfer, stale/role and exact retry');
+  }finally{await c.query('rollback');await sign(c);}
   const cust=(await call('customer_save',{name:'Synthetic Customer',note:'Opening debt fixture',opening:'100',day:dates.day})).id;
   const custReq=randomUUID();await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);assert.equal((await ws()).customers[0].balancePaise,7000);
+  await require('./owner_pro_workflow_boundaries.cjs')({db:c,call,workspace:ws,dates,stock,supplierPayment:pay,customer:cust});
   await call('report_preset',{name:'Synthetic sales filter',kind:'sales',period:{from:dates.month,to:dates.day},query:''});assert.equal((await ws()).presets.length,1);
   await reject(()=>call('supplier_save',{name:'Foreign supplier',opening:'0'},randomUUID(),c,ids.p,ids.r2),/outside selected property/);
   const mgr=await ws(c,ids.manager);assert.equal(mgr.rights.inventory,true);assert.equal(mgr.rights.payroll,false);assert.equal(mgr.expenses,undefined);await reject(()=>call('supplier_payment',pay),/permission denied/);
@@ -140,9 +400,33 @@ async function main(){
   await c.query('reset role');await c.query("select set_config('fixture.admin','true',false)");await sign(c);assert.equal((await c.query('select count(*)::int n from order_financials where restaurant_id=$1',[ids.r])).rows[0].n,1,'platform admin finance access retained');await c.query("select set_config('fixture.admin','false',false)");
   await c.query('reset role');await c.query("insert into restaurant_members(restaurant_id,user_id,role)values($1,$2,'manager')",[ids.r,ids.other]);await sign(c,ids.other);assert.equal((await c.query('select count(*)::int n from order_financials where restaurant_id=$1',[ids.r])).rows[0].n,1,'independent legacy restaurant membership is deliberately preserved');await sign(c);
   console.log('PASS direct SELECT finance boundaries for cashier/inventory manager; Admin and independent legacy membership preserved');
+  // P130: keep one authenticated manager connection open while the independent
+  // fixture administrator revokes its membership. Do not refresh its JWT.
+  const openManager=await connect();
+  try{
+   await sign(openManager,ids.manager);
+   const managerRead=async()=>(await openManager.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;
+   const visible=await managerRead();assert.equal(visible.rights.inventory,true);assert.equal(visible.rights.finance,false);
+   const claimBefore=(await openManager.query("select current_setting('request.jwt.claim.sub',true) sub")).rows[0].sub;
+   await c.query('reset role');
+   await c.query('update public.bite_property_members set active=false where property_id=$1 and user_id=$2',[ids.p,ids.manager]);
+   try{
+    await reject(managerRead,/Active property membership required/i);
+    await reject(()=>call('stock_save',{name:'Denied stale manager',category:'Pantry',unit:'kg',min:'0',rate:'0',opening:'0',day:dates.day},randomUUID(),openManager),/membership|required|permission/i);
+    assert.equal((await openManager.query("select current_setting('request.jwt.claim.sub',true) sub")).rows[0].sub,claimBefore);
+    assert.equal((await c.query("select count(*)::int n from public.restaurant_inventory_items where restaurant_id=$1 and name='Denied stale manager'",[ids.r])).rows[0].n,0);
+   }finally{await c.query('update public.bite_property_members set active=true where property_id=$1 and user_id=$2',[ids.p,ids.manager]);}
+   assert.equal((await managerRead()).rights.inventory,true);
+  }finally{await openManager.end();await sign(c);}
+  console.log('PASS P130 same authenticated manager connection rejects next workspace read and stock mutation after membership revocation; no new stock row');
+
   workspace=await ws();let snap=workspace.cashSnapshots[dates.day];const cash=workspace.ledger.filter(x=>x.day===dates.day&&x.method==='cash'&&!x.depositApplied).reduce((n,x)=>n+(x.direction==='in'?1:x.direction==='out'?-1:0)*x.amountPaise,0);const openingCash=5000,expected=openingCash*100+cash;
   await reject(()=>call('cash_close',{day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:'stale',reviewed:'on',note:'Closing check'}),/changed/);
   const closeReq=randomUUID(),close={day:dates.day,opening:String(openingCash),countedPaise:expected,expectedPaise:expected,sourceHash:snap.sourceHash,reviewed:'on',note:'Count and source reviewed'};
+  const closingCount=(await ws()).cashClosings.length;
+  await reject(()=>call('cash_close',{...close,countedPaise:expected+100,note:''}),/reason|variance|difference|note/i);
+  assert.equal((await ws()).cashClosings.length,closingCount);
+  console.log('PASS workflow L018');
   await call('cash_close',close,closeReq);await call('cash_close',close,closeReq);assert.equal((await ws()).cashClosings.length,1);
   await reject(()=>call('customer_receipt',{id:cust,amount:'10',day:dates.day,method:'cash',reference:'AFTER-CLOSE'}),/locked/);
   const originalClosing=(await ws()).cashClosings.find(x=>x.status==='closed');const reopenReq=randomUUID();await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);await call('cash_reopen',{id:originalClosing.id,reason:'Reopen to record missed receipt'},reopenReq);
@@ -163,6 +447,47 @@ async function main(){
   summary.checks.push('four direct SELECT finance boundaries','inventory manager finance denied with supplier directory retained','platform Admin finance retained','independent legacy restaurant membership compatibility explicit');
   summary.checks.push('legacy cash lock projected and conflicting new close denied');
   summary.checks.push('confirmed lost-response status scoped to original actor property outlet action');
+
+  // Historical unpaid bill import: isolated fixture only, canonical expense rows.
+  await c.query('reset role');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_historical_unpaid_expenses_candidate.sql'),'utf8'));
+  await sign(c);
+  const readyResult=(await c.query('select public.owner_historical_unpaid_expenses_ready($1,$2) result',[ids.p,ids.r])).rows[0].result;assert.equal(readyResult.ready,true);assert.equal(readyResult.unpaid_only,true);
+  const source='synthetic-2020',historicDate='2020-01-10',batch=randomUUID();
+  const billRow=(ref,amount='25.05',date=historicDate)=>({source_ref:ref,expense_date:date,department:'restaurant',category:'Other',description:'Synthetic historical service',expense_amount:amount,paid_amount:'0'});
+  const importExpenses=async(rows,request=randomUUID(),confirm=true,property=ids.p,outlet=ids.r)=>(await c.query('select public.owner_historical_unpaid_expenses($1,$2,$3,$4,$5::jsonb,$6) result',[property,outlet,request,source,JSON.stringify(rows),confirm])).rows[0].result;
+  const bills=[billRow('OLD-EXP-1'),billRow('OLD-EXP-2','30.10')];
+  await reject(()=>importExpenses(bills,batch,false),/Confirm reviewed/);
+  await reject(()=>importExpenses([{...bills[0],paid_amount:'1'}]),/unpaid expense/);
+  const imported=await importExpenses(bills,batch);
+  assert.equal(imported.count,2);assert.equal(Number(imported.billed),55.15);assert.equal(Number(imported.paid),0);assert.equal(imported.record_type,'canonical_unpaid_expenses');
+  const replay=await importExpenses([...bills].reverse(),batch);assert.equal(replay.replayed,true);assert.deepEqual(replay.bill_ids,imported.bill_ids);
+  await reject(()=>importExpenses([billRow('NEW-UNIQUE','88.88'),bills[0]]),/Original expense reference already used/);
+  await reject(()=>importExpenses([billRow('NEW-AMBIGUOUS','25.05')]),/Possible existing expense/);
+  await reject(()=>importExpenses([billRow('NEW-CONFLICT','70')],batch),/different details/);
+  await sign(c,ids.manager);await reject(()=>importExpenses([billRow('MANAGER')]),/Owner financial permission/);
+  await sign(c,ids.other);await reject(()=>importExpenses([billRow('WRONG-SCOPE')]),/membership|permission/);
+  await sign(c);
+  await reject(()=>importExpenses([billRow('WRONG-OUTLET')],randomUUID(),true,ids.p,ids.r2),/outside selected property/);
+  await c.query('reset role');
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_bills where property_id=$1 and bill_date=$2',[ids.p,historicDate])).rows[0].n,2);
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_allocations where bill_id=any($1::uuid[])',[imported.bill_ids])).rows[0].n,0);
+  assert.equal((await c.query('select count(*)::int n from public.restaurant_expenses where restaurant_id=$1 and expense_date=$2',[ids.r,historicDate])).rows[0].n,0);
+  await c.query("insert into public.bite_property_shift_closings(property_id,shift_date,opening_cash,counted_cash,expected_cash,difference,snapshot,created_by,locked) values($1,'2020-01-11',0,0,0,0,'[]',$2,true)",[ids.p,ids.owner]);
+  await sign(c);await reject(()=>importExpenses([billRow('LOCKED-OLD','12','2020-01-11')]),/Legacy day closing exists/);
+  await c.query('reset role');
+  summary.checks.push('historical unpaid bills: canonical atomic import, no cash, exact replay, source conflicts, scope and legacy lock');
+  console.log('PASS canonical historical unpaid expense posting, atomic rejection, replay, and no cash movement');
+  await c.query(fs.readFileSync(path.join(root,'supabase/historical_import_pause_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/historical_import_pause_candidate.sql'),'utf8'));
+  const pausePrivileges=(await c.query("select has_function_privilege('authenticated','public.owner_historical_unpaid_expenses(uuid,uuid,uuid,text,jsonb,boolean)','execute') as write_allowed,has_function_privilege('authenticated','public.owner_historical_unpaid_expenses_ready(uuid,uuid)','execute') as ready_allowed,has_function_privilege('authenticated','private.owner_historical_unpaid_expenses(uuid,uuid,uuid,text,jsonb,boolean)','execute') as private_write_allowed")).rows[0];
+  assert.deepEqual(pausePrivileges,{write_allowed:false,ready_allowed:false,private_write_allowed:false});
+  assert.equal((await c.query('select count(*)::int n from private.owner_expense_bills where id=any($1::uuid[])',[imported.bill_ids])).rows[0].n,2);
+  await sign(c);await reject(()=>importExpenses([billRow('AFTER-PAUSE','99.01')]),/permission denied/);await c.query('reset role');
+  summary.checks.push('historical release pause retains posted expense bills and revokes both direct private and public import execution');
+  console.log('PASS unpaid expense posting paused without deleting canonical bills');
+
+
   fs.writeFileSync(path.join(root,'docs/owner-professional/operations-test-evidence.json'),JSON.stringify(summary,null,2)+'\n');
 
  }finally{await c.end();}

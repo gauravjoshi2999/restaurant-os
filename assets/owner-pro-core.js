@@ -68,16 +68,26 @@
   }
   function makeApp(shadow) {
     const resources=new Map(),locks=new Set(),invalid=new Set();
+    let orderPoll=null,queuedOrderRead=null;
     const readKey=(resource,request)=>JSON.stringify(resource.readKey?resource.readKey(request):[request.view,request.params||{}]);
-    const fresh=(name,resource,scope,request)=>!resource.readFailed&&!invalid.has(name)&&resource.key===scope.key&&resource.routeKey===readKey(resource,request)&&!!resource.loadedAt&&Date.now()-resource.loadedAt<(resource.readTtlMs??30000);
+    // Partitioned reads are opt-in: each partial projection must update disjoint
+    // data. A complete projection supersedes the partial slots; any partial
+    // update retires the complete slot. Other modules retain one cache entry.
+    const entries=resource=>[resource,...(resource.readSlots?.values()||[])];
+    const entryFor=(resource,request)=>{
+      const part=resource.readPartition?.(request);if(!part||part==='full')return resource;
+      const slots=resource.readSlots||=new Map();if(!slots.has(part))slots.set(part,{});return slots.get(part);
+    };
+    const matchesRead=(resource,request,entry=resource)=>{const requested=readKey(resource,request);return entry.routeKey===requested||!!(entry.routeKey&&resource.readCovers?.(JSON.parse(entry.routeKey),JSON.parse(requested)));};
+    const fresh=(name,resource,scope,request)=>entries(resource).some(entry=>!entry.readFailed&&entry.loadedRevision===(resource.readRevision||0)&&entry.key===scope.key&&matchesRead(resource,request,entry)&&!!entry.loadedAt&&Date.now()-entry.loadedAt<(typeof resource.readTtlMs==='function'?resource.readTtlMs(request):(resource.readTtlMs??30000)));
     const A={ctx,dom:domFacade(shadow),s:initialState(ctx),routes:{},actions:{},forms:{},p:{},view:'home',trail:[],issues:[],version:'1.0-production',today:localDay(),businessDay:root.BiteOwner?.businessDay?.()||businessDay(),_module:'shell',_navigationSequence:0,_modalSequence:0,_loading:false,_errors:{},_destroyed:false};
     Object.assign(A,{
 e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
 money(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2});},
 moneyPaise(n){return this.money((Number(n)||0)/100);},
 localize(v){return globalThis.BiteOwnerLocale?.translate(v,this.s.uiLanguage)??v;},
-localizeDOM(el){globalThis.BiteOwnerLocale?.apply(el,this.s.uiLanguage);},
-date(v){if(!v)return '—';const d=new Date(String(v).slice(0,10)+'T12:00:00');return isNaN(d)?String(v):d.toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'});},
+localizeDOM(el){if(host){host.lang=this.s.uiLanguage;const skip=host.shadowRoot?.querySelector('.skip');if(skip)skip.textContent=this.s.uiLanguage==='en'?'Skip to main content':'मुख्य स्क्रीन पर जाएँ';}globalThis.BiteOwnerLocale?.apply(el,this.s.uiLanguage);},
+date(v){if(!v)return '—';const d=new Date(String(v).slice(0,10)+'T12:00:00');return isNaN(d)?String(v):d.toLocaleDateString(this.s.uiLanguage==='en'?'en-IN':'hi-IN',{day:'numeric',month:'short',year:'numeric',calendar:'gregory',numberingSystem:'latn'});},
 icon(n){return '<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(icons[n]||icons.document)+'</svg>';},
 btn(label,act,args={},kind='primary',ic=''){return '<button type="button" class="btn '+this.e(kind)+'" data-act="'+this.e(act)+'" data-args="'+this.e(JSON.stringify(args))+'">'+(ic?this.icon(ic):'')+'<span>'+this.e(this.localize(label))+'</span></button>';},
 nav(label,id,p={},kind='secondary',ic=''){return this.btn(label,'navigate',{id,p},kind,ic);},
@@ -103,8 +113,12 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       route(id,meta,render){if(this.routes[id])throw Error('Duplicate Owner route: '+id);this.routes[id]={...meta,module:this._module,render};},
       on(id,callback,required){this.actions[id]=callback;(this._actionMeta||={})[id]={required,module:this._module};},
       form(id,callback,required){this.forms[id]=callback;(this._formMeta||={})[id]={required,module:this._module};},
-      allowed(id){const r=this.routes[id];return !!r&&(!r.permission||this.can(r.permission));},
-      ready(name){const resource=resources.get(name);return !resource?.load||!!resource.loadedAt&&resource.key===signature(ctx)&&resource.routeKey===readKey(resource,{view:this.view,params:this.p||{}});},
+      allowed(id){
+        const route=this.routes[id];
+        if(!route||route.section==='hotel'&&!this.can('cap:hotel_rooms'))return false;
+        return !route.permission||this.can(route.permission);
+      },
+      ready(name){const resource=resources.get(name);return !resource?.load||entries(resource).some(entry=>!!entry.loadedAt&&!entry.readFailed&&entry.key===signature(ctx)&&matchesRead(resource,{view:this.view,params:this.p||{}},entry));},
       refresh(){
         if(this._destroyed||!this.render)return;
         const active=shadow.activeElement,editable=active&&['INPUT','TEXTAREA','SELECT'].includes(active.tagName)&&active.closest?.('#app');
@@ -122,41 +136,97 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         for(const resource of resources.values()){if(await resource.leave?.(this.view,id)===false)return;this.assertCurrent(scope);if(navigation!==this._navigationSequence)return;}
         if(!options.replace&&(this.view!==id||JSON.stringify(this.p)!==JSON.stringify(params)))this.trail.push({id:this.view,p:this.p});
         this.view=id;this.p=params;this.close(true);this._pageError='';
+        root.clearInterval?.(orderPoll);
+        orderPoll=null;
+        if(['orders','order-detail'].includes(id)&&this.allowed(id)){
+          orderPoll=root.setInterval?.(()=>void this.refreshOpenOrderQueue(),30000);
+        }
         const method=options.replace?'replaceState':'pushState';
         try{root.history[method]({biteOwnerProfessional:true,id,params},'','#owner/'+id);}catch{}
         const module=this.routes[id].module,resource=resources.get(module);
         // Reuse only a current, successfully read shared workspace. Expired or invalidated
         // snapshots must be re-read before presenting another screen as current.
-        if(resource?.readKey&&!fresh(module,resource,scope,{view:id,params}))resource.loadedAt=0;
+        if(resource?.readKey&&!fresh(module,resource,scope,{view:id,params}))for(const entry of entries(resource))if(matchesRead(resource,{view:id,params},entry))entry.loadedAt=0;
+        delete this._errors[module];const alreadyReady=this.ready(module);
         this.refresh();root.scrollTo?.({top:0,behavior:'instant'});
+        options.onRender?.();
         if(!this.allowed(id))return;
         let changed=true;
-        try{changed=(await this.loadModule(module))!==false;}catch(error){if(navigation===this._navigationSequence&&this.current(scope)&&error.code!=='BITE_STALE_SCOPE')this._pageError=error.message;}
-        if(changed&&navigation===this._navigationSequence&&this.current(scope)&&this.view===id)this.refresh();
+        try{changed=(await this.loadModule(module,false,{view:id,params},{initialRenderDone:true}))!==false;}catch(error){if(navigation===this._navigationSequence&&this.current(scope)&&error.code!=='BITE_STALE_SCOPE')this._pageError=error.message;}
+        if((changed||!alreadyReady)&&navigation===this._navigationSequence&&this.current(scope)&&this.view===id)this.refresh();
       },
       async back(){const previous=this.trail.pop()||{id:'home',p:{}};return this.go(previous.id,previous.p,{replace:true});},
-      async loadModule(name,force=false){
+      async loadModule(name,force=false,explicitRequest=null,options={}){
         const resource=resources.get(name);if(!resource?.load)return;
-        const scope=this.scope(),request={view:this.view,params:structuredClone(this.p||{})};
+        const scope=this.scope(),request=explicitRequest?{view:explicitRequest.view,params:structuredClone(explicitRequest.params||{})}:{view:this.view,params:structuredClone(this.p||{})};
         this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');
-        const routeKey=readKey(resource,request),promiseKey=scope.key+':'+routeKey,revision=resource.readRevision||0;
+        const routeKey=readKey(resource,request),promiseKey=scope.key+':'+routeKey,revision=resource.readRevision||0,entry=entryFor(resource,request);
+        const visible=()=>!explicitRequest||(this.routes[this.view]?.module===name&&readKey(resource,{view:this.view,params:this.p||{}})===routeKey);
         if(resource.promise){
           if(resource.promiseKey===promiseKey&&resource.promiseRevision===revision)return resource.promise;
           try{await resource.promise;}catch(error){if(!this.current(scope))throw error;}
-          this.assertCurrent(scope);return this.loadModule(name,force);
+          this.assertCurrent(scope);return this.loadModule(name,force,explicitRequest,options);
         }
-        if(!force&&fresh(name,resource,scope,request))return false;
-        resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;this.refresh();
+        if(!force&&fresh(name,resource,scope,request)){if(visible())delete this._errors[name];return false;}
+        resource.promiseKey=promiseKey;resource.promiseRevision=revision;(this.loading||={})[name]=true;if(!options.initialRenderDone&&visible())this.refresh();
         resource.promise=(async()=>{
-          try{await resource.load(scope,request);this.assertCurrent(scope);resource.key=scope.key;resource.routeKey=routeKey;resource.loadedAt=Date.now();resource.readFailed=false;if((resource.readRevision||0)===revision)invalid.delete(name);delete this._errors[name];}
-          catch(error){if(this.current(scope)){resource.readFailed=true;this._errors[name]=error.message||'Records load नहीं हुए।';}throw error;}
+          try{await resource.load(scope,request);this.assertCurrent(scope);if(resource.readPartition)for(const other of entries(resource))if(other!==entry&&(entry===resource||other===resource))other.loadedAt=0;entry.key=scope.key;entry.routeKey=routeKey;entry.loadedAt=Date.now();entry.readFailed=false;entry.loadedRevision=revision;if((resource.readRevision||0)===revision)invalid.delete(name);if(visible())delete this._errors[name];}
+          catch(error){if(this.current(scope)){entry.readFailed=true;entry.loadedAt=0;if(resource.readPartition)for(const other of entries(resource))if(other!==entry&&(entry===resource||other===resource))other.loadedAt=0;if(visible())this._errors[name]=error.message||'Records load नहीं हुए।';}throw error;}
           finally{resource.promise=null;if(this.loading)this.loading[name]=false;}
         })();
         return resource.promise;
       },
+      async refreshOpenOrderQueue(){
+        const view=this.view,scope=this.scope(),navigation=this._navigationSequence;
+        if(!['orders','order-detail'].includes(view)||!this.allowed(view)||!this.current(scope)||
+           this.busy||this.modalOptions||root.navigator?.onLine===false||
+           realDocument?.visibilityState==='hidden')return;
+        const pending=resources.get('restaurant')?.promise;
+        if(pending){
+          // A new event can arrive after the in-flight SELECT captured its snapshot.
+          // Coalesce such events into one trailing read, not an overlapping request.
+          if(queuedOrderRead?.pending===pending&&queuedOrderRead.scope.key===scope.key&&
+             queuedOrderRead.navigation===navigation)return queuedOrderRead.followup;
+          const ticket={pending,scope,navigation};
+          queuedOrderRead=ticket;
+          ticket.followup=(async()=>{
+            try{await pending;}catch{} // One event-driven retry after a failed read.
+            if(queuedOrderRead!==ticket)return;
+            queuedOrderRead=null;
+            if(this.current(scope)&&this._navigationSequence===navigation)
+              await this.refreshOpenOrderQueue();
+          })();
+          return ticket.followup;
+        }
+        if(this.loading?.restaurant)return;
+        try{
+          await this.loadModule('restaurant',true,{view,params:this.p},{initialRenderDone:true});
+        }catch(error){
+          if(error.code==='BITE_STALE_SCOPE')return;
+          // loadModule records the read failure and exposes the existing Retry action.
+        }
+        if(this.current(scope)&&this._navigationSequence===navigation&&!this.modalOptions&&!this.busy)this.refresh();
+      },
+      async preloadRoute(id){
+        if(this._destroyed||this.busy||this.modalOptions||this.view!=='home'||!this.routes[id]||!this.allowed(id)||root.navigator?.onLine===false)return false;
+        const scope=this.scope(),name=this.routes[id].module;
+        if(resources.get(name)?.promise)return false;
+        try{await this.loadModule(name,false,{view:id,params:{}});return this.current(scope);}catch(error){return false;}
+      },
       invalidate(...names){for(const name of names.flat()){invalid.add(name);const resource=resources.get(name);if(resource)resource.readRevision=(resource.readRevision||0)+1;}},
-      notices(){const rows=[];for(const resource of resources.values())if(resource.key===signature(ctx)&&resource.loadedAt&&typeof resource.notices==='function')rows.push(...resource.notices());return [...new Map(rows.map(row=>[row.id,row])).values()];},
-      async reload(name){const names=name?(Array.isArray(name)?name:[name]):[this.routes[this.view]?.module||'shell'];for(const n of [...new Set(names)])await this.loadModule(n,true);this._pageError='';this.refresh();},
+      notices(){const rows=[];for(const resource of resources.values())if(entries(resource).some(entry=>entry.key===signature(ctx)&&entry.loadedAt&&!entry.readFailed)&&typeof resource.notices==='function')rows.push(...resource.notices());return [...new Map(rows.map(row=>[row.id,row])).values()];},
+      async reload(name){
+        const names=name?(Array.isArray(name)?name:[name]):[this.routes[this.view]?.module||'shell'];
+        const scope=this.scope(),navigation=this._navigationSequence;
+        const stillHere=()=>this.current(scope)&&navigation===this._navigationSequence;
+        try{
+          for(const n of [...new Set(names)])await this.loadModule(n,true);
+          if(stillHere())this._pageError='';
+        }finally{
+          // Render the current error/Retry state on failure too, without repainting another route or property.
+          if(stillHere())this.refresh();
+        }
+      },
       async rpc(name,args){const scope=this.scope();this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');const response=await ctx.sb.rpc(name,args);this.assertCurrent(scope);if(response.error)throw response.error;return response.data;},
       async command(action,payload){const scope=this.scope();this.assertCurrent(scope);if(!this.can())throw Error('Owner session required.');const data=await root.BiteHospitality.command(action,payload);this.assertCurrent(scope);return data;},
       async idempotent(action,payload,send){
@@ -171,12 +241,18 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         try{this.assertCurrent(scope);const result=await send(saved.id);this.assertCurrent(scope);root.localStorage.removeItem(key);return result;}
         catch(error){if(['P0001','42501','P0002','40001'].includes(error.code)||/^(22|23)/.test(error.code||''))root.localStorage.removeItem(key);throw error;}
       },
+      hasPendingRequest(action){
+        const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
+        try{return root.localStorage.getItem(key)!==null;}catch{return false;}
+      },
       async recoverRequest(action,findConfirmed){
         const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
-        let saved;try{saved=JSON.parse(root.localStorage.getItem(key)||'null');}catch{return false;}
+        this.assertCurrent(scope);
+        let saved,raw;try{raw=root.localStorage.getItem(key);saved=JSON.parse(raw||'null');}catch{return false;}
         if(!saved?.id)return false;
         const confirmed=await findConfirmed(saved.id);this.assertCurrent(scope);
-        if(confirmed===true){root.localStorage.removeItem(key);return true;}return false;
+        // A delayed recovery response must not remove a replacement request.
+        if(confirmed===true&&root.localStorage.getItem(key)===raw){root.localStorage.removeItem(key);return true;}return false;
       },
       async mutate(key,operation,options={}){
         if(locks.has(key)||locks.size)return false;
@@ -278,7 +354,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     shadow.addEventListener('submit',event=>{const form=event.target;if(!form.matches?.('form[data-form]'))return;event.preventDefault();if(locks.size)return;if(form.reportValidity())void A.dispatch('form',form.dataset.form,A.values(form),form);});
     shadow.getElementById('dialog').addEventListener('cancel',event=>{event.preventDefault();A.close();});
     shadow.getElementById('dialog').addEventListener('click',event=>{const dialog=event.target;if(dialog.id!=='dialog')return;const r=dialog.getBoundingClientRect();if(event.clientX<r.left||event.clientX>r.right||event.clientY<r.top||event.clientY>r.bottom)A.close();});
-    A.destroy=()=>{A._destroyed=true;A.close(true);clearTimeout(A._toastTimer);for(const resource of resources.values())resource.clear?.();for(const key of Object.keys(A.s))delete A.s[key];};
+    A.destroy=()=>{root.clearInterval?.(orderPoll);A._destroyed=true;A.close(true);clearTimeout(A._toastTimer);for(const resource of resources.values())resource.clear?.();for(const key of Object.keys(A.s))delete A.s[key];};
     return A;
   }
   function isLocalPreview(){return ['localhost','127.0.0.1','[::1]'].includes(root.location?.hostname);}
@@ -290,25 +366,40 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     // Absent migration or denied preference leaves the stable Owner app available.
     return !result.error&&result.data?.owner_workspace==='professional';
   }
-  async function sync(){
-    const request=++syncRequest,a=ctx?.getAccess?.(),user=ctx?.getUser?.();
+  async function sync(options={}){
+    const request=++syncRequest,a=ctx?.getAccess?.(),user=ctx?.getUser?.(),scopeKey=signature(ctx);
     if(!user?.id||a?.role!=='owner'||a?.isPlatformAdmin||!a?.property?.id||user.app_metadata?.must_change_password===true){clear();return false;}
     if(app&&app.scope().key===app._mountedKey)return true;
     // Erase the previous account/property before awaiting the new pilot preference.
     if(app)clear(false);
-    if(!(await rolloutEnabled(ctx,request))||request!==syncRequest)return false;
+    if(!(await rolloutEnabled(ctx,request))||request!==syncRequest||signature(ctx)!==scopeKey)return false;
     clear(false);generation++;
     host=realDocument.createElement('div');host.id='biteOwnerProfessional';host.lang='hi';host.className='bite-owner-professional-host';
     const shadow=host.attachShadow({mode:'open'});
     for(const file of ['owner-pro.css','owner-pro-hotel.css','owner-pro-restaurant.css','owner-pro-operations.css']){const link=realDocument.createElement('link');link.rel='stylesheet';link.href=new URL(file,assetBase).href;shadow.append(link);}
     const shell=realDocument.createElement('div');shell.innerHTML='<a href="#main" class="skip">मुख्य स्क्रीन पर जाएँ</a><div id="app"></div><dialog id="dialog" aria-labelledby="modal-title"></dialog><div id="request-status" class="request-status" role="status" hidden></div><div class="toast" id="toast" role="status" aria-live="polite"></div>';shadow.append(shell);
     const main=realDocument.getElementById('mainApp');main.append(host);main.dataset.ownerProfessional='true';realDocument.body.classList.add('bite-owner-professional');
-    app=makeApp(shadow);app._mountedKey=app.scope().key;
+    app=makeApp(shadow);app._mountedKey=app.scope().key;const language=app.s.uiLanguage;try{root.localStorage.setItem('bite_owner_boot_language',language);}catch{}root.biteSetOwnerBootLanguage?.(language);
     const id=root.location.hash.replace(/^#(?:owner\/)?/,'');
-    await app.go(app.routes[id]?id:'home',{}, {replace:true});return true;
+    const mounted=app;
+    await mounted.go(mounted.routes[id]?id:'home',{}, {replace:true,onRender:()=>{if(app===mounted&&request===syncRequest&&signature(ctx)===scopeKey)options.onRender?.();}});return app===mounted&&signature(ctx)===scopeKey;
   }
   function clear(increment=true){if(increment)syncRequest++;generation++;app?.destroy();app=null;host?.remove();host=null;realDocument?.body.classList.remove('bite-owner-professional');const main=realDocument?.getElementById('mainApp');if(main)delete main.dataset.ownerProfessional;}
-  const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
+  const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},preloadPOS(){const target=app;if(!target||target.view!=='home'||!target.allowed('new-bill'))return;const scope=target.scope();const run=()=>{if(app===target&&target.current(scope)&&target.view==='home'&&realDocument?.visibilityState!=='hidden')void target.preloadRoute('new-bill');};if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:1500});else root.setTimeout(run,250);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
+  // The open professional queue has its own projection. Refresh it from canonical
+  // records even when the Android notification or a Realtime event was missed.
+  let orderRefreshTimer;
+  function scheduleQueueRead(){
+    const target=app;
+    if(!target||!['orders','order-detail'].includes(target.view)||orderRefreshTimer)return;
+    orderRefreshTimer=root.setTimeout(()=>{
+      orderRefreshTimer=null;
+      if(target===app)void target.refreshOpenOrderQueue();
+    },250);
+  }
+  root.addEventListener?.('bite:order-queue-changed',scheduleQueueRead);
+  root.addEventListener?.('online',scheduleQueueRead);
+  realDocument?.addEventListener?.('visibilitychange',()=>{if(realDocument.visibilityState==='visible')scheduleQueueRead();});
   root.BiteOwnerProfessional=api;
   root.addEventListener?.('popstate',event=>{if(app&&event.state?.biteOwnerProfessional)void app.go(event.state.id,event.state.params||{},{replace:true});});
   root.addEventListener?.('bite:owner-summary',()=>api.refresh());

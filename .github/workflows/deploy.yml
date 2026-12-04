@@ -16,15 +16,42 @@ permissions:
   pages: write
   id-token: write
 jobs:
-  deploy:
-    concurrency:
-      group: pages
-      cancel-in-progress: true
+  release_candidate:
+    permissions:
+      contents: read
     if: >-
       github.event_name == 'workflow_dispatch' ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.head_branch == 'main' &&
        github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    outputs:
+      eligible: ${{ steps.current.outputs.eligible }}
+    steps:
+      - name: Check candidate before joining the Pages release queue
+        id: current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE_SHA: ${{ github.event.workflow_run.head_sha || inputs.commit_sha }}
+        run: |
+          [[ "$CANDIDATE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == 'workflow_dispatch' ]]; then
+            echo "eligible=true" >> "$GITHUB_OUTPUT"
+          else
+            current_main=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+            if [[ "$CANDIDATE_SHA" == "$current_main" ]]; then
+              echo "eligible=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "eligible=false" >> "$GITHUB_OUTPUT"
+              echo "A newer main commit superseded this QA result."
+            fi
+          fi
+  deploy:
+    needs: release_candidate
+    if: needs.release_candidate.outputs.eligible == 'true'
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}

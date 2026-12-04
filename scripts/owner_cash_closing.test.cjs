@@ -224,3 +224,5 @@ test('Business Reports includes every recorded method and exposes the underlying
  assert.equal(doc.getElementById('reportDemoDifference').hidden,true);
  assert.equal(doc.getElementById('reportDemoDifference').textContent,'');
 });
+
+test('cash denomination totals accept only safe whole non-negative counts',()=>{assert.equal(closing.denominations({n500:'2',n20:'3',n1:'1'}),106100);for(const bad of ['-1','0.5','1e2','NaN','Infinity','999999999999'])assert.throws(()=>closing.denominations({n500:bad}));});
