@@ -10,10 +10,26 @@
   async function check() {
     if (checking || document.hidden) return;
     checking = true;
+    let deadline;
     try {
-      const response = await fetch('./bite-deploy-version.json?t=' + Date.now(), {cache:'no-store'});
-      if (!response.ok) return;
-      const data = await response.json();
+      const controller = typeof AbortController === 'function' ? new AbortController() : null;
+      // Bound the whole request, including reading the response body. Even a
+      // WebView which ignores abort must release the check for the next retry.
+      const data = await Promise.race([
+        (async () => {
+          const options = {cache:'no-store'};
+          if (controller) options.signal = controller.signal;
+          const response = await fetch('./bite-deploy-version.json?t=' + Date.now(), options);
+          return response.ok ? await response.json() : null;
+        })(),
+        new Promise(resolve => {
+          deadline = setTimeout(() => {
+            resolve(null);
+            try { controller?.abort(); } catch (_) {}
+          }, 8000);
+        })
+      ]);
+      if (document.hidden) return;
       if (typeof data?.sha !== 'string' || !/^[a-f0-9]{40}$/.test(data.sha)) return;
       latestSeen = data.sha;
       if (!hasStamp) return;
@@ -41,7 +57,7 @@
       notice.append(message, refresh, later);
       document.body.appendChild(notice);
     } catch (_) { /* offline: keep the current page usable */ }
-    finally { checking = false; }
+    finally { clearTimeout(deadline); checking = false; }
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
   window.addEventListener('focus', check);

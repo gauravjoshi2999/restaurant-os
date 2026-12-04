@@ -266,3 +266,13 @@ test('P135 confirmed recovery cannot clear a replacement local request',async()=
  assert.equal(await app.recoverRequest('sale',async id=>id==='replacement-request'),true);
  assert.equal(storage.size,0);assert.equal(app.hasPendingRequest('sale'),false);
 });
+
+test('P133 date presentation follows saved user/property language without changing the date key',()=>{
+ const hindi=setup(),english=setup(context=>context.localStorage.setItem('bite_owner_ui_language:user-a:property-a','en'));
+ const other=setup(context=>context.localStorage.setItem('bite_owner_ui_language:user-a:other-property','en'));
+ assert.equal(hindi.app.s.uiLanguage,'hi');assert.equal(english.app.s.uiLanguage,'en');assert.equal(other.app.s.uiLanguage,'hi');
+ const value='2026-11-30';assert.match(hindi.app.date(value),/[\u0900-\u097f]/);assert.doesNotMatch(english.app.date(value),/[\u0900-\u097f]/);
+ assert.match(hindi.app.date(value),/30/);assert.match(english.app.date(value),/30/);assert.match(hindi.app.date(value),/2026/);assert.match(english.app.date(value),/2026/);
+ assert.equal(english.app.date(''),'—');assert.equal(hindi.app.date('invalid-date'),'invalid-date');
+ const before=hindi.app.businessDay;hindi.app.s.uiLanguage='en';assert.equal(hindi.app.date(value),english.app.date(value));assert.equal(hindi.app.businessDay,before);
+});
