@@ -90,4 +90,66 @@ begin
  if (length(s)-length(replace(s,a,'')))/length(a)<>1 then raise exception 'Attendance recorder compatibility anchor changed';end if;
  execute replace(s,a,b);
 end $patch$;
+-- P120 paid payroll recalculation preflight (review only).
+-- Depends on the staged canonical staff-payment correction scope helper.
+-- Preserve the approved closing, payment identities, applied advance and all
+-- cash closing history. Never infer a refund or future deduction from overpayment.
+create or replace function private.owner_paid_payroll_review_v1(
+ p_property uuid,p_restaurant uuid,p_closing uuid,
+ p_gross_paise bigint,p_bonus_paise bigint,p_deduction_paise bigint
+) returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare c public.restaurant_employee_salary_closings; rights jsonb;
+ paid numeric; applied numeric; original_net numeric; proposed_net numeric;
+ source_rows jsonb; bad bigint; paid_count bigint; today date:=(now() at time zone 'Asia/Kolkata')::date;
+begin
+ if auth.uid() is null or not coalesce(private.owner_staff_payment_scope(p_property,p_restaurant),false) then
+  raise exception 'Current property and outlet owner required for paid payroll review' using errcode='42501';end if;
+ rights:=private.owner_ops_access(p_property,p_restaurant);
+ if rights->>'finance' is distinct from 'true' or rights->>'payroll' is distinct from 'true' then
+  raise exception 'Payroll and finance review permission required' using errcode='42501';end if;
+ if p_closing is null or p_gross_paise is null or p_bonus_paise is null or p_deduction_paise is null
+  or least(p_gross_paise,p_bonus_paise,p_deduction_paise)<0
+  or greatest(p_gross_paise,p_bonus_paise,p_deduction_paise)>9999999999 then
+  raise exception 'Enter nonnegative reviewed payroll values in integer paise' using errcode='22023';end if;
+ select * into c from public.restaurant_employee_salary_closings x
+  where x.id=p_closing and x.restaurant_id=p_restaurant and x.owner_recalled_at is null;
+ if not found or c.period_month>=date_trunc('month',today)::date then
+  raise exception 'Current completed approved salary unavailable' using errcode='22023';end if;
+ if exists(select 1 from public.restaurant_employee_payments x where x.restaurant_id=p_restaurant
+  and x.employee_id=c.employee_id and x.payment_type in('Salary','Bonus') and x.period_month is null) then
+  raise exception 'Review unassigned salary or bonus payments first' using errcode='22023';end if;
+ select coalesce(sum(x.amount*100),0),count(*),
+  count(*) filter(where x.amount is null or x.amount<=0 or x.amount<>round(x.amount,2) or x.payment_date>today or x.payment_date is null),
+  coalesce(jsonb_agg(jsonb_build_object('id',x.id,'amount',x.amount,'type',x.payment_type,'day',x.payment_date,'month',x.period_month) order by x.id),'[]'::jsonb)
+ into paid,paid_count,bad,source_rows from public.restaurant_employee_payments x
+ where x.restaurant_id=p_restaurant and x.employee_id=c.employee_id
+ and x.payment_type in('Salary','Bonus') and x.period_month=c.period_month;
+ if bad>0 or paid>9007199254740991 then raise exception 'Review invalid or future recorded payment evidence first' using errcode='22023';end if;
+ if paid_count=0 or paid<=0 then raise exception 'Use the existing unpaid payroll recall workflow' using errcode='22023';end if;
+ applied:=c.advance_applied*100;
+ original_net:=(c.approved_gross+c.approved_bonus-c.approved_deduction)*100-applied;
+ proposed_net:=p_gross_paise::numeric+p_bonus_paise::numeric-p_deduction_paise::numeric-applied;
+ if applied<0 or original_net<0 or original_net>9007199254740991 or proposed_net<0 then
+  raise exception 'Review deductions and already applied advances; they cannot exceed earnings' using errcode='22023';end if;
+ return jsonb_build_object('version',1,'basis','paid_payroll_review_only','closing_id',c.id,
+  'employee_id',c.employee_id,'period_month',c.period_month,
+  'source_version',md5(to_jsonb(c)::text||'|'||source_rows::text),
+  'original_gross_paise',trunc(c.approved_gross*100)::text,'original_bonus_paise',trunc(c.approved_bonus*100)::text,
+  'original_deduction_paise',trunc(c.approved_deduction*100)::text,'advance_applied_paise',trunc(applied)::text,
+  'recorded_paid_paise',trunc(paid)::text,'recorded_payment_count',paid_count,
+  'original_net_paise',trunc(original_net)::text,'original_due_paise',trunc(greatest(original_net-paid,0))::text,
+  'original_excess_paise',trunc(greatest(paid-original_net,0))::text,
+  'proposed_gross_paise',p_gross_paise::text,'proposed_bonus_paise',p_bonus_paise::text,'proposed_deduction_paise',p_deduction_paise::text,
+  'proposed_net_paise',trunc(proposed_net)::text,'proposed_due_paise',trunc(greatest(proposed_net-paid,0))::text,
+  'proposed_excess_paise',trunc(greatest(paid-proposed_net,0))::text,'net_change_paise',trunc(proposed_net-original_net)::text,
+  'requires_overpayment_review',paid>proposed_net,'approval_changed',false,'payment_changed',false,
+  'bank_reconciled',false,'apply_available',false);
+end $fn$;
+create or replace function public.owner_paid_payroll_review_v1(
+ p_property uuid,p_restaurant uuid,p_closing uuid,p_gross_paise bigint,p_bonus_paise bigint,p_deduction_paise bigint
+) returns jsonb language sql stable security definer set search_path='' as $fn$
+ select private.owner_paid_payroll_review_v1(p_property,p_restaurant,p_closing,p_gross_paise,p_bonus_paise,p_deduction_paise)
+$fn$;
+revoke all on function private.owner_paid_payroll_review_v1(uuid,uuid,uuid,bigint,bigint,bigint),public.owner_paid_payroll_review_v1(uuid,uuid,uuid,bigint,bigint,bigint) from public,anon,authenticated;
+grant execute on function public.owner_paid_payroll_review_v1(uuid,uuid,uuid,bigint,bigint,bigint) to authenticated;
 commit;

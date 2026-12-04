@@ -494,6 +494,34 @@ async function main(){
   await c.query('create trigger restaurant_employee_attendance_tenant_guard before insert or update on public.restaurant_employee_attendance for each row execute function public.guard_employee_record_tenant()');
   await c.query('create trigger restaurant_employee_leaves_tenant_guard before insert or update on public.restaurant_employee_leaves for each row execute function public.guard_employee_record_tenant()');
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_hr_integrity_candidate.sql'),'utf8'));
+  // Paid payroll review uses the existing approved closing and real recorded
+  // partial payment from above, not a parallel salary or inferred transfer.
+  const paidClosing=(await c.query('select id from public.restaurant_employee_salary_closings where restaurant_id=$1 and employee_id=$2 and period_month=$3 and owner_recalled_at is null',[ids.r,employee,dates.month])).rows[0].id;
+  const payrollSnapshot=async()=>({
+   closings:(await c.query('select to_jsonb(x) row from public.restaurant_employee_salary_closings x where employee_id=$1 order by id',[employee])).rows,
+   payments:(await c.query('select to_jsonb(x) row from public.restaurant_employee_payments x where employee_id=$1 order by id',[employee])).rows,
+   cash:(await c.query('select to_jsonb(x) row from private.owner_cash_closings x where property_id=$1 order by id',[ids.p])).rows
+  });
+  const beforePaidReview=await payrollSnapshot();
+  const paidPreview=async(gross=120000,bonus=0,deduction=0,closing=paidClosing,property=ids.p)=>(await c.query('select public.owner_paid_payroll_review_v1($1,$2,$3,$4,$5,$6) result',[property,ids.r,closing,gross,bonus,deduction])).rows[0].result;
+  await sign(c);
+  const higher=await paidPreview();
+  assert.equal(higher.recorded_paid_paise,'60000');assert.equal(higher.original_due_paise,'40000');
+  assert.equal(higher.proposed_due_paise,'60000');assert.equal(higher.net_change_paise,'20000');
+  assert.equal(higher.apply_available,false);assert.equal(higher.approval_changed,false);assert.equal(higher.payment_changed,false);
+  const lower=await paidPreview(40000);
+  assert.equal(lower.proposed_due_paise,'0');assert.equal(lower.proposed_excess_paise,'20000');assert.equal(lower.requires_overpayment_review,true);assert.equal(lower.source_version,higher.source_version);
+  const adjusted=await paidPreview(100000,25000,10000);assert.equal(adjusted.proposed_net_paise,'115000');assert.equal(adjusted.proposed_due_paise,'55000');
+  await reject(()=>paidPreview(-1),/nonnegative/);
+  await reject(()=>paidPreview(1000,0,2000),/deductions/);
+  await reject(()=>paidPreview(120000,0,0,randomUUID()),/approved salary unavailable/);
+  await reject(()=>paidPreview(120000,0,0,paidClosing,randomUUID()),/owner required/);
+  await sign(c,ids.manager);await reject(()=>paidPreview(),/owner required/);
+  await c.query('reset role');
+  assert.deepEqual(await payrollSnapshot(),beforePaidReview);
+  const paidReviewAcl=(await c.query("select has_function_privilege('anon','public.owner_paid_payroll_review_v1(uuid,uuid,uuid,bigint,bigint,bigint)','execute') a,has_function_privilege('authenticated','private.owner_paid_payroll_review_v1(uuid,uuid,uuid,bigint,bigint,bigint)','execute') b")).rows[0];assert.deepEqual(paidReviewAcl,{a:false,b:false});
+  console.log('PASS P120/P121 paid payroll recalculation preview: actual recorded partial payment, increased due, explicit excess, bonus/deduction, owner scope, no approval/payment/cash mutation');
+  summary.checks.push('P120/P121 paid payroll review-only projection of revised earnings versus canonical recorded pay; immutable original and cash history');
   await sign(c);
   const raceStaff=(await call('staff_save',{name:'Synthetic HR race',role:'Chef',joined:dates.month,salary:'1000',note:'Disposable candidate tests'})).id;
   const raceDay=dates.month;
