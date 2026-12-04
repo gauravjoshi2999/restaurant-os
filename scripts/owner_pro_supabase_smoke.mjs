@@ -399,6 +399,76 @@ try {
   assert.equal(checkedInStay.registration.id_back,hotelDocumentIds[1]);
   done('Native reserved-to-check-in transition retains the reservation and requires the private front/back identity pair');
 
+
+  // P102: use real Auth JWTs and PostgREST, not set_config impersonation or
+  // browser RPC mocks. This is synthetic isolated integration, not operator signoff.
+  {
+    const recorder=await account('room-food-reception');
+    const secondRecorder=await account('room-food-second-reception');
+    const grant=async(actor,active,permissions)=>rpc(config,owner,'bite_save_staff_access',{p_property:property,p_user:actor.id,p_email:null,p_role:'receptionist',p_active:active,p_permissions:permissions});
+    for(const actor of [recorder,secondRecorder]){
+      const grantResult=await grant(actor,true,['checkin']);
+      assert.ok(grantResult.permissions.includes('hotel_rooms'));
+      assert.ok(!grantResult.permissions.includes('folios')&&!grantResult.permissions.includes('reporting')&&!grantResult.permissions.includes('room_charge'));
+    }
+    const scope={p_property:property,p_stay:arrivalStay.id};
+    const menuFor=actor=>rpc(config,actor,'bite_guest_food_manual_menu_v1',scope);
+    const menuResult=await menuFor(recorder);
+    assert.deepEqual(Object.keys(menuResult),['outlets']);
+    assert.deepEqual(await menuFor(secondRecorder),menuResult);
+    const outlet=menuResult.outlets.find(x=>x.id===restaurant);
+    assert.ok(outlet,'Synthetic linked published room outlet must be available');
+    const teaItem=outlet.menu.find(x=>x.id===tea.id);
+    assert.ok(teaItem,'Room channel item not in public QR menu must be selectable by authorized reception');
+    const teaVariant=teaItem.option_groups.find(x=>x.id===teaItem.variant_group_id);
+    assert.ok(teaVariant?.choices.length);
+    const foodLines=[{menu_item_id:tea.id,quantity:2,option_choice_ids:[teaVariant.choices[0].id],note:''}];
+    const quotePayload={...scope,p_restaurant:restaurant,p_lines:foodLines};
+    for(const actor of [null,other,cashier,admin]){
+      await deniedRpc(config,actor,'bite_guest_food_manual_menu_v1',scope,['42501','PGRST202']);
+      await deniedRpc(config,actor,'bite_guest_food_manual_quote_v1',quotePayload,['42501','PGRST202']);
+    }
+    await deniedRpc(config,recorder,'bite_guest_food_manual_menu_v1',{...scope,p_stay:randomUUID()});
+    await deniedRpc(config,recorder,'bite_guest_food_manual_menu_v1',{...scope,p_property:otherProperty});
+    const quote=await rpc(config,recorder,'bite_guest_food_manual_quote_v1',quotePayload);
+    assert.equal(quote.status,'quote_only');assert.equal(Number(quote.food_subtotal),40);
+    const submit={...quotePayload,p_request:randomUUID(),p_quote_token:quote.quote_token};
+    const recover={...scope,p_request:submit.p_request};
+    const requestCount=async()=> (await db.query('select count(*)::int n from private.bite_guest_food_requests where property_id=$1 and stay_id=$2',[property,arrivalStay.id])).rows[0].n;
+    const folioBefore=(await db.query('select count(*)::int n from public.bite_folio_entries where folio_id=$1',[arrivalStay.folio_id])).rows[0].n;
+    const ordersBefore=(await db.query('select count(*)::int n from public.orders where restaurant_id=$1',[restaurant])).rows[0].n;
+    assert.equal(await requestCount(),0);
+    assert.equal(await rpc(config,recorder,'bite_guest_food_manual_recover_v1',recover),null);
+    for(const actor of [null,other,cashier,admin])await deniedRpc(config,actor,'bite_guest_food_manual_submit_v1',submit,['42501','PGRST202']);
+    const [created,duplicate]=await Promise.all([rpc(config,recorder,'bite_guest_food_manual_submit_v1',submit),rpc(config,recorder,'bite_guest_food_manual_submit_v1',submit)]);
+    assert.deepEqual(created,duplicate);assert.equal(created.status,'requested');assert.equal(created.posted,false);
+    assert.equal(await requestCount(),1);
+    assert.equal((await db.query('select recorded_by from private.bite_guest_food_requests where task_id=$1',[created.id])).rows[0].recorded_by,recorder.id);
+    assert.deepEqual(await rpc(config,recorder,'bite_guest_food_manual_recover_v1',recover),created);
+    assert.equal(await rpc(config,secondRecorder,'bite_guest_food_manual_recover_v1',recover),null);
+    await deniedRpc(config,secondRecorder,'bite_guest_food_manual_submit_v1',submit,['23505']);
+    await deniedRpc(config,recorder,'bite_guest_food_manual_submit_v1',{...submit,p_lines:[{...foodLines[0],quantity:3}]},['23505']);
+    const queue=await rpc(config,owner,'bite_guest_food_queue_v1',{p_property:property});
+    assert.equal(queue.filter(x=>x.id===created.id).length,1);
+    assert.equal((await db.query('select count(*)::int n from public.bite_folio_entries where folio_id=$1',[arrivalStay.folio_id])).rows[0].n,folioBefore);
+    assert.equal((await db.query('select count(*)::int n from public.orders where restaurant_id=$1',[restaurant])).rows[0].n,ordersBefore);
+    const action=(actor,p_action,p_expected,p_reason='')=>rpc(config,actor,'bite_guest_food_staff_v1',{p_property:property,p_task:created.id,p_action,p_expected,p_reason});
+    await deniedRpc(config,recorder,'bite_guest_food_staff_v1',{p_property:property,p_task:created.id,p_action:'accept',p_expected:'requested',p_reason:''});
+    // Reject, rather than altering unrelated fixture bills or subscription usage.
+    const rejected=await action(owner,'reject','requested','Synthetic reception native QA');
+    assert.equal(rejected.status,'cancelled');assert.equal(rejected.posted,false);
+    assert.deepEqual(await action(owner,'reject','requested','Synthetic reception native QA'),rejected);
+    assert.deepEqual(await rpc(config,recorder,'bite_guest_food_manual_recover_v1',recover),rejected);
+    assert.equal((await db.query('select count(*)::int n from public.bite_folio_entries where folio_id=$1',[arrivalStay.folio_id])).rows[0].n,folioBefore);
+    assert.equal((await db.query('select count(*)::int n from public.orders where restaurant_id=$1',[restaurant])).rows[0].n,ordersBefore);
+    const token=recorder.token;
+    await grant(recorder,false,[]);assert.equal(recorder.token,token);
+    for(const [name,payload] of [['bite_guest_food_manual_menu_v1',scope],['bite_guest_food_manual_quote_v1',quotePayload],['bite_guest_food_manual_submit_v1',submit],['bite_guest_food_manual_recover_v1',recover]])await deniedRpc(config,recorder,name,payload);
+    assert.equal(await requestCount(),1);
+    await grant(secondRecorder,false,[]);
+    done('P102 native real reception JWT: authorized menu and quote, concurrent exact submit one pending task, original recorder recovery, role/tenant/anonymous denial, rejection without sale or folio charge and same-JWT revocation');
+  }
+
   // Registration correction must leave the settled invoice and folio unchanged.
   const originalInvoice=(await db.query('select invoice_number,invoice_snapshot,status from public.bite_folios where id=$1',[booked.folio_id])).rows[0];
   const correctedGuest={...guestSnapshot,full_name:'Synthetic Corrected Booking Guest'};
