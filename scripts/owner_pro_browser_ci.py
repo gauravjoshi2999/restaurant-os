@@ -232,6 +232,43 @@ def main():
                 }''')
                 assert fast_switch == {'cold':2,'warm':2,'detail':2,'full':3,'covered':3}, fast_switch
                 print('PASS independent New POS Bill and Bite orders read reuse, cached detail and complete receipt history:',fast_switch,flush=True)
+                # P126: capture an actual pending scoped report request, then retire
+                # its workspace. An old export action and late response must fail closed.
+                # This simulates the scope boundary in memory; production switches reload.
+                report_switch = page.evaluate('''async () => {
+                    const q=window.qaOwner,a=q.app,oldProperty=q.access.property,oldRpc=a.ctx.sb.rpc;
+                    await a.go('reports');
+                    const scope=a.scope(),host=document.getElementById('biteOwnerProfessional');
+                    let release,started,exports=0,pending;
+                    const gate=new Promise(resolve=>release=resolve);
+                    const began=new Promise(resolve=>started=resolve);
+                    try{
+                        a.download=()=>{exports++;};
+                        a.ctx.sb.rpc=async(name,args)=>{
+                            if(name==='owner_operations_workspace'&&args.p_property===scope.propertyId){started(args);await gate;}
+                            return oldRpc(name,args);
+                        };
+                        pending=a.reload('operations').then(()=>null,error=>error.code||error.message);
+                        const args=await began;
+                        q.access.property={...oldProperty,id:'f6300000-0000-4000-8000-000000000001'};
+                        const oldScopeCurrent=a.current(scope);
+                        await a.dispatch('action','op-export',{kind:'report'},null);
+                        window.BiteOwnerProfessional.clear();
+                        release();
+                        const late=await pending;
+                        return {oldScopeCurrent,exports,oldHostRemoved:!host.isConnected,late,originalProperty:args.p_property===scope.propertyId};
+                    }finally{
+                        release();
+                        if(pending)await pending;
+                        a.ctx.sb.rpc=oldRpc;q.access.property=oldProperty;
+                        window.BiteOwnerProfessional.clear();
+                        await window.BiteOwnerProfessional.sync();
+                        q.app=window.BiteOwnerProfessional.getApp();
+                        await q.app.go('home');
+                    }
+                }''')
+                assert report_switch == {'oldScopeCurrent':False,'exports':0,'oldHostRemoved':True,'late':'BITE_STALE_SCOPE','originalProperty':True}, report_switch
+                print('PASS P126 delayed report response and stale export blocked; old host retired:',report_switch,flush=True)
                 host_checks = check_legacy_host_layout(page, artifacts)
                 print(f'PASS Owner Professional legacy wrapper: {len(host_checks)} full-width, hidden-session and unmount checks.', flush=True)
                 for width in WIDTHS:

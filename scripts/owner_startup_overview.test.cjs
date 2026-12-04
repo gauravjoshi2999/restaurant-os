@@ -7,10 +7,11 @@ assert(start>=0&&end>start&&ui>=0&&uiEnd>ui);
 const source=html.slice(start,end)+'\n'+html.slice(ui,uiEnd);
 function harness({role='owner',property=true,professional=true,modulePresent=true,search='',password=false,restored=true}={}){
  const calls=[],nodes=new Map(),element=()=>({style:{setProperty(){}},classList:{add(){},remove(){}},remove(){},hidden:false});
- const body={dataset:{},classList:{contains(v){return v==='bite-session-check'&&restored&&!calls.includes('splash:bite-session-check');},remove(v){calls.push('splash:'+v);}}};
+ const flags=new Set(restored?['bite-session-check']:[]);
+ const body={dataset:{},classList:{contains(v){return flags.has(v);},add(v){flags.add(v);calls.push('guard:'+v);},remove(v){flags.delete(v);calls.push('splash:'+v);}}};
  const document={body,getElementById(id){if(!nodes.has(id))nodes.set(id,element());return nodes.get(id);},querySelector(){return null;},querySelectorAll(){return [];}};
  const location={search,hash:''},access={role,isPlatformAdmin:role==='super_admin',property:property?{id:'synthetic-property',capabilities:['restaurant_pos']}:null,restaurantId:'synthetic-outlet',needsProperty:false};
- const window={location,scrollTo(){},matchMedia:()=>({matches:true}),BiteHospitality:{applyShell(){}},BiteCapabilities:{has:()=>true}};
+ const window={location,scrollTo(){},matchMedia:()=>({matches:true}),BiteOwnerSession:{watchBoot(){calls.push('watchdog');}},BiteHospitality:{applyShell(){}},BiteCapabilities:{has:()=>true}};
  if(modulePresent)window.BiteOwnerProfessional={clear(){calls.push('clear');},async sync(options={}){calls.push('professional');if(professional)options.onRender?.();return professional;},preloadPOS(){calls.push('preload');}};
  const c={window,document,location,access,URLSearchParams,currentUser:null,ownerReviewScope:null,ownerPushHealthRequest:0,ownerPushHealthBusy:false,BiteOwner:{activatePage(){calls.push('activate-page');}},async loadAccessContext(){calls.push('access');},async loadCloudData(){calls.push('cloud');},async showPage(id){calls.push('page:'+id);},startRealtimeOrderUpdates(){calls.push('realtime');},startOwnerCancellationAlerts(){calls.push('cancellations');},async syncOwnerPushToken(){calls.push('push');},async handlePendingNativeOwnerAction(){},async handlePendingNativeApprovalOpen(){},showAuthError(message){calls.push('auth-error:'+message);}};
  vm.createContext(c);vm.runInContext(source,c);
@@ -74,7 +75,19 @@ test('interactive login keeps the previous sequential initialization; recovery/p
  const h=harness({restored:false});let finish;
  h.c.loadCloudData=async()=>{await new Promise(resolve=>finish=resolve);};
  const run=h.run();await new Promise(resolve=>setImmediate(resolve));
- assert.ok(!h.calls.includes('professional'));finish();await run;assert.ok(h.calls.includes('professional'));
+ assert.ok(!h.calls.includes('professional'));assert.ok(h.c.document.body.classList.contains('bite-session-check'));assert.ok(h.calls.includes('watchdog'));
+ finish();await run;assert.ok(h.calls.includes('professional'));assert.ok(!h.c.document.body.classList.contains('bite-session-check'));
  const recovery=harness({search:'?type=recovery'});await recovery.run();assert.ok(!recovery.calls.includes('preload'));
  const password=harness({password:true});await password.run();assert.ok(!password.calls.includes('preload'));
+});
+
+test('P134 sign-out during delayed access cannot reveal old workspace',async()=>{
+ const h=harness({restored:false});let finish;h.c.loadAccessContext=()=>new Promise(resolve=>finish=resolve);
+ const run=h.run();h.c.currentUser=null;finish();await run;
+ assert.ok(!h.calls.includes('activate-page'));assert.ok(!h.calls.includes('professional'));assert.notEqual(h.c.document.getElementById('mainApp').style.display,'block');assert.ok(!h.calls.includes('realtime'));
+});
+test('P134 sign-out during hidden cloud baseline prevents stale Professional mount',async()=>{
+ const h=harness({restored:false});let finish;h.c.loadCloudData=()=>new Promise(resolve=>finish=resolve);
+ const run=h.run();await new Promise(resolve=>setImmediate(resolve));h.c.currentUser=null;finish();await run;
+ assert.ok(!h.calls.includes('professional'));assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
 });
