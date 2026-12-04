@@ -112,9 +112,9 @@ begin
 end $fn$;
 
 create or replace function public.bite_guest_food_manual_quote_v1(p_property uuid,p_stay uuid,p_restaurant uuid,p_lines jsonb)
-returns jsonb language sql stable security definer set search_path='' as $select private.bite_guest_food_manual_quote_v1(p_property,p_stay,p_restaurant,p_lines)$;
+returns jsonb language sql stable security definer set search_path='' as $manual$select private.bite_guest_food_manual_quote_v1(p_property,p_stay,p_restaurant,p_lines)$manual$;
 create or replace function public.bite_guest_food_manual_submit_v1(p_property uuid,p_stay uuid,p_restaurant uuid,p_request uuid,p_lines jsonb,p_quote_token text)
-returns jsonb language sql security definer set search_path='' as $select private.bite_guest_food_manual_submit_v1(p_property,p_stay,p_restaurant,p_request,p_lines,p_quote_token)$;
+returns jsonb language sql security definer set search_path='' as $manual$select private.bite_guest_food_manual_submit_v1(p_property,p_stay,p_restaurant,p_request,p_lines,p_quote_token)$manual$;
 revoke all on function private.bite_guest_food_create_v1(uuid,uuid,uuid,uuid,uuid,jsonb,text,uuid),private.bite_guest_food_manual_stay_v1(uuid,uuid),private.bite_guest_food_manual_quote_v1(uuid,uuid,uuid,jsonb),private.bite_guest_food_manual_submit_v1(uuid,uuid,uuid,uuid,jsonb,text) from public,anon,authenticated;
 revoke all on function public.bite_guest_food_manual_quote_v1(uuid,uuid,uuid,jsonb),public.bite_guest_food_manual_submit_v1(uuid,uuid,uuid,uuid,jsonb,text) from public,anon,authenticated;
 grant execute on function public.bite_guest_food_manual_quote_v1(uuid,uuid,uuid,jsonb),public.bite_guest_food_manual_submit_v1(uuid,uuid,uuid,uuid,jsonb,text) to authenticated;

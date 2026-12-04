@@ -137,42 +137,8 @@ begin
  if jsonb_typeof(p_lines) is distinct from 'array' or jsonb_array_length(p_lines) not between 1 and 30 then
   raise exception 'Invalid room food selection' using errcode='22023';end if;
  if exists(select 1 from jsonb_array_elements(p_lines) l where jsonb_typeof(l) is distinct from 'object'
- or coalesce(l->>'quantity','') !~ '^[0-9]{1,2}
-
--- Public RPC wrappers expose only the bounded contract. Keep private helpers and
--- tables inaccessible to API clients; explicitly restrict issue/revoke.
-create or replace function public.bite_room_guest_issue_v1(p_property uuid,p_stay uuid)
-returns jsonb language sql security definer set search_path='' as $$select private.bite_room_guest_issue_v1(p_property,p_stay)$$;
-create or replace function public.bite_room_guest_revoke_v1(p_property uuid,p_stay uuid)
-returns boolean language sql security definer set search_path='' as $$select private.bite_room_guest_revoke_v1(p_property,p_stay)$$;
-create or replace function public.bite_room_guest_view_v1(p_token text)
-returns jsonb language sql stable security definer set search_path='' as $$select private.bite_room_guest_view_v1(p_token)$$;
-create or replace function public.bite_room_guest_quote_v1(p_token text,p_restaurant uuid,p_lines jsonb)
-returns jsonb language sql stable security definer set search_path='' as $$select private.bite_room_guest_quote_v1(p_token,p_restaurant,p_lines)$$;
-revoke all on function private.bite_room_guest_issue_v1(uuid,uuid),private.bite_room_guest_revoke_v1(uuid,uuid),private.bite_room_guest_assert_v1(text),private.bite_room_guest_view_v1(text),private.bite_room_guest_quote_v1(text,uuid,jsonb),private.bite_room_guest_revoke_on_stay_change_v1() from public,anon,authenticated;
-revoke all on function public.bite_room_guest_issue_v1(uuid,uuid),public.bite_room_guest_revoke_v1(uuid,uuid),public.bite_room_guest_view_v1(text),public.bite_room_guest_quote_v1(text,uuid,jsonb) from public,anon,authenticated;
-grant execute on function public.bite_room_guest_issue_v1(uuid,uuid),public.bite_room_guest_revoke_v1(uuid,uuid) to authenticated;
-grant execute on function public.bite_room_guest_view_v1(text),public.bite_room_guest_quote_v1(text,uuid,jsonb) to anon,authenticated;
-commit;
-
- or case when coalesce(l->>'quantity','') ~ '^[0-9]{1,2}
-
--- Public RPC wrappers expose only the bounded contract. Keep private helpers and
--- tables inaccessible to API clients; explicitly restrict issue/revoke.
-create or replace function public.bite_room_guest_issue_v1(p_property uuid,p_stay uuid)
-returns jsonb language sql security definer set search_path='' as $$select private.bite_room_guest_issue_v1(p_property,p_stay)$$;
-create or replace function public.bite_room_guest_revoke_v1(p_property uuid,p_stay uuid)
-returns boolean language sql security definer set search_path='' as $$select private.bite_room_guest_revoke_v1(p_property,p_stay)$$;
-create or replace function public.bite_room_guest_view_v1(p_token text)
-returns jsonb language sql stable security definer set search_path='' as $$select private.bite_room_guest_view_v1(p_token)$$;
-create or replace function public.bite_room_guest_quote_v1(p_token text,p_restaurant uuid,p_lines jsonb)
-returns jsonb language sql stable security definer set search_path='' as $$select private.bite_room_guest_quote_v1(p_token,p_restaurant,p_lines)$$;
-revoke all on function private.bite_room_guest_issue_v1(uuid,uuid),private.bite_room_guest_revoke_v1(uuid,uuid),private.bite_room_guest_assert_v1(text),private.bite_room_guest_view_v1(text),private.bite_room_guest_quote_v1(text,uuid,jsonb),private.bite_room_guest_revoke_on_stay_change_v1() from public,anon,authenticated;
-revoke all on function public.bite_room_guest_issue_v1(uuid,uuid),public.bite_room_guest_revoke_v1(uuid,uuid),public.bite_room_guest_view_v1(text),public.bite_room_guest_quote_v1(text,uuid,jsonb) from public,anon,authenticated;
-grant execute on function public.bite_room_guest_issue_v1(uuid,uuid),public.bite_room_guest_revoke_v1(uuid,uuid) to authenticated;
-grant execute on function public.bite_room_guest_view_v1(text),public.bite_room_guest_quote_v1(text,uuid,jsonb) to anon,authenticated;
-commit;
- then (l->>'quantity')::integer not between 1 and 20 else true end) then
+ or coalesce(l->>'quantity','') !~ '^[0-9]{1,2}$'
+ or case when coalesce(l->>'quantity','') ~ '^[0-9]{1,2}$' then (l->>'quantity')::integer not between 1 and 20 else true end) then
   raise exception 'Room food quantity must be 1 to 20' using errcode='22023';end if;
  q:=private.bite_owner_menu_quote(p_restaurant,p_lines,'room');
  return jsonb_build_object('lines',q->'lines','food_subtotal',q->'food_subtotal','quote_token',md5(q::text),'status','quote_only');
