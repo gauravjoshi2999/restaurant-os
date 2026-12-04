@@ -39,6 +39,7 @@ async function book(sp,extra={}){const q=await quote(sp);return cmd('book',{quot
  }else await c.query(text);
  }catch(e){throw Error(file+': '+e.message+' '+(e.where||''));}}
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_noop_amendment_candidate.sql'),'utf8'));
+await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_manual_ota_reference_candidate.sql'),'utf8'));
 await c.query('begin');await as();property=await api('bite_create_property',['Synthetic Owner Professional Hotel','hotel',crypto.randomUUID()]);day=(await sql("select (now() at time zone 'Asia/Kolkata')::date::text as business_date"))[0].business_date;guest=(await api('bite_property_command',[property,'guest_save',{full_name:'Synthetic Guest',phone:'7777777771',address:'Synthetic address',country:'India'},crypto.randomUUID()])).id;for(let n=1;n<=7;n++){rooms.push((await api('bite_property_command',[property,'room_save',{number:String(100+n),room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:3,children:2},crypto.randomUUID()])).id);}front=crypto.randomUUID();back=crypto.randomUUID();for(const id of [front,back])await admin("insert into public.bite_guest_documents(id,property_id,guest_id,kind,mime_type,byte_size,object_path,status,created_by,completed_at) values($1,$2,$3,'masked_id','image/png',20,$4,'ready',$5,now())",[id,property,guest,property+'/'+guest+'/'+id+'.png',owner]);
 const sp=spec(rooms[0]),q=await quote(sp),payload={quote:sp,quote_hash:q.hash,guest_id:guest,registration:reg(),advance:{amount:300,method:'Cash'},security:{amount:100,method:'Cash'}},rid=crypto.randomUUID();const booked=await cmd('book',payload,rid),sid=booked.stays[0].id,fid=booked.stays[0].folio_id;ok('same-day check-in canonical stay/folio',!!sid&&!!fid);assert.deepEqual(await cmd('book',payload,rid),booked);ok('same request replay returns same result');await bad('changed-payload replay rejected',()=>cmd('book',{...payload,notes:'changed'},rid),/different details/);let ws=await api('bite_owner_pro_hotel_workspace',[property]);let fol=ws.folios.find(x=>x.id===fid);assert.equal(Number(fol.totals.charges),1000);assert.equal(Number(fol.totals.paid),300);assert.equal(Number(fol.totals.deposit_held),100);ok('rent, receipt, deposit remain separate');await bad('actual occupied immediate re-check-in rejected',()=>quote(spec(rooms[0],{arrival_time:'19:00',departure_time:'20:00'})),/occupied|not inspected/);await bad('overlapping same-day reservation rejected',()=>quote({...sp,mode:'reserve',arrival_time:'13:00',departure_time:'14:00'}),/unavailable|overlap/);await quote({...sp,mode:'reserve',arrival_time:'19:00',departure_time:'20:00'});ok('planned later turnover reservation remains quotable');
 await require('./owner_pro_stay_boundaries.cjs')({db:c,admin,api,cmd,quote,spec,book,property,rooms,day,stayId:sid,folioId:fid});
@@ -155,15 +156,22 @@ await c.query('savepoint family_scenario');const companion=crypto.randomUUID(),c
  // using its existing compliance note. No remote provider integration.
  await c.query('savepoint v1_manual_ota');
  const otaSpec=spec(rooms[5],{mode:'reserve',arrival:tomorrow,departure:next}),otaQuote=await quote(otaSpec);
- const otaNotes='Synthetic OTA | reference QA-OTA-42',otaKey=crypto.randomUUID();
- const otaPayload={quote:otaSpec,quote_hash:otaQuote.hash,guest_id:guest,source:'external_booking',notes:otaNotes};
- const otaBefore=await scopeCounts(),ota=await cmd('book',otaPayload,otaKey);
+ const otaNotes='Synthetic external booking note',otaRef='Synthetic OTA / QA-OTA-42',otaKey=crypto.randomUUID();
+ const otaPayload={quote:otaSpec,quote_hash:otaQuote.hash,guest_id:guest,source:'external_booking',notes:otaNotes,booking_reference:otaRef};
+ const otaBefore=await scopeCounts();
+ await bad('P028 missing external reference rejected by server',()=>cmd('book',{...otaPayload,booking_reference:''}),/external booking reference/i);
+ await bad('P028 overlong external reference rejected by server',()=>cmd('book',{...otaPayload,booking_reference:'x'.repeat(121)}),/external booking reference/i);
+ assert.deepEqual(await scopeCounts(),otaBefore);
+ const ota=await cmd('book',otaPayload,otaKey);
  assert.deepEqual(await cmd('book',otaPayload,otaKey),ota);
- const otaRow=(await admin('select booking_source,compliance_note,status from public.bite_stays where property_id=$1 and id=$2',[property,ota.stays[0].id]))[0];
- assert.deepEqual(otaRow,{booking_source:'external_booking',compliance_note:otaNotes,status:'reserved'});
+ const otaRow=(await admin('select booking_source,booking_reference,compliance_note,status from public.bite_stays where property_id=$1 and id=$2',[property,ota.stays[0].id]))[0];
+ assert.deepEqual(otaRow,{booking_source:'external_booking',booking_reference:otaRef,compliance_note:otaNotes,status:'reserved'});
  const otaAfter=await scopeCounts();
  assert.equal(otaAfter.stays,otaBefore.stays+1);assert.equal(otaAfter.entries,otaBefore.entries);
  ok('P028 manual OTA source/reference retained exactly, replay creates no extra stay or receipt');
+ const dayOta=await book(spec(rooms[4],{mode:'reserve',arrival:tomorrow,departure:tomorrow,arrival_time:'12:00',departure_time:'18:00'}),{source:'external_booking',booking_reference:otaRef,notes:otaNotes});
+ assert.equal((await admin('select booking_reference from public.bite_stays where id=$1',[dayOta.stays[0].id]))[0].booking_reference,otaRef);
+ ok('P028 day-use external reference also stored by canonical booking');
  await c.query('rollback to v1_manual_ota');await c.query('release v1_manual_ota');
  }
 
