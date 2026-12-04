@@ -534,13 +534,16 @@ try {
   const metadata = (await db.query('select owner_id,metadata from storage.objects where bucket_id=$1 and name=$2', ['bite-guest-documents', begun.object_path])).rows[0];
   assert.equal(metadata.owner_id, owner.id);
   assert.equal(Number(metadata.metadata.size), png.length);
-  const copy = async actor => api(config, actor, '/functions/v1/guest-document-copy', { method: 'POST', body: documentArgs });
+  const copy = async (actor, args = documentArgs) => api(config, actor, '/functions/v1/guest-document-copy', { method: 'POST', body: args });
+  const downloadAudit = async () => (await db.query("select property_id, actor_id, entity_id, request_id from public.bite_property_audit where action='guest_document_download_request' and entity_id=$1 order by actor_id, request_id", [documentId])).rows;
   const ownerCopy = await copy(owner);
   assert.equal(ownerCopy.status, 200);
   assert.deepEqual(ownerCopy.bytes, png);
   assert.match(ownerCopy.headers.get('cache-control'), /private/);
   assert.match(ownerCopy.headers.get('cache-control'), /no-store/);
   assert.equal(ownerCopy.headers.get('content-type'), 'application/octet-stream');
+  const ownerDownloadAudit = await downloadAudit();
+  assert.equal(ownerDownloadAudit.length,1);assert.equal(ownerDownloadAudit[0].actor_id,owner.id);assert.equal(ownerDownloadAudit[0].property_id,property);assert.equal(ownerDownloadAudit[0].entity_id,documentId);assert.ok(ownerDownloadAudit[0].request_id);
   assert.equal((await db.query("select count(*)::int n from public.bite_property_audit where entity_id=$1 and action='guest_document_complete'", [documentId])).rows[0].n, 1);
   done('Real private guest upload, native Storage metadata, idempotent completion and unchanged Edge byte download with no-store');
 
@@ -549,12 +552,37 @@ try {
   expectDeniedFile(await api(config, owner, `/storage/v1/object/sign/bite-guest-documents/${begun.object_path}`, { method: 'POST', body: { expiresIn: 60 } }), 'Guest signed URL');
   for (const actor of [other, cashier, admin]) assert.equal((await copy(actor)).status, 403);
   assert.equal((await copy(null)).status, 401);
+  // P131: support ticket access must never confer private guest-document access.
+  assert.deepEqual((await download(admin, 'bite-support-screenshots', supportPath)).bytes, png);
+  await deniedRpc(config,admin,'bite_guest_document_list',{p_property:property,p_guest:guest.id});
+  await deniedRpc(config,admin,'bite_guest_document_read',documentArgs);
+  assert.deepEqual(await getRows(admin,`bite_guest_documents?id=eq.${documentId}&select=id`),[]);
+  expectDeniedFile(await download(admin,'bite-guest-documents',begun.object_path),'Support admin known private guest path');
+  expectDeniedFile(await download(admin,'bite-support-screenshots',begun.object_path),'Support bucket cannot alias guest path');
+  expectDeniedFile(await api(config,admin,`/storage/v1/object/sign/bite-guest-documents/${begun.object_path}`,{method:'POST',body:{expiresIn:60}}),'Support admin cannot sign guest ID');
+  assert.equal((await copy(owner,{...documentArgs,p_guest:randomUUID()})).status,404);
+  assert.equal((await copy(owner,{...documentArgs,p_property:otherProperty})).status,403);
+  // Same JWT, active receptionist accidentally given Admin role in isolated DB:
+  // server role exclusion must take effect immediately, without token refresh.
+  await db.query('insert into public.platform_admins(user_id) values($1)',[reception.id]);
+  try{
+    assert.equal((await copy(reception)).status,403);
+    await deniedRpc(config,reception,'bite_guest_document_read',documentArgs);
+    assert.deepEqual(await getRows(reception,`bite_guest_documents?id=eq.${documentId}&select=id`),[]);
+  }finally{await db.query('delete from public.platform_admins where user_id=$1',[reception.id]);}
+  assert.deepEqual(await downloadAudit(),ownerDownloadAudit,'Denied attempts must not record an authorized download request');
   assert.deepEqual((await copy(reception)).bytes, png);
+  const authorisedAudit = await downloadAudit();
+  assert.equal(authorisedAudit.length,2);assert.deepEqual(authorisedAudit.map(x=>x.actor_id).sort(),[owner.id,reception.id].sort());
+  assert.ok(authorisedAudit.every(x=>x.property_id===property&&x.entity_id===documentId&&x.request_id));
+  assert.equal(new Set(authorisedAudit.map(x=>x.request_id)).size,2);
   const sameReceptionToken = reception.token;
   await propertyCommand(owner, property, 'member', { email: reception.email, role: 'receptionist', active: false });
   assert.equal(reception.token, sameReceptionToken);
   assert.equal((await copy(reception)).status, 403);
   await deniedRpc(config, reception, 'bite_guest_document_list', { p_property: property, p_guest: guest.id });
+  assert.deepEqual(await downloadAudit(),authorisedAudit);
+  done('P131 native support Admin/dual role and wrong-scope denial; authorized owner/reception download requests audited, denied requests no positive audit');
   done('Guest direct/public/signed URL denial and same-JWT receptionist revocation enforced by real Edge/Auth/RLS');
 
   // P140: recover one actual private object from a separately saved byte
