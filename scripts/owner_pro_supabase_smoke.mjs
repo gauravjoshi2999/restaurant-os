@@ -378,9 +378,15 @@ try {
   assert.equal((await hotelWorkspace()).named_checkin_receipts,true);
   const arrivalRequest=randomUUID(),checkedIn=await hotelCmd(owner,'book',arrivalPayload,arrivalRequest);
   assert.deepEqual(await hotelCmd(owner,'book',arrivalPayload,arrivalRequest),checkedIn);
-  const named=(await db.query("select kind,account_note,status,amount::int as amount from public.bite_folio_entries where folio_id=$1 and kind in ('payment','deposit_hold') order by kind",[arrivalStay.folio_id])).rows;
-  assert.deepEqual(named,[{kind:'deposit_hold',account_note:'Synthetic Receiver',status:'pending',amount:30},{kind:'payment',account_note:'Synthetic Receiver',status:'pending',amount:75}]);
+  const named=(await db.query("select id,kind,account_note,status,amount::int as amount from public.bite_folio_entries where folio_id=$1 and kind in ('payment','deposit_hold') order by kind",[arrivalStay.folio_id])).rows;
+  assert.deepEqual(named.map(({id,...receipt})=>receipt),[{kind:'deposit_hold',account_note:'Synthetic Receiver',status:'pending',amount:30},{kind:'payment',account_note:'Synthetic Receiver',status:'pending',amount:75}]);
   done('Car without plate and two distinct named pending receipts survive a check-in retry');
+  await propertyCommand(owner,property,'payment_void',{folio_id:arrivalStay.folio_id,id:named[0].id,description:'Synthetic deposit never received'});
+  await propertyCommand(owner,property,'payment_confirm',{folio_id:arrivalStay.folio_id,id:named[1].id,reference:'fixture-bank-receipt',description:'Synthetic matching receipt'});
+  const reconciled=(await db.query("select kind,status,account_note from public.bite_folio_entries where id=any($1::uuid[]) order by kind",[named.map(x=>x.id)])).rows;
+  assert.deepEqual(reconciled,[{kind:'deposit_hold',status:'void',account_note:'Synthetic Receiver'},{kind:'payment',status:'confirmed',account_note:'Synthetic Receiver'}]);
+  done('Named receipt survives subsequent verification; an unreceived test deposit is void before checkout');
+
   assert.equal(checkedIn.stays[0].id,arrivalStay.id);
   const checkedInStay=(await hotelWorkspace()).stays.find(x=>x.id===arrivalStay.id);
   assert.equal(checkedInStay.status,'in_house');
