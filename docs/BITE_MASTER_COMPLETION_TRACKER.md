@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+
+## 4 December 2026 — check-in UX and named receipt candidate integration (#458)
+
+- [PR #458](https://github.com/gauravjoshi2999/restaurant-os/pull/458) exact prior head `530478b6d13e7a6d6faac317afad5e6f1a3ed1db`: [QA 47264767790](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47264767790) verified final 22/22 completed successful jobs. [Static](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47264767790/job/144812592698), [Hotel PostgreSQL](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47264767790/job/144812592912), [native Auth/Storage](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47264767790/job/144812592944). Candidate evidence and scope: [owner-checkin-receipts.md](qa/owner-checkin-receipts.md).
+- Integrated exact Main `320f54bfac5077787763b91bde19045249ad5d03` (8 commits since original base), preserving Main's P007 native room isolation tests and P136 notification fallback cache/script changes as well as original check-in candidate and all existing tracker/register history. New integrated exact-head CI is required; no production migration, deployment or user acceptance claimed. Blank car/bike plate and Cash/Online named recipient controls remain gated by installed DB capability. P140 recovery and actual operator/device acceptance are still required. No extra resources or charges initiated.
+
 ## 4 December 2026 — V1 acceptance evidence crosswalk and exact three-room booking regression
 
 - #437 exact 28fb960 [47370798530](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47370798530) final 22/22 PASS; [static 145172847663](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47370798530/job/145172847663) 1608/1608 Node tests, P125 accounting CSV exact visible period/distinct bases/unknown blank/partial evidence/stale dialog or period PASS. #454 exact c4f5683 [47370807621](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47370807621) final 22/22 PASS; [static 145172880977](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47370807621/job/145172880977) 1608/1608 Node tests and P120/P121 paid payroll UI exact amounts/audited review/excess or stale confirmation blocked PASS. Earlier action-count/form-count corrections verified. Still draft, recovery-gated; no unsafe merge.
