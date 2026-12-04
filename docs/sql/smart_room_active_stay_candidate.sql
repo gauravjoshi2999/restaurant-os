@@ -97,12 +97,12 @@ end $fn$;
 -- financial data, staff roster, unrelated outlets or competitor menus.
 -- Nonpublic outlet quote eligibility remains off until a verified private-menu
 -- authorization contract is added to the canonical pricing engine.
-create or replace function private.bite_room_guest_view_v1(p_token text)
-returns jsonb language plpgsql stable security definer set search_path='' as $fn$
-declare g private.bite_room_guest_sessions;p public.bite_properties;outlets jsonb:='[]'::jsonb;
+-- Single menu projection used by guest and authenticated reception; not a public API.
+create or replace function private.bite_room_food_outlets_v1(p_property uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $menu$
+declare p public.bite_properties;outlets jsonb:='[]'::jsonb;
 begin
- g:=private.bite_room_guest_assert_v1(p_token);
- select * into strict p from public.bite_properties where id=g.property_id;
+ select * into strict p from public.bite_properties where id=p_property;
  if p.business_type='hybrid' and array['room_service','charge_to_room']::text[] <@ p.capabilities then
   select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'name',r.name,'menu',
    (select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'name',m.name,'price',m.price,'variant_group_id',m.owner_variant_group_id,'option_groups',
@@ -113,8 +113,19 @@ begin
       where link.restaurant_id=m.restaurant_id and link.menu_item_id=m.id and link.is_available and og.is_available)) order by m.sort_order,m.id),'[]'::jsonb)
     from public.menu_items m where m.restaurant_id=r.id and m.is_available and m.owner_room)) order by r.id),'[]'::jsonb)
   into outlets from public.bite_property_outlets o join public.restaurants r on r.id=o.restaurant_id
-  where o.property_id=g.property_id and public.is_restaurant_public(r.id) and private.bite_outlet_enabled(r.id,'room_service');
+  where o.property_id=p_property and public.is_restaurant_public(r.id) and private.bite_outlet_enabled(r.id,'room_service');
  end if;
+ return outlets;
+end $menu$;
+revoke all on function private.bite_room_food_outlets_v1(uuid) from public,anon,authenticated;
+
+create or replace function private.bite_room_guest_view_v1(p_token text)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare g private.bite_room_guest_sessions;p public.bite_properties;outlets jsonb:='[]'::jsonb;
+begin
+ g:=private.bite_room_guest_assert_v1(p_token);
+ select * into strict p from public.bite_properties where id=g.property_id;
+ outlets:=private.bite_room_food_outlets_v1(g.property_id);
  return jsonb_build_object('property',jsonb_build_object('name',p.name,'phone',p.phone),
   'room_number',(select number from public.bite_rooms where id=g.room_id and property_id=g.property_id),
   'expires_at',g.expires_at,'food_enabled',jsonb_array_length(outlets)>0,'outlets',outlets,

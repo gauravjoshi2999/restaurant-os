@@ -78,20 +78,57 @@ end $fn$;
 
 -- Manual reception intake uses an authenticated, scoped active stay, never a
 -- fabricated or rotated guest token. It shares the pending task and posting path.
-create or replace function private.bite_guest_food_manual_stay_v1(p_property uuid,p_stay uuid)
-returns public.bite_stays language plpgsql stable security definer set search_path='' as $fn$
-declare s public.bite_stays;
+create or replace function private.bite_guest_food_manual_authorize_v1(p_property uuid)
+returns void language plpgsql stable security definer set search_path='' as $fn$
 begin
  if auth.uid() is null or coalesce(private.bite_property_role(p_property),'') not in('owner','manager','receptionist')
  or not coalesce(private.bite_can(p_property,'hotel_rooms'),false)
  or not (coalesce(private.bite_staff_can(p_property,'checkin'),false) or coalesce(private.bite_staff_can(p_property,'stay_manage'),false)) then
   raise exception 'Reception permission required' using errcode='42501';end if;
+end $fn$;
+revoke all on function private.bite_guest_food_manual_authorize_v1(uuid) from public,anon,authenticated;
+
+create or replace function private.bite_guest_food_manual_stay_v1(p_property uuid,p_stay uuid)
+returns public.bite_stays language plpgsql stable security definer set search_path='' as $fn$
+declare s public.bite_stays;
+begin
+ perform private.bite_guest_food_manual_authorize_v1(p_property);
  select * into s from public.bite_stays where property_id=p_property and id=p_stay and status='in_house';
  if not found or not exists(select 1 from public.bite_rooms where property_id=p_property and id=s.room_id and active)
  or not exists(select 1 from public.bite_folios where property_id=p_property and stay_id=s.id and status='open') then
   raise exception 'Active stay required' using errcode='42501';end if;
  return s;
 end $fn$;
+
+-- Read-only scoped menu: no guest token, no bill, no stock movement.
+create or replace function private.bite_guest_food_manual_menu_v1(p_property uuid,p_stay uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare s public.bite_stays;
+begin
+ s:=private.bite_guest_food_manual_stay_v1(p_property,p_stay);
+ return jsonb_build_object('outlets',private.bite_room_food_outlets_v1(s.property_id));
+end $fn$;
+create or replace function public.bite_guest_food_manual_menu_v1(p_property uuid,p_stay uuid)
+returns jsonb language sql stable security definer set search_path='' as $manual$select private.bite_guest_food_manual_menu_v1(p_property,p_stay)$manual$;
+revoke all on function private.bite_guest_food_manual_menu_v1(uuid,uuid),public.bite_guest_food_manual_menu_v1(uuid,uuid) from public,anon,authenticated;
+grant execute on function public.bite_guest_food_manual_menu_v1(uuid,uuid) to authenticated;
+
+-- Resolve an ambiguous response by the original recorder and request key.
+-- Closed stays remain readable to that still-authorized recorder; no reopening or mutation.
+create or replace function private.bite_guest_food_manual_recover_v1(p_property uuid,p_stay uuid,p_request uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare tid uuid;
+begin
+ perform private.bite_guest_food_manual_authorize_v1(p_property);
+ select task_id into tid from private.bite_guest_food_requests
+ where property_id=p_property and stay_id=p_stay and request_key=p_request and recorded_by=auth.uid();
+ if not found then return null;end if;
+ return private.bite_guest_food_result_v1(tid);
+end $fn$;
+create or replace function public.bite_guest_food_manual_recover_v1(p_property uuid,p_stay uuid,p_request uuid)
+returns jsonb language sql stable security definer set search_path='' as $manual$select private.bite_guest_food_manual_recover_v1(p_property,p_stay,p_request)$manual$;
+revoke all on function private.bite_guest_food_manual_recover_v1(uuid,uuid,uuid),public.bite_guest_food_manual_recover_v1(uuid,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.bite_guest_food_manual_recover_v1(uuid,uuid,uuid) to authenticated;
 
 create or replace function private.bite_guest_food_manual_quote_v1(p_property uuid,p_stay uuid,p_restaurant uuid,p_lines jsonb)
 returns jsonb language plpgsql stable security definer set search_path='' as $fn$
