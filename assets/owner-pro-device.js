@@ -40,7 +40,15 @@ root.BiteOwnerProfessional.register('devices',function(A){
     if(typeof bridge?.enable!=='function')return 'इस device में Partner phone push की सुविधा नहीं मिली। Browser में यह सामान्य है; phone push के लिए signed Bite Partner APK चाहिए।';
     return typeof bridge.openNotificationSettings==='function'?'इस device में Partner phone push और Android notification settings shortcut उपलब्ध हैं। Permission की वास्तविक स्थिति Android में जाँचें।':'Partner phone push की सुविधा उपलब्ध है। Notification settings shortcut के लिए नया APK चाहिए; Android settings से permission और sound देखें।';
   }
-  function guidance(){return A.note('Android Settings → Apps → Bite Partner → Notifications → New restaurant orders में permission, sound और lock-screen visibility जाँचें। Browser का sound और Android phone push अलग settings हैं।');}
+  function guidance(){
+    const settings=A.note('Android Settings → Apps → Bite Partner → Notifications → New restaurant orders में permission, sound और lock-screen visibility जाँचें। Browser का sound और Android phone push अलग settings हैं।');
+    // OS permission is not inferred from a bridge or registered server device.
+    // A restaurant Owner can continue from the persisted Orders screen.
+    const fallback=owner()?A.note(A.s?.uiLanguage==='en'
+      ? 'If notifications are blocked or silent, open Orders and refresh when connected to review confirmed pending orders. Lock-screen alerts and sound are not guaranteed.'
+      : 'Notifications बंद हों या आवाज़ न आए तो Orders खोलें। इंटरनेट मिलने पर refresh करके confirmed pending orders देखें। Lock-screen alert और आवाज़ की गारंटी नहीं है।','warning'):'';
+    return settings+fallback;
+  }
   function nextTest(seconds, short=false){
     if(A.s?.uiLanguage==='en')return short?`Next test in ${seconds}s`:`You can start another test in ${seconds} seconds.`;
     return short?'अगला test '+seconds+'s बाद':'अगला test '+seconds+' seconds बाद किया जा सकता है।';
