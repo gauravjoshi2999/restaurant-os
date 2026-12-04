@@ -53,6 +53,33 @@ const issuedBefore=await issuedState();
 await bad('new request ID cannot check out the same completed stay',()=>cmd('checkout',checkoutPayload,crypto.randomUUID()),/Checkout selection changed/);
 assert.deepEqual(await issuedState(),issuedBefore);assert.equal(issuedBefore.checkout_count,1);ok('new-key checkout retry preserves invoice snapshot, receipt count and checkout event');
 ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(Number(ws.folios.find(x=>x.id===fid).totals.balance),0);assert.equal(ws.stays.find(x=>x.id===sid).status,'checked_out');assert.equal(ws.rooms.find(x=>x.id===rooms[0]).housekeeping,'ready');ok('housekeeping OFF makes checked-out room ready');
+
+ // P046: simulate a pre-existing maintenance flag on an active room in the
+ // disposable fixture only. Normal room_status must reject blocking occupied rooms.
+ await c.query('savepoint p046_maintenance_checkout');
+ for(const hk of [false,true]){
+  await c.query('savepoint p046_mode');
+  await admin("insert into public.bite_property_ui_preferences(property_id,show_housekeeping) values($1,$2) on conflict(property_id) do update set show_housekeeping=excluded.show_housekeeping",[property,hk]);
+  const occupied=await book(spec(rooms[4]));
+  const st=occupied.stays[0];
+  await bad('P046 normal occupied room block denied; housekeeping '+hk,()=>api('bite_property_command',[property,'room_status',{id:rooms[4],status:'blocked',note:'Synthetic occupied maintenance'},crypto.randomUUID()]),/Move guest before blocking|occupied/i);
+  await admin("update public.bite_rooms set housekeeping='blocked',status_note='Synthetic pre-existing maintenance' where property_id=$1 and id=$2",[property,rooms[4]]);
+  const before=await api('bite_owner_pro_hotel_workspace',[property]);
+  const due=Number(before.folios.find(x=>x.id===st.folio_id).totals.balance);
+  const request=crypto.randomUUID(),pay={stay_ids:[st.id],expected_balance:due,cash:due,upi:0,card:0,apply_deposit:false,deposit_returned:false,allow_credit:false};
+  const closed=await cmd('checkout',pay,request);
+  assert(closed.stays[0].invoice?.number);
+  assert.deepEqual(await cmd('checkout',pay,request),closed);
+  const after=await api('bite_owner_pro_hotel_workspace',[property]);
+  assert.equal(after.stays.find(x=>x.id===st.id).status,'checked_out');
+  assert.equal(Number(after.folios.find(x=>x.id===st.folio_id).totals.balance),0);
+  assert.equal(after.rooms.find(x=>x.id===rooms[4]).housekeeping,'blocked');
+  await bad('P046 blocked checkout room cannot be booked; housekeeping '+hk,()=>quote(spec(rooms[4],{arrival_time:'19:00',departure_time:'20:00'})),/unavailable|blocked|maintenance/i);
+  ok('P046 maintenance-blocked room remains blocked after checkout and exact retry; housekeeping '+hk);
+  await c.query('rollback to p046_mode');await c.query('release p046_mode');
+ }
+ await c.query('rollback to p046_maintenance_checkout');await c.query('release p046_maintenance_checkout');
+
 const tomorrow=(await sql("select ($1::date+1)::text d",[day]))[0].d,next=(await sql("select ($1::date+2)::text d",[day]))[0].d;const reservation=await book(spec(rooms[2],{mode:'reserve',arrival:tomorrow,departure:next}),{advance:{amount:400,method:'Cash'}});const res=reservation.stays[0];ws=await api('bite_owner_pro_hotel_workspace',[property]);const v=ws.stays.find(x=>x.id===res.id).owner_pro_version;await bad('no-show before arrival cutoff rejected',()=>cmd('cancel',{id:res.id,expected_version:v,status:'noshow',retain:0,reason:'Synthetic no-show',refund_recorded:true}),/cutoff/);const canceled=await cmd('cancel',{id:res.id,expected_version:v,status:'cancelled',retain:100,method:'Cash',reason:'Synthetic cancellation',refund_recorded:true});ok('reserved advance cancellation keeps fee and records refund',!!canceled.invoice?.number);ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(Number(ws.folios.find(x=>x.id===res.folio_id).totals.balance),0);assert.equal(Number(ws.folios.find(x=>x.id===res.folio_id).totals.charges),100);assert.equal(ws.refund_links.filter(x=>x.folio_id===res.folio_id).reduce((n,x)=>n+Number(x.amount),0),300);ok('cancellation conservation: 400 receipt, 100 charge, 300 refund');
 await c.query('savepoint additional_guards');
 await api('bite_save_staff_access',[property,'55555555-5555-4555-8555-555555555555','','accountant',true,['folios']]);await as('55555555-5555-4555-8555-555555555555');let financeOnly=await api('bite_owner_pro_hotel_workspace',[property]);assert(financeOnly.stays.length>0&&financeOnly.rooms.length>0);assert(financeOnly.guests.every(g=>!('phone'in g)&&!('address'in g)));assert(financeOnly.stays.every(s=>!('registration'in s)));ok('finance-only account receives useful folio labels without private register');await as();
