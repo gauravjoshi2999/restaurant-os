@@ -65,3 +65,9 @@ test('Existing employee/leave/payroll functions remain available, but selected d
  const source=fs.readFileSync('assets/owner-v3-attendance.js','utf8');
  assert.doesNotMatch(source,/\.(?:insert|update|upsert|delete|rpc)\s*\(/);
 });
+
+test('P120 rejects duplicate inactive employee attendance and duplicate row identity before summary',()=>{
+ const old={id:'old',restaurant_id:rid,attendance_date:day,employee_id:'p4',status:'Present'};
+ for(const records of [[...rows,old,{...old,id:'old2'}],[...rows,{...old,id:rows[0].id}]])
+  assert.throws(()=>api.summarize({employees,records,date:day,restaurantId:rid}),/Incomplete or inconsistent/);
+});
