@@ -24,19 +24,19 @@
    .every(k=>(row[k]??null)===(p[k]??null))&&row.quantity!==null&&row.quantity!==undefined&&Number(row.quantity)===p.quantity&&
    (p.unit_cost===null?row.unit_cost===null:row.unit_cost!==null&&row.unit_cost!==undefined&&Number(row.unit_cost)===p.unit_cost);
  }
- function create({storage,crypto:crypt}={}){
+ function create({storage,getStorage=()=>storage,crypto:crypt}={}){
   let busy=false;
   const fail=message=>({ok:false,message});
   const unresolved='Stock movement is not confirmed. Keep the original fields and retry; do not create another movement.';
   function key(p){return 'bite_stock_pending_v1:'+p.created_by+':'+p.restaurant_id}
   function read(k){
-   const raw=storage.getItem(k);if(raw===null)return null;
+   const raw=getStorage().getItem(k);if(raw===null)return null;
    const v=JSON.parse(raw);
    if(!uuid(v?.id)||!/^([0-9a-f]{64})$/.test(v?.digest||''))throw Error('Invalid saved stock request');
    return v;
   }
   function clear(k,marker){
-   try{const v=read(k);if(!v||v.id!==marker.id||v.digest!==marker.digest)return false;storage.removeItem(k);return read(k)===null}catch{return false}
+   try{const v=read(k);if(!v||v.id!==marker.id||v.digest!==marker.digest)return false;getStorage().removeItem(k);return read(k)===null}catch{return false}
   }
   async function save({client,payload,stillCurrent,allowNew,reviewMessage}={}){
    if(busy)return fail('Stock save already in progress.');
@@ -59,7 +59,7 @@
      try{
       marker={id:crypt.randomUUID(),digest};
       if(!uuid(marker.id))throw Error('Invalid ID');
-      storage.setItem(k,JSON.stringify(marker));
+      getStorage().setItem(k,JSON.stringify(marker));
       const check=read(k);if(check?.id!==marker.id||check.digest!==digest)throw Error('Request not persisted');
      }catch{return fail('Safe retry storage unavailable. No stock movement submitted.')}
     }
@@ -90,5 +90,5 @@
   return {save,isBusy:()=>busy};
  }
  if(typeof module==='object'&&module.exports)module.exports={create,normalize,match};
- else root.BiteOwnerStockSafeSave=create({storage:root.sessionStorage,crypto:root.crypto});
+ else root.BiteOwnerStockSafeSave=create({getStorage:()=>root.sessionStorage,crypto:root.crypto});
 })(typeof window!=='undefined'?window:globalThis);

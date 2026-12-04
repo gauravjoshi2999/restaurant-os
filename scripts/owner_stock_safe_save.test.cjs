@@ -46,3 +46,8 @@ test('P116 mismatched recovered record is never accepted or replaced',async()=>{
  h.rows.get(h.inserts[0].id).quantity=3;
  assert.equal((await h.submit(h.newAPI())).ok,false);assert.equal(h.inserts.length,1);
 });
+
+test('P116 blocked session storage getter fails before any write',async()=>{
+ const h=setup();const api=create({getStorage(){throw Error('disabled')},crypto:webcrypto});
+ assert.equal((await h.submit(api)).ok,false);assert.equal(h.inserts.length,0);
+});
