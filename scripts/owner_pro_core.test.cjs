@@ -284,3 +284,43 @@ test('P133 date presentation follows saved user/property language without changi
  assert.equal(english.app.date(''),'—');assert.equal(hindi.app.date('invalid-date'),'invalid-date');
  const before=hindi.app.businessDay;hindi.app.s.uiLanguage='en';assert.equal(hindi.app.date(value),english.app.date(value));assert.equal(hindi.app.businessDay,before);
 });
+
+function manualFoodFixture(){
+ const x=setup();x.access.property.capabilities.push('hotel_rooms','room_service','charge_to_room');
+ x.context.navigator.locks={request:async(_key,_options,fn)=>fn({name:'fixture'})};
+ x.access.property.role='receptionist';x.access.property.permissions=['hotel_rooms','checkin'];
+ const payload={stay:'11111111-1111-4111-8111-111111111111',restaurant:'22222222-2222-4222-8222-222222222222',lines:[{menu_item_id:'33333333-3333-4333-8333-333333333333',quantity:2,option_choice_ids:[],note:''}],quoteToken:'a'.repeat(32)};
+ const result={id:'44444444-4444-4444-8444-444444444444',status:'requested',posted:false};
+ return {...x,payload,result};
+}
+test('P102 reception lost response survives outlet switch and recovers without another submit',async()=>{
+ const {app,ctx,access,storage,payload,result}=manualFoodFixture();let saved,submits=0;
+ ctx.sb.rpc=async(name,args)=>{if(name.endsWith('_submit_v1')){submits++;saved=args;throw Error('Lost response');}assert.equal(name,'bite_guest_food_manual_recover_v1');assert.equal(args.p_request,saved.p_request);assert.equal(args.p_stay,saved.p_stay);return {data:result,error:null};};
+ assert.equal(app.can('finance'),false);assert.equal(app.manualFoodPermission(),true);
+ await assert.rejects(app.manualFoodSend(payload),/Lost response/);assert.equal(app.manualFoodPending().request,saved.p_request);
+ access.restaurantId='restaurant-b';
+ await assert.rejects(app.manualFoodSend({...payload,quoteToken:'b'.repeat(32)}),/unresolved/);
+ assert.equal((await app.manualFoodSend()).id,result.id);assert.equal(submits,1);assert.equal(storage.size,0);
+});
+test('P102 absent recovery retries exact payload, and ambiguous rejection never clears prior key',async()=>{
+ const {app,ctx,payload,result}=manualFoodFixture(),writes=[];let phase=0;
+ ctx.sb.rpc=async(name,args)=>{if(name.endsWith('_recover_v1'))return {data:null,error:null};writes.push(args);if(phase===0)throw Error('Interrupted');if(phase===1)return {data:null,error:{code:'40001',message:'Review current food price'}};return {data:result,error:null};};
+ await assert.rejects(app.manualFoodSend(payload),/Interrupted/);const key=app.manualFoodPending().request;phase=1;
+ await assert.rejects(app.manualFoodSend(),e=>e.code==='40001');assert.equal(app.manualFoodPending().request,key);phase=2;
+ await app.manualFoodSend();assert.equal(writes.length,3);assert.deepEqual(writes.map(x=>x.p_request),[key,key,key]);assert.deepEqual(writes.map(x=>JSON.stringify(x.p_lines)),Array(3).fill(JSON.stringify(payload.lines)));assert.equal(app.manualFoodPending(),null);
+});
+test('P102 malformed storage, revoked role, offline and unavailable browser lock never submit',async()=>{
+ const {app,ctx,context,access,storage,payload}=manualFoodFixture();let sent=0;ctx.sb.rpc=async()=>{sent++;return {data:null,error:null};};
+ context.navigator.onLine=false;await assert.rejects(app.manualFoodSend(payload),/Offline/);context.navigator.onLine=true;
+ const locks=context.navigator.locks;context.navigator.locks=undefined;await assert.rejects(app.manualFoodSend(payload),/Safe retry/);context.navigator.locks=locks;
+ context.navigator.locks={request:async(_k,_o,fn)=>fn(null)};await assert.rejects(app.manualFoodSend(payload),/Another tab/);context.navigator.locks=locks;
+ access.property.permissions=['hotel_rooms'];await assert.rejects(app.manualFoodSend(payload),/permission/);access.property.permissions.push('checkin');
+ storage.set('bite_pro_manual_room_food:'+JSON.stringify(['user-a','property-a']),'corrupt');await assert.rejects(app.manualFoodSend(payload),/cannot be verified/);assert.equal(sent,0);
+});
+test('P102 fresh definite rejection allows a new review, while stale scope preserves exact retry metadata',async()=>{
+ const {app,ctx,access,payload,result}=manualFoodFixture();
+ ctx.sb.rpc=async()=>({data:null,error:{code:'40001',message:'Review current food price'}});
+ await assert.rejects(app.manualFoodSend(payload),e=>e.code==='40001');assert.equal(app.manualFoodPending(),null);
+ ctx.sb.rpc=async()=>{access.property.id='property-b';return {data:result,error:null};};
+ await assert.rejects(app.manualFoodSend(payload),{code:'BITE_STALE_SCOPE'});access.property.id='property-a';assert.ok(app.manualFoodPending());
+});

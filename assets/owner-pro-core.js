@@ -44,6 +44,20 @@
     };
     return Object.hasOwn(aliases,value)?aliases[value]:allow(value);
   }
+
+  // Only a reviewed manual-food attempt is retained. No guest identity, prices,
+  // credentials, free-text notes or local financial ledger are stored.
+  const roomFoodUUID=x=>typeof x==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
+  const exactKeys=(v,keys)=>!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
+  const manualFoodPayloadValid=p=>exactKeys(p,['stay','restaurant','lines','quoteToken'])&&roomFoodUUID(p.stay)&&roomFoodUUID(p.restaurant)&&/^[a-f0-9]{32}$/.test(p.quoteToken||'')&&Array.isArray(p.lines)&&p.lines.length>=1&&p.lines.length<=30&&p.lines.every(l=>exactKeys(l,['menu_item_id','quantity','option_choice_ids','note'])&&roomFoodUUID(l.menu_item_id)&&Number.isInteger(l.quantity)&&l.quantity>=1&&l.quantity<=20&&Array.isArray(l.option_choice_ids)&&l.option_choice_ids.length<=100&&l.option_choice_ids.every(roomFoodUUID)&&new Set(l.option_choice_ids).size===l.option_choice_ids.length&&l.note==='');
+  const manualFoodResultValid=r=>roomFoodUUID(r?.id)&&['requested','in_progress','ready','completed','cancelled'].includes(r.status)&&r.posted===(r.status==='completed');
+  const manualFoodKey=s=>'bite_pro_manual_room_food:'+JSON.stringify([s.userId,s.propertyId]);
+  function readManualFood(key){
+    let raw,attempt;
+    try{raw=root.localStorage.getItem(key);if(raw===null)return null;attempt=JSON.parse(raw);}catch{throw Error('Previous food request cannot be verified. Ask reception/owner to review before placing another request.');}
+    if(!exactKeys(attempt,['request','payload'])||!roomFoodUUID(attempt.request)||!manualFoodPayloadValid(attempt.payload))throw Error('Previous food request cannot be verified. Ask reception/owner to review before placing another request.');
+    return {raw,attempt};
+  }
   function localDay(){return root.BiteOwner?.day?.()||new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());}
   function businessDay(value=new Date()){const d=new Date(value);if(!Number.isFinite(d.getTime()))throw Error('Invalid timestamp.');return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(d.getTime()-11*60*60*1000));}
   function initialState(context) {
@@ -254,6 +268,55 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         const confirmed=await findConfirmed(saved.id);this.assertCurrent(scope);
         // A delayed recovery response must not remove a replacement request.
         if(confirmed===true&&root.localStorage.getItem(key)===raw){root.localStorage.removeItem(key);return true;}return false;
+      },
+      manualFoodPermission(){const s=this.scope();return this.can('cap:hotel_rooms')&&this.can('perm:hotel_rooms')&&['owner','manager','receptionist'].includes(s.role)&&(this.can('perm:checkin')||this.can('perm:stay_manage'));},
+      manualFoodPending(){
+        if(!this.manualFoodPermission())throw Error('Reception permission required.');
+        const scope=this.scope();this.assertCurrent(scope);
+        return readManualFood(manualFoodKey(scope))?.attempt||null;
+      },
+      // Property/user scope (not selected outlet) and an exclusive browser lock
+      // keep an unresolved request from being replaced in a second tab.
+      async manualFoodSend(payload){
+        const scope=this.scope(),key=manualFoodKey(scope);this.assertCurrent(scope);
+        if(!this.manualFoodPermission())throw Error('Reception permission required.');
+        if(root.navigator?.onLine===false)throw Error('Offline. Food request not sent.');
+        if(!root.navigator?.locks?.request)throw Error('Safe retry is unavailable in this browser. Use a supported reception browser.');
+        if(payload!==undefined&&!manualFoodPayloadValid(payload))throw Error('Invalid reviewed food request.');
+        return root.navigator.locks.request(key,{mode:'exclusive',ifAvailable:true},async lock=>{
+          if(!lock)throw Error('Another tab is checking this food request. Do not submit again.');
+          this.assertCurrent(scope);if(!this.manualFoodPermission())throw Error('Reception permission required.');
+          let saved=readManualFood(key),fresh=!saved;
+          if(saved&&payload!==undefined)throw Error('Previous food request is unresolved. Check or retry that request first.');
+          if(!saved){
+            if(payload===undefined)throw Error('No unresolved food request on this device.');
+            if(!this.can('cap:room_service')||!this.can('cap:charge_to_room'))throw Error('Room food is not enabled.');
+            const attempt={request:this.uid(),payload:JSON.parse(JSON.stringify(payload))},raw=JSON.stringify(attempt);
+            try{root.localStorage.setItem(key,raw);if(root.localStorage.getItem(key)!==raw)throw Error('Write not retained');}catch{throw Error('Safe retry storage unavailable. Food request not sent.');}
+            saved={raw,attempt};
+          }
+          const a=saved.attempt,p=a.payload,base={p_property:scope.propertyId,p_stay:p.stay,p_request:a.request};
+          const clear=()=>{if(root.localStorage.getItem(key)===saved.raw)root.localStorage.removeItem(key);};
+          let result;
+          // A retry first asks the authoritative server, even for a closed stay.
+          // If no record is returned, resend the exact same key and payload.
+          if(!fresh){
+            result=await this.rpc('bite_guest_food_manual_recover_v1',base);this.assertCurrent(scope);
+            if(result!==null){if(!manualFoodResultValid(result))throw Error('Request recovery not confirmed.');clear();return result;}
+          }
+          try{
+            result=await this.rpc('bite_guest_food_manual_submit_v1',{...base,p_restaurant:p.restaurant,p_lines:p.lines,p_quote_token:p.quoteToken});
+          }catch(error){
+            // A known database rejection on the first (never retried) attempt
+            // can be reviewed afresh. A previously ambiguous attempt remains
+            // blocked until its exact outcome is verified; never mint a new key.
+            if(fresh&&this.current(scope)&&['42501','22023','23505','40001','P0001','P0002'].includes(error?.code))clear();
+            throw error;
+          }
+          this.assertCurrent(scope);
+          if(!manualFoodResultValid(result))throw Error('Food request not confirmed. Check or retry the same request.');
+          clear();return result;
+        });
       },
       async mutate(key,operation,options={}){
         if(locks.has(key)||locks.size)return false;
