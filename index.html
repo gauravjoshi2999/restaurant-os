@@ -1503,7 +1503,7 @@ body[data-role="owner"] #ownerQuickPosBtn{min-height:44px;padding:10px 16px;whit
 .pos-original-receipt-items .btn{font-size:11px;min-height:38px;max-width:100%;white-space:normal}
 @media(max-width:430px){.pos-original-receipts,.pos-original-receipt-items .btn{width:100%}}
 </style>
-<script src="./assets/bite-pos-drafts.js?v=20261114-owner-scope2-r05r08-delete-retry1"></script>
+<script src="./assets/bite-pos-drafts.js?v=20261203-p056-local-save-failure1"></script>
 <script src="./assets/bite-pos-v2.js?v=20261119-reconcile1-r01scope2"></script>
 <script src="./assets/bite-pos-reports.js?v=20261122-r07-exact-count"></script>
 <script src="./assets/bite-pos-visits.js?v=20261117-step2"></script>
@@ -4220,7 +4220,7 @@ document.getElementById('orderForm').addEventListener('submit',async e=>{
   }catch(refreshError){console.warn('POS post-save refresh failed',refreshError);}
   if(sharePayload)showPosWhatsAppBillDialog(sharePayload);
   else alert(channel.startsWith('POS - ')?'POS sale successfully save ho gayi.':'Order successfully create ho gaya.');
- }catch(err){void window.BitePOS?.saveNow();alert('Order save nahi hua: '+(err.message||String(err))+'\nYour draft is preserved; correct and retry.');}
+ }catch(err){void window.BitePOS?.saveNow();alert('Order save nahi hua: '+(err.message||String(err))+'\nKeep the bill open. Check the draft status and bill history before retrying.');}
  finally{btn.disabled=false;}
 });
 async function openDeliveryWhatsAppShare(message,waUrl,shareCurrent=()=>false,handoverConfirmed=false){
