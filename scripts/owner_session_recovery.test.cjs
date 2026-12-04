@@ -110,3 +110,13 @@ test('saved Owner session never reveals legacy dashboard before Professional sel
  assert(body.includes("document.getElementById('passwordSetupModal').classList.add('show');document.body.classList.remove('bite-session-check');return"),'required password change still reveals its screen');
  assert(html.includes('body.bite-session-check #mainApp{display:none!important}'),'boot CSS prevents old dashboard paint');
 });
+
+test('P134 a new login watchdog resets the splash and ignores the previous deadline',()=>{
+ const scheduled=[],recovery={hidden:false},loading=[{hidden:true},{hidden:true}];
+ const doc={body:{classList:{contains:()=>true}},getElementById:()=>recovery,querySelectorAll:()=>loading};
+ const timer={setTimeout(fn){scheduled.push(fn);}};
+ watchBoot(doc,timer);watchBoot(doc,timer);
+ assert.equal(recovery.hidden,true);assert.ok(loading.every(x=>!x.hidden));
+ scheduled[0]();assert.equal(recovery.hidden,true);assert.ok(loading.every(x=>!x.hidden));
+ scheduled[1]();assert.equal(recovery.hidden,false);assert.ok(loading.every(x=>x.hidden));
+});
