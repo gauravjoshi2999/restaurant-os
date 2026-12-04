@@ -509,6 +509,21 @@ async function main(){
   await sign(c);
   const lv={staffId:raceStaff,from:dates.day,to:dates.day,type:'Unpaid',reason:'Synthetic race leave'};
   const l1=(await call('leave_save',lv)).id,l2=(await call('leave_save',{...lv,reason:'Second pending leave'})).id;
+  const priorDays=(await c.query("select ($1::date+1)::text approved_day,($1::date+2)::text pending_day,($1::date+3)::text decline_day",[raceDay])).rows[0];
+  const approvedLeave=(await call('leave_save',{staffId:raceStaff,from:priorDays.approved_day,to:priorDays.approved_day,type:'Unpaid',reason:'Before salary approval'})).id;
+  const pendingLeave=(await call('leave_save',{staffId:raceStaff,from:priorDays.pending_day,to:priorDays.pending_day,type:'Unpaid',reason:'Pending leave in salary month'})).id;
+  const declinedLeave=(await call('leave_save',{staffId:raceStaff,from:priorDays.decline_day,to:priorDays.decline_day,type:'Unpaid',reason:'Can still decline pending leave'})).id;
+  await c.query('reset role');
+  const leaveVersion=async id=>(await c.query('select updated_at::text updated_at from restaurant_employee_leaves where id=$1',[id])).rows[0].updated_at;
+  const approvedVersion=await leaveVersion(approvedLeave),pendingVersion=await leaveVersion(pendingLeave),declineVersion=await leaveVersion(declinedLeave);
+  await sign(c);
+  await call('leave_review',{id:approvedLeave,decision:'Approved',expectedUpdated:approvedVersion,reason:'Reviewed before payroll'});
+  await c.query('reset role');
+  const beforeApprovedLeave=(await c.query('select to_jsonb(l) j from restaurant_employee_leaves l where id=$1',[approvedLeave])).rows[0].j;
+  const beforeApprovedVersion=await leaveVersion(approvedLeave);
+  await sign(c);
+  const leaveRaceStaff=(await call('staff_save',{name:'Synthetic payroll leave race',role:'Chef',joined:dates.month,salary:'1000',note:'Disposable lock test'})).id;
+  const leaveRace=(await call('leave_save',{staffId:leaveRaceStaff,from:priorDays.approved_day,to:priorDays.approved_day,type:'Unpaid',reason:'Pending until payroll lock'})).id;
   await c.query('reset role');
   // No external credentials: independent local PostgreSQL sessions; observe actual lock blocking.
   const writer=await connect(),contender=await connect();
@@ -549,7 +564,29 @@ async function main(){
    await c.query('reset role');
    assert.equal((await c.query('select count(*)::int n from restaurant_employee_salary_closings where employee_id=$1 and owner_recalled_at is null',[raceStaff])).rows[0].n,1);
    console.log('PASS P120/P123 actual two-session lock overlap: one leave approval, payroll versus attendance, original recorder and Professional audit actor');
-   summary.checks.push('P120/P123 candidate actual concurrent lock overlap, legacy payroll RPC and Professional recorder compatibility');
+   // Effective leave changes must be blocked by the same completed salary
+   // period in both canonical Professional and legacy/direct paths.
+   await sign(c);
+   await reject(()=>call('leave_review',{id:pendingLeave,decision:'Approved',expectedUpdated:pendingVersion,reason:'Cannot change approved salary basis'}),/Leave locked by approved salary/);
+   await reject(()=>call('leave_cancel',{id:approvedLeave,expectedUpdated:beforeApprovedVersion,reason:'Cannot cancel after salary approval'}),/Leave locked by approved salary/);
+   await call('leave_review',{id:declinedLeave,decision:'Declined',expectedUpdated:declineVersion,reason:'No change to approved payroll'});
+   await c.query('reset role');
+   await reject(()=>c.query('delete from restaurant_employee_leaves where id=$1',[approvedLeave]),/Leave locked by approved salary/);
+   await reject(()=>c.query("update restaurant_employee_leaves set leave_type='Other' where id=$1",[approvedLeave]),/Leave locked by approved salary/);
+   await reject(()=>c.query('update restaurant_employee_leaves set start_date=$2,end_date=$2 where id=$1',[approvedLeave,dates.day]),/Leave locked by approved salary/);
+   assert.deepEqual((await c.query('select to_jsonb(l) j from restaurant_employee_leaves l where id=$1',[approvedLeave])).rows[0].j,beforeApprovedLeave);
+   assert.equal((await c.query('select status from restaurant_employee_leaves where id=$1',[pendingLeave])).rows[0].status,'Pending');
+   assert.equal((await c.query('select status from restaurant_employee_leaves where id=$1',[declinedLeave])).rows[0].status,'Rejected');
+   // Open current-month leave remains unaffected by closing a prior month.
+   // Use exact server timestamp from the canonical row, not display precision.
+   const openUpdated=await leaveVersion(l1);await sign(c);
+   await call('leave_cancel',{id:l1,expectedUpdated:openUpdated,reason:'Open current month cancellation'});
+   await c.query('reset role');
+   await race(w=>w.query("select public.owner_close_employee_salary_month($1,$2,$3,1000,0,0,0,0,0,$4,'Synthetic leave race approval')",[ids.r,leaveRaceStaff,dates.month,randomUUID()]),s=>s.query("update public.restaurant_employee_leaves set status='Approved' where id=$1",[leaveRace]),'23514');
+   assert.equal((await c.query('select status from restaurant_employee_leaves where id=$1',[leaveRace])).rows[0].status,'Pending');
+   const privileges=(await c.query("select has_function_privilege('anon','private.bite_guard_approved_leave_payroll()','execute') a,has_function_privilege('authenticated','private.bite_guard_approved_leave_payroll()','execute') b")).rows[0];assert.deepEqual(privileges,{a:false,b:false});
+   console.log('PASS P120/P123 approved payroll preserves effective leave basis, allows decline/open month cancellation and concurrent salary wins safely');
+   summary.checks.push('P120/P123 candidate actual concurrent lock overlap, legacy payroll RPC and Professional recorder compatibility','P120/P123 approved payroll protects effective leave basis; current open month and pending decline allowed; concurrent leave approval vs payroll tested');
   }finally{await writer.end();await contender.end();}
 
   fs.writeFileSync(path.join(root,'docs/owner-professional/operations-test-evidence.json'),JSON.stringify(summary,null,2)+'\n');
