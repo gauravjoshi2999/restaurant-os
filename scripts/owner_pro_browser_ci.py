@@ -140,6 +140,15 @@ def main():
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "en"')
                 page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
                 assert 'Today’s work' in page.locator('.home-welcome').inner_text()
+                # P133: reload the same local fixture, not just its DOM. The selected
+                # user/property preference must survive a new app instance.
+                page.reload(wait_until='domcontentloaded')
+                page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
+                assert page.evaluate('window.qaOwner.app.s.uiLanguage') == 'en'
+                assert 'Today’s work' in page.locator('.home-welcome').inner_text()
+                english_date = page.evaluate('window.qaOwner.app.date("2026-11-30")')
+                assert not any('\u0900' <= char <= '\u097f' for char in english_date), english_date
+                assert '30' in english_date and '2026' in english_date, english_date
                 # Reproduce the reported English Rooms screen at phone width.
                 # This region contains only system-generated UI, not guest names or room notes.
                 page.set_viewport_size({'width': 390, 'height': 900})
@@ -173,6 +182,14 @@ def main():
                 page.wait_for_function('window.qaOwner.app.s.uiLanguage === "hi"')
                 page.evaluate('async () => { await window.qaOwner.app.go("home"); }')
                 assert 'आज का काम' in page.locator('.home-welcome').inner_text()
+                page.reload(wait_until='domcontentloaded')
+                page.wait_for_function('window.qaOwner?.app && window.qaOwner.app.ready("shell")')
+                assert page.evaluate('window.qaOwner.app.s.uiLanguage') == 'hi'
+                assert 'आज का काम' in page.locator('.home-welcome').inner_text()
+                hindi_date = page.evaluate('window.qaOwner.app.date("2026-11-30")')
+                assert any('\u0900' <= char <= '\u097f' for char in hindi_date), hindi_date
+                assert '30' in hindi_date and '2026' in hindi_date, hindi_date
+                print('PASS P133 English/Hindi Settings choice survives reload; shared date presentation follows language.',flush=True)
                 page.evaluate('async () => { await window.qaOwner.app.go("hotel"); }')
                 hindi_board = page.locator('.h-command').inner_text()
                 assert 'कमरे और मेहमान' in hindi_board and 'कमरे भरे' in hindi_board and 'नया चेक-इन' in hindi_board, hindi_board
