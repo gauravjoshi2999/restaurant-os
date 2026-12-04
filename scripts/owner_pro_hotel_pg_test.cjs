@@ -65,6 +65,62 @@ await c.query('savepoint overnight_move');const priorArrival=(await sql("select 
 await c.query('savepoint departure_move');await admin("update public.bite_stays set day_use=false,arrival=$2::date,departure=$3::date,room_occupied_from=($2::date+time '12:00')at time zone 'Asia/Kolkata',scheduled_arrival_at=($2::date+time '12:00')at time zone 'Asia/Kolkata',expected_checkout_at=($3::date+time '23:59')at time zone 'Asia/Kolkata' where id=$1",[recBooked.stays[0].id,priorArrival,day]);await admin("update public.bite_folio_entries set amount=2000,tax_amount=0,tax_rate=0,service_from=$2::date,service_to=$3::date,unit_rate=1000,policy_tag=null where folio_id=$1 and kind='charge'and category='room'",[recBooked.stays[0].folio_id,priorArrival,day]);const lastDayMove=await quote({...segmentSpec,departure:day});assert.equal(Number(lastDayMove.total),2000);ok('departure-day room move does not invent another overnight charge');await c.query('rollback to departure_move');await c.query('release departure_move');
 await c.query('savepoint family_scenario');const companion=crypto.randomUUID(),cf=crypto.randomUUID(),cb=crypto.randomUUID();for(const id of [cf,cb])await admin("insert into public.bite_guest_documents(id,property_id,guest_id,kind,mime_type,byte_size,object_path,status,created_by,completed_at,subject_key) values($1,$2,$3,'masked_id','image/png',20,$4,'ready',$5,now(),$6)",[id,property,guest,property+'/'+guest+'/'+id+'.png',owner,companion]);const party={name:'Synthetic Guest B',subject_key:companion,id_front:cf,id_back:cb},familyReg={...reg(),male:2,additional_ids:[party]};const groupSpec=spec(rooms[3],{rooms:[{room_id:rooms[3],nightly_rate:1000,adults:2,children:0,registration:{...familyReg,family_guest_ids:[party]}},{room_id:rooms[4],nightly_rate:1200,adults:1,children:0,registration:reg()}]});const gq=await quote(groupSpec);const gb=await cmd('book',{quote:groupSpec,quote_hash:gq.hash,guest_id:guest,registration:familyReg,family_name:'Synthetic family',advance:{amount:500,method:'Cash'},security:{amount:100,method:'Cash'}});ok('family check-in allocates rooms atomically',gb.stays.length===2&&!!gb.group_id);const target=gb.stays[0];ws=await api('bite_owner_pro_hotel_workspace',[property]);const due=Number(ws.folios.find(x=>x.id===target.folio_id).totals.balance);const gout=await cmd('checkout',{stay_ids:[target.id],expected_balance:due,cash:0,upi:0,card:0,apply_deposit:true,allow_credit:true,due_date:next,credit_reason:'Synthetic approved guest credit'});ok('selected family room credit checkout issues canonical invoice',Number(gout.stays[0].invoice.credit.amount)===due-100);ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(ws.stays.find(x=>x.id===gb.stays[1].id).status,'in_house');ok('unselected family room remains in house');const recovery=crypto.randomUUID(),recoveryPayload={folio_id:target.folio_id,amount:100,method:'Cash',verified:false};await cmd('payment',recoveryPayload,recovery);await cmd('payment',recoveryPayload,recovery);ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(Number(ws.folios.find(x=>x.id===target.folio_id).totals.balance),due-200);assert.equal(Number(ws.folios.find(x=>x.id===target.folio_id).invoice_snapshot.credit.amount),due-100);ok('credit recovery receipt once and original invoice immutable');await c.query('rollback to family_scenario');await c.query('release family_scenario');
 
+
+ // Explicit independent V1 scenario tests, not a new feature or production migration.
+ // Phone group booking exactly three rooms/two nights, indivisible-per-room
+ // allocation (₹14,000) and original advance. All synthetic and rolled back.
+ await c.query('savepoint v1_three_room_booking');
+ const groupEnd=(await sql("select ($1::date+3)::text d",[day]))[0].d;
+ const packageRooms=rooms.slice(3,6),rates=[2333.33,2333.33,2333.34];
+ const packageSpec=spec(packageRooms[0],{mode:'reserve',arrival:tomorrow,departure:groupEnd,arrival_time:'12:00',departure_time:'11:00',
+  rooms:packageRooms.map((room_id,i)=>({room_id,nightly_rate:rates[i],adults:1,children:0}))});
+ const scopeCounts=async()=> (await admin("select (select count(*)::int from public.bite_stays where property_id=$1) stays,(select count(*)::int from public.bite_folios where property_id=$1) folios,(select count(*)::int from public.bite_booking_groups where property_id=$1) groups,(select count(*)::int from public.bite_folio_entries where property_id=$1) entries",[property]))[0];
+ const beforePackage=await scopeCounts(),packageQuote=await quote(packageSpec);
+ assert.equal(Math.round(Number(packageQuote.total)*100),1400000);
+ assert.deepEqual(packageQuote.rooms.map(x=>Math.round(Number(x.quote.total)*100)),[466666,466666,466668]);
+ const packagePayload={quote:packageSpec,quote_hash:packageQuote.hash,guest_id:guest,source:'phone',family_name:'Synthetic phone group',advance:{amount:1500,method:'Cash'}};
+ const packageRequest=crypto.randomUUID(),packageBooking=await cmd('book',packagePayload,packageRequest);
+ assert.ok(packageBooking.group_id);assert.equal(packageBooking.stays.length,3);
+ assert.equal(new Set(packageBooking.stays.map(x=>x.id)).size,3);assert.equal(new Set(packageBooking.stays.map(x=>x.folio_id)).size,3);
+ assert.deepEqual(await cmd('book',packagePayload,packageRequest),packageBooking);
+ const packageIds=packageBooking.stays.map(x=>x.id),packageFolios=packageBooking.stays.map(x=>x.folio_id);
+ const packageRows=await admin("select id,room_id,status,group_id,arrival::text,departure::text,booking_source from public.bite_stays where id=any($1::uuid[])",[packageIds]);
+ assert.equal(packageRows.length,3);
+ assert.ok(packageRows.every(x=>x.status==='reserved'&&x.group_id===packageBooking.group_id&&x.arrival===tomorrow&&x.departure===groupEnd&&x.booking_source==='phone'));
+ assert.deepEqual(packageRows.map(x=>x.room_id).sort(),packageRooms.slice().sort());
+ const packageEntries=async(kind)=>(await admin("select count(*)::int n,coalesce(sum(amount)*100,0)::bigint::text paise from public.bite_folio_entries where folio_id=any($1::uuid[]) and kind=$2",[packageFolios,kind]))[0];
+ assert.deepEqual(await packageEntries('advance'),{n:1,paise:'150000'});
+ assert.deepEqual(await packageEntries('charge'),{n:0,paise:'0'});
+ const afterPackage=await scopeCounts();assert.deepEqual(afterPackage,{stays:beforePackage.stays+3,folios:beforePackage.folios+3,groups:beforePackage.groups+1,entries:beforePackage.entries+1});
+ ok('P011/P022 phone group three rooms two nights exact 1400000 paise and one 150000 paise advance, replay preserves all sources');
+ await bad('P014 future reserved room unavailable despite no current occupant',()=>quote(spec(packageRooms[0],{mode:'reserve',arrival:tomorrow,departure:groupEnd})),/unavailable|overlap/i);
+ assert.deepEqual(await scopeCounts(),afterPackage);
+ const cancelTarget=packageBooking.stays[0],packageWorkspace=await api('bite_owner_pro_hotel_workspace',[property]);
+ const cancelVersion=packageWorkspace.stays.find(x=>x.id===cancelTarget.id).owner_pro_version;
+ const cancelPayload={id:cancelTarget.id,expected_version:cancelVersion,status:'cancelled',retain:100,method:'Cash',reason:'Synthetic selected room cancelled',refund_recorded:true};
+ const cancelRequest=crypto.randomUUID(),cancelResult=await cmd('cancel',cancelPayload,cancelRequest);
+ assert.deepEqual(await cmd('cancel',cancelPayload,cancelRequest),cancelResult);
+ const remainingPackage=await api('bite_owner_pro_hotel_workspace',[property]);
+ assert.equal(remainingPackage.stays.find(x=>x.id===cancelTarget.id).status,'cancelled');
+ assert.ok(packageBooking.stays.slice(1).every(x=>remainingPackage.stays.find(y=>y.id===x.id).status==='reserved'));
+ assert.equal(Number(remainingPackage.folios.find(x=>x.id===cancelTarget.folio_id).totals.balance),0);
+ assert.equal(Number(remainingPackage.folios.find(x=>x.id===cancelTarget.folio_id).totals.charges),100);
+ assert.equal(remainingPackage.refund_links.filter(x=>x.folio_id===cancelTarget.folio_id).reduce((n,x)=>n+Number(x.amount),0),1400);
+ ok('P018 selected group room cancellation retains 100 and returns 1400 once, other rooms remain reserved');
+ await c.query('rollback to v1_three_room_booking');await c.query('release v1_three_room_booking');
+ await c.query('savepoint v1_maintenance_quote');
+ const maintenanceRoom=rooms[5],maintenanceSpec=spec(maintenanceRoom,{mode:'reserve',arrival:tomorrow,departure:groupEnd});
+ const validQuote=await quote(maintenanceSpec);
+ const invalidCapacity={...maintenanceSpec,rooms:[{...maintenanceSpec.rooms[0],adults:4}]};
+ await bad('P023 adult capacity exceeded at authoritative quote',()=>quote(invalidCapacity),/capacity/i);
+ await bad('P023 child capacity exceeded at authoritative quote',()=>quote({...maintenanceSpec,rooms:[{...maintenanceSpec.rooms[0],children:3}]}),/capacity/i);
+ await api('bite_property_command',[property,'room_status',{id:maintenanceRoom,status:'blocked',note:'Synthetic maintenance after quote'},crypto.randomUUID()]);
+ const blockedBefore=await scopeCounts();
+ await bad('P015 confirmed quote cannot book room blocked after review',()=>cmd('book',{quote:maintenanceSpec,quote_hash:validQuote.hash,guest_id:guest,source:'phone',advance:{amount:100,method:'Cash'}}),/unavailable|blocked|maintenance/i);
+ assert.deepEqual(await scopeCounts(),blockedBefore);
+ ok('P015 stale maintenance quote leaves no stay, folio, group or receipt');
+ await c.query('rollback to v1_maintenance_quote');await c.query('release v1_maintenance_quote');
+
 await c.query('savepoint group_arrival');
 const gaAcl=(await admin("select has_function_privilege('anon','public.bite_owner_pro_group_arrival(uuid,uuid,jsonb,uuid)','execute') as anonymous,has_function_privilege('authenticated','public.bite_owner_pro_group_arrival(uuid,uuid,jsonb,uuid)','execute') as authenticated"))[0];
 assert.deepEqual(gaAcl,{anonymous:false,authenticated:true});
@@ -94,6 +150,26 @@ assert.equal(leftReserved[0].n,2);
 const gaEntries=async(kind)=>(await admin("select count(*)::int n,coalesce(sum(amount),0)::int total from public.bite_folio_entries where folio_id=any($1::uuid[]) and kind=$2",[gaFolios,kind]))[0];
 assert.deepEqual(await gaEntries('charge'),{n:0,total:0});
 assert.deepEqual(await gaEntries('advance'),{n:1,total:400});
+
+ // Individual arrival must reuse the reserved stay/folio while leaving the
+ // other member reserved and the previously received advance untouched.
+ await c.query('savepoint v1_partial_arrival');
+ const partialStay=gaStays[0],partialOther=gaStays[1];
+ const partialSpec=spec(partialStay.room_id,{mode:'checkin',stay_id:partialStay.id,departure:tomorrow,departure_time:'11:00'});
+ const partialQuote=await quote(partialSpec),partialPayload={quote:partialSpec,quote_hash:partialQuote.hash,guest_id:guest,registration:reg(),expected_version:gaWs.stays.find(x=>x.id===partialStay.id).owner_pro_version};
+ const partialKey=crypto.randomUUID(),partialResult=await cmd('book',partialPayload,partialKey);
+ assert.deepEqual(await cmd('book',partialPayload,partialKey),partialResult);
+ assert.equal(partialResult.stays[0].id,partialStay.id);assert.equal(partialResult.stays[0].folio_id,partialStay.folio_id);
+ const partialRows=await admin("select id,status,group_id from public.bite_stays where id=any($1::uuid[])",[gaIds]);
+ assert.equal(partialRows.find(x=>x.id===partialStay.id).status,'in_house');
+ assert.equal(partialRows.find(x=>x.id===partialOther.id).status,'reserved');
+ assert.ok(partialRows.every(x=>x.group_id===gaBooking.group_id));
+ assert.deepEqual(await gaEntries('charge'),{n:1,total:1000});
+ assert.deepEqual(await gaEntries('advance'),{n:1,total:400});
+ assert.deepEqual(await gaEntries('payment'),{n:0,total:0});
+ ok('P019 partial group arrival reuses one stay/folio, other remains reserved, shared advance unchanged');
+ await c.query('rollback to v1_partial_arrival');await c.query('release v1_partial_arrival');
+
 const gaRequest=crypto.randomUUID(),gaConfirmed=await gaCall(gaPayload,gaRequest);
 assert.equal(gaConfirmed.confirmed,true);
 assert.deepEqual(gaConfirmed.stays.map(x=>x.id).sort(),gaIds.slice().sort());
