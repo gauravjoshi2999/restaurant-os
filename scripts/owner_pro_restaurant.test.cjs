@@ -417,3 +417,21 @@ test('P135 receipt recovery clears only the already issued draft and refuses rev
  const denied=harness();await denied.resource.load(denied.scope);const d=recoveryFixture(denied),n=denied.calls.length;denied.setAllowed(false);
  assert.equal(await denied.A.actions['r-recover-issued-receipt']({}),false);assert.equal(d.pending(),true);assert.equal(denied.calls.length,n);
 });
+
+test('P055 last-line removal and starting another bill require review; failed Hold cannot clear the unsaved cart',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});
+ const original=copy(h.A.s.restaurant.draft),id=original.lines[0].id;
+ const writes=()=>h.calls.filter(c=>['bite_owner_pos_issue_v1','bite_owner_room_issue_v1'].includes(c.rpc)||c.mutation==='insert').length;
+ const before=writes();
+ await h.A.actions['r-qty']({id,delta:-1});
+ assert.match(h.A.lastModal.body,/r-line-remove/);assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ h.A.close();assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ await h.A.startPOS({channel:'takeaway'});assert(h.A.lastConfirm);assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ h.setRPC(name=>{if(name==='bite_owner_pos_draft_v1')throw Error('Synthetic Hold network failure');});
+ await assert.rejects(()=>h.A.lastConfirm.onConfirm(),/Hold network failure/);assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ assert.equal(writes(),before);
+ await h.A.actions['r-remove-line']({id});await h.A.forms['r-line-remove']({id,reason:'Synthetic owner-confirmed removal'});
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);assert.equal(writes(),before);
+});
