@@ -499,11 +499,11 @@ async function main(){
   const raceDay=dates.month;
   const raceAttendance=(await call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Initial owner shift',expectedUpdated:null})).id;
   await c.query('reset role');
-  const initial=(await c.query('select updated_at,recorded_by from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
+  const initial=(await c.query('select updated_at::text as updated_at,recorded_by from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
   await sign(c,ids.manager);
-  await call('attendance_save',{id:raceStaff,day:raceDay,status:'Absent',inTime:'',outTime:'',note:'Manager correction with reason',expectedUpdated:initial.updated_at.toISOString()});
+  await call('attendance_save',{id:raceStaff,day:raceDay,status:'Absent',inTime:'',outTime:'',note:'Manager correction with reason',expectedUpdated:initial.updated_at});
   await c.query('reset role');
-  const corrected=(await c.query('select status,recorded_by,updated_at from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
+  const corrected=(await c.query('select status,recorded_by,updated_at::text as updated_at from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
   assert.equal(corrected.status,'Absent');assert.equal(corrected.recorded_by,ids.owner);
   assert.equal((await c.query('select actor_id from private.owner_attendance_history where attendance_id=$1 order by created_at desc limit 1',[raceAttendance])).rows[0].actor_id,ids.manager);
   await sign(c);
@@ -545,7 +545,7 @@ async function main(){
    await race(w=>w.query("select public.owner_close_employee_salary_month($1,$2,$3,1000,0,0,0,0,0,$4,'Synthetic race approval')",[ids.r,raceStaff,dates.month,randomUUID()]),s=>s.query("update public.restaurant_employee_attendance set status='Present' where id=$1",[raceAttendance]),'23514');
    assert.equal((await c.query('select status from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0].status,'Absent');
    await sign(c);
-   await reject(()=>call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Approved month must stay locked',expectedUpdated:corrected.updated_at.toISOString()}),/Attendance locked by approved salary/);
+   await reject(()=>call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Approved month must stay locked',expectedUpdated:corrected.updated_at}),/Attendance locked by approved salary/);
    await c.query('reset role');
    assert.equal((await c.query('select count(*)::int n from restaurant_employee_salary_closings where employee_id=$1 and owner_recalled_at is null',[raceStaff])).rows[0].n,1);
    console.log('PASS P120/P123 actual two-session lock overlap: one leave approval, payroll versus attendance, original recorder and Professional audit actor');
