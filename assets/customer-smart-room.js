@@ -99,12 +99,24 @@ async function refresh({initial=false}={}){
   // revoked access or a service removed by the latest authoritative view.
   const serviceSelect=content.querySelector('#biteSRService'),serviceNote=content.querySelector('#biteSRServiceNote');
   const serviceDraft=!initial&&!state.busy&&!state.recoveryBlocked&&!state.attempt&&serviceSelect&&serviceNote?{service:serviceSelect.value,note:serviceNote.value}:null;
+  const foodOutlet=content.querySelector('#biteSRRestaurant'),foodItem=content.querySelector('#biteSRItem'),foodQuantity=content.querySelector('#biteSRQuantity'),foodNote=content.querySelector('#biteSRNote');
+  const foodDraft=!initial&&!state.busy&&!state.recoveryBlocked&&!state.attempt&&foodOutlet&&foodItem&&foodQuantity&&foodNote?{outlet:foodOutlet.value,item:foodItem.value,quantity:foodQuantity.value,note:foodNote.value,choices:Array.from(content.querySelectorAll('[data-choice]:checked'),n=>n.value)}:null;
   render();
   if(serviceDraft){
    const select=content.querySelector('#biteSRService'),note=content.querySelector('#biteSRServiceNote');
    if(select&&note&&Array.from(select.options).some(o=>o.value===serviceDraft.service)){select.value=serviceDraft.service;note.value=serviceDraft.note;}
   }
-  status.textContent=state.recoveryBlocked?recoveryWarning:'Hotel access verified.';
+  let foodChanged=false;
+  if(foodDraft){
+   const outlet=content.querySelector('#biteSRRestaurant'),item=content.querySelector('#biteSRItem'),quantity=content.querySelector('#biteSRQuantity'),note=content.querySelector('#biteSRNote');
+   if(outlet&&item&&quantity&&note&&outlet.value===foodDraft.outlet&&Array.from(item.options).some(o=>o.value===foodDraft.item)){
+    item.value=foodDraft.item;renderOptions();
+    const choices=Array.from(content.querySelectorAll('[data-choice]'));
+    if(foodDraft.choices.every(id=>choices.some(n=>n.value===id))){quantity.value=foodDraft.quantity;note.value=foodDraft.note;for(const n of choices)n.checked=foodDraft.choices.includes(n.value);}
+    else foodChanged=true;
+   }else foodChanged=true;
+  }
+  status.textContent=state.recoveryBlocked?recoveryWarning:foodChanged?'Hotel access verified. Menu changed; review the food selection and options again.':'Hotel access verified.';
  }catch(e){if(!current(seq,token))return;clearView();status.textContent=e.code==='42501'?'Guest access expired or revoked. Ask reception for a new link.':safeError();content.innerHTML='<button type="button" data-sr="refresh">Retry access</button>';}
 }
 async function mutate(action,serviceDetails){
