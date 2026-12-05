@@ -8,6 +8,15 @@ for cmd in pg_dump pg_restore gpg sha256sum mktemp stat; do command -v "$cmd" >/
 [[ -n ${PGHOST:-} && -n ${PGUSER:-} && -n ${PGDATABASE:-} ]] || fail 'Configure PGHOST, PGUSER and PGDATABASE in your private terminal.'
 [[ ${PGSSLMODE:-} == verify-full ]] || fail 'Set PGSSLMODE=verify-full and configure the trusted server certificate.'
 [[ -z ${PGPASSWORD:-} ]] || fail 'Use a private .pgpass/PGPASSFILE rather than PGPASSWORD.'
+# libpq service settings precede environment defaults. Restrict this helper to
+# one explicit TCP endpoint and a plain database name; do not accept another
+# connection specification that could replace certificate verification.
+[[ -z ${PGSERVICE:-} ]] || fail 'Unset PGSERVICE; configure the explicit connection variables.'
+[[ "$PGHOST" =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ && -z ${PGHOSTADDR:-} ]] || fail 'Use one TCP DNS hostname or IPv4 address in PGHOST, without PGHOSTADDR.'
+[[ "$PGDATABASE" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]*$ ]] || fail 'Use a plain PGDATABASE name, not a connection string or URI.'
+[[ -z ${PGPORT:-} || "$PGPORT" =~ ^[0-9]+$ ]] || fail 'Use one numeric PGPORT.'
+# libpq can otherwise prefer GSS encryption instead of verified TLS.
+export PGGSSENCMODE=disable
 [[ -d "$1" && ! -L "$1" ]] || fail 'Create a private output directory outside your Git repository.'
 out=$(cd -- "$1" && pwd -P)
 [[ -O "$out" ]] || fail 'Private output directory must be owned by the current user.'

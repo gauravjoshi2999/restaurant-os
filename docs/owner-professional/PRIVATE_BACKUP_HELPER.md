@@ -8,6 +8,8 @@ Supabase Free does not include managed automatic backups. Official guidance:
 
 Use a trusted Linux/WSL terminal with compatible PostgreSQL client tools (server currently PostgreSQL 17), GnuPG, and a private output directory outside Git. In the Supabase Connect dialog obtain the direct/session connection information and trusted CA certificate. Configure PGHOST, PGPORT, PGUSER, PGDATABASE, PGSSLMODE=verify-full and the trusted CA using libpq configuration; store the database password in a private, permission-0600 .pgpass/PGPASSFILE. Never paste passwords or private keys into chat or commit them. Independently verify your OpenPGP recipient fingerprint and ensure its private key is available locally for the integrity check. Keep the private key offline and separate from the backup.
 
+The helper accepts one explicit TCP DNS hostname (or IPv4 address), one optional numeric port, and a plain database name. Unset `PGSERVICE` and `PGHOSTADDR` first; do not place a connection URI or keyword connection string in `PGDATABASE`. Unix sockets and endpoint lists are deliberately rejected. PostgreSQL service settings can override environment defaults, and GSS encryption can take precedence over TLS; the helper forces `PGGSSENCMODE=disable` and continues to require `PGSSLMODE=verify-full` with a trusted CA. These restrictions are for the private capture helper only, not changes to the database or other applications.
+
 Run:
 
 ```bash
