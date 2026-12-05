@@ -218,3 +218,16 @@ test('P048/P065 issued hotel bill print popup failure and repeated print/PDF ret
  assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
  assert.equal(h.requests.size,0);assert.deepEqual(folio.invoice_snapshot,snapshot);
 });
+
+
+test('P035 revoked guest-register access during final private copy validation prevents download',async()=>{
+ const h=await setup(),row=h.addCopy({kind:'masked_id'});
+ await h.A.actions['h-guest-documents']({id:h.guest.id});
+ const validate=h.root.BiteGuestDocuments.validate;
+ h.root.BiteGuestDocuments.validate=async(...args)=>{const result=await validate(...args);h.state.role='receptionist';h.state.perms=[];return result;};
+ await assert.rejects(()=>h.A.actions['h-document-download']({id:h.guest.id,documentId:row.id}),/अनुमति/);
+ assert.equal(h.events.filter(x=>x.type==='download').length,0);
+ assert.equal(h.events.filter(x=>x.type==='url-create').length,0);
+ assert.equal(h.documents.get(row.id).status,'ready');
+ assert(h.objects.has(row.object_path));
+});

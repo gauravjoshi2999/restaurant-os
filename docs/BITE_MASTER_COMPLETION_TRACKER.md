@@ -1,5 +1,12 @@
 # Bite master completion tracker
 
+## 5 December 2026 — P035 returning guest private ID history and permission recheck
+
+- #433 exact parent 5121b416 [CI 47479414778](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479414778) final 22/22 PASS; [static 145546544060](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479414778/job/145546544060) 1624/1624 Node tests and P048/P065 hotel immutable issued invoice retry test 1030 PASS. #429 exact bbdec635 [CI 47479943254](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479943254) final 22/22; static 145548234880 1696/1696 including P065 and P082. Physical acceptance remains open.
+- P035 source inspection: private copy download already rechecks permission after readCopy, but awaits final validation before creating a private download URL without another permission check. Added documentGuest recheck after final validation, scoped UI regression with revoked guest-register permission during validation, and disposable PostgreSQL returning-guest regression: pending new masked front denies check-in, no bytes denies finish, synthetic Storage metadata enables exact begin/finish replay and one completion audit, new stay links replacement front and existing back, previous registration/invoice and all three ready copies retained, exact stay retry and foreign list denied. The new tests are written, NOT RUN at this checkpoint; actual physical ID upload and legally required retention/deletion policy acceptance remain separate. No production data, Storage, schema or policy change. No additional paid resources. No claim of P035 full acceptance.
+- #437 4ee8a52 static failed 1/1610 full adapter tests on mutable history scope; correction 8b584603 [CI 47481583705](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47481583705) pending. Maintain all recovery and provider gates.
+
+
 
 ## 4 December 2026 — check-in UX and named receipt candidate integration (#458)
 
