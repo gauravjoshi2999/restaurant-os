@@ -279,3 +279,22 @@ test('P031 removing one check-in copy preserves the other side and guest history
  assert.equal(d.back,'');assert(h.events.some(e=>e.type==='url-revoke'&&e.url===replacement));
  assert.equal(h.events.filter(e=>e.type==='upload'||e.type==='remove'||e.type==='request').length,0);
 });
+
+test('P048 multi-room invoice export fails closed on missing or duplicate stay selections',async()=>{
+ const h=await setup(),issued=h.A.s.hotel.stays.filter(s=>s.invoice?.number);
+ assert(issued.length>=2);
+ const s=issued[0],missing='synthetic-unknown-stay';
+ const beforeRPC=h.events.filter(x=>x.type==='rpc').length;
+ for(const ids of [[s.id,missing],[s.id,s.id],[missing]]){
+  await h.A.actions['h-invoice']({ids});
+  for(const action of ['h-invoice-print','h-invoice-download','h-invoice-share','h-invoice-copy']){
+   await assert.rejects(()=>h.A.actions[action]({}),/Bill unavailable/);
+  }
+ }
+ assert.equal(h.events.filter(x=>['download','url-create','native-share','handoff'].includes(x.type)).length,0);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
+ assert.equal(h.requests.size,0);
+ await h.A.actions['h-invoice']({ids:issued.slice(0,2).map(s=>s.id)});
+ await h.A.actions['h-invoice-download']({});
+ for(const row of issued.slice(0,2))assert(h.A.dialog.body.includes(row.invoice.number));
+});
