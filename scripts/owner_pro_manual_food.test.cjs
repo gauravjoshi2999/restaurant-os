@@ -47,3 +47,12 @@ test('P102 cart quantities are editable; changed selection invalidates prior rev
  await A.actions['h-manual-food-remove']({i:0});
  assert.match(A.dialog.body,/No items selected/);
 });
+
+test('P087 permanent room QR is shown for authorized room, not stale scope or revoked permission',async()=>{
+ const {A,s,state}=await setup();A.p={id:s.roomId};
+ const html=A.routes['room-detail'].render();
+ assert.match(html,/room-qr-card\.html#room-entry=/);
+ assert(!/#room=[a-f0-9]{64}/.test(html));
+ state.perms=['hotel_rooms'];assert.doesNotMatch(A.routes['room-detail'].render(),/room-qr-card\.html/);
+ state.perms.push('checkin');state.key='scope-b';assert.doesNotMatch(A.routes['room-detail'].render(),/room-qr-card\.html/);
+});
