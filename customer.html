@@ -2149,6 +2149,7 @@ async function continueLiveCheckout(){
  const pending=pendingLiveCheckout,accountSequence=bitePaymentAccountSequence;
  if(!pending?.id)throw new Error('No current checkout. Sign in to see your orders.');
  if(pending.confirmationRequired&&!pending.sessionNeedsReplacement)await window.BiteOrderConfirmation.assertApproved(sb,pending.id);
+ if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
  const createdMs=Date.parse(pending.intentCreatedAt||'');
  if(Number.isFinite(createdMs)&&Date.now()-createdMs>15*60*1000){
   const last=await verifyPendingLiveCheckout();
@@ -2182,6 +2183,7 @@ async function continueLiveCheckout(){
   const {data,error}=await sb.functions.invoke('bite-live-create-session',{body:{intent_id:pending.id}});
   if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
   if(error||!data?.payment_session_id){let detail=null;try{detail=await error?.context?.json?.();}catch{}
+   if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
    if(['previous_payment_unresolved','previous_order_review'].includes(detail?.status)){
     pending.verifyOnly=true;
     const recovered=await window.BiteCustomerExtras?.recoverEarlierPayment?.(detail.intent_id,pending.id,activeCustomerId);

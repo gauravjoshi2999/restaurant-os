@@ -3,7 +3,7 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const source=fs.readFileSync(path.join(__dirname,'../assets/owner-order-confirmations.js'),'utf8');
 const end=source.indexOf(" if(typeof document!=='undefined')document.addEventListener");
 const preludeEnd=source.indexOf(' const esc=');
-const refreshStart=source.indexOf(' async function refresh(){');
+const refreshStart=source.indexOf(' async function refresh(');
 assert(refreshStart>=0);
 const functions=source.slice(source.indexOf(' let db='),preludeEnd>=0?preludeEnd:refreshStart)+source.slice(refreshStart,end>=0?end:source.length);
 const A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002';
