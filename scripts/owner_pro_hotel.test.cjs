@@ -13,7 +13,7 @@ assert.match(source,/field\('चेक-इन तारीख','arrival'/,'Arriv
 assert.match(source,/field\('चेकआउट तारीख','departure'/,'Departure date must not be labelled as time');
 assert.match(source,/visits\.find\(s=>s\.registration\?\.id_front&&s\.registration\?\.id_back\)/,'Use a complete existing private ID pair for repeat guests');
 assert.match(source,/h-checkin-id-view/,'Returning guest gets authorized private ID review');
-console.log('PASS OCI toggle, date labels and returning guest private ID review guards');assert.match(source,/actionHotel\('h-id-file'[\s\S]*?finally\{el\.value='';/,'ID photo input must clear after success or failure so the same camera file can be retried');console.log('PASS ID photo picker allows same-file retry after a failed preparation');
+console.log('PASS OCI toggle, date labels and returning guest private ID review guards');assert.match(source,/actionHotel\('h-id-file'[\s\S]*?finally\{\s*el\.value='';/,'ID photo input must clear after success or failure so the same camera file can be retried');console.log('PASS ID photo picker allows same-file retry after a failed preparation');
 const fixturePath=path.join(__dirname,'fixtures/owner_pro_hotel_data.json');if(fs.existsSync(fixturePath)){const fixture=JSON.parse(fs.readFileSync(fixturePath,'utf8'));h=harness(fixture);await h.module.load(h.A.scope());
  const unchanged=h.A.s.hotel.stays.find(stay=>stay.status==='inhouse');
  assert(unchanged,'fixture must include an occupied stay');
