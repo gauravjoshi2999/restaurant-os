@@ -18,7 +18,14 @@ stamp=$(date -u +%Y%m%dT%H%M%SZ)
 target="$out/BITE-db-$stamp.dump.gpg"
 [[ ! -e "$target" && ! -e "$target.sha256" ]] || fail 'Archive already exists; choose a new capture.'
 tmp=$(mktemp -d "$out/.bite-backup.XXXXXXXX")
-trap 'rm -rf -- "$tmp"' EXIT
+cleanup() {
+  # Remove only our own staged checksum if our archive was not published.
+  if [[ "$target.sha256" -ef "$tmp/checksum" && ! "$target" -ef "$tmp/archive.gpg" ]]; then
+    rm -f -- "$target.sha256" || true
+  fi
+  rm -rf -- "$tmp"
+}
+trap cleanup EXIT
 printf 'Capturing a single PostgreSQL snapshot; no plaintext file is written.\n' >&2
 # Use a full custom-format pg_dump. Do not ignore any dump failure or exclude
 # schemas automatically. Supabase-managed objects may require a compatible target.
@@ -28,9 +35,13 @@ pg_dump --no-password --format=custom --lock-wait-timeout=10s | \
 # Verify decryption and every archive entry can be decoded to SQL, without
 # persisting unencrypted data. Requires the private key locally; not a restore.
 gpg --decrypt "$tmp/archive.gpg" | pg_restore --file=/dev/null
-# Publish the completed archive only after both pipeline stages succeed.
-ln -- "$tmp/archive.gpg" "$target"
-( cd -- "$out"; sha256sum "$(basename -- "$target")" > "$tmp/checksum" )
-ln -- "$tmp/checksum" "$target.sha256"
+# Stage and validate the checksum before publishing any final archive.
+checksum=$(cd -- "$tmp"; sha256sum -- archive.gpg)
+digest=${checksum%% *}
+[[ "$digest" =~ ^[a-fA-F0-9]{64}$ ]] || fail 'Invalid encrypted archive checksum.'
+printf '%s  %s\n' "$digest" "$(basename -- "$target")" > "$tmp/checksum"
+# Publish the checksum first, and the archive last. Never overwrite another capture.
+ln -T -- "$tmp/checksum" "$target.sha256"
+ln -T -- "$tmp/archive.gpg" "$target"
 printf 'Verified encrypted archive: %s\n' "$target"
 printf 'Still required: restore into a separately approved isolated Supabase-compatible database; verify row counts, constraints, RLS, application flows, and separately back up Storage objects/configuration.\n'
