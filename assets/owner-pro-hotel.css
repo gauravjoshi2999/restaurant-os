@@ -18,3 +18,7 @@
 .h-stay-identity>div,.h-room-guest>div{min-width:0;overflow-wrap:anywhere}
 .h-stay-identity{flex:1}
 .h-stay-identity>div{flex:1}
+
+#h-checkin-steps{scroll-margin-top:5rem}
+#h-checkin-form [data-checkin-deposit]{margin-top:.75rem}
+#h-checkin-form [data-checkin-deposit]>summary{cursor:pointer;padding:.5rem 0}
