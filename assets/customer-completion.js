@@ -41,7 +41,7 @@
   if(lastRestoreAttemptKey===attemptKey)return;
   lastRestoreAttemptKey=attemptKey;
   const token=++restoreToken;
-  let verifiedRead=false;
+  let verifiedRead=false,restored=null,timer;
   recoveryBusy=true;
   checkoutRequestKey=saved.key||null;
   if(saved.id)pendingLiveCheckout={
@@ -51,14 +51,19 @@
    sessionNeedsReplacement:!!saved.sessionNeedsReplacement,recoveredEarlierPayment:!!saved.recoveredEarlierPayment,
    expectedAmount:Number.isFinite(Number(saved.expectedAmount))?Number(saved.expectedAmount):null
   };
+  const provisional=pendingLiveCheckout,keyAtStart=checkoutRequestKey;
+  const current=()=>token===restoreToken&&activeCustomerId===userId&&pendingLiveCheckout===provisional&&checkoutRequestKey===keyAtStart;
   try{
    let q=sb.from('bite_live_checkout_intents')
     .select('id,status,provider_order_id,provider_attempted_at,confirmation_required,amount,restaurant_id,created_at,delivery_type,priced_items,food_subtotal,delivery_fee,discount_amount,coupon_code,address_snapshot,customer_snapshot,customer_note')
     .eq('customer_id',userId);
    q=saved.id?q.eq('id',saved.id):q.eq('checkout_key',saved.key);
-   const {data,error}=await q.maybeSingle();
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Previous payment lookup timed out')),15000);});
+   const {data,error}=await Promise.race([q.maybeSingle(),deadline]);
+   if(!current())return;
    if(error)throw error;
-   if(token!==restoreToken||activeCustomerId!==userId)return;
+   if(data&&(typeof data.id!=='string'||!data.id||(saved.id&&data.id!==saved.id)))throw Error('Previous payment reference could not be verified');
+   if(!data&&saved.id&&(saved.started||saved.sessionNeedsReplacement||saved.recoveredEarlierPayment))throw Error('Previous payment status unavailable');
    const attempted=!!(data?.provider_order_id||data?.provider_attempted_at);
    if(!data||data.status==='activated'||(['failed','expired'].includes(data.status)&&!attempted)){
     // Only a successful own-account server read may retire a local recovery.
@@ -78,6 +83,7 @@
     sessionNeedsReplacement:!!saved.sessionNeedsReplacement,recoveredEarlierPayment:!!saved.recoveredEarlierPayment,
     confirmationRequired:!!data.confirmation_required||!!saved.confirmationRequired,expectedAmount:Number(data.amount)
    };
+   restored=pendingLiveCheckout;
    savePendingCheckout();
    if(saved.recoveredEarlierPayment){
     // A recovered prior payment must never overwrite the newer cart/address.
@@ -115,7 +121,7 @@
    if(typeof syncCheckoutPaymentButton==='function')syncCheckoutPaymentButton();
    verifiedRead=true;
   }catch(error){
-   if(token!==restoreToken||activeCustomerId!==userId)return;
+   if(!current())return;
    // Background restoration failure is not proof of payment success/failure.
    // No automatic toast; retain the same intent and offer manual status checking.
    console.warn('Background previous-payment restore unavailable',error);
@@ -126,10 +132,11 @@
     renderPendingPaymentBanner();
    }
   }finally{
+   clearTimeout(timer);
    if(token===restoreToken){
     recoveryBusy=false;
     // Never launch a second provider request after a failed database restore.
-    if(verifiedRead&&pendingLiveCheckout?.id===saved.id&&(!pendingLiveCheckout.confirmationRequired||pendingLiveCheckout.started)){
+    if(verifiedRead&&activeCustomerId===userId&&pendingLiveCheckout===restored&&pendingLiveCheckout?.id===saved.id&&(!pendingLiveCheckout.confirmationRequired||pendingLiveCheckout.started)){
      void checkPendingCustomerPayment({background:true});
     }
    }

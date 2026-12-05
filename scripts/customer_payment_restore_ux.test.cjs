@@ -26,6 +26,7 @@ function fixture(response,options={}){
   return typeof response==='function'?response():response;}};
  const ctx=vm.createContext({
   BITE_SANDBOX_CHECKOUT:false,
+  setTimeout,clearTimeout,
   window:{},
   activeCustomerId:'user-1',pendingLiveCheckout:null,checkoutRequestKey:null,
   restoreToken:0,lastRestoreAttemptKey:null,recoveryBusy:false,
