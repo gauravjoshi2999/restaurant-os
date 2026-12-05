@@ -1,6 +1,7 @@
 // Real HTTP sessions and bytes on an isolated Supabase stack. No browser JWT
 // shims, no direct auth.users inserts, no synthetic storage.objects metadata.
 import assert from 'node:assert/strict';
+import monthReview from '../assets/owner-month-review.js';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { recoverSyntheticArchive } from './owner_pro_recovery_archive.mjs';
@@ -527,11 +528,56 @@ try {
   const named=(await db.query("select id,kind,account_note,status,amount::int as amount from public.bite_folio_entries where folio_id=$1 and kind in ('payment','deposit_hold') order by kind",[arrivalStay.folio_id])).rows;
   assert.deepEqual(named.map(({id,...receipt})=>receipt),[{kind:'deposit_hold',account_note:'Synthetic Receiver',status:'pending',amount:30},{kind:'payment',account_note:'Synthetic Receiver',status:'pending',amount:75}]);
   done('Car without plate and two distinct named pending receipts survive a check-in retry');
+
+  // Real PostgREST path used by Monthly online payments. Exercise the actual
+  // report aggregation module with the same query parameters and exact count,
+  // using only these already-created disposable native check-in receipts.
+  const reportMonths=(await db.query(
+    "select distinct to_char((created_at at time zone 'Asia/Kolkata')-interval '11 hours','YYYY-MM') as month from public.bite_folio_entries where id=any($1::uuid[])",
+    [named.map(x=>x.id)]
+  )).rows.map(x=>x.month);
+  assert.equal(reportMonths.length,1,'Fixture receipts belong to one business month');
+  const reportMonth=reportMonths[0];
+  const receivingReport=actor=>monthReview.onlineHotelReceipts({
+    propertyId:property,month:reportMonth,isCurrent:()=>true,
+    client:{from(table){
+      assert.equal(table,'bite_folio_entries');
+      const params=new URLSearchParams();
+      const query={
+        select(columns,options){assert.equal(options?.count,'exact');params.set('select',columns);return this;},
+        eq(column,value){params.append(column,'eq.'+value);return this;},
+        in(column,values){params.append(column,'in.('+values.map(v=>'"'+v+'"').join(',')+')');return this;},
+        gte(column,value){params.append(column,'gte.'+value);return this;},
+        lt(column,value){params.append(column,'lt.'+value);return this;},
+        order(column){params.set('order',column+'.asc');return this;},
+        async range(start,end){
+          const response=await api(config,actor,'/rest/v1/'+table+'?'+params.toString(),{
+            headers:{prefer:'count=exact','range-unit':'items',range:start+'-'+end}
+          });
+          if(!response.ok)return {data:null,count:null,error:Object.assign(new Error('Receipt query denied'),{status:response.status})};
+          const total=/\/(\d+)$/.exec(response.headers.get('content-range')||'');
+          return {data:response.data,count:total?Number(total[1]):null,error:null};
+        }
+      };
+      return query;
+    }}
+  });
+  const namedReport=async()=> (await receivingReport(owner)).find(row=>row.label==='Synthetic Receiver');
+  assert.deepEqual(await namedReport(),{label:'Synthetic Receiver',received:0,pending:7500,deposit:0,pendingDeposit:3000});
+  assert.deepEqual(await receivingReport(other),[],'Other tenant cannot read receipt amounts or account names through the actual report');
+  const anonymousReport=await receivingReport(null).catch(error=>{
+    assert.ok([401,403].includes(error.status),'Only an authorization error may substitute for an empty anonymous report');return [];
+  });
+  assert.deepEqual(anonymousReport,[],'Anonymous caller cannot read receipt report');
+  done('Named monthly report real authenticated PostgREST: exact pending money and deposit, foreign tenant and anonymous access denied');
+
   await propertyCommand(owner,property,'payment_void',{folio_id:arrivalStay.folio_id,id:named[0].id,description:'Synthetic deposit never received'});
   await propertyCommand(owner,property,'payment_confirm',{folio_id:arrivalStay.folio_id,id:named[1].id,reference:'fixture-bank-receipt',description:'Synthetic matching receipt'});
   const reconciled=(await db.query("select kind,status,account_note from public.bite_folio_entries where id=any($1::uuid[]) order by kind",[named.map(x=>x.id)])).rows;
   assert.deepEqual(reconciled,[{kind:'deposit_hold',status:'void',account_note:'Synthetic Receiver'},{kind:'payment',status:'confirmed',account_note:'Synthetic Receiver'}]);
   done('Named receipt survives subsequent verification; an unreceived test deposit is void before checkout');
+  assert.deepEqual(await namedReport(),{label:'Synthetic Receiver',received:7500,pending:0,deposit:0,pendingDeposit:0});
+  done('Named monthly report real PostgREST: confirmed receipt moves to received once; void deposit excluded');
 
   assert.equal(checkedIn.stays[0].id,arrivalStay.id);
   const checkedInStay=(await hotelWorkspace()).stays.find(x=>x.id===arrivalStay.id);
@@ -586,6 +632,8 @@ try {
       assert.ok(grantResult.permissions.includes('hotel_rooms'));
       assert.ok(!grantResult.permissions.includes('folios')&&!grantResult.permissions.includes('reporting')&&!grantResult.permissions.includes('room_charge'));
     }
+    for(const actor of [recorder,secondRecorder])assert.deepEqual(await receivingReport(actor),[],'Check-in-only receptionist cannot read named financial receipt rows');
+    done('Named monthly report real PostgREST: check-in-only receptionist cannot read receipt account names or amounts');
     const scope={p_property:property,p_stay:arrivalStay.id};
     const menuFor=actor=>rpc(config,actor,'bite_guest_food_manual_menu_v1',scope);
     const menuResult=await menuFor(recorder);
