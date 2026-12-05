@@ -447,9 +447,12 @@
 
  function reportRows(v){
   const heading=['Date','POS sales','Room + food bills','Other income','Total billed sales','Output GST','Net sales','Expenses / salary cost','Staff advance paid','Cash received','Cash paid','Cash closing','Online received','Online paid','Online closing','Recorded profit / loss'];
-  const days=v.days||[],sum=k=>days.reduce((n,d)=>n+Number(d[k]||0),0),last=days.at(-1)||{};
-  const rows=days.map(d=>[d.day,d.pos_sales,d.hotel_sales,d.other_income,d.gross_sales,d.tax,d.net_sales,d.expenses,d.staff_advance,d.cash_in,d.cash_out,d.cash_balance,d.online_in,d.online_out,d.online_balance,d.profit]);
-  return [heading,...rows,['TOTAL',sum('pos_sales'),sum('hotel_sales'),sum('other_income'),sum('gross_sales'),sum('tax'),sum('net_sales'),sum('expenses'),sum('staff_advance'),sum('cash_in'),sum('cash_out'),Number(last.cash_balance||0),sum('online_in'),sum('online_out'),Number(last.online_balance||0),sum('profit')]];
+  const days=v.days||[],last=days.at(-1)||{};
+  const keys=['pos_sales','hotel_sales','other_income','gross_sales','tax','net_sales','expenses','staff_advance','cash_in','cash_out','cash_balance','online_in','online_out','online_balance','profit'];
+  const cell=raw=>{const cents=billAmountCents(raw);return cents===null?'':cents/100;};
+  const sum=key=>{let cents=0;for(const day of days){const amount=billAmountCents(day[key]);if(amount===null||!Number.isSafeInteger(cents+amount))return '';cents+=amount;}return cents/100;};
+  const rows=days.map(d=>[d.day,...keys.map(k=>cell(d[k]))]);
+  return [heading,...rows,['TOTAL',...keys.map(k=>['cash_balance','online_balance'].includes(k)?cell(last[k]):sum(k))]];
  }
  function gstRows(v){
   const rows=[['Bill date','Bill number','Guest','Hotel GSTIN','Room taxable','Food taxable','Extra taxable','Total taxable','SAC codes','CGST rate(s)','CGST amount','SGST rate(s)','SGST amount','Bill total']];
