@@ -55,6 +55,19 @@ select 'constraints',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname|
 select 'rls',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||pg_get_userbyid(r.relowner)||':'||r.relrowsecurity::text||':'||r.relforcerowsecurity::text||':'||pg_temp.bite_acl_digest_items(coalesce(r.relacl,acldefault('r',r.relowner)))::text,'|' order by n.nspname,r.relname),'')) from pg_class r join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private') and r.relkind in('r','p');
 select 'policies',count(*),md5(coalesce(string_agg(to_jsonb(p)::text,'|' order by schemaname,tablename,policyname),'')) from pg_policies p where schemaname in('public','private');
 select 'rpc',count(*),md5(coalesce(string_agg(n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||pg_get_userbyid(p.proowner)||':'||pg_get_functiondef(p.oid)||':'||pg_temp.bite_acl_digest_items(coalesce(p.proacl,acldefault('f',p.proowner)))::text,'|' order by n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),'')) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private') and p.prokind='f' and p.proname like 'owner_%';
+-- Compare every physical table in the disposable application, mock Auth and
+-- mock Storage schemas. ONLY avoids counting inherited rows twice. Sorted
+-- canonical JSON arrays preserve duplicate rows and distinguish null/empty
+-- values and delimiter-like text. These are synthetic rows, never live data.
+set timezone to 'UTC';
+set datestyle to 'ISO, YMD';
+select format(
+  'select %L,count(*),encode(sha256(convert_to(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t))::text,''[]''),''UTF8'')),''hex'') from only %I.%I t',
+  'table:'||format('%I.%I',n.nspname,r.relname),n.nspname,r.relname)
+from pg_class r join pg_namespace n on n.oid=r.relnamespace
+where r.relkind='r' and n.nspname in('public','private','auth','storage')
+order by n.nspname,r.relname
+\gexec
 -- Compare non-internal trigger definitions and enabled modes, and index
 -- definitions/validity. OIDs are deliberately not part of the fingerprint.
 select 'indexes',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||pg_get_indexdef(i.indexrelid)||':'||i.indisvalid::text||':'||i.indisready::text,'|' order by n.nspname,r.relname),'')) from pg_index i join pg_class r on r.oid=i.indexrelid join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private');
@@ -174,6 +187,28 @@ SQL
 sql "$target_db" <<< "grant create on schema private to public"
 fingerprint "$target_db" > "$tmp/acl_changed"
 if cmp -s "$tmp/after" "$tmp/acl_changed"; then echo 'Changed restored schema grant was missed'; exit 1; fi
+# A same-count financial corruption must be detectable even if a table was
+# not in the earlier selected-row list. This is ONLY the disposable restored
+# cluster, after every successful parity and authorization assertion.
+changed=$(sql "$target_db" <<'SQL'
+with changed as (
+ update public.order_financials
+ set commission_amount=commission_amount+0.01
+ where id=(select id from public.order_financials order by id limit 1)
+ returning id
+)
+select count(*) from changed;
+SQL
+)
+[[ "$changed" == 1 ]] || { echo 'Expected exactly one synthetic financial row'; exit 1; }
+fingerprint "$target_db" > "$tmp/amount_changed"
+IFS='|' read -r before_label before_count before_digest < <(grep -F 'table:public.order_financials|' "$tmp/after")
+IFS='|' read -r after_label after_count after_digest < <(grep -F 'table:public.order_financials|' "$tmp/amount_changed")
+[[ "$before_label" == 'table:public.order_financials' && "$after_label" == "$before_label" &&
+   "$before_count" == "$after_count" && "$before_count" -gt 0 &&
+   "$before_digest" =~ ^[0-9a-f]{64}$ && "$after_digest" =~ ^[0-9a-f]{64}$ &&
+   "$before_digest" != "$after_digest" ]] || { echo 'Restored same-count financial corruption was missed'; exit 1; }
+echo 'PASS every synthetic physical table row-count/SHA256 parity; same-count one-paise financial corruption detected'
 echo 'PASS separate-cluster synthetic PostgreSQL 17 role and database dump/restore: exact selected row fingerprints, constraints, RLS/policies, RPC ACL/definitions and authenticated Owner workspace read'
 echo 'PASS synthetic restored exact money-method/direction aggregate digests, closing snapshots and foreign-owner denial'
 echo 'PASS synthetic restore index definitions/validity, non-internal triggers, schema ACLs and sequence definition/state parity'
