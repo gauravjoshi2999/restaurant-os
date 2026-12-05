@@ -1530,7 +1530,7 @@ window.addEventListener('error',function(ev){const app=document.getElementById('
 <script src="assets/owner-core.js"></script>
 <script src="assets/owner-support-tickets.js?v=20261122-a13-history1"></script>
 <script src="assets/owner-cash-closing.js?v=20261203-denomination-guard1"></script>
-<script src="assets/owner-orders-workspace.js?v=20261115-urgency3"></script><script src="assets/owner-order-confirmations.js?v=20261203-queue-recovery1"></script>
+<script src="assets/owner-orders-workspace.js?v=20261115-urgency3"></script><script src="assets/owner-order-confirmations.js?v=20261203-queue-recovery1-scope2"></script>
 <script src="assets/owner-cancellation-alerts.js?v=20261115-live1"></script>
 <script src="assets/owner-order-burst.js?v=20261115-verified2-r09"></script>
 <script src="assets/owner-dashboard.js"></script>
@@ -5222,7 +5222,7 @@ function retryOwnerConfirmations(force=false){
  const script=document.createElement('script');
  script.async=true;
  // A distinct, same-origin asset URL bypasses a stale/failed cached script on weak mobile data.
- script.src='./assets/owner-order-confirmations.js?v=20261203-queue-retry1';
+ script.src='./assets/owner-order-confirmations.js?v=20261203-queue-retry1-scope2';
  const done=()=>{
   ownerConfirmationsLoading=false;
   script.remove();

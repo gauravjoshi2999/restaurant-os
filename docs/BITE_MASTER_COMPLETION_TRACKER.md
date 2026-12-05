@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 5 December 2026 — Owner approval queue scope, race and duplicate-alert correction (P005/P077/P085/P129)
+
+- CI 47523527832 and exact 34937c6 CI 47523929379: both last observed 21/22 successful jobs, static Chromium still running, no completed failure. No final success claimed and no prior successful suite manually rerun.
+- Exact original Owner confirmation module blob af991ecce94b1f07661c3a781c6df9fbb19d254c reconstructed and verified locally. New Node 22.16.0 synthetic regression reproduced 8/8 failures in old code: stale pending snapshot, A→B→A read, foreign property response, repeated alert after snapshot gap, duplicate direct mutation, old mutation result affecting new mount, read denial retaining stale rows, and removed subscription callback. Final corrected source 5a86f4c60e93d7404560cd3335b9e78306703cdd and exact test d97ee14843dfd844065633c27c7710529387cf19: Node syntax PASS and 9/9 focused tests PASS, including additional actual-module render fixture for unavailable queue, explicit retry, and unchanged paid-order count. Scope/read generation checks and current-row review guard preserve canonical server RPC/permission logic; bounded session-level observed-ID memory (2000), no auto-retry of mutations. Updated initial and retry asset cache tags. These are mocked asynchronous client/DOM tests, not production cross-tenant API or physical notification acceptance; hosted exact-head CI pending.
+- No new recovery claim: previous mobile ciphertext/independent key/logical Vault evidence retained. Full compatible isolated production restore, real scheduled receipt, provider P139 and seven actual closing signoffs P142 remain open. No production writes, migration, deployment, paid resource or additional token. All 142 production acceptance statuses unchanged. NO-GO.
+
 ## 5 December 2026 — P088/P094 Smart Room bounded network wait
 
 - Exact fd91954 [CI 47523527832](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47523527832) last observed 21/22 successful jobs; static Chromium still running. No failed job observed, final conclusion not yet certified. No manually repeated prior successful suites.
