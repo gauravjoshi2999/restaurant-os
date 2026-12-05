@@ -51,7 +51,7 @@ const bookingSources = await Promise.all([
 // Smart Room is a reviewed candidate, not a production migration. Native
 // QA must exercise the identical bytes used by the disposable PG room suite.
 const smartRoomSources=await Promise.all([
- ['smart_room_active_stay_candidate.sql','ba34b87cf634d2d90a5c233c4458b9ac3917d056'],
+ ['smart_room_active_stay_candidate.sql','6086e955169e06c0cc11a62a6d6c0e244ff07786'],
  ['smart_room_guest_food_candidate.sql','b5362a7280de08149baafb6d47971a07fcbff770'],
  ['smart_room_guest_assistance_candidate.sql','9bd0281a0667f7bf4b9cde026c6eae2719a44fd8'],
 ].map(async ([name,gitBlob])=>{

@@ -177,4 +177,19 @@ revoke all on function private.bite_room_guest_issue_v1(uuid,uuid),private.bite_
 revoke all on function public.bite_room_guest_issue_v1(uuid,uuid),public.bite_room_guest_revoke_v1(uuid,uuid),public.bite_room_guest_view_v1(text),public.bite_room_guest_quote_v1(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.bite_room_guest_issue_v1(uuid,uuid),public.bite_room_guest_revoke_v1(uuid,uuid) to authenticated;
 grant execute on function public.bite_room_guest_view_v1(text),public.bite_room_guest_quote_v1(text,uuid,jsonb) to anon,authenticated;
+-- Printed room identity never authorizes a stay. Verify the supplied private token against its server-side room binding.
+create or replace function private.bite_room_guest_entry_v1(p_room uuid,p_token text)
+returns boolean language plpgsql stable security definer set search_path='' as $fn$
+declare g private.bite_room_guest_sessions;
+begin
+ g:=private.bite_room_guest_assert_v1(p_token);
+ if p_room is null or g.room_id is distinct from p_room then
+  raise exception 'Guest session invalid or expired' using errcode='42501';
+ end if;
+ return true;
+end $fn$;
+create or replace function public.bite_room_guest_entry_v1(p_room uuid,p_token text)
+returns boolean language sql stable security definer set search_path='' as $$select private.bite_room_guest_entry_v1(p_room,p_token)$$;
+revoke all on function private.bite_room_guest_entry_v1(uuid,text),public.bite_room_guest_entry_v1(uuid,text) from public,anon,authenticated;
+grant execute on function public.bite_room_guest_entry_v1(uuid,text) to anon,authenticated;
 commit;

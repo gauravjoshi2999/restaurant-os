@@ -22,3 +22,26 @@ test('Smart Room saved food retry rejects coerced identifiers, malformed quote a
  assert.equal(validAttempt(p),true);
  for(const invalid of [{...p,restaurant:[b]},{...p,quoteToken:['a'.repeat(32)]},{...p,lines:[{...p.lines[0],menu_item_id:[a]}]},{...p,lines:[{...p.lines[0],option_choice_ids:[[b]]}]},{...p,lines:[{...p.lines[0],note:'x'.repeat(101)}]}])assert.equal(validAttempt(invalid),false);
 });
+
+const qr=require('../assets/room-qr-entry.js');
+const fixtureBase='https://example.test/restaurant-os/room-guest.html',fixtureSecret='a'.repeat(64);
+test('permanent Smart Room QR carries only room identity and stable path',()=>{
+ const url=qr.roomUrl(fixtureBase+'?private=ignored#room='+fixtureSecret,a);
+ assert.equal(url,fixtureBase+'#room-entry='+a);
+ assert.deepEqual(qr.parseRoute(new URL(url).hash),{kind:'entry',room:a});
+ assert.throws(()=>qr.roomUrl(fixtureBase,fixtureSecret));
+});
+test('private stay link accepts only exact same origin and supported guest paths',()=>{
+ assert.equal(qr.privateToken(fixtureSecret,fixtureBase),fixtureSecret);
+ assert.equal(qr.privateToken(fixtureBase+'#room='+fixtureSecret,fixtureBase),fixtureSecret);
+ assert.equal(qr.privateToken('https://example.test/restaurant-os/customer.html#room='+fixtureSecret,fixtureBase),fixtureSecret);
+ for(const bad of ['https://evil.test/room-guest.html#room='+fixtureSecret,fixtureBase+'?key=1#room='+fixtureSecret,fixtureBase+'#room='+fixtureSecret+'&room='+fixtureSecret,fixtureBase+'#room-entry='+a,a])assert.equal(qr.privateToken(bad,fixtureBase),null);
+});
+test('QR verification rejects missing or substituted credential before any guest data loads',async()=>{
+ let calls=0;
+ const client={rpc:async(name,args)=>{calls++;assert.equal(name,'bite_room_guest_entry_v1');assert.equal(args.p_room,a);assert.equal(args.p_token,fixtureSecret);return {data:true,error:null};}};
+ assert.equal(await qr.verifyEntry(client,a,a),false);assert.equal(calls,0);
+ assert.equal(await qr.verifyEntry(client,a,fixtureSecret),true);assert.equal(calls,1);
+ assert.equal(await qr.verifyEntry({rpc:async()=>({data:true,error:{code:'42501'}})},a,fixtureSecret),false);
+ assert.equal(await qr.verifyEntry({rpc:async()=>({data:[],error:null})},a,fixtureSecret),false);
+});
