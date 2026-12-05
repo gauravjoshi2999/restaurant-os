@@ -192,7 +192,8 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       },
       async refreshOpenOrderQueue(){
         const view=this.view,scope=this.scope(),navigation=this._navigationSequence;
-        const module=['orders','order-detail'].includes(view)?'restaurant':['hotel','housekeeping','room-service'].includes(view)&&resources.get('hotel')?.queueEnabled?.()?'hotel':null;
+        const hotel=resources.get('hotel');
+        const module=['orders','order-detail'].includes(view)?'restaurant':['hotel','housekeeping','room-service'].includes(view)&&hotel?.load&&(hotel.queueEnabled?.()||!this.ready('hotel'))?'hotel':null;
         if(!module||!this.allowed(view)||!this.current(scope)||
            this.busy||this.modalOptions||root.navigator?.onLine===false||
            realDocument?.visibilityState==='hidden')return;
@@ -214,13 +215,17 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
           return ticket.followup;
         }
         if(this.loading?.[module])return;
+        const previousReadError=this._errors[module];
         try{
           await this.loadModule(module,true,{view,params:this.p},{initialRenderDone:true});
         }catch(error){
           if(error.code==='BITE_STALE_SCOPE')return;
           // loadModule records the read failure and exposes the existing Retry action.
         }
-        if(this.current(scope)&&this._navigationSequence===navigation&&!this.modalOptions&&!this.busy)this.refresh();
+        if(this.current(scope)&&this._navigationSequence===navigation&&!this.modalOptions&&!this.busy){
+          if(previousReadError&&this._pageError===previousReadError&&!this._errors[module]&&this.ready(module))this._pageError='';
+          this.refresh();
+        }
       },
       async preloadRoute(id){
         if(this._destroyed||this.busy||this.modalOptions||this.view!=='home'||!this.routes[id]||!this.allowed(id)||root.navigator?.onLine===false)return false;
