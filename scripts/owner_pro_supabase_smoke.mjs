@@ -451,8 +451,53 @@ try {
   const meterQuote=await rpc(config,owner,'bite_owner_pos_quote_v1',quoteArgs);
   const meterId=randomUUID();
   const meterPayload={...issue,p_request_id:meterId,p_payload:{...issue.p_payload,order_code:'QA-SUB-'+meterId,quote_token:meterQuote.quote_token}};
-  const meterOrder=await rpc(config,owner,'bite_owner_pos_issue_v1',meterPayload);
+  // P135: the server really commits; simulate loss at the client boundary by
+  // discarding its successful response. Recover via the same authenticated GET
+  // records used by the Owner adapter, then retry the original request.
+  await rpc(config,owner,'bite_owner_pos_issue_v1',meterPayload);
+  const pendingReceiptPath='bite_owner_restaurant_requests?select=request_id,restaurant_id,property_id,actor_id,kind,result&restaurant_id=eq.'+restaurant+'&property_id=eq.'+property+'&actor_id=eq.'+owner.id+'&request_id=eq.'+meterId+'&kind=eq.pos.issue';
+  const recoveredRequests=await getRows(owner,pendingReceiptPath);
+  assert.equal(recoveredRequests.length,1);
+  const recoveredRequest=recoveredRequests[0];
+  assert.equal(recoveredRequest.request_id,meterId);
+  assert.equal(recoveredRequest.restaurant_id,restaurant);
+  assert.equal(recoveredRequest.property_id,property);
+  assert.equal(recoveredRequest.actor_id,owner.id);
+  assert.equal(recoveredRequest.kind,'pos.issue');
+  const meterOrder=recoveredRequest.result;
+  assert.ok(meterOrder.order_id);
+  assert.equal(meterOrder.order_code,meterPayload.p_payload.order_code);
+  assert.equal(Number(meterOrder.total),190);
+  assert.equal(Number(meterOrder.paid),190);
+  const pendingDetailPath='bite_owner_pos_issue_details?select=order_id,request_id,restaurant_id,property_id&restaurant_id=eq.'+restaurant+'&property_id=eq.'+property+'&request_id=eq.'+meterId+'&order_id=eq.'+meterOrder.order_id;
+  const receiptOrderPath='orders?select=id,restaurant_id,order_code,channel&restaurant_id=eq.'+restaurant+'&id=eq.'+meterOrder.order_id+'&order_code=eq.'+meterOrder.order_code;
+  assert.deepEqual(await getRows(owner,pendingDetailPath),[{order_id:meterOrder.order_id,request_id:meterId,restaurant_id:restaurant,property_id:property}]);
+  assert.deepEqual(await getRows(owner,receiptOrderPath),[{id:meterOrder.order_id,restaurant_id:restaurant,order_code:meterOrder.order_code,channel:'POS - Takeaway'}]);
+  for(const actor of [other,cashier,reception])assert.deepEqual(await getRows(actor,pendingReceiptPath),[]);
+  assert.deepEqual(await getRows(other,pendingDetailPath),[]);
+  assert.deepEqual(await getRows(other,receiptOrderPath),[]);
+  const p135Snapshot=async()=>({
+    order:(await db.query('select to_jsonb(o) record from public.orders o where order_code=$1 order by id',[meterOrder.order_code])).rows,
+    payments:(await db.query('select to_jsonb(p) record from public.restaurant_order_payments p where order_id=$1 order by id',[meterOrder.order_id])).rows,
+    request:(await db.query('select to_jsonb(r) record from public.bite_owner_restaurant_requests r where restaurant_id=$1 and request_id=$2',[restaurant,meterId])).rows,
+    detail:(await db.query('select to_jsonb(d) record from public.bite_owner_pos_issue_details d where order_id=$1',[meterOrder.order_id])).rows,
+    subscription:await subscriptionHistory(owner)
+  });
+  const p135Before=await p135Snapshot();
+  assert.equal(p135Before.order.length,1);
+  assert.equal(p135Before.payments.length,2);
+  assert.equal(p135Before.payments.reduce((n,x)=>n+Number(x.record.amount),0),190);
+  assert.equal(p135Before.request.length,1);
+  assert.equal(p135Before.detail.length,1);
+  assert.equal(p135Before.subscription.usage_count,1);
+  // Repeat the read-only receipt recovery and then the exact mutation replay.
+  assert.deepEqual(await getRows(owner,pendingReceiptPath),recoveredRequests);
+  assert.equal((await getRows(owner,pendingDetailPath)).length,1);
+  assert.equal((await getRows(owner,receiptOrderPath)).length,1);
+  assert.deepEqual(await p135Snapshot(),p135Before);
   assert.deepEqual(await rpc(config,owner,'bite_owner_pos_issue_v1',meterPayload),meterOrder);
+  assert.deepEqual(await p135Snapshot(),p135Before);
+  done('P135 native committed POS lost-response recovery reads original request/detail/order, denies foreign/actor mismatch, and exact retry preserves one sale/two tenders/one usage');
   const paidSnapshot=await subscriptionHistory(owner);
   assert.equal(paidSnapshot.receipt_count,1);
   assert.equal(paidSnapshot.usage_count,1);
