@@ -11,11 +11,13 @@ source_db=bite_pro_operations
 target_db=bite_pro_restore_qa
 tmp=$(mktemp -d)
 restore_dir=
+export GNUPGHOME="$tmp/gnupg"
 cleanup(){
   if [[ -n "$restore_dir" ]]; then
     docker exec --user postgres "$container" pg_ctl -D "$restore_dir/data" -m immediate -w stop >/dev/null 2>&1 || true
     docker exec --user postgres "$container" rm -rf -- "$restore_dir"
   fi
+  if [[ -d "$GNUPGHOME" ]]; then gpgconf --kill gpg-agent >/dev/null 2>&1 || true; fi
   rm -rf -- "$tmp"
 }
 trap cleanup EXIT
@@ -149,9 +151,31 @@ target=(-h "$restore_dir" -p 55432)
 docker exec "$container" pg_dumpall -U postgres --roles-only --no-role-passwords | \
   docker exec -i "$container" psql "${target[@]}" -U bite_recovery_bootstrap -d postgres -X -q -v ON_ERROR_STOP=1
 docker exec "$container" createdb "${target[@]}" -U postgres -T template0 "$target_db"
-docker exec "$container" pg_dump -U postgres -d "$source_db" --format=custom > "$tmp/synthetic.dump"
-[[ -s "$tmp/synthetic.dump" ]]
-docker exec -i "$container" pg_restore "${target[@]}" -U postgres -d "$target_db" --exit-on-error --single-transaction < "$tmp/synthetic.dump"
+# Exercise an actual encrypted logical archive, not just a mocked dump or a
+# separate plaintext restore. Only this synthetic database enters the stream.
+# The temporary keyring is local to this CI rehearsal and is removed on exit.
+mkdir -m 700 "$GNUPGHOME"
+gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'BITE Synthetic Restore QA' rsa2048 encr 0 >/dev/null 2>&1
+fingerprint=$(gpg --batch --with-colons --fingerprint --list-keys | awk -F: '$1=="fpr" && !seen {print $10;seen=1}')
+[[ "$fingerprint" =~ ^[A-F0-9]{40}$ ]]
+docker exec "$container" pg_dump -U postgres -d "$source_db" --format=custom | \
+  gpg --batch --yes --trust-model always --recipient "$fingerprint" --encrypt --output "$tmp/synthetic.dump.gpg"
+[[ -s "$tmp/synthetic.dump.gpg" ]]
+mkdir -m 700 "$tmp/copy"
+cp -- "$tmp/synthetic.dump.gpg" "$tmp/copy/synthetic.dump.gpg"
+source_digest=$(sha256sum -- "$tmp/synthetic.dump.gpg"); source_digest=${source_digest%% *}
+copy_digest=$(sha256sum -- "$tmp/copy/synthetic.dump.gpg"); copy_digest=${copy_digest%% *}
+[[ "$source_digest" =~ ^[a-f0-9]{64}$ && "$source_digest" == "$copy_digest" ]]
+archive_size=$(wc -c < "$tmp/copy/synthetic.dump.gpg")
+[[ "$archive_size" -gt 64 ]]
+head -c "$((archive_size-64))" "$tmp/copy/synthetic.dump.gpg" > "$tmp/truncated.gpg"
+if gpg --batch --decrypt "$tmp/truncated.gpg" >/dev/null 2>&1; then echo 'FAIL truncated archive accepted'; exit 1; fi
+# Validate the complete decrypted archive before writing anything to the
+# restored database. No plaintext dump is saved and pipeline failures abort.
+gpg --batch --decrypt "$tmp/copy/synthetic.dump.gpg" | docker exec -i "$container" pg_restore --file=/dev/null
+gpg --batch --decrypt "$tmp/copy/synthetic.dump.gpg" | \
+  docker exec -i "$container" pg_restore "${target[@]}" -U postgres -d "$target_db" --exit-on-error --single-transaction
+echo 'PASS real synthetic PG17 encrypted dump, ciphertext copy digest, truncated archive denial and complete decoded restore'
 source_owner_oid=$(sql "$source_db" <<< "select oid from pg_roles where rolname='postgres'")
 target_owner_oid=$(sql "$target_db" <<< "select oid from pg_roles where rolname='postgres'")
 [[ -n $source_owner_oid && -n $target_owner_oid && $source_owner_oid != "$target_owner_oid" ]] || { echo 'Expected independent role catalogs'; exit 1; }
