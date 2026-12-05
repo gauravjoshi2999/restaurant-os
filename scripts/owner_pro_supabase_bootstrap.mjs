@@ -37,6 +37,18 @@ const bookingSources = await Promise.all([
   assert.equal(sha256(sql), checksum, 'Reviewed booking migration changed: '+name);
   return {name, sql, sha256: checksum};
 }));
+// Smart Room is a reviewed candidate, not a production migration. Native
+// QA must exercise the identical bytes used by the disposable PG room suite.
+const smartRoomSources=await Promise.all([
+ ['smart_room_active_stay_candidate.sql','6086e955169e06c0cc11a62a6d6c0e244ff07786'],
+ ['smart_room_guest_food_candidate.sql','b5362a7280de08149baafb6d47971a07fcbff770'],
+ ['smart_room_guest_assistance_candidate.sql','9bd0281a0667f7bf4b9cde026c6eae2719a44fd8'],
+].map(async ([name,gitBlob])=>{
+ const bytes=await readFile(`${root}docs/sql/${name}`);
+ const digest=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+ assert.equal(digest,gitBlob,'Reviewed Smart Room candidate changed: '+name);
+ return {name,sql:bytes.toString('utf8'),sha256:sha256(bytes)};
+}));
 const baseline = await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.sql`, 'utf8');
 const manifest = JSON.parse(await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.manifest.json`, 'utf8'));
 assert.equal(sha256(baseline), manifest.sha256, 'Source baseline checksum mismatch');
@@ -64,11 +76,15 @@ try {
     await db.query(candidate.sql);
     console.log('Applied correction candidate ONLY to disposable native stack: '+candidate.name);
   }
+  for(const candidate of smartRoomSources){
+    await db.query(candidate.sql);
+    console.log('Applied Smart Room candidate ONLY to disposable native stack: '+candidate.name);
+  }
   await db.query(await readFile(root+'docs/sql/hotel_checkin_receivers_candidate.sql','utf8'));
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
   assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');
-  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), smartRoomCandidates:smartRoomSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
 } finally {
   await db.end();
 }
