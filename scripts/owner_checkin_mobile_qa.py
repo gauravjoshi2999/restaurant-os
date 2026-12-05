@@ -15,6 +15,22 @@ def check_mobile_checkin(browser, base):
             }""")
             page.locator('[data-act="h-repeat-guest"]').click()
             page.locator('[data-act="h-repeat-pick"]').first.click()
+            # Remove a previously saved copy from this draft, then select the same file again.
+            cards = page.locator('#h-checkin-form .h-doc-card')
+            back = cards.nth(1)
+            remove_copy = back.locator('[data-act="h-checkin-id-remove"]')
+            assert cards.first.locator('[data-act="h-checkin-id-remove"]').count() == 1
+            back_file = back.locator('input[type="file"]:not([capture])')
+            sample = {'name': 'synthetic.pdf', 'mimeType': 'application/pdf',
+                      'buffer': b'%PDF-1.4\nsynthetic masked ID fixture\n%%EOF'}
+            remove_copy.click()
+            assert remove_copy.count() == 0
+            back_file.set_input_files(sample)
+            remove_copy.wait_for()
+            remove_copy.click()
+            back_file.set_input_files(sample)
+            remove_copy.wait_for()
+            assert cards.first.locator('[data-act="h-checkin-id-view"]').count() == 1
             mode = page.locator('[name="transport"]')
             plate = page.locator('[name="vehicleNumber"]')
             for value in ['Bus', 'Car', 'Train', 'Bike']:
