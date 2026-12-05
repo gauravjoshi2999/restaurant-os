@@ -85,15 +85,29 @@ function renderOptions(){
 }
 async function refresh({initial=false}={}){
  if(!state.token||document.visibilityState==='hidden')return;
- const seq=++state.sequence,token=state.token;status.textContent='Checking hotel access…';
+ const seq=++state.sequence,token=state.token,startedMutation=state.mutation;status.textContent='Checking hotel access…';
  try{
   const [v,requests,assistance]=await Promise.all([rpc('bite_room_guest_view_v1',{p_token:token}),rpc('bite_guest_food_list_v1',{p_token:token}),rpc('bite_guest_assistance_list_v1',{p_token:token})]);
   if(!current(seq,token))return;
   if(!v?.property?.name||!Array.isArray(v.outlets)||!Array.isArray(requests)||!Array.isArray(assistance))throw Error(safeError());
+  // A read started before a newer mutation must not rebuild that operation's controls.
+  if(state.busy&&state.mutation!==startedMutation)return;
+  const previousOutlet=state.view?.outlets?.find(x=>x.id===state.outlet);
   state.view=v;state.requests=requests;state.assistance=assistance;
   if(initial||!state.storageKey||state.recoveryBlocked)await restoreAttempt(seq,token);
   if(!current(seq,token))return;
   if(!state.recoveryBlocked&&state.attempt&&(state.attempt.kind==='service'?assistance:requests).some(x=>x.request_key===state.attempt.key)){const food=state.attempt.kind!=='service';state.attempt=null;if(food){state.lines=[];state.quote=null;}persist();}
+  // A pending attempt is immutable. Only an unsent cart can be invalidated by a menu refresh.
+  let cartNotice='';
+  if(!state.busy&&!state.attempt&&!state.recoveryBlocked&&state.lines.length){
+   const nextOutlet=v.food_enabled?v.outlets.find(x=>x.id===state.outlet):null;
+   const selection=state.lines.map(line=>({line,previous:previousOutlet?.menu?.find(x=>x.id===line.menu_item_id),next:nextOutlet?.menu?.find(x=>x.id===line.menu_item_id)}));
+   if(selection.some(({line,next})=>!next||line.option_choice_ids.some(id=>!next.option_groups?.some(g=>g.choices?.some(c=>c.id===id))))){
+    state.lines=[];state.quote=null;cartNotice='Hotel access verified. Cart cleared because the restaurant, item or option is no longer available. Choose again.';
+   }else if(state.quote&&selection.some(({previous,next})=>!previous||previous.price!==next.price||JSON.stringify(previous.option_groups||[])!==JSON.stringify(next.option_groups||[]))){
+    state.quote=null;cartNotice='Hotel access verified. Menu price or options changed; review the current price before sending.';
+   }
+  }
   // Refresh authorization and request status without erasing an unsent service
   // draft. Never carry it across an initial open, a completed submission,
   // revoked access or a service removed by the latest authoritative view.
@@ -116,7 +130,7 @@ async function refresh({initial=false}={}){
     else foodChanged=true;
    }else foodChanged=true;
   }
-  status.textContent=state.recoveryBlocked?recoveryWarning:foodChanged?'Hotel access verified. Menu changed; review the food selection and options again.':'Hotel access verified.';
+  status.textContent=state.recoveryBlocked?recoveryWarning:cartNotice?cartNotice:foodChanged?'Hotel access verified. Menu changed; review the food selection and options again.':'Hotel access verified.';
  }catch(e){if(!current(seq,token))return;clearView();status.textContent=e.code==='42501'?'Guest access expired or revoked. Ask reception for a new link.':safeError();content.innerHTML='<button type="button" data-sr="refresh">Retry access</button>';}
 }
 async function mutate(action,serviceDetails){
@@ -169,7 +183,7 @@ function open(token){
  if(!dialog.open){returnFocus=document.activeElement;dialog.showModal();}
  if(state.token!==token){state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.recoveryBlocked=false;state.mutation=null;state.busy=false;clearView();}
  document.body.dataset.guestStayOpen='true';const sheet=document.getElementById('biteLocationSheet');if(sheet){sheet.hidden=true;document.body.classList.remove('bite-location-locked');}
- clearInterval(timer);if(!tokenPattern.test(token)){clearView();status.textContent='Invalid guest link. Ask reception for a valid stay link.';return;}void refresh({initial:true});timer=setInterval(()=>{if(!state.busy&&!state.lines.length&&!state.attempt&&document.visibilityState==='visible')void refresh();},30000);
+ clearInterval(timer);if(!tokenPattern.test(token)){clearView();status.textContent='Invalid guest link. Ask reception for a valid stay link.';return;}void refresh({initial:true});timer=setInterval(()=>{if(!state.busy&&dialog.open&&document.visibilityState==='visible')void refresh();},30000);
 }
 function init(client){
  sb=client;dialog=document.createElement('dialog');dialog.id='biteSmartRoomDialog';dialog.className='bite-guest-stay';dialog.setAttribute('aria-labelledby','biteSmartRoomTitle');
