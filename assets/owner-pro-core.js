@@ -235,11 +235,12 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         this.assertCurrent(scope);
         const fingerprint=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
         const key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
-        let saved;try{saved=JSON.parse(root.localStorage.getItem(key)||'null');}catch{throw Error('Safe retry details पढ़े नहीं गए। Request नहीं भेजी गई।');}
+        let saved,raw;try{raw=root.localStorage.getItem(key);saved=JSON.parse(raw||'null');}catch{throw Error('Safe retry details पढ़े नहीं गए। Request नहीं भेजी गई।');}
         if(saved&&saved.fingerprint!==fingerprint)throw Error('पहली request की पुष्टि बाकी है। वही details फिर भेजें या saved record जाँचें।');
-        if(!saved){saved={id:this.uid(),fingerprint};try{root.localStorage.setItem(key,JSON.stringify(saved));}catch{throw Error('Safe retry storage उपलब्ध नहीं है। Request नहीं भेजी गई।');}}
-        try{this.assertCurrent(scope);const result=await send(saved.id);this.assertCurrent(scope);root.localStorage.removeItem(key);return result;}
-        catch(error){if(['P0001','42501','P0002','40001'].includes(error.code)||/^(22|23)/.test(error.code||''))root.localStorage.removeItem(key);throw error;}
+        if(!saved){saved={id:this.uid(),fingerprint};try{raw=JSON.stringify(saved);root.localStorage.setItem(key,raw);}catch{throw Error('Safe retry storage उपलब्ध नहीं है। Request नहीं भेजी गई।');}}
+        const clearOwnRequest=()=>{if(root.localStorage.getItem(key)===raw)root.localStorage.removeItem(key);};
+        try{this.assertCurrent(scope);const result=await send(saved.id);this.assertCurrent(scope);clearOwnRequest();return result;}
+        catch(error){if(['P0001','42501','P0002','40001'].includes(error.code)||/^(22|23)/.test(error.code||''))clearOwnRequest();throw error;}
       },
       hasPendingRequest(action){
         const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');

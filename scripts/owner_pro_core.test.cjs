@@ -276,3 +276,23 @@ test('P133 date presentation follows saved user/property language without changi
  assert.equal(english.app.date(''),'—');assert.equal(hindi.app.date('invalid-date'),'invalid-date');
  const before=hindi.app.businessDay;hindi.app.s.uiLanguage='en';assert.equal(hindi.app.date(value),english.app.date(value));assert.equal(hindi.app.businessDay,before);
 });
+
+
+test('P135 delayed mutation settlement cannot erase a replacement pending POS request',async()=>{
+ for(const rejected of [false,true]){
+  const {app,storage}=setup(),action='restaurant.bite_owner_pos_issue_v1';
+  let settle,started,oldId;
+  const ready=new Promise(resolve=>started=resolve),gate=new Promise(resolve=>settle=resolve);
+  const pending=app.idempotent(action,{amount:100},async id=>{oldId=id;started();await gate;if(rejected)throw Object.assign(Error('Definitive rejection'),{code:'42501'});return {id:'synthetic-original-receipt'};});
+  await ready;assert.equal(storage.size,1);const key=[...storage.keys()][0];
+  const original=JSON.parse(storage.get(key));assert.equal(original.id,oldId);
+  const replacement=JSON.stringify({id:'replacement-pending-request',fingerprint:'different-payload'});
+  storage.set(key,replacement);
+  settle();
+  if(rejected)await assert.rejects(pending,/Definitive rejection/);else assert.equal((await pending).id,'synthetic-original-receipt');
+  assert.equal(storage.get(key),replacement);
+  assert.equal(app.hasPendingRequest(action),true);
+  assert.equal(await app.recoverRequest(action,async id=>id==='replacement-pending-request'),true);
+  assert.equal(storage.size,0);
+ }
+});
