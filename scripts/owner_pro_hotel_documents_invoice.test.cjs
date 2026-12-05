@@ -187,7 +187,6 @@ test('P049 issued guest PDF drawing, native share and WhatsApp text omit private
  assert(!waText.includes('blob:'));assert(!waText.includes('token='));
 });
 
-
 test('P048/P065 issued hotel bill print popup failure and repeated print/PDF retain original snapshot without a new transaction',async()=>{
  const h=await setup(),folio=h.workspace.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),stay=h.A.s.hotel.stays.find(s=>s.folioId===folio.id),snapshot=structuredClone(folio.invoice_snapshot);
  assert(stay?.invoice?.number);await h.A.actions['h-invoice']({ids:[stay.id]});
@@ -219,7 +218,6 @@ test('P048/P065 issued hotel bill print popup failure and repeated print/PDF ret
  assert.equal(h.requests.size,0);assert.deepEqual(folio.invoice_snapshot,snapshot);
 });
 
-
 test('P035 revoked guest-register access during final private copy validation prevents download',async()=>{
  const h=await setup(),row=h.addCopy({kind:'masked_id'});
  await h.A.actions['h-guest-documents']({id:h.guest.id});
@@ -231,7 +229,6 @@ test('P035 revoked guest-register access during final private copy validation pr
  assert.equal(h.documents.get(row.id).status,'ready');
  assert(h.objects.has(row.object_path));
 });
-
 
 test('P031/P035 pending camera selections cannot overwrite a newer side or a changed returning guest',async()=>{
  const h=await setup(w=>{w.guests.push({...structuredClone(w.guests[0]),id:'11111111-2222-4333-8444-555555555555',full_name:'Synthetic other guest'});});
@@ -259,4 +256,26 @@ test('P031/P035 pending camera selections cannot overwrite a newer side or a cha
  const advancing=select('back','too-late');d().step=2;advancing.resolve();await advancing.promise;assert.equal(d().back,valid.back);d().step=1;
  const denied=select('front','revoked');h.state.role='receptionist';h.state.perms=[];denied.resolve();await assert.rejects(denied.promise,/अनुमति/);assert.equal(d().front,valid.front);
  assert.equal(h.documents.size,0);assert.equal(h.objects.size,0);assert.equal(h.events.filter(x=>x.type==='request').length,0);
+});
+
+test('P031 removing one check-in copy preserves the other side and guest history, even with an outstanding retake',async()=>{
+ const h=await setup(),A=h.A,element={closest:()=>({values:{guestName:'Typed name'}})};
+ await A.actions['h-use-guest-checkin']({id:h.guest.id});
+ const d=A.s.hotel.draft,originalBack=d.back,originalGuestBack=h.guest.back;
+ let finish;
+ h.root.BiteGuestDocuments.prepare=()=>new Promise(resolve=>{finish=resolve;});
+ const file=fixturePDF();
+ const pending=A.actions['h-id-file']({side:'back'},{...element,files:[file],value:'chosen'});
+ d.maskedConfirmed=true;
+ await A.actions['h-checkin-id-remove']({side:'back'},element);
+ finish(file);await pending;
+ assert.equal(d.front,h.guest.front);assert.equal(d.back,'');assert.equal(d.maskedConfirmed,false);
+ assert.equal(h.guest.back,originalGuestBack);assert.equal(d.guestName,'Typed name');
+ assert.equal(h.events.filter(e=>e.type==='url-create').length,0);
+ h.root.BiteGuestDocuments.prepare=async()=>file;
+ await A.actions['h-id-file']({side:'back'},{...element,files:[file],value:'chosen'});
+ const replacement=d.back;assert.match(replacement,/^blob:/);assert.notEqual(replacement,originalBack);
+ await A.actions['h-checkin-id-remove']({side:'back'},element);
+ assert.equal(d.back,'');assert(h.events.some(e=>e.type==='url-revoke'&&e.url===replacement));
+ assert.equal(h.events.filter(e=>e.type==='upload'||e.type==='remove'||e.type==='request').length,0);
 });
