@@ -418,9 +418,11 @@ async function openPayment(mode,acceptedPrices){
  R.quote=null;
  try{
   const scope=A.scope(),lines=quoteLines(d),requested=JSON.stringify(lines);
+  const reviewState=JSON.stringify(d),nav=A._navigationSequence;
+  const unchanged=()=>d===R.draft&&nav===A._navigationSequence&&reviewState===JSON.stringify(d);
   const quote=await A.rpc('bite_owner_pos_quote_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId,p_lines:lines,p_service:d.service});
   A.assertCurrent(scope);
-  if(d!==R.draft||requested!==JSON.stringify(quoteLines(d)))return false;
+  if(!unchanged()||requested!==JSON.stringify(quoteLines(d)))return false;
   const quoted=quote.lines.map(lineFromQuote);
   const prices=new Map(quoted.map(line=>[priceLineKey(line),line.unitPricePaise]));
   const changed=[];
@@ -433,7 +435,7 @@ async function openPayment(mode,acceptedPrices){
   if(changed.length&&fingerprint!==acceptedPrices){
    const rows=changed.map(row=>'<li>'+e(row.label)+' · '+e(mp(row.previous))+' → '+e(mp(row.current))+'</li>').join('');
    A.confirm({title:T('मेन्यू की कीमत बदली है','Menu price changed'),body:'<ul>'+rows+'</ul>',label:T('नई कीमत मंज़ूर करें','Accept new price'),
-    onConfirm:()=>A.current(scope)&&d===R.draft&&openPayment(mode,fingerprint)});
+    onConfirm:()=>A.current(scope)&&unchanged()&&openPayment(mode,fingerprint)});
    return false;
   }
   R.quote=quote;d.lines=quoted;const s=sums(d);if(s.total<=0)throw Error('बिल में सकारात्मक राशि रखें।');R.paymentMode=d.service==='room-service'?'room':mode||'cash';const choices=paymentMethods.filter(x=>d.service==='room-service'?x.value==='room':x.value!=='room'||A.can('cap:charge_to_room'));
