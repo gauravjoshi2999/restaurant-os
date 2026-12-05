@@ -94,7 +94,7 @@ begin
 end $fn$;
 
 -- Read-only guest surface. Exposes no guest identity, document, folio IDs,
--- financial data, staff roster, unrelated outlets or competitor menus.
+-- unrelated financial data, staff roster, unrelated outlets or competitor menus.
 -- Nonpublic outlet quote eligibility remains off until a verified private-menu
 -- authorization contract is added to the canonical pricing engine.
 -- Single menu projection used by guest and authenticated reception; not a public API.
@@ -121,14 +121,21 @@ revoke all on function private.bite_room_food_outlets_v1(uuid) from public,anon,
 
 create or replace function private.bite_room_guest_view_v1(p_token text)
 returns jsonb language plpgsql stable security definer set search_path='' as $fn$
-declare g private.bite_room_guest_sessions;p public.bite_properties;outlets jsonb:='[]'::jsonb;
+declare g private.bite_room_guest_sessions;p public.bite_properties;outlets jsonb:='[]'::jsonb;bill jsonb;totals jsonb;fid uuid;
 begin
  g:=private.bite_room_guest_assert_v1(p_token);
  select * into strict p from public.bite_properties where id=g.property_id;
  outlets:=private.bite_room_food_outlets_v1(g.property_id);
+ -- Same canonical totals as Owner checkout, restricted to the current open
+ -- folio. No raw folio identity, payment account, personal data or writes.
+ if 'folios'=any(p.capabilities) then
+  select id into strict fid from public.bite_folios where property_id=g.property_id and stay_id=g.stay_id and status='open';
+  totals:=private.bite_folio_totals(fid);
+  bill:=jsonb_build_object('charges',totals->'charges','paid',totals->'paid','balance',totals->'balance','deposit_held',totals->'deposit_held');
+ end if;
  return jsonb_build_object('property',jsonb_build_object('name',p.name,'phone',p.phone),
   'room_number',(select number from public.bite_rooms where id=g.room_id and property_id=g.property_id),
-  'expires_at',g.expires_at,'food_enabled',jsonb_array_length(outlets)>0,'outlets',outlets,
+  'bill',bill,'expires_at',g.expires_at,'food_enabled',jsonb_array_length(outlets)>0,'outlets',outlets,
   'services',jsonb_build_array('water','assistance','checkout')||
   case when 'housekeeping'=any(p.capabilities) and coalesce((select show_housekeeping from public.bite_property_ui_preferences where property_id=p.id),false) then '["housekeeping"]'::jsonb else '[]'::jsonb end);
 end $fn$;

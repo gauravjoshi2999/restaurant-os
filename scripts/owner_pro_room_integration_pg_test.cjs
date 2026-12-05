@@ -94,11 +94,15 @@ async function main(){
  const nextRoom=(await rpc('bite_property_command',[pid,'room_save',{number:'702',room_type:'Synthetic room transfer',floor:'7',nightly_rate:1000,adults:2,children:1},randomUUID()])).id;
  const session=await rpc('bite_room_guest_issue_v1',[pid,stay.id]);assert.match(session.token,/^[a-f0-9]{64}$/);
  const guestView=()=>rpc('bite_room_guest_view_v1',[session.token]);
+ const projectedBill=totals=>Object.fromEntries(['charges','paid','balance','deposit_held'].map(key=>[key,totals[key]]));
+ const canonicalBill=async()=>projectedBill((await admin('select private.bite_folio_totals($1) totals',[stay.folio_id]))[0].totals);
+ const initialBill=await canonicalBill();
  async function anon(){await c.query('reset role');await q("select set_config('request.jwt.claim.sub','',false)");await c.query('set role anon');}
  await anon();await rejected('anonymous caller cannot issue a stay token',()=>rpc('bite_room_guest_issue_v1',[pid,stay.id]),/permission denied/);
  const view=await guestView();assert.equal(view.room_number,'701');assert.equal(view.food_enabled,true);assert.deepEqual(view.outlets.map(x=>x.id),[rid]);
  assert.ok(view.outlets[0].menu.some(x=>x.id===menu.id));
  assert.ok(view.outlets[0].menu.find(x=>x.id===menu.id).option_groups.some(g=>g.choices.some(c=>c.id===cup)));assert.ok(!JSON.stringify(view).includes('Synthetic integration guest'));assert.ok(!JSON.stringify(view).includes(stay.folio_id));
+ assert.deepEqual(view.bill,initialBill);pass('P087/P090 active token sees only own canonical bill totals, no folio ID or guest identity');
  const guestQuote=await rpc('bite_room_guest_quote_v1',[session.token,rid,lines]);assert.equal(guestQuote.status,'quote_only');assert.equal(Number(guestQuote.food_subtotal),40.10);
  pass('anonymous active-stay token can see only own outlet menu and canonical room-option quote without guest identity');
  await rejected('room identifier is not guest authorization',()=>rpc('bite_room_guest_view_v1',[room]),/invalid or expired/);
@@ -173,9 +177,11 @@ async function main(){
  await c.query('savepoint guest_food_suite');
  const serviceSession=await rpc('bite_room_guest_issue_v1',[pid,stay.id]);
  const baseline=await admin("select (select count(*)::int from orders) orders,(select count(*)::int from bite_folio_entries) entries,(select count(*)::int from private.owner_recipe_uses) stock,(select count(*)::int from restaurant_order_payments) receipts");
+ const billBeforeFood=await canonicalBill();
  const requestKey=randomUUID();
  const send=()=>rpc('bite_guest_food_submit_v1',[serviceSession.token,rid,requestKey,lines,pq.quote_token]);
  await anon();const pending=await send();assert.equal(pending.status,'requested');assert.equal(pending.posted,false);assert.equal(Number(pending.quoted_total),40.10);assert.deepEqual(await send(),pending);
+ assert.deepEqual((await rpc('bite_room_guest_view_v1',[serviceSession.token])).bill,billBeforeFood);pass('P093/P094 pending and replayed requests leave confirmed guest bill unchanged');
  const recovered=await rpc('bite_guest_food_list_v1',[serviceSession.token]);assert.equal(recovered.length,1);assert.equal(recovered[0].request_key,requestKey);assert.equal(recovered[0].id,pending.id);pass('guest recovers lost response from own stay request list');
  await rejected('same guest key with changed quantity rejected',()=>rpc('bite_guest_food_submit_v1',[serviceSession.token,rid,requestKey,[{...lines[0],quantity:3}],pq.quote_token]),/different details/);
  await rejected('anon cannot fulfill',()=>rpc('bite_guest_food_staff_v1',[pid,pending.id,'fulfill','ready','']),/permission denied/);
@@ -228,7 +234,8 @@ async function main(){
  const link=(await admin('select order_id from bite_service_tasks where id=$1',[pending.id]))[0];assert(link.order_id);assert.equal((await q('select count(*)::int n from bite_service_tasks where order_id=$1',[link.order_id]))[0].n,1);
  assert.equal((await q('select count(*)::int n from bite_folio_entries where source_order_id=$1',[link.order_id]))[0].n,1);
  pass('guest fulfillment uses one canonical order, one folio charge, one recipe use, no cash receipt, original task identity');
- await anon();assert.equal((await rpc('bite_guest_food_status_v1',[serviceSession.token,pending.id])).posted,true);
+ const billAfterFood=await canonicalBill();assert.equal(Math.round((Number(billAfterFood.charges)-Number(billBeforeFood.charges))*100),4010);
+ await anon();assert.deepEqual((await rpc('bite_room_guest_view_v1',[serviceSession.token])).bill,billAfterFood);pass('P096 fulfillment/replay increases guest canonical bill exactly once');assert.equal((await rpc('bite_guest_food_status_v1',[serviceSession.token,pending.id])).posted,true);
  const rejectedRequest=await rpc('bite_guest_food_submit_v1',[serviceSession.token,rid,randomUUID(),lines,pq.quote_token]);assert.notEqual(rejectedRequest.id,pending.id);await sign();
  assert.equal((await rpc('bite_guest_food_staff_v1',[pid,rejectedRequest.id,'reject','requested','Unavailable today'])).status,'cancelled');
  assert.deepEqual(await counts(),[finalCounts]);pass('intentional reorder has distinct identity; kitchen rejection creates no charge or stock');

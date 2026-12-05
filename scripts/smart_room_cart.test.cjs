@@ -45,3 +45,10 @@ test('QR verification rejects missing or substituted credential before any guest
  assert.equal(await qr.verifyEntry({rpc:async()=>({data:true,error:{code:'42501'}})},a,fixtureSecret),false);
  assert.equal(await qr.verifyEntry({rpc:async()=>({data:[],error:null})},a,fixtureSecret),false);
 });
+
+test('guest bill uses only explicit canonical amounts, zero and credit preserved',()=>{
+ const {billSummary}=require('../assets/customer-smart-room.js');
+ const valid={charges:100.25,paid:120.5,balance:-20.25,deposit_held:0,reference:'PRIVATE-ACCOUNT'};
+ const html=billSummary(valid);assert.match(html,/Current room bill/);assert.match(html,/100\.25/);assert.match(html,/-20\.25/);assert.match(html,/0\.00/);assert(!html.includes('PRIVATE-ACCOUNT'));
+ for(const bad of [null,{}, {...valid,balance:null},{...valid,paid:''},{...valid,charges:'100.25'},{...valid,balance:Infinity}])assert.equal(billSummary(bad),'');
+});

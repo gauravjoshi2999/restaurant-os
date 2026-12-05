@@ -21,7 +21,7 @@ window.supabase={createClient:()=>({rpc:async(name,args)=>{
  const deny={data:null,error:{code:'42501'}};
  if(name==='bite_room_guest_entry_v1')return ok&&args.p_room==='""" + ROOM + """'?{data:true,error:null}:deny;
  if(!ok)return deny;
- if(name==='bite_room_guest_view_v1')return {data:{property:{name:'Synthetic QA Hotel',phone:''},room_number:'109',outlets:[],food_enabled:false,services:['water']},error:null};
+ if(name==='bite_room_guest_view_v1')return {data:{property:{name:'Synthetic QA Hotel',phone:''},room_number:'109',bill:{charges:1000,paid:100,balance:900,deposit_held:0},outlets:[],food_enabled:false,services:['water']},error:null};
  if(name==='bite_guest_food_list_v1'||name==='bite_guest_assistance_list_v1')return {data:[],error:null};
  throw Error('Unexpected RPC '+name);
 }})};
@@ -79,6 +79,7 @@ try:
             page.wait_for_function("document.querySelector('[data-sr-status]').textContent==='Hotel access verified.'")
             check("Synthetic QA Hotel" in page.locator("#biteSmartRoomDialog").inner_text(),f"verified stay opens guest-only portal at {width}px")
             check("Room 109" in page.locator("#biteSmartRoomDialog").inner_text(),f"verified room shown at {width}px")
+            check("Current room bill" in page.locator("#biteSmartRoomDialog").inner_text() and "900.00" in page.locator("#biteSmartRoomDialog").inner_text(),f"canonical balance shown at {width}px")
             check(page.evaluate("window.__roomCalls.every(n=>['bite_room_guest_view_v1','bite_guest_food_list_v1','bite_guest_assistance_list_v1'].includes(n))"), f"guest view uses only read RPCs at {width}px")
             page.close()
         browser.close()

@@ -53,6 +53,12 @@ async function restoreAttempt(seq,token){
  }catch{if(current(seq,token))state.recoveryBlocked=true;}
 }
 function clearView(){content.replaceChildren();state.view=null;state.requests=[];state.assistance=[];state.quote=null;}
+function billSummary(bill){
+ const keys=['charges','paid','balance','deposit_held'];
+ if(!bill||typeof bill!=='object'||keys.some(k=>typeof bill[k]!=='number'||!Number.isFinite(bill[k])||Math.abs(bill[k])>Number.MAX_SAFE_INTEGER/100))return '';
+ const row=(name,key)=>'<p>'+name+' <strong>'+money(bill[key])+'</strong></p>';
+ return '<section class="bite-guest-refund"><h3>Current room bill</h3><p>Confirmed charges only. Pending requests are shown separately below.</p>'+row('Total charges','charges')+row('Paid / applied advance','paid')+row(bill.balance<0?'Credit balance':'Balance due','balance')+row('Refundable deposit held','deposit_held')+'<p>Reception confirms the final checkout invoice.</p></section>';
+}
 function render(){
  if(!state.view)return;
  const v=state.view,outlets=v.outlets||[],out=outlets.find(x=>x.id===state.outlet)||outlets[0];state.outlet=out?.id||null;
@@ -66,7 +72,7 @@ function render(){
  const allowed=Array.isArray(v.services)?v.services.filter(x=>Object.hasOwn(services,x)):[];
  const freeForm=!state.recoveryBlocked&&!state.attempt&&allowed.length?'<h3>Room assistance</h3><label>Service<select id="biteSRService">'+allowed.map(x=>'<option value="'+esc(x)+'">'+esc(services[x])+'</option>').join('')+'</select></label><label>Request details (optional)<textarea id="biteSRServiceNote" maxlength="250" rows="2"></textarea></label><p>No charge. Checkout requests are reviewed by reception; your room stays active until reception completes checkout.</p><button data-sr="service" type="button">Send service request</button>':'';
  const serviceRows=state.assistance.map(x=>'<article class="bite-guest-refund"><strong>'+esc(services[x.service]||'Service')+' · '+esc(x.status==='completed'?'Completed':x.status==='in_progress'?'In progress':label(x.status))+'</strong><p>'+esc(x.note||'')+'</p><p>No charge'+(x.overdue?' · Awaiting staff':'')+'</p>'+(x.resolution?'<p>'+esc(x.resolution)+'</p>':'')+'</article>').join('');
- content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>Room '+esc(v.room_number)+' · active stay</p><p>Reception '+esc(v.property.phone||'')+'</p>'+form+freeForm+'<h3>My service requests</h3>'+(serviceRows||'<p>No service request recorded.</p>')+'<h3>My food requests</h3>'+(orders||'<p>No request recorded.</p>')+'<div class="bite-guest-stay-actions"><button data-sr="refresh" type="button">Refresh status</button></div></section>';
+ content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>Room '+esc(v.room_number)+' · active stay</p><p>Reception '+esc(v.property.phone||'')+'</p>'+billSummary(v.bill)+form+freeForm+'<h3>My service requests</h3>'+(serviceRows||'<p>No service request recorded.</p>')+'<h3>My food requests</h3>'+(orders||'<p>No request recorded.</p>')+'<div class="bite-guest-stay-actions"><button data-sr="refresh" type="button">Refresh status</button></div></section>';
  if(out&&!state.recoveryBlocked&&!state.attempt)renderOptions();
  for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=state.busy;
 }
@@ -155,5 +161,5 @@ function init(client){
  function route(){const t=new URLSearchParams(root.location.hash.slice(1)).get('room');if(t)open(t);else if(dialog.open)close();}
  root.addEventListener('hashchange',route);root.addEventListener('online',()=>{if(dialog.open&&!state.busy)void refresh();});route();
 }
-if(typeof module!=='undefined'&&module.exports)module.exports={addLine,validAttempt,readSavedAttempt};else root.BiteSmartRoom={init};
+if(typeof module!=='undefined'&&module.exports)module.exports={addLine,validAttempt,readSavedAttempt,billSummary};else root.BiteSmartRoom={init};
 })(typeof window!=='undefined'?window:globalThis);
