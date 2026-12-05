@@ -327,11 +327,13 @@ test('P126 stale hotel invoice workspace cannot render or export another propert
  h.state.key='scope-other';
  assert(!h.A.routes['hotel-invoice'].render().includes(s.invoice.number));
  for(const action of ['h-invoice-print','h-invoice-download','h-invoice-copy','h-invoice-share']){
-  await assert.rejects(()=>h.A.actions[action]({}),/Bill unavailable/);
+  await assert.rejects(()=>h.A.actions[action]({}),/Property/);
  }
  assert.equal(h.events.filter(x=>['url-create','download','handoff','native-share'].includes(x.type)).length,0);
  assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
  h.state.key='scope-a';h.A.current=()=>false;
  assert(!h.A.routes['hotel-invoice'].render().includes(s.invoice.number));
- await assert.rejects(()=>h.A.actions['h-invoice-download']({}),/Bill unavailable/);
+ await assert.rejects(()=>h.A.actions['h-invoice-download']({}),/stale scope/);
+ assert.equal(h.events.filter(x=>['url-create','download','handoff','native-share'].includes(x.type)).length,0);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
 });
