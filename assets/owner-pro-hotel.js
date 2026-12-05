@@ -360,7 +360,7 @@ function applyWorkspace(db){
   finally{clearTimeout(timer);}
  }
  async function load(scope){if(!A.can('cap:hotel_rooms')){clear();return;}const db=await readWorkspace(scope);A.assertCurrent(scope);const pending=loadGuestInbox(scope,db);A.assertCurrent(scope);guestFoodRows=pending.food;guestFoodUnavailable=pending.unavailable;guestAssistanceRows=pending.assistance;guestServiceEnabled=pending.enabled;guestServiceUnavailable=pending.unavailable;applyWorkspace(db);loadedScope=scope.key;}
-function clear(){manualFoodDraft=null;guestFoodRows=[];guestFoodUnavailable=false;guestAssistanceRows=[];guestServiceEnabled=false;guestServiceUnavailable=false;groupArrivalReview=null;idViewerFromCheckin=false;clearIdentity();clearRetainedCopies();clearInvoiceShare();for(const url of urls)root.URL.revokeObjectURL(url);urls.clear();fileDrafts.clear();identityPicks.clear();for(const key of ['rooms','guests','stays','groups','invoices','tasks','service','members'])H[key].splice(0);H.draft=null;H.checkout=null;H.selectedRoom=null;H.selectedStay=null;source={rooms:[],guests:[],stays:[],folios:[],entries:[],tasks:[]};loadedScope='';}
+function clear(){welcomeReviewSnapshot=null;manualFoodDraft=null;guestFoodRows=[];guestFoodUnavailable=false;guestAssistanceRows=[];guestServiceEnabled=false;guestServiceUnavailable=false;groupArrivalReview=null;idViewerFromCheckin=false;clearIdentity();clearRetainedCopies();clearInvoiceShare();for(const url of urls)root.URL.revokeObjectURL(url);urls.clear();fileDrafts.clear();identityPicks.clear();for(const key of ['rooms','guests','stays','groups','invoices','tasks','service','members'])H[key].splice(0);H.draft=null;H.checkout=null;H.selectedRoom=null;H.selectedStay=null;source={rooms:[],guests:[],stays:[],folios:[],entries:[],tasks:[]};loadedScope='';}
 async function proCommand(action,payload,validateResult){
  const scope=A.scope();
  return A.idempotent('hotel:'+action,payload,async id=>{
@@ -799,6 +799,15 @@ formHotel('h-group-arrival-confirm','checkin',async(v,form,scope)=>{
    throw Error(T('Welcome संदेश फिर खोलें।','Reopen the welcome message.'));
   return {h,property,draft:h.bookingWelcome(source,property,id)};
  }
+ let welcomeReviewSnapshot=null;
+ function reviewedWelcome(id,token){
+  const review=welcomeReviewSnapshot;
+  const stale=()=>{throw Error(T('बुकिंग या जांच बदल गई। Welcome संदेश फिर खोलें।','Booking or review changed. Reopen the welcome message.'));};
+  if(!review||review.id!==id||review.token!==token||review.sequence!==A._modalSequence||!A.current(review.scope))stale();
+  const result=welcomeReview(id),draft=result.draft;
+  if(review.scope.role!==A.scope().role||review.phone!==draft.phone||review.base!==draft.base||review.map!==draft.map){welcomeReviewSnapshot=null;stale();}
+  return {...result,review};
+ }
  actionHotel('h-booking-welcome','reservations',({id})=>{
   const {h,property,draft}=welcomeReview(id),scope=A.scope();
   const saved=h.readSavedBookingMap(scope.userId,property.id),location=saved||draft.map;
@@ -819,20 +828,23 @@ formHotel('h-group-arrival-confirm','checkin',async(v,form,scope)=>{
    field(T('मैंने लोकेशन और मेहमान से संपर्क की अनुमति जाँच ली है।','I have checked the location and have permission to contact this guest.'),'consent',false,{type:'checkbox',required:true})+
    field(T('क्या करें','Action'),'shareAction','copy',{type:'select',options:[{value:'copy',label:T('संदेश कॉपी करें','Copy reviewed message')},
     ...(draft.phone?[{value:'whatsapp',label:T('WhatsApp खोलें','Open WhatsApp')}]:[])]});
-  modalForm(title,'h-booking-welcome-send',form,{id},T('आगे बढ़ें','Continue'),true);
+  const token=A.uid();
+  modalForm(title,'h-booking-welcome-send',form,{id,welcome_review:token},T('आगे बढ़ें','Continue'),true);
+  welcomeReviewSnapshot={id,token,sequence:A._modalSequence,scope,phone:draft.phone,base:draft.base,map:draft.map,location:location?h.bookingMapsUrl(location):''};
  });
  actionHotel('h-booking-welcome-location','reservations',(_,el)=>{
   const form=el?.closest('form');
   if(!form)return;
-  const {h,draft}=welcomeReview(form.elements.id.value);
-  form.elements.consent.checked=false;
-  try{form.elements.welcome_preview.value=h.bookingWelcomeText(draft,el.value);}
+  form.elements.consent.checked=false;form.elements.welcome_preview.value='';
+  const {h,draft,review}=reviewedWelcome(form.elements.id.value,form.elements.welcome_review?.value);
+  review.location='';
+  try{const location=h.bookingMapsUrl(el.value);form.elements.welcome_preview.value=h.bookingWelcomeText(draft,location);review.location=location;}
   catch{form.elements.welcome_preview.value=draft.base;}
  });
  actionHotel('h-booking-welcome-map','reservations',(_,el)=>{
   const form=el?.closest('form');
   if(!form)return;
-  const {h}=welcomeReview(form.elements.id.value);
+  const {h}=reviewedWelcome(form.elements.id.value,form.elements.welcome_review?.value);
   return root.open(h.bookingMapsUrl(form.elements.location.value),'_blank','noopener,noreferrer');
  });
  actionHotel('h-booking-welcome-forget','reservations',({id})=>{
@@ -841,11 +853,12 @@ formHotel('h-group-arrival-confirm','checkin',async(v,form,scope)=>{
   return A.actions['h-booking-welcome']({id});
  });
  formHotel('h-booking-welcome-send','reservations',v=>{
-  const {h,property,draft}=welcomeReview(v.id);
+  const {h,property,draft,review}=reviewedWelcome(v.id,v.welcome_review);
   if(!['yes','on'].includes(v.consent))throw Error(T('लोकेशन और संपर्क की अनुमति जाँचें।','Verify the location and guest contact permission.'));
   if(!['copy','whatsapp'].includes(v.shareAction)||(v.shareAction==='whatsapp'&&!draft.phone))
    throw Error(T('मेहमान का WhatsApp नंबर उपलब्ध नहीं है।','Guest WhatsApp number unavailable.'));
   const message=h.bookingWelcomeText(draft,v.location);
+  if(review.location!==h.bookingMapsUrl(v.location))throw Error(T('Maps link बदल गया। संदेश फिर जांचें।','Map link changed. Review the message again.'));
   if(['yes','on'].includes(v.remember_map)){
    try{h.saveBookingMap(A.scope().userId,property.id,v.location);}
    catch{throw Error(T('इस browser में link याद नहीं रखा जा सका। विकल्प हटाकर आगे बढ़ें।','This browser could not remember the link. Clear the option to continue.'));}

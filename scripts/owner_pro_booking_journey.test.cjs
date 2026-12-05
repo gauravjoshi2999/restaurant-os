@@ -184,13 +184,14 @@ test('welcome preview and remembered Maps link remain scoped and require fresh c
  assert.match(h.A.dialog.body,/Open in Maps/);
  assert.match(h.A.dialog.body,/Message preview/);
  assert.equal(entries.size,0);
- const form={elements:{id:{value:id},consent:{checked:true},location:{value:pin},welcome_preview:{value:''}}};
+ const review=h.A.dialog.body.match(/name="welcome_review" value="([^"]+)"/);assert.ok(review,'welcome modal includes its review token');
+ const form={elements:{id:{value:id},welcome_review:{value:review[1]},consent:{checked:true},location:{value:pin},welcome_preview:{value:''}}};
  await h.A.actions['h-booking-welcome-location']({}, {closest:()=>form,value:pin});
  assert.equal(form.elements.consent.checked,false);
  assert.match(form.elements.welcome_preview.value,/Hotel location: https:\/\/maps\.app\.goo\.gl\/SyntheticHotel/);
  await h.A.actions['h-booking-welcome-map']({}, {closest:()=>form});
  assert.deepEqual(browserOpens,[[pin,'_blank','noopener,noreferrer']]);
- const values={id,location:pin,remember_map:'on',shareAction:'copy'};
+ const values={id,welcome_review:review[1],location:pin,remember_map:'on',shareAction:'copy'};
  await assert.rejects(()=>h.A.forms['h-booking-welcome-send'](values),/permission/);
  await assert.rejects(()=>h.A.forms['h-booking-welcome-send']({...values,location:'https://untrusted.example/maps',consent:'on'}),/HTTPS Google Maps/);
  assert.equal(entries.size,0);
