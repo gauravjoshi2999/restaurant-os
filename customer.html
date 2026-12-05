@@ -2188,7 +2188,7 @@ async function continueLiveCheckout(){
    if(['previous_payment_unresolved','previous_order_review'].includes(detail?.status)){
     pending.verifyOnly=true;
     const recovered=await window.BiteCustomerExtras?.recoverEarlierPayment?.(detail.intent_id,pending.id,activeCustomerId);
-    if(accountSequence!==bitePaymentAccountSequence)return;
+    if(accountSequence!==bitePaymentAccountSequence||(recovered?pendingLiveCheckout?.id!==detail.intent_id||pendingLiveCheckout?.recoveredEarlierPayment!==true:pendingLiveCheckout!==pending))return;
     if(recovered){
      closeCheckoutAndReturnToMenu();window.BiteCustomerExtras?.renderPendingPaymentBanner?.();
      window.BiteCheckoutUX?.showPending?.('Review the earlier payment or order before paying again. Your current cart is saved.');
@@ -2818,7 +2818,7 @@ function showOrderActionResult(message,type='success'){const root=ensureOrderAct
  verify();
 })();
 </script>
-<script src="assets/customer-reorder-review.js?v=20261119-reorder1"></script><script src="assets/customer-completion.js?v=20261203-durable-recovery1-deadline1"></script><script src="./android-update-check.js" defer></script>
+<script src="assets/customer-reorder-review.js?v=20261119-reorder1"></script><script src="assets/customer-completion.js?v=20261203-durable-recovery1-deadline1-earlier1"></script><script src="./android-update-check.js" defer></script>
 <script id="bite-customer-update-prompt">
 /* Only offer a reload after comparing the actual deployed SHA; never reload during payment. */
 (async function(){

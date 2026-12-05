@@ -136,7 +136,7 @@ test('provider-attempted expired checkout is retained and rechecked, not silentl
 test('cross-intent recovery keeps the fresh cart and uses a scoped verify-only reference',async()=>{
  const start=source.indexOf(' async function recoverEarlierPayment('),end=source.indexOf(' async function loadFavourites(',start);
  const id='10000000-0000-4000-8000-000000000001',filters=[];let saved=0,banners=0;
- const ctx=vm.createContext({activeCustomerId:'customer',pendingLiveCheckout:{id:'fresh'},checkoutRequestKey:'fresh-key',cart:{tea:2},window:{BiteCheckoutUX:{}},sb:{from(){return{select(){return this},eq(k,v){filters.push([k,v]);return this},async maybeSingle(){return{data:{id,customer_id:'customer',checkout_key:'earlier',amount:100,status:'expired'}}}}}},savePendingCheckout(){saved++},renderPendingPaymentBanner(){banners++}});
+ const ctx=vm.createContext({activeCustomerId:'customer',restoreToken:0,setTimeout,clearTimeout,pendingLiveCheckout:{id:'fresh'},checkoutRequestKey:'fresh-key',cart:{tea:2},window:{BiteCheckoutUX:{}},sb:{from(){return{select(){return this},eq(k,v){filters.push([k,v]);return this},async maybeSingle(){return{data:{id,customer_id:'customer',checkout_key:'earlier',amount:100,status:'expired'}}}}}},savePendingCheckout(){saved++},renderPendingPaymentBanner(){banners++}});
  vm.runInContext(source.slice(start,end)+'globalThis.recover=recoverEarlierPayment;',ctx);
  assert.equal(await ctx.recover(id,'fresh','customer'),true);
  assert.deepEqual(filters,[['customer_id','customer'],['id',id]]);

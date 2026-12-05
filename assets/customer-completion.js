@@ -145,8 +145,17 @@
  async function recoverEarlierPayment(previousId,currentId,accountId){
   if(!accountId||activeCustomerId!==accountId||pendingLiveCheckout?.id!==currentId||
     !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(previousId)||previousId===currentId)return false;
-  const {data,error}=await sb.from('bite_live_checkout_intents').select('id,customer_id,checkout_key,restaurant_id,created_at,status,provider_order_id,provider_attempted_at,confirmation_required,amount').eq('customer_id',accountId).eq('id',previousId).maybeSingle();
-  if(error||!data||data.id!==previousId||data.customer_id!==accountId||activeCustomerId!==accountId||pendingLiveCheckout?.id!==currentId)return false;
+  const pending=pendingLiveCheckout,key=checkoutRequestKey,epoch=restoreToken;
+  const current=()=>restoreToken===epoch&&activeCustomerId===accountId&&pendingLiveCheckout===pending&&checkoutRequestKey===key;
+  let timer,result;
+  try{
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Earlier payment lookup timed out')),15000);});
+   result=await Promise.race([sb.from('bite_live_checkout_intents').select('id,customer_id,checkout_key,restaurant_id,created_at,status,provider_order_id,provider_attempted_at,confirmation_required,amount').eq('customer_id',accountId).eq('id',previousId).maybeSingle(),deadline]);
+  }catch{return false;}
+  finally{clearTimeout(timer);}
+  if(!current())return false;
+  const {data,error}=result||{};
+  if(error||!data||data.id!==previousId||data.customer_id!==accountId)return false;
   // Do not replace the fresh cart or contact/address fields with earlier data.
   // The saved reference is for status verification only.
   checkoutRequestKey=data.checkout_key||null;
