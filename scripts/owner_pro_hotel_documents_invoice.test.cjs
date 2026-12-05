@@ -7,8 +7,8 @@ const {harness}=require('./owner_pro_hotel.test.cjs');
 const base=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/owner_pro_hotel_data.json'),'utf8'));
 const fixturePDF=()=>new File(['%PDF-1.4\nsynthetic private test copy\n%%EOF'],'private-test.pdf',{type:'application/pdf',lastModified:1000});
 
-async function setup(){
- const workspace=structuredClone(base),h=harness(workspace),{A,root,state,context}=h;
+async function setup(prepare=()=>{}){
+ const workspace=structuredClone(base);prepare(workspace);const h=harness(workspace),{A,root,state,context}=h;
  const events=[],documents=new Map(),objects=new Map(),requests=new Map(),control={finishFailures:0},timers=[];
  let modal,createdURLs=0;
  const doc={
@@ -157,4 +157,68 @@ test('WhatsApp is explicit text handoff; revoked finance or closed share cannot 
  await h.A.actions['h-invoice-whatsapp']({},el);const url=new URL(h.events.find(x=>x.type==='handoff').url);assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/919876543210');assert(url.searchParams.get('text').includes(s.invoice.number));assert(!url.searchParams.get('text').includes('blob:'));
  h.state.role='receptionist';h.state.perms=['guest_register'];await assert.rejects(()=>h.A.actions['h-invoice-whatsapp']({},el),/Folio access/);assert.equal(h.events.filter(x=>x.type==='handoff').length,1);
  h.state.role='owner';h.A.close();await assert.rejects(()=>h.A.forms['h-invoice-share-native'](form.values,{}),/फिर खोलें/);assert.equal(h.events.filter(x=>x.type==='native-share').length,0);
+});
+
+
+test('P035 revoked guest-register access during final private copy validation prevents download',async()=>{
+ const h=await setup(),row=h.addCopy({kind:'masked_id'});
+ await h.A.actions['h-guest-documents']({id:h.guest.id});
+ const validate=h.root.BiteGuestDocuments.validate;
+ h.root.BiteGuestDocuments.validate=async(...args)=>{const result=await validate(...args);h.state.role='receptionist';h.state.perms=[];return result;};
+ await assert.rejects(()=>h.A.actions['h-document-download']({id:h.guest.id,documentId:row.id}),/अनुमति/);
+ assert.equal(h.events.filter(x=>x.type==='download').length,0);
+ assert.equal(h.events.filter(x=>x.type==='url-create').length,0);
+ assert.equal(h.documents.get(row.id).status,'ready');
+ assert(h.objects.has(row.object_path));
+});
+
+
+test('P031/P035 pending camera selections cannot overwrite a newer side or a changed returning guest',async()=>{
+ const h=await setup(w=>{w.guests.push({...structuredClone(w.guests[0]),id:'11111111-2222-4333-8444-555555555555',full_name:'Synthetic other guest'});});
+ const d=()=>h.A.s.hotel.draft;
+ await h.A.actions['h-use-guest-checkin']({id:h.guest.id});
+ h.root.BiteGuestDocuments.prepare=f=>f.prepared;
+ function select(side,name){
+  let resolve,reject;const file=new File([fixturePDF()],'synthetic-'+name+'.pdf',{type:'application/pdf'});
+  file.prepared=new Promise((r,j)=>{resolve=()=>r(file);reject=j;});
+  const el={files:[file],value:'fake',closest:()=>({values:{}})};
+  return {promise:h.A.actions['h-id-file']({side},el),resolve,reject,el};
+ }
+ const slow=select('front','old'),latest=select('front','new');latest.resolve();await latest.promise;
+ const newURL=d().front;slow.resolve();await slow.promise;assert.equal(d().front,newURL);
+ const before=h.events.filter(x=>x.type==='url-create').length;
+ const stale=select('back','old-guest');
+ const other=h.A.s.hotel.guests.find(x=>x.id!==h.guest.id);
+ await h.A.actions['h-repeat-pick']({id:other.id});stale.resolve();await stale.promise;
+ assert.equal(d().guestId,other.id);assert.equal(d().front,other.front);assert.equal(d().back,other.back);
+ assert.equal(h.events.filter(x=>x.type==='url-create').length,before);
+ assert(h.events.some(x=>x.type==='url-revoke'&&x.url===newURL));
+ const p=select('front','front'),q=select('back','back');q.resolve();await q.promise;p.resolve();await p.promise;
+ const valid={front:d().front,back:d().back};assert.match(valid.front,/^blob:/);assert.match(valid.back,/^blob:/);
+ const invalid=select('front','invalid');invalid.reject(Error('Synthetic invalid copy'));await assert.rejects(invalid.promise,/invalid copy/);assert.equal(d().front,valid.front);assert.equal(invalid.el.value,'');
+ const advancing=select('back','too-late');d().step=2;advancing.resolve();await advancing.promise;assert.equal(d().back,valid.back);d().step=1;
+ const denied=select('front','revoked');h.state.role='receptionist';h.state.perms=[];denied.resolve();await assert.rejects(denied.promise,/अनुमति/);assert.equal(d().front,valid.front);
+ assert.equal(h.documents.size,0);assert.equal(h.objects.size,0);assert.equal(h.events.filter(x=>x.type==='request').length,0);
+});
+
+test('P031 removing one check-in copy preserves the other side and guest history, even with an outstanding retake',async()=>{
+ const h=await setup(),A=h.A,element={closest:()=>({values:{guestName:'Typed name'}})};
+ await A.actions['h-use-guest-checkin']({id:h.guest.id});
+ const d=A.s.hotel.draft,originalBack=d.back,originalGuestBack=h.guest.back;
+ let finish;
+ h.root.BiteGuestDocuments.prepare=()=>new Promise(resolve=>{finish=resolve;});
+ const file=fixturePDF();
+ const pending=A.actions['h-id-file']({side:'back'},{...element,files:[file],value:'chosen'});
+ d.maskedConfirmed=true;
+ await A.actions['h-checkin-id-remove']({side:'back'},element);
+ finish(file);await pending;
+ assert.equal(d.front,h.guest.front);assert.equal(d.back,'');assert.equal(d.maskedConfirmed,false);
+ assert.equal(h.guest.back,originalGuestBack);assert.equal(d.guestName,'Typed name');
+ assert.equal(h.events.filter(e=>e.type==='url-create').length,0);
+ h.root.BiteGuestDocuments.prepare=async()=>file;
+ await A.actions['h-id-file']({side:'back'},{...element,files:[file],value:'chosen'});
+ const replacement=d.back;assert.match(replacement,/^blob:/);assert.notEqual(replacement,originalBack);
+ await A.actions['h-checkin-id-remove']({side:'back'},element);
+ assert.equal(d.back,'');assert(h.events.some(e=>e.type==='url-revoke'&&e.url===replacement));
+ assert.equal(h.events.filter(e=>e.type==='upload'||e.type==='remove'||e.type==='request').length,0);
 });
