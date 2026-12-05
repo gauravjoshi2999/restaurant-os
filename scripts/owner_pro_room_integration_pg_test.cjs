@@ -60,6 +60,8 @@ async function main(){
  for(const f of [...part.matchAll(/psql -v ON_ERROR_STOP=1 -f (\S+)/g)].map(x=>x[1]).filter(x=>!x.includes('_test.sql')))await file(f);
  await augment();
  for(const f of ['scripts/fixtures/owner_pro_room_live_functions.sql','supabase/migrations/20261113135056_bite_priced_options_foundation_guarded.sql','scripts/fixtures/owner_pro_restaurant_legacy_guards.sql','supabase/migrations/20261113142518_bite_v3_option_snapshot_immutable_guard.sql','supabase/migrations/20261130021937_owner_professional_restaurant.sql','supabase/hotel_historical_receipt_dates.sql','supabase/hotel_historical_overlap_guard.sql','supabase/migrations/20261130021956_owner_professional_hotel_workflows.sql','supabase/migrations/20261130022055_owner_professional_operations.sql'])await file(f);
+ await file('supabase/migrations/20261202115000_owner_group_arrival.sql');
+ await file('docs/sql/hotel_checkin_receivers_candidate.sql');
  await file('docs/sql/smart_room_active_stay_candidate.sql');
  await file('docs/sql/smart_room_guest_food_candidate.sql');
  await file('docs/sql/smart_room_guest_assistance_candidate.sql');
@@ -80,6 +82,10 @@ async function main(){
  const stock=await ops('stock_save',{name:'Synthetic tea leaf',category:'Pantry',unit:'kg',min:'1',rate:'100',opening:'10',day});
  await ops('recipe_save',{name:'Synthetic Chai recipe',menuId:menu.id,servings:1,ingredients:[{stockId:stock.id,quantity:0.1}]});
  const lines=[{menu_item_id:menu.id,quantity:2,option_choice_ids:[cup],note:'Less sugar'}],pq=await rpc('bite_owner_pos_quote_v1',[rid,pid,lines,'room-service']);assert.equal(Number(pq.food_subtotal),40.10);
+ await c.query('savepoint group_close_journey');
+ await require('./owner_pro_group_close_journey.cjs')({rpc,q,admin,pid,rid,guest,day,registration,lines,pass,rejected});
+ await c.query('rollback to group_close_journey');
+ await c.query('release group_close_journey');
  // Active-stay guest access uses the real hotel/POS fixture, not a fabricated room bill.
  // Fixture must use the real platform-admin approval guard; never disable it.
  await sign('66666666-6666-4666-8666-666666666666');
