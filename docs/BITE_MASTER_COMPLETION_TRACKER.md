@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 5 December 2026 — P094 stale asynchronous guest mutation lifecycle
+
+- [47513865738](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47513865738) and [47514229454](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47514229454): observed 21/22 jobs successful each; static frontend checks PASS, Chromium in progress; not final PASS. No completed failure.
+- Independent P094 defect reproduced with actual local Node 22.16.0 VM using exact extracted mutate/close/open functions from combined source blob 319f980384e0b38fc52d31315cd5a84edddf9cfe (3852 characters, FNV-1a 73b7c1df). Same-token close/reopen allows an old success or rejection to unlock a newer pending retry. Old code 3/5 PASS; corrected slice 3978 characters FNV-1a 54929b81, 5/5 PASS. New per-operation ownership marker prevents stale finally from clearing a newer busy state; current completion, refresh sequence changes, different token and hidden current response still behave safely. Synthetic DOM/RPC/persistence fixture, same request key preserved; not full physical/production acceptance. Both HTML cache tags changed; scoped regression added to existing Node CI discovery. No production writes or deployment.
+- P139 provider reconciliation, P140 actual unattended scheduled capture, independent laptop encrypted-copy comparison and full production-compatible isolated restore/reconciliation/RTO, P142 seven real business-day operator signoffs remain open. No paid resources initiated, no redundant manual CI reruns. Full 142 production acceptance statuses unchanged; commercial NO-GO.
+
 ## 5 December 2026 — P098/P101 preserve unsent service request during authorization refresh
 
 - [47512914456](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47512914456): 21/22 successful; static-qa in_progress; not terminal PASS; [47513342622](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47513342622): 21/22 successful; static-qa in_progress; not terminal PASS. Concurrent existing candidate 93b5a89895d825a170529c355f196529469631b0 adds P092 hotel-only guest view and P098/P101 browser service retry/checkout checks. Preserve these exact changes; no final result inferred before static completion.

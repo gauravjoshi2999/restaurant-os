@@ -30,7 +30,7 @@ function readSavedAttempt(storage,key){
  return {status:'blocked',attempt:null};
 }
 const recoveryWarning='Previous request information cannot be verified. Do not place another request. Ask reception to check the existing request.';
-const state={token:'',sequence:0,view:null,requests:[],assistance:[],outlet:null,lines:[],quote:null,attempt:null,storageKey:null,recoveryBlocked:false,busy:false};
+const state={token:'',sequence:0,view:null,requests:[],assistance:[],outlet:null,lines:[],quote:null,attempt:null,storageKey:null,recoveryBlocked:false,busy:false,mutation:null};
 let sb,dialog,content,status,returnFocus,timer;
 const current=(seq,token)=>seq===state.sequence&&token===state.token&&dialog?.open&&document.visibilityState!=='hidden';
 const money=x=>'₹'+Number(x).toFixed(2);
@@ -122,8 +122,8 @@ async function refresh({initial=false}={}){
 async function mutate(action,serviceDetails){
  if(state.busy||!state.view)return;
  if(state.recoveryBlocked){status.textContent=recoveryWarning;return;}
- const seq=state.sequence,token=state.token;
- state.busy=true;for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=true;
+ const seq=state.sequence,token=state.token,operation={};
+ state.mutation=operation;state.busy=true;for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=true;
  try{
   if(action==='quote'){
    if(!state.lines.length||state.attempt)return;
@@ -152,15 +152,15 @@ async function mutate(action,serviceDetails){
    await refresh();
   }
  }catch(e){if(current(seq,token)){status.textContent=state.attempt?'Request outcome is unknown. Refresh status or retry the same request. Do not submit a duplicate.':(e.message||safeError());}}
- finally{if(state.token===token){state.busy=false;if(dialog.open&&document.visibilityState!=='hidden')render();}}
+ finally{if(state.mutation===operation&&state.token===token){state.mutation=null;state.busy=false;if(dialog.open&&document.visibilityState!=='hidden')render();}}
 }
 function close(){
- state.sequence++;state.token='';state.attempt=null;state.storageKey=null;state.recoveryBlocked=false;state.lines=[];state.outlet=null;state.busy=false;clearView();dialog.close();clearInterval(timer);delete document.body.dataset.guestStayOpen;
+ state.sequence++;state.token='';state.attempt=null;state.storageKey=null;state.recoveryBlocked=false;state.lines=[];state.outlet=null;state.mutation=null;state.busy=false;clearView();dialog.close();clearInterval(timer);delete document.body.dataset.guestStayOpen;
  if(new URLSearchParams(root.location.hash.slice(1)).has('room'))history.replaceState(null,'',root.location.pathname+root.location.search);returnFocus?.focus?.();
 }
 function open(token){
  if(!dialog.open){returnFocus=document.activeElement;dialog.showModal();}
- if(state.token!==token){state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.recoveryBlocked=false;state.busy=false;clearView();}
+ if(state.token!==token){state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.recoveryBlocked=false;state.mutation=null;state.busy=false;clearView();}
  document.body.dataset.guestStayOpen='true';const sheet=document.getElementById('biteLocationSheet');if(sheet){sheet.hidden=true;document.body.classList.remove('bite-location-locked');}
  clearInterval(timer);if(!tokenPattern.test(token)){clearView();status.textContent='Invalid guest link. Ask reception for a valid stay link.';return;}void refresh({initial:true});timer=setInterval(()=>{if(!state.busy&&!state.lines.length&&!state.attempt&&document.visibilityState==='visible')void refresh();},30000);
 }
