@@ -681,6 +681,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
     if(!file)return null;
     if(file.size>2097152||!['image/png','image/jpeg','image/webp','application/pdf'].includes(file.type))throw Error('2 MB तक की PNG, JPG, WebP या PDF रसीद चुनें।');
     const scope=A.scope(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');
+    A.assertCurrent(scope);
     const path=scope.propertyId+'/'+scope.userId+'/'+hash+'.'+({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','application/pdf':'pdf'}[file.type]);
     const bucket=A.ctx.sb.storage.from('bite-owner-receipts');
     const result=await bucket.upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});A.assertCurrent(scope);
