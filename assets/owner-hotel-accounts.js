@@ -58,7 +58,8 @@
   for(const key of ['male','female','children'])if(!Number.isInteger(Number(f[key]))||Number(f[key])<0||Number(f[key])>20)throw fieldError(key,'Enter valid male, female and child counts.');
   if(male+female<1||male+female>20)throw fieldError('male','Enter valid guest counts; at least one adult is required, with a maximum of 20 adults.');
   for(const [key,label] of [['full_name','guest name'],['address','permanent address'],['arrived_from','arrival place'],['next_destination','destination']])if(!String(f[key]||'').trim())throw fieldError(key,'Enter the '+label+'.');
-  if(!/^[+\d][\d ()-]{6,19}$/.test(String(f.phone||'').trim()))throw fieldError('phone','Enter a valid mobile number.');
+  const phone=String(f.phone||'').trim(),phoneDigits=phone.replace(/\D/g,'');
+  if(!/^[+\d][\d ()-]{6,19}$/.test(phone)||phoneDigits.length<7||phoneDigits.length>15)throw fieldError('phone','Enter a valid mobile number.');
   if(!['Car','Bike','Bus','Train','Other'].includes(f.transport))throw fieldError('transport','Choose how the guest arrived.');
   if(['Car','Bike'].includes(f.transport)&&String(f.vehicle_number||'').trim().length<4)throw fieldError('vehicle_number','Vehicle registration number is required for a car or bike.');
   const rate=Number(f.nightly_rate);if(!String(f.nightly_rate??'').trim()||!Number.isFinite(rate)||rate<0||rate>9999999999.99||Math.abs(Math.round(rate*100)-rate*100)>0.000001)throw fieldError('nightly_rate','Enter the agreed room rent with at most two decimals.');
