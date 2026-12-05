@@ -253,11 +253,13 @@ test('P031/P035 pending camera selections cannot overwrite a newer side or a cha
  const h=await setup(w=>{w.guests.push({...structuredClone(w.guests[0]),id:'11111111-2222-4333-8444-555555555555',full_name:'Synthetic other guest'});});
  const d=()=>h.A.s.hotel.draft;
  await h.A.actions['h-use-guest-checkin']({id:h.guest.id});
+ const form={isConnected:true,values:{}};
+ h.A.dom.getElementById=id=>id==='h-checkin-form'?form:null;
  h.root.BiteGuestDocuments.prepare=f=>f.prepared;
  function select(side,name){
   let resolve,reject;const file=new File([fixturePDF()],'synthetic-'+name+'.pdf',{type:'application/pdf'});
   file.prepared=new Promise((r,j)=>{resolve=()=>r(file);reject=j;});
-  const el={files:[file],value:'fake',closest:()=>({values:{}})};
+  const el={files:[file],value:'fake',isConnected:true,closest:()=>form};
   return {promise:h.A.actions['h-id-file']({side},el),resolve,reject,el};
  }
  const slow=select('front','old'),latest=select('front','new');latest.resolve();await latest.promise;
@@ -278,8 +280,9 @@ test('P031/P035 pending camera selections cannot overwrite a newer side or a cha
 });
 
 test('P031 removing one check-in copy preserves the other side and guest history, even with an outstanding retake',async()=>{
- const h=await setup(),A=h.A,element={closest:()=>({values:{guestName:'Typed name'}})};
+ const h=await setup(),A=h.A,form={isConnected:true,values:{guestName:'Typed name'}},element={isConnected:true,closest:()=>form};
  await A.actions['h-use-guest-checkin']({id:h.guest.id});
+ A.dom.getElementById=id=>id==='h-checkin-form'?form:null;
  const d=A.s.hotel.draft,originalBack=d.back,originalGuestBack=h.guest.back;
  let finish;
  h.root.BiteGuestDocuments.prepare=()=>new Promise(resolve=>{finish=resolve;});
