@@ -38,6 +38,20 @@ select 'constraints',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname|
 select 'rls',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||r.relrowsecurity::text||':'||r.relforcerowsecurity::text||':'||coalesce((select string_agg(a.grantor::text||':'||a.grantee::text||':'||a.privilege_type||':'||a.is_grantable::text,',' order by a.grantor,a.grantee,a.privilege_type,a.is_grantable) from aclexplode(coalesce(r.relacl,acldefault('r',r.relowner))) a),''),'|' order by n.nspname,r.relname),'')) from pg_class r join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private') and r.relkind in('r','p');
 select 'policies',count(*),md5(coalesce(string_agg(to_jsonb(p)::text,'|' order by schemaname,tablename,policyname),'')) from pg_policies p where schemaname in('public','private');
 select 'rpc',count(*),md5(coalesce(string_agg(n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||'):'||pg_get_functiondef(p.oid)||':'||coalesce((select string_agg(a.grantor::text||':'||a.grantee::text||':'||a.privilege_type||':'||a.is_grantable::text,',' order by a.grantor,a.grantee,a.privilege_type,a.is_grantable) from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a),''),'|' order by n.nspname,p.proname,pg_get_function_identity_arguments(p.oid)),'')) from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in('public','private') and p.prokind='f' and p.proname like 'owner_%';
+-- Compare non-internal trigger definitions and enabled modes, and index
+-- definitions/validity. OIDs are deliberately not part of the fingerprint.
+select 'indexes',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||pg_get_indexdef(i.indexrelid)||':'||i.indisvalid::text||':'||i.indisready::text,'|' order by n.nspname,r.relname),'')) from pg_index i join pg_class r on r.oid=i.indexrelid join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private');
+select 'triggers',count(*),md5(coalesce(string_agg(n.nspname||'.'||r.relname||':'||t.tgname||':'||pg_get_triggerdef(t.oid)||':'||t.tgenabled::text,'|' order by n.nspname,r.relname,t.tgname),'')) from pg_trigger t join pg_class r on r.oid=t.tgrelid join pg_namespace n on n.oid=r.relnamespace where n.nspname in('public','private') and not t.tgisinternal;
+select 'schema_acl',count(*),md5(coalesce(string_agg(n.nspname||':'||n.nspowner::regrole::text||':'||coalesce((select string_agg(a.grantor::text||':'||a.grantee::text||':'||a.privilege_type||':'||a.is_grantable::text,',' order by a.grantor,a.grantee,a.privilege_type,a.is_grantable) from aclexplode(coalesce(n.nspacl,acldefault('n',n.nspowner))) a),''),'|' order by n.nspname),'')) from pg_namespace n where n.nspname in('public','private');
+select 'sequence_definitions',count(*),md5(coalesce(string_agg((to_jsonb(s)-'last_value')::text,'|' order by s.schemaname,s.sequencename),'')) from pg_sequences s where s.schemaname in('public','private');
+-- Read each sequence without advancing it. Check is_called as well as its
+-- last value, since equal last_value alone does not guarantee equal nextval.
+-- Only digests, not sequence values, leave the SQL session.
+select format('select %L,md5(last_value::text||'':''||is_called::text) from %I.%I;', 'sequence-state:'||n.nspname||'.'||r.relname,n.nspname,r.relname)
+from pg_class r join pg_namespace n on n.oid=r.relnamespace
+where r.relkind='S' and n.nspname in('public','private')
+order by n.nspname,r.relname
+\gexec
 SQL
 }
 # Compare actual authorized money-movement aggregates and closing snapshots in
@@ -128,5 +142,6 @@ rollback;
 SQL
 echo 'PASS synthetic PostgreSQL 17 dump/restore: exact selected row fingerprints, constraints, RLS/policies, RPC ACL/definitions and authenticated Owner workspace read'
 echo 'PASS synthetic restored exact money-method/direction aggregate digests, closing snapshots and foreign-owner denial'
+echo 'PASS synthetic restore index definitions/validity, non-internal triggers, schema ACLs and sequence definition/state parity'
 printf 'Synthetic recovery elapsed: %s seconds (dump, restore, validation; not production RTO)\n' "$((SECONDS-restore_started))"
 echo 'Not production backup/restore, not native Auth/Storage or external-provider recovery.'
