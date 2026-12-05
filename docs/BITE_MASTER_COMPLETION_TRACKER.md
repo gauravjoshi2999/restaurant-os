@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 5 December 2026 — P137/P138 verified subscription receipt and usage export safety
+
+- #433 exact 5121b416 [CI 47479414778](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479414778) completed 22/22 successful. [Static job 145546544060](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479414778/job/145546544060) 1624/1624 Node tests PASS, including test 1030 P048/P065 hotel issued invoice popup failure, exact original print/PDF retry and no new transaction. Physical reprint not certified.
+- On #437 exact previous head `da222e319d314b5a5059c2444793a9155a952d5c`, local Node 22.16.0 VM ran the exact subscription receipt/export handler slice (1851 UTF-16 units, FNV-1a 2936767057) with synthetic property and history, mock output and permission boundary. Original 1/7 PASS, six failures; corrected slice (2484 units, 435094139) 7/7 PASS. Added owner + captured history scope, successful history validation, verified positive INR receipt/date, closed/replaced review guard, receipt and usage read-only exports. Invalidate cached history and receipt on history refresh/clear; guard stale asynchronous result. New full settings adapter regression written (not yet run in exact hosted CI); local result covers handlers only, not full load, physical printer or production metering. P137/P138 remain BLOCKED / NOT RUN for full acceptance; new-action expiry policy and actual authorized guest invoice/export acceptance remain distinct. No provider, payment, quota, production schema/data mutation or new paid resources. Prior #429 notification and POS CIs last observed 21/22, static Chromium pending. Preserve all recovery and operator gates.
+
+
 
 ## 4 December 2026 — check-in UX and named receipt candidate integration (#458)
 
