@@ -102,6 +102,10 @@ async function main(){
  const guestQuote=await rpc('bite_room_guest_quote_v1',[session.token,rid,lines]);assert.equal(guestQuote.status,'quote_only');assert.equal(Number(guestQuote.food_subtotal),40.10);
  pass('anonymous active-stay token can see only own outlet menu and canonical room-option quote without guest identity');
  await rejected('room identifier is not guest authorization',()=>rpc('bite_room_guest_view_v1',[room]),/invalid or expired/);
+ assert.equal(await rpc('bite_room_guest_entry_v1',[room,session.token]),true);pass('P087 permanent QR with valid active stay token verifies matching room');
+ await rejected('P087 permanent QR without token denied',()=>rpc('bite_room_guest_entry_v1',[room,null]),/invalid or expired/);
+ await rejected('P090 permanent QR substituted room denied',()=>rpc('bite_room_guest_entry_v1',[randomUUID(),session.token]),/invalid or expired/);
+ await rejected('P090 permanent QR room identity as token denied',()=>rpc('bite_room_guest_entry_v1',[room,room]),/invalid or expired/);
  await rejected('guest token cannot quote competitor outlet',()=>rpc('bite_room_guest_quote_v1',[session.token,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',lines]),/unavailable/);
  for(const quantity of [0,-1,21])await rejected('guest room quantity '+quantity+' denied',()=>rpc('bite_room_guest_quote_v1',[session.token,rid,[{...lines[0],quantity}]]),/quantity/i);
  await rejected('guest cannot supply a price',()=>rpc('bite_room_guest_quote_v1',[session.token,rid,[{...lines[0],unit_price:1}]]),/prices must be calculated/);
