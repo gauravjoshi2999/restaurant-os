@@ -490,14 +490,18 @@ actionHotel('h-id-file','guest_entry',async({side},el)=>{
  if(!checkinIdSides.includes(side))throw Error('ID side unavailable');
  const file=el.files?.[0];
  if(!file)return;
- const scope=A.scope(),d=syncDraft(A.values(el.closest('form')));
+ const form=el.closest('form');
+ if(!form?.isConnected||!el.isConnected||form!==A.dom.getElementById('h-checkin-form')||!['checkin','family-checkin'].includes(A.view)||draft().step!==1){el.value='';return;}
+ const scope=A.scope(),d=syncDraft(A.values(form));
  const guestId=d.guestId,step=d.step,view=A.view,pick={};
  identityPicks.set(side,pick);
+ const currentPick=()=>A.current(scope)&&d===H.draft&&d.guestId===guestId&&d.step===step&&A.view===view&&identityPicks.get(side)===pick;
  try{
   if(!root.BiteGuestDocuments?.prepare)throw Error('Private document capture अभी उपलब्ध नहीं है।');
-  const prepared=await root.BiteGuestDocuments.prepare(file);
+  let prepared;
+  try{prepared=await root.BiteGuestDocuments.prepare(file);}catch(error){if(!currentPick())return;throw error;}
+  if(!currentPick())return;
   A.assertCurrent(scope);
-  if(d!==H.draft||d.guestId!==guestId||d.step!==step||A.view!==view||identityPicks.get(side)!==pick)return;
   permission('guest_entry');
   const blob=prepared instanceof Blob?prepared:prepared.blob||prepared.file;
   if(!(blob instanceof Blob))throw Error('सही document copy तैयार नहीं हुई।');
