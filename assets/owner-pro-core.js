@@ -250,10 +250,10 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
         this.assertCurrent(scope);
         let saved,raw;try{raw=root.localStorage.getItem(key);saved=JSON.parse(raw||'null');}catch{return false;}
-        if(!saved?.id)return false;
+        if(!saved||typeof saved.id!=='string'||!saved.id.trim()||typeof saved.fingerprint!=='string')return false;
         const confirmed=await findConfirmed(saved.id);this.assertCurrent(scope);
         // A delayed recovery response must not remove a replacement request.
-        if(confirmed===true&&root.localStorage.getItem(key)===raw){root.localStorage.removeItem(key);return true;}return false;
+        try{if(confirmed===true&&root.localStorage.getItem(key)===raw){root.localStorage.removeItem(key);return true;}}catch{/* Keep unresolved recovery visible when the journal cannot be cleared. */}return false;
       },
       async mutate(key,operation,options={}){
         if(locks.has(key)||locks.size)return false;
