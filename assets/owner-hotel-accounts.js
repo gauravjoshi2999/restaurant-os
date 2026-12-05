@@ -662,9 +662,11 @@
  function historicalRoomSummary(v,from,to){
   if(!v||v.record_type!=='historical_register_only'||v.from!==from||v.to!==to||!Array.isArray(v.receipts))throw Error('Historical collections response unavailable.');
   const amounts=['billed','undated_received','dated_receipts'];for(const k of amounts)if(billAmountCents(v[k])===null||billAmountCents(v[k])<0)throw Error('Historical amount unavailable.');
-  if(!Number.isSafeInteger(Number(v.bill_count))||Number(v.bill_count)<0)throw Error('Historical bill count unavailable.');
+  const validCount=(raw,min)=>((typeof raw==='number')||(typeof raw==='string'&&/^\d+$/.test(raw)))&&Number.isSafeInteger(Number(raw))&&Number(raw)>=min;
+  const validDay=day=>{if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;const date=new Date(day+'T00:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;};
+  if(!validCount(v.bill_count,0))throw Error('Historical bill count unavailable.');
   let total=0;const seen=new Set();
-  for(const r of v.receipts){const c=billAmountCents(r.amount),k=r.day+':'+r.method;if(c===null||c<=0||!/^\d{4}-\d{2}-\d{2}$/.test(r.day)||r.day<from||r.day>to||!['Cash','UPI','Card','Bank Transfer','Other'].includes(r.method)||seen.has(k)||!Number.isSafeInteger(Number(r.count))||Number(r.count)<1)throw Error('Historical receipt detail unavailable.');seen.add(k);total+=c;}
+  for(const r of v.receipts){const c=billAmountCents(r.amount),k=r.day+':'+r.method;if(c===null||c<=0||!validDay(r.day)||r.day<from||r.day>to||!['Cash','UPI','Card','Bank Transfer','Other'].includes(r.method)||seen.has(k)||!validCount(r.count,1))throw Error('Historical receipt detail unavailable.');seen.add(k);total+=c;}
   if(!Number.isSafeInteger(total)||total!==billAmountCents(v.dated_receipts))throw Error('Historical receipt totals changed.');
   return v;
  }
