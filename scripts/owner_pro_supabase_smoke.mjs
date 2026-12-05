@@ -523,8 +523,30 @@ try {
   assert.deepEqual(await p031StaySnapshot(),p031Before,'Completing the back copy alone cannot post money or check in');
   done('P031 native interrupted back copy retains original private front, blocks partial check-in, retries same ID and audits completion once');
   assert.equal((await hotelWorkspace()).named_checkin_receipts,true);
-  const arrivalRequest=randomUUID(),checkedIn=await hotelCmd(owner,'book',arrivalPayload,arrivalRequest);
-  assert.deepEqual(await hotelCmd(owner,'book',arrivalPayload,arrivalRequest),checkedIn);
+  // P037: drop the first successful HTTP response and recover from the
+  // current authorized workspace / original request. Check register and
+  // receipt identity before and after replay, not just equal JSON responses.
+  const arrivalRequest=randomUUID();
+  await hotelCmd(owner,'book',arrivalPayload,arrivalRequest);
+  const arrivalCommitSnapshot=async()=>({
+    stay:(await db.query("select id,register_number,checked_in_at,status from public.bite_stays where id=$1",[arrivalStay.id])).rows[0],
+    entries:(await db.query("select id,kind,status,amount,account_note from public.bite_folio_entries where folio_id=$1 order by id",[arrivalStay.folio_id])).rows,
+    journal:(await db.query("select request_id,created_by,result from public.bite_property_commands where property_id=$1 and request_id=$2",[property,arrivalRequest])).rows,
+    events:(await db.query("select request_id,actor_id,kind,after_state from public.bite_owner_pro_hotel_events where property_id=$1 and request_id=$2",[property,arrivalRequest])).rows
+  });
+  const arrivalBeforeReplay=await arrivalCommitSnapshot();
+  assert.ok(Number(arrivalBeforeReplay.stay.register_number)>0);
+  assert.equal(arrivalBeforeReplay.stay.status,'in_house');
+  assert.equal(arrivalBeforeReplay.journal.length,1);assert.equal(arrivalBeforeReplay.events.length,1);
+  const recoveryWorkspace=await hotelWorkspace();
+  const recoveryEvents=recoveryWorkspace.owner_events.filter(x=>x.property_id===property&&x.actor_id===owner.id&&x.request_id===arrivalRequest&&x.kind==='book');
+  assert.equal(recoveryEvents.length,1);
+  assert.equal(recoveryEvents[0].after_state.confirmed,true);
+  assert.ok(recoveryWorkspace.stays.some(x=>x.id===arrivalStay.id&&x.property_id===property));
+  const checkedIn=await hotelCmd(owner,'book',arrivalPayload,arrivalRequest);
+  assert.deepEqual(checkedIn,recoveryEvents[0].after_state);
+  assert.deepEqual(await arrivalCommitSnapshot(),arrivalBeforeReplay);
+  done('P037 native lost-response recovery uses the original event and same stay/register/receipt/journal on exact replay');
   const named=(await db.query("select id,kind,account_note,status,amount::int as amount from public.bite_folio_entries where folio_id=$1 and kind in ('payment','deposit_hold') order by kind",[arrivalStay.folio_id])).rows;
   assert.deepEqual(named.map(({id,...receipt})=>receipt),[{kind:'deposit_hold',account_note:'Synthetic Receiver',status:'pending',amount:30},{kind:'payment',account_note:'Synthetic Receiver',status:'pending',amount:75}]);
   done('Car without plate and two distinct named pending receipts survive a check-in retry');
