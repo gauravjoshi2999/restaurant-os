@@ -186,3 +186,35 @@ test('P049 issued guest PDF drawing, native share and WhatsApp text omit private
  for(const mark of markers)for(const exported of [html,rendered,waText,native.data.text])assert(!exported.includes(mark),'Private identity marker must never enter guest-facing export');
  assert(!waText.includes('blob:'));assert(!waText.includes('token='));
 });
+
+
+test('P048/P065 issued hotel bill print popup failure and repeated print/PDF retain original snapshot without a new transaction',async()=>{
+ const h=await setup(),folio=h.workspace.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),stay=h.A.s.hotel.stays.find(s=>s.folioId===folio.id),snapshot=structuredClone(folio.invoice_snapshot);
+ assert(stay?.invoice?.number);await h.A.actions['h-invoice']({ids:[stay.id]});
+ h.A.s.property.name='SYNTHETIC_NEW_HOTEL_NAME';h.property.tax_profile={gstin:'SYNTHETIC_NEW_TAX_PROFILE',room_rate:99};stay.totals.balance=123;
+ const original=h.root.BiteHotelAccounts.billHTML(snapshot),windows=[],beforeRPC=h.events.filter(x=>x.type==='rpc').length;
+ assert(original.includes(snapshot.number));assert(!original.includes('SYNTHETIC_NEW_TAX_PROFILE'));assert(!original.includes('SYNTHETIC_NEW_HOTEL_NAME'));
+ h.root.open=()=>null;
+ await assert.rejects(()=>h.A.actions['h-invoice-print']({}),/pop-ups/i);
+ assert.equal(windows.length,0);assert.equal(h.events.filter(x=>x.type==='download').length,0);
+ h.root.open=(url,target)=>{
+  assert.equal(url,'');assert.equal(target,'_blank');
+  const capture={html:'',closed:0};
+  const win={opener:h.root,document:{write(html){capture.html+=html;},close(){capture.closed++;}}};
+  windows.push({capture,win});return win;
+ };
+ await h.A.actions['h-invoice-print']({});await h.A.actions['h-invoice-print']({});
+ assert.equal(windows.length,2);
+ for(const {capture,win} of windows){assert.equal(capture.html,original);assert.equal(capture.closed,1);assert.equal(win.opener,null);assert.match(capture.html,/Print \/ Save PDF/);}
+ await h.A.actions['h-invoice-download']({});await h.A.actions['h-invoice-download']({});
+ const downloads=h.events.filter(x=>x.type==='download'),pdfs=h.events.filter(x=>x.type==='url-create');
+ assert.equal(downloads.length,2);assert.equal(pdfs.length,2);assert.equal(downloads[0].name,downloads[1].name);
+ for(const p of pdfs){assert.equal(p.blob.type,'application/pdf');assert.match(await p.blob.text(),/^%PDF-1\.4/);}
+ assert.deepEqual(h.events.filter(x=>x.type==='invoice-html').map(x=>x.html),[original,original]);
+ h.state.role='receptionist';h.state.perms=['guest_register'];
+ await assert.rejects(()=>h.A.actions['h-invoice-print']({}),/access|permission|अनुमति/i);
+ await assert.rejects(()=>h.A.actions['h-invoice-download']({}),/access|permission|अनुमति/i);
+ assert.equal(windows.length,2);assert.equal(h.events.filter(x=>x.type==='download').length,2);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
+ assert.equal(h.requests.size,0);assert.deepEqual(folio.invoice_snapshot,snapshot);
+});
