@@ -470,3 +470,30 @@ test('P053 unavailable item from stale draft cannot enter payment review and rem
  assert.equal(h.A.s.restaurant.draft.lines.length,0);
  assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
 });
+
+
+test('P065 blocked printer or download can retry the same loaded POS receipt without new transactions',async()=>{
+ const h=harness();await h.resource.load(h.scope);const R=h.A.s.restaurant,b=R.bills[0],original=copy(b),data=copy(h.tables),n=h.calls.length;
+ assert(b?.id);const p=h.A.print,d=h.A.download;
+ h.A.print=()=>{throw Error('Synthetic printer blocked');};h.A.download=()=>{throw Error('Synthetic download blocked');};
+ assert.throws(()=>h.A.actions['r-print']({id:b.id}),/printer blocked/);
+ assert.throws(()=>h.A.actions['r-download-receipt']({id:b.id}),/download blocked/);
+ assert.equal(h.A.printed,undefined);assert.equal(h.A.downloaded,undefined);
+ h.A.print=p;h.A.download=d;h.A.actions['r-print']({id:b.id});h.A.actions['r-download-receipt']({id:b.id});
+ const printed=copy(h.A.printed),downloaded=copy(h.A.downloaded);
+ assert(printed.t.includes(b.code||b.id));assert(printed.h.includes(b.code||b.id));assert(downloaded.n.includes(b.code||b.id));assert(downloaded.c.includes(printed.h));
+ h.A.actions['r-print']({id:b.id});h.A.actions['r-download-receipt']({id:b.id});
+ assert.deepEqual(h.A.printed,printed);assert.deepEqual(h.A.downloaded,downloaded);
+ assert.deepEqual(copy(R.bills[0]),original);assert.deepEqual(h.tables,data);assert.equal(h.calls.length,n);
+});
+test('P065 stale or unloaded POS receipt and revoked permission never expose a cached bill',async()=>{
+ for(const invalidate of [h=>{h.scope.key='another-property';},h=>h.setStale(),h=>{h.A.s.restaurant.loaded=false;},h=>{h.scope.restaurantId=null;}]){
+  const h=harness();await h.resource.load(h.scope);const id=h.A.s.restaurant.bills[0].id,n=h.calls.length;invalidate(h);
+  for(const action of ['r-print','r-download-receipt'])assert.throws(()=>h.A.actions[action]({id}));
+  assert.equal(h.A.printed,undefined);assert.equal(h.A.downloaded,undefined);assert.equal(h.calls.length,n);
+ }
+ const h=harness();await h.resource.load(h.scope);const id=h.A.s.restaurant.bills[0].id,n=h.calls.length;
+ for(const action of ['r-print','r-download-receipt'])assert.throws(()=>h.A.actions[action]({id:'unknown-receipt'}));
+ h.setAllowed(false);for(const action of ['r-print','r-download-receipt'])assert.equal(h.A.actions[action]({id}),false);
+ assert.equal(h.A.printed,undefined);assert.equal(h.A.downloaded,undefined);assert.equal(h.calls.length,n);
+});
