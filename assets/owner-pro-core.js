@@ -235,7 +235,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         this.assertCurrent(scope);
         const fingerprint=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
         const key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
-        let saved,raw;try{raw=root.localStorage.getItem(key);saved=JSON.parse(raw||'null');}catch{throw Error('Safe retry details पढ़े नहीं गए। Request नहीं भेजी गई।');}
+        let saved,raw;try{raw=root.localStorage.getItem(key);saved=raw===null?null:JSON.parse(raw);if(raw!==null&&(!saved||typeof saved.id!=='string'||!saved.id.trim()||typeof saved.fingerprint!=='string'))throw Error('Invalid retry record.');}catch{throw Error('Safe retry details पढ़े नहीं गए। Request नहीं भेजी गई।');}
         if(saved&&saved.fingerprint!==fingerprint)throw Error('पहली request की पुष्टि बाकी है। वही details फिर भेजें या saved record जाँचें।');
         if(!saved){saved={id:this.uid(),fingerprint};try{raw=JSON.stringify(saved);root.localStorage.setItem(key,raw);}catch{throw Error('Safe retry storage उपलब्ध नहीं है। Request नहीं भेजी गई।');}}
         const clearOwnRequest=()=>{if(root.localStorage.getItem(key)===raw)root.localStorage.removeItem(key);};
