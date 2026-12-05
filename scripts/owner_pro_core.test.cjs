@@ -243,6 +243,14 @@ test('queued follow-up cannot read after outlet permission is revoked',async()=>
  release();await Promise.all([first,queued]);assert.equal(reads,2);
 });
 
+test('enabled Smart Room queue coalesces in-flight notifications and ignores revoked scope',async()=>{
+ let release,reads=0,enabled=true;
+ const {app,access}=setup(ctx=>ctx.BiteOwnerProfessional.register('hotel',A=>{A.route('room-service',{},()=> '');return {queueEnabled:()=>enabled,load:async()=>{if(++reads===2)await new Promise(resolve=>release=resolve);}};}));
+ await app.go('room-service');const first=app.refreshOpenOrderQueue();const next=app.refreshOpenOrderQueue(),again=app.refreshOpenOrderQueue();assert.equal(reads,2);release();await Promise.all([first,next,again]);assert.equal(reads,3);
+ enabled=false;await app.refreshOpenOrderQueue();assert.equal(reads,3);
+ enabled=true;app._mountedKey=app.scope().key;access.property.id='other-property';await app.refreshOpenOrderQueue();assert.equal(reads,3);
+});
+
 test('L022 hotel route checks the property capability as well as staff permission',()=>{
  const {app,access}=setup();
  app.route('hotel',{section:'hotel',module:'hotel',permission:'perm:hotel_rooms'},()=>'<p>Rooms</p>');
@@ -357,5 +365,93 @@ test('P135 read-only recovery keeps unresolved journal when cleanup fails and pe
   context.localStorage[method]=original;assert.equal(app.hasPendingRequest(action),true);
   assert.equal(await app.recoverRequest(action,async id=>{assert.equal(id,'original-id');return true;}),true);
   assert.equal(storage.has(key),false);
+ }
+});
+
+
+function manualFoodFixture(){
+ const x=setup();x.access.property.capabilities.push('hotel_rooms','room_service','charge_to_room');
+ x.context.navigator.locks={request:async(_key,_options,fn)=>fn({name:'fixture'})};
+ x.access.property.role='receptionist';x.access.property.permissions=['hotel_rooms','checkin'];
+ const payload={stay:'11111111-1111-4111-8111-111111111111',restaurant:'22222222-2222-4222-8222-222222222222',lines:[{menu_item_id:'33333333-3333-4333-8333-333333333333',quantity:2,option_choice_ids:[],note:''}],quoteToken:'a'.repeat(32)};
+ const result={id:'44444444-4444-4444-8444-444444444444',status:'requested',posted:false};
+ return {...x,payload,result};
+}
+test('P102 reception lost response survives outlet switch and recovers without another submit',async()=>{
+ const {app,ctx,access,storage,payload,result}=manualFoodFixture();let saved,submits=0;
+ ctx.sb.rpc=async(name,args)=>{if(name.endsWith('_submit_v1')){submits++;saved=args;throw Error('Lost response');}assert.equal(name,'bite_guest_food_manual_recover_v1');assert.equal(args.p_request,saved.p_request);assert.equal(args.p_stay,saved.p_stay);return {data:result,error:null};};
+ assert.equal(app.can('finance'),false);assert.equal(app.manualFoodPermission(),true);
+ await assert.rejects(app.manualFoodSend(payload),/Lost response/);assert.equal(app.manualFoodPending().request,saved.p_request);
+ access.restaurantId='restaurant-b';
+ await assert.rejects(app.manualFoodSend({...payload,quoteToken:'b'.repeat(32)}),/unresolved/);
+ assert.equal((await app.manualFoodSend()).id,result.id);assert.equal(submits,1);assert.equal(storage.size,0);
+});
+test('P102 absent recovery retries exact payload, and ambiguous rejection never clears prior key',async()=>{
+ const {app,ctx,payload,result}=manualFoodFixture(),writes=[];let phase=0;
+ ctx.sb.rpc=async(name,args)=>{if(name.endsWith('_recover_v1'))return {data:null,error:null};writes.push(args);if(phase===0)throw Error('Interrupted');if(phase===1)return {data:null,error:{code:'40001',message:'Review current food price'}};return {data:result,error:null};};
+ await assert.rejects(app.manualFoodSend(payload),/Interrupted/);const key=app.manualFoodPending().request;phase=1;
+ await assert.rejects(app.manualFoodSend(),e=>e.code==='40001');assert.equal(app.manualFoodPending().request,key);phase=2;
+ await app.manualFoodSend();assert.equal(writes.length,3);assert.deepEqual(writes.map(x=>x.p_request),[key,key,key]);assert.deepEqual(writes.map(x=>JSON.stringify(x.p_lines)),Array(3).fill(JSON.stringify(payload.lines)));assert.equal(app.manualFoodPending(),null);
+});
+test('P102 malformed storage, revoked role, offline and unavailable browser lock never submit',async()=>{
+ const {app,ctx,context,access,storage,payload}=manualFoodFixture();let sent=0;ctx.sb.rpc=async()=>{sent++;return {data:null,error:null};};
+ context.navigator.onLine=false;await assert.rejects(app.manualFoodSend(payload),/Offline/);context.navigator.onLine=true;
+ const locks=context.navigator.locks;context.navigator.locks=undefined;await assert.rejects(app.manualFoodSend(payload),/Safe retry/);context.navigator.locks=locks;
+ context.navigator.locks={request:async(_k,_o,fn)=>fn(null)};await assert.rejects(app.manualFoodSend(payload),/Another tab/);context.navigator.locks=locks;
+ access.property.permissions=['hotel_rooms'];await assert.rejects(app.manualFoodSend(payload),/permission/);access.property.permissions.push('checkin');
+ storage.set('bite_pro_manual_room_food:'+JSON.stringify(['user-a','property-a']),'corrupt');await assert.rejects(app.manualFoodSend(payload),/cannot be verified/);assert.equal(sent,0);
+});
+test('P102 fresh definite rejection allows a new review, while stale scope preserves exact retry metadata',async()=>{
+ const {app,ctx,access,payload,result}=manualFoodFixture();
+ ctx.sb.rpc=async()=>({data:null,error:{code:'40001',message:'Review current food price'}});
+ await assert.rejects(app.manualFoodSend(payload),e=>e.code==='40001');assert.equal(app.manualFoodPending(),null);
+ ctx.sb.rpc=async()=>{access.property.id='property-b';return {data:result,error:null};};
+ await assert.rejects(app.manualFoodSend(payload),{code:'BITE_STALE_SCOPE'});access.property.id='property-a';assert.ok(app.manualFoodPending());
+});
+
+
+test('P102/P135 distinct room-food and POS retry journals coexist and recover independently',async()=>{
+ for(const recoverFoodFirst of [true,false]){
+  const {app,ctx,access,storage,payload,result}=manualFoodFixture();
+  access.property.role='owner';
+  assert.equal(app.manualFoodPermission(),true);
+  const action='restaurant.bite_owner_pos_issue_v1',posPayload={amount:100};
+  let posId,foodId,submits=0,recovers=0;
+  ctx.sb.rpc=async(name,args)=>{
+   if(name==='bite_guest_food_manual_submit_v1'){submits++;foodId=args.p_request;throw Error('Lost room-food response');}
+   assert.equal(name,'bite_guest_food_manual_recover_v1');assert.equal(args.p_request,foodId);recovers++;return {data:result,error:null};
+  };
+  await assert.rejects(app.manualFoodSend(payload),/Lost room-food response/);
+  await assert.rejects(app.idempotent(action,posPayload,async id=>{posId=id;throw Error('Lost POS response');}),/Lost POS response/);
+  const foodKey=[...storage.keys()].find(k=>k.startsWith('bite_pro_manual_room_food:'));
+  const posKey=[...storage.keys()].find(k=>k.startsWith('bite_pro_request:'));
+  assert.ok(foodKey&&posKey);assert.equal(storage.size,2);
+  const foodRaw=storage.get(foodKey),posRaw=storage.get(posKey);
+  assert.equal(JSON.parse(foodRaw).request,foodId);assert.equal(JSON.parse(posRaw).id,posId);
+  const finishFood=async()=>assert.equal((await app.manualFoodSend()).id,result.id);
+  const finishPos=async()=>assert.equal(await app.recoverRequest(action,async id=>{assert.equal(id,posId);return true;}),true);
+  if(recoverFoodFirst){await finishFood();assert.equal(storage.get(posKey),posRaw);assert.equal(storage.has(foodKey),false);await finishPos();}
+  else{await finishPos();assert.equal(storage.get(foodKey),foodRaw);assert.equal(storage.has(posKey),false);await finishFood();}
+  assert.equal(storage.size,0);assert.equal(submits,1);assert.equal(recovers,1);
+ }
+});
+test('P102 confirmed food result and definite rejection survive local retry cleanup failure',async()=>{
+ for(const method of ['getItem','removeItem'])for(const rejected of [false,true]){
+  const {app,ctx,context,storage,payload,result}=manualFoodFixture();
+  const original=context.localStorage[method],serverError={code:'40001',message:'Review current food price'};
+  let requestId,submits=0;
+  ctx.sb.rpc=async(name,args)=>{
+   if(name==='bite_guest_food_manual_recover_v1'){assert.equal(args.p_request,requestId);return {data:result,error:null};}
+   assert.equal(name,'bite_guest_food_manual_submit_v1');submits++;requestId=args.p_request;
+   context.localStorage[method]=()=>{throw Error('Synthetic cleanup denied');};
+   return rejected?{data:null,error:serverError}:{data:result,error:null};
+  };
+  if(rejected)await assert.rejects(app.manualFoodSend(payload),e=>e===serverError);
+  else assert.equal((await app.manualFoodSend(payload)).id,result.id);
+  assert.equal(storage.size,1);assert.equal(JSON.parse([...storage.values()][0]).request,requestId);
+  context.localStorage[method]=original;
+  assert.equal(app.manualFoodPending().request,requestId);
+  if(!rejected){assert.equal((await app.manualFoodSend()).id,result.id);assert.equal(storage.size,0);}
+  assert.equal(submits,1);
  }
 });

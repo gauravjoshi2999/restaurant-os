@@ -346,12 +346,22 @@ try {
     await deniedRpc(config,actor,'bite_owner_pro_hotel_workspace',{p_property:foreign});
   }
   const adjacentRoom=(await propertyCommand(owner,property,'room_save',{number:'QA-BOOKING-72',room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:2,children:1})).id;
-  const hotelDocumentIds=[];
+  // P031: preserve a completed front while the back upload is interrupted.
+  // The missing back bytes model an interrupted client upload, not a device test.
+  const hotelDocumentIds=[];let pendingBack;
   for(const side of ['front','back']){
     const docId=randomUUID(),args={p_property:property,p_guest:hotelGuest,p_document:docId};
-    const started=await rpc(config,owner,'bite_guest_document_command',{...args,p_action:'begin',p_details:{kind:'masked_id',mime_type:'image/png',byte_size:png.length,redacted_confirmed:true}});
-    expectOK(await upload(owner,'bite-guest-documents',started.object_path),'Synthetic booking '+side+' ID bytes');
-    await rpc(config,owner,'bite_guest_document_command',{...args,p_action:'finish'});hotelDocumentIds.push(docId);
+    const beginArgs={...args,p_action:'begin',p_details:{kind:'masked_id',mime_type:'image/png',byte_size:png.length,redacted_confirmed:true}};
+    const started=await rpc(config,owner,'bite_guest_document_command',beginArgs);
+    hotelDocumentIds.push(docId);
+    if(side==='back'){
+      pendingBack={args,beginArgs,started};
+      await deniedRpc(config,owner,'bite_guest_document_command',{...args,p_action:'finish'},['22023']);
+      continue;
+    }
+    expectOK(await upload(owner,'bite-guest-documents',started.object_path),'Synthetic booking front ID bytes');
+    const finished=await rpc(config,owner,'bite_guest_document_command',{...args,p_action:'finish'});
+    assert.equal(finished.status,'ready');
   }
   const reservationDates=(await db.query("select ((now() at time zone 'Asia/Kolkata')::date+1)::text arrival,((now() at time zone 'Asia/Kolkata')::date+2)::text departure")).rows[0];
   const guestSnapshot={full_name:'Synthetic Booking Guest',phone:'9000000012',country:'India',address:'Synthetic permanent address',email:'',id_type:'Masked ID',id_last4:'1234'};
@@ -392,7 +402,35 @@ try {
   const arrivalPayload={guest_id:hotelGuest,quote:checkinSpec,quote_hash:checkinQuote.hash,expected_version:arrivalVersion,registration:{...registration,transport:'Car',vehicle_number:''},
     advance:{amount:75,method:'Bank Transfer',account_note:'Synthetic Receiver',reference:'',verified:false},
     security:{amount:30,method:'Bank Transfer',account_note:'Synthetic Receiver',reference:'',verified:false}};
+  const p031StaySnapshot=async()=>({
+    stay:(await db.query("select id,status,registration,owner_pro_version from public.bite_stays where id=$1",[arrivalStay.id])).rows[0],
+    guestStayCount:(await db.query("select count(*)::int n from public.bite_stays where property_id=$1 and guest_id=$2",[property,hotelGuest])).rows[0].n,
+    folios:(await db.query("select id,status,invoice_number,invoice_snapshot from public.bite_folios where stay_id=$1 order by id",[arrivalStay.id])).rows,
+    entries:(await db.query("select id,kind,status,amount,account_note from public.bite_folio_entries where folio_id=$1 order by id",[arrivalStay.folio_id])).rows
+  });
+  const p031FrontSnapshot=async()=> (await db.query("select id,property_id,guest_id,status,object_path,completed_at from public.bite_guest_documents where id=$1",[hotelDocumentIds[0]])).rows[0];
+  const p031DocumentList=()=>rpc(config,owner,'bite_guest_document_list',{p_property:property,p_guest:hotelGuest});
+  const p031Audit=async()=> (await db.query("select entity_id,count(*)::int n from public.bite_property_audit where action='guest_document_complete' and entity_id=any($1::uuid[]) group by entity_id order by entity_id",[hotelDocumentIds])).rows;
+  const p031Before=await p031StaySnapshot(),p031Front=await p031FrontSnapshot();
+  assert.equal(p031Before.stay.status,'reserved');assert.equal(p031Front.status,'ready');
+  let p031Docs=await p031DocumentList();
+  assert.equal(p031Docs.find(x=>x.id===hotelDocumentIds[1]).status,'pending');
+  assert.deepEqual(await p031Audit(),[{entity_id:hotelDocumentIds[0],n:1}]);
   await deniedRpc(config,owner,'bite_owner_pro_hotel_command',hotelArgs('book',{...arrivalPayload,registration:{...registration,id_back:null}}),['P0001']);
+  await deniedRpc(config,owner,'bite_owner_pro_hotel_command',hotelArgs('book',arrivalPayload),['P0001']);
+  assert.deepEqual(await p031StaySnapshot(),p031Before,'No partial stay, duplicate folio or new receipt while back is pending');
+  assert.deepEqual(await p031FrontSnapshot(),p031Front,'The completed front must remain untouched');
+  assert.deepEqual(await rpc(config,owner,'bite_guest_document_command',pendingBack.beginArgs),pendingBack.started);
+  expectOK(await upload(owner,'bite-guest-documents',pendingBack.started.object_path),'Synthetic back ID retry bytes');
+  const p031Finished=await rpc(config,owner,'bite_guest_document_command',{...pendingBack.args,p_action:'finish'});
+  assert.equal(p031Finished.status,'ready');
+  assert.deepEqual(await rpc(config,owner,'bite_guest_document_command',{...pendingBack.args,p_action:'finish'}),p031Finished);
+  p031Docs=await p031DocumentList();
+  for(const id of hotelDocumentIds)assert.equal(p031Docs.find(x=>x.id===id).status,'ready');
+  assert.deepEqual(await p031FrontSnapshot(),p031Front);
+  assert.equal((await p031Audit()).length,2);assert.ok((await p031Audit()).every(x=>x.n===1));
+  assert.deepEqual(await p031StaySnapshot(),p031Before,'Completing the back copy alone cannot post money or check in');
+  done('P031 native interrupted back copy retains original private front, blocks partial check-in, retries same ID and audits completion once');
   assert.equal((await hotelWorkspace()).named_checkin_receipts,true);
   const arrivalRequest=randomUUID(),checkedIn=await hotelCmd(owner,'book',arrivalPayload,arrivalRequest);
   assert.deepEqual(await hotelCmd(owner,'book',arrivalPayload,arrivalRequest),checkedIn);
@@ -410,7 +448,81 @@ try {
   assert.equal(checkedInStay.status,'in_house');
   assert.equal(checkedInStay.registration.id_front,hotelDocumentIds[0]);
   assert.equal(checkedInStay.registration.id_back,hotelDocumentIds[1]);
+  assert.equal((await p031StaySnapshot()).guestStayCount,p031Before.guestStayCount);
+  assert.deepEqual(await p031FrontSnapshot(),p031Front);
+  assert.equal((await p031Audit()).length,2);assert.ok((await p031Audit()).every(x=>x.n===1));
+  done('P031 resumed reserved check-in uses the original pair, same stay and single completion audit per copy');
   done('Native reserved-to-check-in transition retains the reservation and requires the private front/back identity pair');
+
+
+  // P102: use real Auth JWTs and PostgREST, not set_config impersonation or
+  // browser RPC mocks. This is synthetic isolated integration, not operator signoff.
+  {
+    const recorder=await account('room-food-reception');
+    const secondRecorder=await account('room-food-second-reception');
+    const grant=async(actor,active,permissions)=>rpc(config,owner,'bite_save_staff_access',{p_property:property,p_user:actor.id,p_email:null,p_role:'receptionist',p_active:active,p_permissions:permissions});
+    for(const actor of [recorder,secondRecorder]){
+      const grantResult=await grant(actor,true,['checkin']);
+      assert.ok(grantResult.permissions.includes('hotel_rooms'));
+      assert.ok(!grantResult.permissions.includes('folios')&&!grantResult.permissions.includes('reporting')&&!grantResult.permissions.includes('room_charge'));
+    }
+    const scope={p_property:property,p_stay:arrivalStay.id};
+    const menuFor=actor=>rpc(config,actor,'bite_guest_food_manual_menu_v1',scope);
+    const menuResult=await menuFor(recorder);
+    assert.deepEqual(Object.keys(menuResult),['outlets']);
+    assert.deepEqual(await menuFor(secondRecorder),menuResult);
+    const outlet=menuResult.outlets.find(x=>x.id===restaurant);
+    assert.ok(outlet,'Synthetic linked published room outlet must be available');
+    const teaItem=outlet.menu.find(x=>x.id===tea.id);
+    assert.ok(teaItem,'Room channel item not in public QR menu must be selectable by authorized reception');
+    const teaVariant=teaItem.option_groups.find(x=>x.id===teaItem.variant_group_id);
+    assert.ok(teaVariant?.choices.length);
+    const foodLines=[{menu_item_id:tea.id,quantity:2,option_choice_ids:[teaVariant.choices[0].id],note:''}];
+    const quotePayload={...scope,p_restaurant:restaurant,p_lines:foodLines};
+    for(const actor of [null,other,cashier,admin]){
+      await deniedRpc(config,actor,'bite_guest_food_manual_menu_v1',scope,['42501','PGRST202']);
+      await deniedRpc(config,actor,'bite_guest_food_manual_quote_v1',quotePayload,['42501','PGRST202']);
+    }
+    await deniedRpc(config,recorder,'bite_guest_food_manual_menu_v1',{...scope,p_stay:randomUUID()});
+    await deniedRpc(config,recorder,'bite_guest_food_manual_menu_v1',{...scope,p_property:otherProperty});
+    const quote=await rpc(config,recorder,'bite_guest_food_manual_quote_v1',quotePayload);
+    assert.equal(quote.status,'quote_only');assert.equal(Number(quote.food_subtotal),40);
+    const submit={...quotePayload,p_request:randomUUID(),p_quote_token:quote.quote_token};
+    const recover={...scope,p_request:submit.p_request};
+    const requestCount=async()=> (await db.query('select count(*)::int n from private.bite_guest_food_requests where property_id=$1 and stay_id=$2',[property,arrivalStay.id])).rows[0].n;
+    const folioBefore=(await db.query('select count(*)::int n from public.bite_folio_entries where folio_id=$1',[arrivalStay.folio_id])).rows[0].n;
+    const ordersBefore=(await db.query('select count(*)::int n from public.orders where restaurant_id=$1',[restaurant])).rows[0].n;
+    assert.equal(await requestCount(),0);
+    assert.equal(await rpc(config,recorder,'bite_guest_food_manual_recover_v1',recover),null);
+    for(const actor of [null,other,cashier,admin])await deniedRpc(config,actor,'bite_guest_food_manual_submit_v1',submit,['42501','PGRST202']);
+    const [created,duplicate]=await Promise.all([rpc(config,recorder,'bite_guest_food_manual_submit_v1',submit),rpc(config,recorder,'bite_guest_food_manual_submit_v1',submit)]);
+    assert.deepEqual(created,duplicate);assert.equal(created.status,'requested');assert.equal(created.posted,false);
+    assert.equal(await requestCount(),1);
+    assert.equal((await db.query('select recorded_by from private.bite_guest_food_requests where task_id=$1',[created.id])).rows[0].recorded_by,recorder.id);
+    assert.deepEqual(await rpc(config,recorder,'bite_guest_food_manual_recover_v1',recover),created);
+    assert.equal(await rpc(config,secondRecorder,'bite_guest_food_manual_recover_v1',recover),null);
+    await deniedRpc(config,secondRecorder,'bite_guest_food_manual_submit_v1',submit,['23505']);
+    await deniedRpc(config,recorder,'bite_guest_food_manual_submit_v1',{...submit,p_lines:[{...foodLines[0],quantity:3}]},['23505']);
+    const queue=await rpc(config,owner,'bite_guest_food_queue_v1',{p_property:property});
+    assert.equal(queue.filter(x=>x.id===created.id).length,1);
+    assert.equal((await db.query('select count(*)::int n from public.bite_folio_entries where folio_id=$1',[arrivalStay.folio_id])).rows[0].n,folioBefore);
+    assert.equal((await db.query('select count(*)::int n from public.orders where restaurant_id=$1',[restaurant])).rows[0].n,ordersBefore);
+    const action=(actor,p_action,p_expected,p_reason='')=>rpc(config,actor,'bite_guest_food_staff_v1',{p_property:property,p_task:created.id,p_action,p_expected,p_reason});
+    await deniedRpc(config,recorder,'bite_guest_food_staff_v1',{p_property:property,p_task:created.id,p_action:'accept',p_expected:'requested',p_reason:''});
+    // Reject, rather than altering unrelated fixture bills or subscription usage.
+    const rejected=await action(owner,'reject','requested','Synthetic reception native QA');
+    assert.equal(rejected.status,'cancelled');assert.equal(rejected.posted,false);
+    assert.deepEqual(await action(owner,'reject','requested','Synthetic reception native QA'),rejected);
+    assert.deepEqual(await rpc(config,recorder,'bite_guest_food_manual_recover_v1',recover),rejected);
+    assert.equal((await db.query('select count(*)::int n from public.bite_folio_entries where folio_id=$1',[arrivalStay.folio_id])).rows[0].n,folioBefore);
+    assert.equal((await db.query('select count(*)::int n from public.orders where restaurant_id=$1',[restaurant])).rows[0].n,ordersBefore);
+    const token=recorder.token;
+    await grant(recorder,false,[]);assert.equal(recorder.token,token);
+    for(const [name,payload] of [['bite_guest_food_manual_menu_v1',scope],['bite_guest_food_manual_quote_v1',quotePayload],['bite_guest_food_manual_submit_v1',submit],['bite_guest_food_manual_recover_v1',recover]])await deniedRpc(config,recorder,name,payload);
+    assert.equal(await requestCount(),1);
+    await grant(secondRecorder,false,[]);
+    done('P102 native real reception JWT: authorized menu and quote, concurrent exact submit one pending task, original recorder recovery, role/tenant/anonymous denial, rejection without sale or folio charge and same-JWT revocation');
+  }
 
   // Registration correction must leave the settled invoice and folio unchanged.
   const originalInvoice=(await db.query('select invoice_number,invoice_snapshot,status from public.bite_folios where id=$1',[booked.folio_id])).rows[0];

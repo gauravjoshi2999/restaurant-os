@@ -24,7 +24,16 @@ test('professional group booking uses exact package allocation and canonical ser
  assert.equal(book.p_payload.source,'walk_in');
  assert.match(h.A.dialog.body,/name="source"/);
  await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,source:''}),/booking source|बुकिंग का स्रोत/);
- await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,source:'external_booking'}),/booking source|बुकिंग का स्रोत/);
+ const previousBook=book,previousQuote=quoteSpec;
+ await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,source:'external_booking'}),/OTA|संदर्भ/);
+ assert.equal(book,previousBook);assert.equal(quoteSpec,previousQuote);
+ await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,source:'invented_sync'}),/booking source|बुकिंग का स्रोत/);
+ await h.A.forms['h-group-booking-save']({...request,source:'external_booking',bookingReference:'Synthetic OTA reference QA-42',notes:'Synthetic booking note'});
+ assert.match(h.A.confirmed.body,/QA-42/);
+ await h.A.confirmed.onConfirm();
+ assert.equal(book.p_payload.source,'external_booking');
+ assert.equal(book.p_payload.booking_reference,'Synthetic OTA reference QA-42');
+ assert.equal(book.p_payload.notes,'Synthetic booking note');
  await h.A.forms['h-group-booking-save']({...request,source:'phone'});
  await h.A.confirmed.onConfirm();assert.equal(book.p_payload.source,'phone');
  await assert.rejects(()=>h.A.forms['h-group-booking-save']({...request,rooms:[rooms[0].id,rooms[0].id]}),/distinct rooms/);

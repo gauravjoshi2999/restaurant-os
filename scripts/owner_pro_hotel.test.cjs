@@ -17,6 +17,14 @@ console.log('PASS OCI toggle, date labels and returning guest private ID review 
 const fixturePath=path.join(__dirname,'fixtures/owner_pro_hotel_data.json');if(fs.existsSync(fixturePath)){const fixture=JSON.parse(fs.readFileSync(fixturePath,'utf8'));h=harness(fixture);await h.module.load(h.A.scope());
  const unchanged=h.A.s.hotel.stays.find(stay=>stay.status==='inhouse');
  assert(unchanged,'fixture must include an occupied stay');
+ await h.A.actions['h-booking-new']({});
+ assert.match(h.A.dialog.body,/external_booking/);
+ await h.A.actions['h-group-booking-new']({});
+ assert.match(h.A.dialog.body,/external_booking/);
+ const beforeOta=h.calls.length;
+ await assert.rejects(()=>h.A.forms['h-booking-save']({id:'',name:'Synthetic guest',phone:'7777777771',city:'Synthetic',source:'external_booking',notes:'',roomId:h.A.s.hotel.rooms[0].id,arrival:'2026-11-30',departure:'2026-12-01',arrivalTime:'12:00',departureTime:'11:00',rate:'1000',adults:'1',children:'0',advance:'0',method:'cash'}),/OTA|संदर्भ/);
+ assert.equal(h.calls.length,beforeOta);
+ console.log('PASS P028 manual external booking is exposed and missing reference fails before RPC');
  const priorCalls=h.calls.length;
  await assert.rejects(()=>h.A.forms['h-amend-review']({id:unchanged.id,arrival:unchanged.arrival,departure:unchanged.departure,
   arrivalTime:unchanged.arrivalTime,departureTime:unchanged.departureTime,rate:(unchanged.rate/100).toFixed(2),reason:'Unchanged extension'}),
