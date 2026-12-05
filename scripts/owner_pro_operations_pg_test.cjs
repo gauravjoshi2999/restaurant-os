@@ -517,6 +517,36 @@ async function main(){
    }
    console.log('PASS mistaken professional salary and unallocated advance correction, canonical cap, original archive, no actual transfer, stale/role and exact retry');
   }finally{await c.query('rollback');await sign(c);}
+  // P119: isolate two completed salary months in the second synthetic outlet.
+  // Roll back every record; no provider transfer or production database access.
+  await c.query('begin');
+  try {
+   await c.query('reset role');
+   const months=(await c.query("select (date_trunc('month',now() at time zone 'Asia/Kolkata')-interval '2 months')::date::text first_day,(date_trunc('month',now() at time zone 'Asia/Kolkata')-interval '1 month')::date::text second_day")).rows[0];
+   const firstMonth=months.first_day.slice(0,7),secondMonth=months.second_day.slice(0,7);
+   await sign(c,ids.other);
+   const command=(action,payload,request=randomUUID())=>call(action,payload,request,c,ids.p2,ids.r2);
+   const worker=(await command('staff_save',{name:'Synthetic P119 deduction',role:'Chef',joined:months.first_day,salary:'1000',note:'Disposable replay fixture'})).id;
+   const advanceRequest=randomUUID(),advance={id:worker,month:firstMonth,day:months.first_day,amount:'100',method:'cash',reference:'P119-SYNTH-ADVANCE'};
+   const original=await command('staff_advance',advance,advanceRequest);
+   assert.equal(original.id,advanceRequest);
+   assert.deepEqual(await command('staff_advance',advance,advanceRequest),original);
+   for(const month of [firstMonth,secondMonth]){
+    await command('payroll_prepare',{month});
+    await command('payroll_line',{staffId:worker,month,earned:'1000',bonus:'0',deduction:'0',note:'Synthetic salary deduction review'});
+    const approvalRequest=randomUUID(),approval={month,confirmed:'on'};
+    const approved=await command('payroll_approve',approval,approvalRequest);
+    assert.deepEqual(await command('payroll_approve',approval,approvalRequest),approved);
+   }
+   await c.query('reset role');
+   const payments=(await c.query("select id,amount::text from public.restaurant_employee_payments where restaurant_id=$1 and employee_id=$2 and payment_type='Advance'",[ids.r2,worker])).rows;
+   assert.equal(payments.length,1);assert.equal(payments[0].id,advanceRequest);assert.equal(Number(payments[0].amount),100);
+   const closings=(await c.query('select period_month::text,advance_applied::text,due_at_close::text from public.restaurant_employee_salary_closings where restaurant_id=$1 and employee_id=$2 and owner_recalled_at is null order by period_month',[ids.r2,worker])).rows;
+   assert.deepEqual(closings.map(x=>[x.period_month,Number(x.advance_applied),Number(x.due_at_close)]),[[months.first_day,100,900],[months.second_day,0,1000]]);
+   const ledger=(await c.query("select amount_paise::text,direction from private.owner_ops_ledger($1,$2::date,$2::date) where ref=$3 and source='payroll'",[ids.p2,months.first_day,advanceRequest])).rows;
+   assert.deepEqual(ledger,[{amount_paise:'10000',direction:'out'}]);
+   console.log('PASS P119 original advance and approval replay: one payout, one 100 INR deduction, next month zero deduction, one cash outflow');
+  }finally{await c.query('rollback');await sign(c);}
   const cust=(await call('customer_save',{name:'Synthetic Customer',note:'Opening debt fixture',opening:'100',day:dates.day})).id;
   const custReq=randomUUID();await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);await call('customer_receipt',{id:cust,amount:'30',day:dates.day,method:'cash',reference:'SYNTH-CUST-1'},custReq);assert.equal((await ws()).customers[0].balancePaise,7000);
   await require('./owner_pro_workflow_boundaries.cjs')({db:c,call,workspace:ws,dates,stock,supplierPayment:pay,customer:cust});
