@@ -183,9 +183,36 @@ public class BiteOwnerPushPlugin extends Plugin {
         intent.removeExtra("bite_order_id");
         intent.removeExtra("bite_restaurant_id");
         intent.removeExtra("bite_order_action");
+        clearFcmNotificationTarget(intent);
+      }else if(id==null&&restaurant==null&&action==null&&"orders".equals(intent.getStringExtra("screen"))){
+        // Background FCM notification payloads supply the data fields directly.
+        // They may open a record, but must NEVER become an Accept/Reject action.
+        String event=intent.getStringExtra("event_type");
+        if("bite_order".equals(event)||"bite_payment_confirmed".equals(event)){
+          String orderId=intent.getStringExtra("order_id");
+          String restaurantId=intent.getStringExtra("restaurant_id");
+          if(validFcmNotificationId(orderId)&&validFcmNotificationId(restaurantId)){
+            result.put("order_id",orderId);
+            result.put("restaurant_id",restaurantId);
+            result.put("action","Open");
+          }
+          clearFcmNotificationTarget(intent);
+        }
       }
     }
     call.resolve(result);
+  }
+
+  private static boolean validFcmNotificationId(String value){
+    return value!=null&&value.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
+  }
+
+  private static void clearFcmNotificationTarget(Intent intent){
+    intent.removeExtra("event_type");
+    intent.removeExtra("screen");
+    intent.removeExtra("order_id");
+    intent.removeExtra("restaurant_id");
+    intent.removeExtra("intent_id");
   }
 
 
@@ -205,6 +232,17 @@ public class BiteOwnerPushPlugin extends Plugin {
       intent.removeExtra("bite_order_id");
       intent.removeExtra("bite_restaurant_id");
       intent.removeExtra("bite_order_action");
+      clearFcmNotificationTarget(intent);
+    }else if(intent!=null&&intent.getStringExtra("bite_order_id")==null&&
+        intent.getStringExtra("bite_restaurant_id")==null&&intent.getStringExtra("bite_order_action")==null&&
+        "orders".equals(intent.getStringExtra("screen"))&&"bite_approval_request".equals(intent.getStringExtra("event_type"))){
+      String id=intent.getStringExtra("intent_id");
+      String restaurant=intent.getStringExtra("restaurant_id");
+      if(validFcmNotificationId(id)&&validFcmNotificationId(restaurant)){
+        result.put("intent_id",id);
+        result.put("restaurant_id",restaurant);
+      }
+      clearFcmNotificationTarget(intent);
     }
     call.resolve(result);
   }
@@ -261,13 +299,14 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
         !=PackageManager.PERMISSION_GRANTED)return;
     Map<String,String> data=message.getData();
     boolean isOrder="bite_order".equals(data.get("event_type"));
+    boolean isPaymentConfirmed="bite_payment_confirmed".equals(data.get("event_type"));
     boolean isCancellation="bite_cancel_request".equals(data.get("event_type"));
     boolean isApproval="bite_approval_request".equals(data.get("event_type"));
     String approvalId=data.get("intent_id");
     String requestId=data.get("request_id");
     String id=data.get("order_id"),restaurant=data.get("restaurant_id");
     // Never show order-action buttons for test pushes or arbitrary payloads.
-    if(isOrder&&(id==null||restaurant==null||
+    if((isOrder||isPaymentConfirmed)&&(id==null||restaurant==null||
        !id.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")||
        !restaurant.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")))return;
     if(isApproval&&(approvalId==null||restaurant==null||
@@ -305,7 +344,7 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-      .setContentIntent(activityIntent(id,restaurant,isApproval?"Approval":isOrder?"Open":null))
+      .setContentIntent(activityIntent(id,restaurant,isApproval?"Approval":(isOrder||isPaymentConfirmed)?"Open":null))
       .setAutoCancel(true);
     if(isOrder){
       NotificationCompat.Action accept=new NotificationCompat.Action.Builder(
@@ -320,6 +359,7 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
     // String.hashCode ID: collisions can replace an unrelated real order.
     // Cancellation requests for the SAME order need separate notification cards.
     String notificationTag=isOrder?"bite-order-"+id:
+      isPaymentConfirmed?"bite-payment-"+id:
       isCancellation?"bite-cancel-"+requestId:
       isApproval?"bite-approval-"+approvalId:"bite-general-"+id;
     manager.notify(notificationTag,0,builder.build());
