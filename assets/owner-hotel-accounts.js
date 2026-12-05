@@ -114,8 +114,12 @@
   function changedAmount(){if(lastAmount!==amount.value){lastAmount=amount.value;verified.checked=false}}
   amount.addEventListener('input',changedAmount);amount.addEventListener('change',changedAmount);
   method.addEventListener('change',()=>{if(lastMethod!==method.value){lastMethod=method.value;verified.checked=false;form.elements.deposit_reference.value='';form.elements.deposit_account.value=''}});
-  form.elements.deposit_reference.addEventListener('input',()=>{verified.checked=false});
-  form.elements.deposit_account.addEventListener('input',()=>{verified.checked=false});
+  for(const key of ['deposit_reference','deposit_account']){
+   const input=form.elements[key];let lastValue=input.value;
+   const changed=()=>{if(input.value!==lastValue){lastValue=input.value;verified.checked=false}};
+   input.addEventListener('input',changed);input.addEventListener('change',changed);
+   method.addEventListener('change',()=>{lastValue=input.value});
+  }
  }
  function decorateRegister(form,draft={},guest){
   if(!enabled())return;
