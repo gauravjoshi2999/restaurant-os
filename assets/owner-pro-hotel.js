@@ -1260,7 +1260,7 @@ function notices(){
   if(s.status==='reserved'&&s.arrival<=today&&A.can('cap:reservations')&&A.can('perm:reservations')&&A.can('guestEntry'))out.push({id:'hotel:arrival:'+s.id+':'+s.arrival,title:s.arrival===today?T('आज का आगमन','Arrival today'):T('आगमन की स्थिति जाँचें','Review arrival status'),body:T('कमरा ','Room ')+roomLabel(s.roomId)+' · '+stayGuestName(s)+' · '+A.date(s.arrival),route:'reservation-detail',params:{id:s.id},kind:'guest-arrival'});
   if(s.status==='inhouse'&&s.departure<=today){const route=canHotelFinance()?'hotel-folio':A.can('guestEntry')?'hotel-stay':null;if(route)out.push({id:'hotel:checkout:'+s.id+':'+s.departure,title:s.departure===today?T('आज का चेकआउट','Checkout today'):T('चेकआउट की स्थिति जाँचें','Review checkout status'),body:T('कमरा ','Room ')+roomLabel(s.roomId)+' · '+stayGuestName(s)+' · '+A.date(s.departure),route,params:{id:s.id},kind:'guest-checkout'});}
  }
- for(const row of guestAssistanceRows)out.push({id:'guest-service:'+row.id,title:serviceName(row.service)+(row.overdue?' · '+T('देर हो गई','Overdue'):''),body:T('कमरा ','Room ')+row.room_number,route:A.allowed('hotel')?'hotel':'housekeeping',params:{},kind:'guest-service'});
+ for(const row of guestAssistanceRows)out.push({id:'guest-service:'+row.id+(row.overdue?':overdue':''),title:serviceName(row.service)+(row.overdue?' · '+T('देर हो गई','Overdue'):''),body:T('कमरा ','Room ')+row.room_number,route:A.allowed('hotel')?'hotel':'housekeeping',params:{},kind:'guest-service'});
  for(const row of guestFoodRows)out.push({id:'guest-food:'+row.id,title:T('खाने का अनुरोध','Guest food request'),body:T('कमरा ','Room ')+row.room_number,route:'room-service',params:{},kind:'guest-service'});
  return out;
 }
