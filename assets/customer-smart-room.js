@@ -151,7 +151,14 @@ async function mutate(action,serviceDetails){
    state.attempt=null;if(p.kind!=='service'){state.lines=[];state.quote=null;}persist();status.textContent='Request recorded. No new payment was collected.';
    await refresh();
   }
- }catch(e){if(current(seq,token)){status.textContent=state.attempt?'Request outcome is unknown. Refresh status or retry the same request. Do not submit a duplicate.':(e.message||safeError());}}
+ }catch(e){if(current(seq,token)){
+  if(e?.code==='42501'){
+   // A denied operation may mean an expired stay or a disabled service. Hide
+   // the old guest view until a fresh read verifies access; keep retry evidence.
+   state.sequence++;clearView();status.textContent='Guest access or service could not be verified. Refresh access or contact reception.';
+   content.innerHTML='<button type="button" data-sr="refresh">Retry access</button>';
+  }else status.textContent=state.attempt?'Request outcome is unknown. Refresh status or retry the same request. Do not submit a duplicate.':(e.message||safeError());
+ }}
  finally{if(state.mutation===operation&&state.token===token){state.mutation=null;state.busy=false;if(dialog.open&&document.visibilityState!=='hidden')render();}}
 }
 function close(){
