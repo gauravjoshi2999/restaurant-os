@@ -795,7 +795,7 @@ formHotel('h-group-arrival-confirm','checkin',async(v,form,scope)=>{
 });
  function welcomeReview(id){
   const {property}=professionalReservationSource(id),h=root.BiteHospitality;
-  if(!h?.bookingWelcome||!h.bookingMapsUrl||!h.readSavedBookingMap||!h.saveBookingMap)
+  if(!h?.bookingWelcome||!h.bookingMapsUrl||!h.readSavedBookingMap||!h.saveBookingMap||!h.requestBookingWhatsApp)
    throw Error(T('Welcome संदेश फिर खोलें।','Reopen the welcome message.'));
   return {h,property,draft:h.bookingWelcome(source,property,id)};
  }
@@ -807,7 +807,8 @@ formHotel('h-group-arrival-confirm','checkin',async(v,form,scope)=>{
   const recipient=draft.phone?'+'+draft.phone:T('नंबर उपलब्ध नहीं · संदेश कॉपी करें','Number unavailable · copy the message');
   const controls=b(T('Maps में खोलें','Open in Maps'),'h-booking-welcome-map',{},'secondary','link')+
    (saved?b(T('याद किया link हटाएँ','Forget saved link'),'h-booking-welcome-forget',{id},'ghost'):'');
-  const form=field(T('होटल की जाँची हुई Google Maps लिंक','Verified hotel Google Maps link'),'location',location,
+  const form=A.note(T('संदेश अपने आप नहीं भेजा जाता। WhatsApp में सही नंबर जाँचकर Send करें। ऐप न खुले तो संदेश कॉपी करके भेजें। डिलीवरी की पुष्टि BITE नहीं करता।','No message is sent automatically. Check the number and tap Send in WhatsApp. If it does not open, copy the message. BITE cannot confirm delivery.'))+
+   field(T('होटल की जाँची हुई Google Maps लिंक','Verified hotel Google Maps link'),'location',location,
    {type:'url',maxlength:2048,required:true,input:'h-booking-welcome-location'})+
    '<div class="actions">'+controls+'</div>'+
    A.note(saved?T('यह link इस डिवाइस पर याद है। भेजने से पहले pin फिर जाँचें।','This device remembers the link. Check the pin before sharing.'):
@@ -850,7 +851,11 @@ formHotel('h-group-arrival-confirm','checkin',async(v,form,scope)=>{
    catch{throw Error(T('इस browser में link याद नहीं रखा जा सका। विकल्प हटाकर आगे बढ़ें।','This browser could not remember the link. Clear the option to continue.'));}
   }
   if(v.shareAction==='copy')return A.copy(message);
-  return root.open('https://wa.me/'+draft.phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+  const result=h.requestBookingWhatsApp(draft,v.location,true,(...args)=>root.open(...args));
+  if(result==='manual_copy'){
+   A.toast(T('WhatsApp नहीं खुला। संदेश कॉपी करें।','WhatsApp could not be opened. Copy the message.'));
+  }else A.toast(T('WhatsApp खोलने का अनुरोध किया। वहाँ Send करें; डिलीवरी की पुष्टि नहीं है।','WhatsApp launch requested. Tap Send there; delivery is not confirmed.'));
+  return result;
  });
 
 function bookingText(s){return [A.s.property.name,'Booking '+s.id,stayGuestName(s),'Room '+roomLabel(s.roomId),s.arrival+' '+s.arrivalTime+' → '+s.departure+' '+s.departureTime,'Agreed rent '+m(s.rate),'Status '+stateLabel(s.status)].join('\n');}
