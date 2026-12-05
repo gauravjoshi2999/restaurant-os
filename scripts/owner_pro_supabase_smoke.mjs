@@ -1118,6 +1118,74 @@ try {
     done('P120/P121 cross-candidate native JWT payroll: exact salary replay, paid preview, excess and stale denial, audited review replay; immutable payment/cash/accounting and cashier denial');
   }
 
+
+  // P038/P039: two independently authenticated receptionists review one
+  // existing prepaid booking. Use the second synthetic property only, after
+  // all preceding accounting and subscription assertions. No real payment.
+  {
+    const raceGuestProfile={full_name:'Synthetic Concurrent Arrival',phone:'9000000042',address:'Synthetic permanent address',country:'India'};
+    const raceGuest=(await propertyCommand(other,otherProperty,'guest_save',raceGuestProfile)).id;
+    const raceDocuments=[];
+    for(const side of ['front','back']){
+      const docId=randomUUID(),args={p_property:otherProperty,p_guest:raceGuest,p_document:docId};
+      const details={kind:'masked_id',mime_type:'image/png',byte_size:png.length,redacted_confirmed:true};
+      const begun=await rpc(config,other,'bite_guest_document_command',{...args,p_action:'begin',p_details:details});
+      expectOK(await upload(other,'bite-guest-documents',begun.object_path),'Synthetic concurrent arrival '+side);
+      assert.equal((await rpc(config,other,'bite_guest_document_command',{...args,p_action:'finish',p_details:details})).status,'ready');
+      raceDocuments.push(docId);
+    }
+    const raceDates=(await db.query("select (now() at time zone 'Asia/Kolkata')::date::text arrival,((now() at time zone 'Asia/Kolkata')::date+1)::text departure")).rows[0];
+    const reserveSpec={mode:'reserve',...raceDates,arrival_time:'12:00',departure_time:'11:00',rooms:[{room_id:otherRoom,nightly_rate:1735,adults:1,children:0}]};
+    const raceQuote=(actor,spec)=>rpc(config,actor,'bite_owner_pro_hotel_quote',{p_property:otherProperty,p_payload:spec});
+    const raceArgs=(payload,request=randomUUID())=>({p_property:otherProperty,p_action:'book',p_payload:payload,p_request:request});
+    const reservedQuote=await raceQuote(other,reserveSpec);
+    const reserved=await rpc(config,other,'bite_owner_pro_hotel_command',raceArgs({guest_id:raceGuest,quote:reserveSpec,quote_hash:reservedQuote.hash,advance:{amount:350,method:'Cash'}}));
+    assert.equal(reserved.stays.length,1);
+    const reservedStay=reserved.stays[0];
+    const receiptSnapshot=async()=> (await db.query("select id,kind,status,method,amount::text as amount from public.bite_folio_entries where folio_id=$1 and kind in ('advance','payment','deposit_hold') order by id",[reservedStay.folio_id])).rows;
+    const originalReceipts=await receiptSnapshot();
+    assert.equal(originalReceipts.length,1);assert.equal(originalReceipts[0].kind,'advance');assert.equal(originalReceipts[0].status,'confirmed');assert.equal(Number(originalReceipts[0].amount),350);
+    const staff=[await account('arrival-reception-a'),await account('arrival-reception-b')];
+    const staffGrant=(actor,active)=>rpc(config,other,'bite_save_staff_access',{p_property:otherProperty,p_user:actor.id,p_email:null,p_role:'receptionist',p_active:active,p_permissions:active?['checkin','reservation_entry','guest_entry']:[]});
+    const staffWorkspace=actor=>rpc(config,actor,'bite_owner_pro_hotel_workspace',{p_property:otherProperty});
+    const arriveSpec={...reserveSpec,mode:'checkin',stay_id:reservedStay.id};
+    const raceRegistration={...registration,transport:'Other',id_front:raceDocuments[0],id_back:raceDocuments[1],guest_snapshot:{...raceGuestProfile,email:'',id_type:'Masked ID',id_last4:'1234'},additional_ids:[]};
+    const attempts=[];
+    for(const actor of staff){
+      const grant=await staffGrant(actor,true);
+      assert.ok(grant.permissions.includes('checkin'));assert.ok(!grant.permissions.includes('folios')&&!grant.permissions.includes('reporting')&&!grant.permissions.includes('payment_entry'));
+      const reviewed=(await staffWorkspace(actor)).stays.find(row=>row.id===reservedStay.id);
+      assert.equal(reviewed.status,'reserved');
+      const quote=await raceQuote(actor,arriveSpec);
+      attempts.push(raceArgs({guest_id:raceGuest,quote:arriveSpec,quote_hash:quote.hash,expected_version:reviewed.owner_pro_version,registration:raceRegistration,advance:{amount:0,method:'Cash'},security:{amount:0,method:'Cash'}}));
+    }
+    assert.deepEqual(attempts[0].p_payload,attempts[1].p_payload,'Both staff reviewed the exact same reservation version');
+    const replies=await Promise.all(staff.map((actor,i)=>api(config,actor,'/rest/v1/rpc/bite_owner_pro_hotel_command',{method:'POST',body:attempts[i]})));
+    const winners=replies.map((reply,i)=>({reply,i})).filter(x=>x.reply.ok);
+    assert.equal(winners.length,1,'Only one independently authenticated arrival may commit');
+    const winner=winners[0],loser=1-winner.i;
+    assert.ok(['40001','P0001','23505','23P01'].includes(replies[loser].data?.code),'Stale concurrent arrival must be rejected by the server');
+    const result=expectOK(winner.reply,'Winning staff arrival');
+    assert.equal(result.stays[0].id,reservedStay.id);assert.equal(result.stays[0].folio_id,reservedStay.folio_id);
+    const arrivals=await db.query("select id,status,register_number,checked_in_at from public.bite_stays where property_id=$1 and guest_id=$2",[otherProperty,raceGuest]);
+    assert.equal(arrivals.rows.length,1);assert.equal(arrivals.rows[0].id,reservedStay.id);assert.equal(arrivals.rows[0].status,'in_house');assert.ok(Number(arrivals.rows[0].register_number)>0);
+    const folios=(await db.query("select id from public.bite_folios where property_id=$1 and stay_id=$2",[otherProperty,reservedStay.id])).rows;
+    assert.deepEqual(folios,[{id:reservedStay.folio_id}]);
+    const committed=(await db.query("select request_id,created_by from public.bite_property_commands where property_id=$1 and request_id=any($2::uuid[]) order by request_id",[otherProperty,attempts.map(x=>x.p_request)])).rows;
+    assert.deepEqual(committed,[{request_id:attempts[winner.i].p_request,created_by:staff[winner.i].id}]);
+    const ownerView=await staffWorkspace(other),reloaded=await staffWorkspace(staff[loser]);
+    assert.equal(reloaded.stays.find(row=>row.id===reservedStay.id).status,'in_house');
+    const folio=ownerView.folios.find(row=>row.id===reservedStay.folio_id);
+    assert.equal(Number(folio.totals.paid),350);
+    assert.equal(Number(folio.totals.balance),Number(folio.totals.charges)-350);
+    assert.deepEqual(await receiptSnapshot(),originalReceipts,'Previously received advance is the original row; no duplicate collection');
+    assert.deepEqual(await rpc(config,staff[winner.i],'bite_owner_pro_hotel_command',attempts[winner.i]),result);
+    assert.deepEqual((await db.query("select id,status,register_number,checked_in_at from public.bite_stays where property_id=$1 and guest_id=$2",[otherProperty,raceGuest])).rows,arrivals.rows);
+    assert.deepEqual(await receiptSnapshot(),originalReceipts);
+    for(const actor of staff)await staffGrant(actor,false);
+    done('P038/P039 native simultaneous reception: one committed stay/folio/register, stale staff reload, prior advance applied once and winning exact retry unchanged');
+  }
+
   assert.equal((await db.query('select count(*)::int n from vault.secrets')).rows[0].n, 0);
   await evidence('smoke', { status: 'passed', scope: 'disposable native Supabase; synthetic records and PNG only; no provider calls', checks, checksPassed: checks.length, fixtureBytesSha256: sha256(png), realAuth: true, realStorage: true, realEdgeRuntime: true });
 } catch (error) {
