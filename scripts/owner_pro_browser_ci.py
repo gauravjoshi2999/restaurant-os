@@ -15,7 +15,7 @@ import tempfile
 import threading
 
 from playwright.sync_api import sync_playwright
-from owner_checkin_mobile_qa import check_mobile_checkin
+from owner_checkin_mobile_qa import check_mobile_checkin, check_professional_keyboard
 
 ROOT = Path(__file__).resolve().parents[1]
 WIDTHS = [320, 360, 390, 430, 768, 820, 1024, 1280, 1440, 1600]
@@ -103,6 +103,7 @@ def main():
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
                 checkin_widths = check_mobile_checkin(browser, base)
+                keyboard_checks = check_professional_keyboard(browser, base)
                 page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=1)
                 errors = []
                 page.on('pageerror', lambda error: errors.append(str(error)))
@@ -390,7 +391,7 @@ def main():
                 ref.screenshot(path=str(artifacts / 'reference-390-home.png'), full_page=True)
                 browser.close()
             failed = [row for row in checks if row['route'] != row['expectedRoute'] or row['issues'] or row['loadError'] or row['overflow'] or row['bodyOverflow'] or row['missingActions'] or row['missingForms'] or row.get('missingContent')]
-            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'checkin_mobile_widths': checkin_widths, 'legacy_host_checks': host_checks, 'english_owner_audit': english_report, 'runtime_errors': errors, 'failures': failed, 'checks': checks}
+            report = {'reference_sha256': REFERENCE_SHA, 'scope': 'synthetic read-only frontend; database semantics tested separately', 'widths': WIDTHS, 'route_renders': sum(not row.get('dialog') for row in checks), 'inner_dialog_checks': sum(bool(row.get('dialog')) for row in checks), 'checkin_mobile_widths': checkin_widths, 'p132_keyboard_viewport': keyboard_checks, 'legacy_host_checks': host_checks, 'english_owner_audit': english_report, 'runtime_errors': errors, 'failures': failed, 'checks': checks}
             (artifacts / 'browser-evidence.json').write_text(json.dumps(report, ensure_ascii=False, indent=2))
             assert not errors, errors
             assert not failed, json.dumps(failed, ensure_ascii=False, indent=2)
