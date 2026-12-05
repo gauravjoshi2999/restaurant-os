@@ -231,3 +231,32 @@ test('P035 revoked guest-register access during final private copy validation pr
  assert.equal(h.documents.get(row.id).status,'ready');
  assert(h.objects.has(row.object_path));
 });
+
+
+test('P031/P035 pending camera selections cannot overwrite a newer side or a changed returning guest',async()=>{
+ const h=await setup(w=>{w.guests.push({...structuredClone(w.guests[0]),id:'11111111-2222-4333-8444-555555555555',full_name:'Synthetic other guest'});});
+ const d=()=>h.A.s.hotel.draft;
+ await h.A.actions['h-use-guest-checkin']({id:h.guest.id});
+ h.root.BiteGuestDocuments.prepare=f=>f.prepared;
+ function select(side,name){
+  let resolve,reject;const file=new File([fixturePDF()],'synthetic-'+name+'.pdf',{type:'application/pdf'});
+  file.prepared=new Promise((r,j)=>{resolve=()=>r(file);reject=j;});
+  const el={files:[file],value:'fake',closest:()=>({values:{}})};
+  return {promise:h.A.actions['h-id-file']({side},el),resolve,reject,el};
+ }
+ const slow=select('front','old'),latest=select('front','new');latest.resolve();await latest.promise;
+ const newURL=d().front;slow.resolve();await slow.promise;assert.equal(d().front,newURL);
+ const before=h.events.filter(x=>x.type==='url-create').length;
+ const stale=select('back','old-guest');
+ const other=h.A.s.hotel.guests.find(x=>x.id!==h.guest.id);
+ await h.A.actions['h-repeat-pick']({id:other.id});stale.resolve();await stale.promise;
+ assert.equal(d().guestId,other.id);assert.equal(d().front,other.front);assert.equal(d().back,other.back);
+ assert.equal(h.events.filter(x=>x.type==='url-create').length,before);
+ assert(h.events.some(x=>x.type==='url-revoke'&&x.url===newURL));
+ const p=select('front','front'),q=select('back','back');q.resolve();await q.promise;p.resolve();await p.promise;
+ const valid={front:d().front,back:d().back};assert.match(valid.front,/^blob:/);assert.match(valid.back,/^blob:/);
+ const invalid=select('front','invalid');invalid.reject(Error('Synthetic invalid copy'));await assert.rejects(invalid.promise,/invalid copy/);assert.equal(d().front,valid.front);assert.equal(invalid.el.value,'');
+ const advancing=select('back','too-late');d().step=2;advancing.resolve();await advancing.promise;assert.equal(d().back,valid.back);d().step=1;
+ const denied=select('front','revoked');h.state.role='receptionist';h.state.perms=[];denied.resolve();await assert.rejects(denied.promise,/अनुमति/);assert.equal(d().front,valid.front);
+ assert.equal(h.documents.size,0);assert.equal(h.objects.size,0);assert.equal(h.events.filter(x=>x.type==='request').length,0);
+});
