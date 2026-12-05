@@ -335,3 +335,27 @@ test('P135 confirmed POS receipt or server rejection survives local retry cleanu
   }
  }
 });
+
+test('P135 read-only recovery rejects malformed journal without consulting verifier or clearing it',async()=>{
+ const action='restaurant.bite_owner_pos_issue_v1',key='bite_pro_request:user-a:property-a:restaurant-a:'+action;
+ for(const raw of ['{"id":4,"fingerprint":"x"}','{"id":" ","fingerprint":"x"}','{"id":"original-id"}','{"id":"original-id","fingerprint":4}']){
+  const {app,storage}=setup();storage.set(key,raw);let called=0;
+  assert.equal(await app.recoverRequest(action,async()=>{called++;return true;}),false);
+  assert.equal(called,0);assert.equal(storage.get(key),raw);assert.equal(app.hasPendingRequest(action),true);
+ }
+});
+
+test('P135 read-only recovery keeps unresolved journal when cleanup fails and permits later same-ID verification',async()=>{
+ const action='restaurant.bite_owner_pos_issue_v1',key='bite_pro_request:user-a:property-a:restaurant-a:'+action;
+ for(const method of ['getItem','removeItem']){
+  const {app,storage,context}=setup(),raw=JSON.stringify({id:'original-id',fingerprint:'synthetic'}),original=context.localStorage[method];
+  storage.set(key,raw);let calls=0;
+  assert.equal(await app.recoverRequest(action,async id=>{
+   assert.equal(id,'original-id');calls++;context.localStorage[method]=()=>{throw Error('Synthetic cleanup unavailable');};return true;
+  }),false);
+  assert.equal(calls,1);assert.equal(storage.get(key),raw);
+  context.localStorage[method]=original;assert.equal(app.hasPendingRequest(action),true);
+  assert.equal(await app.recoverRequest(action,async id=>{assert.equal(id,'original-id');return true;}),true);
+  assert.equal(storage.has(key),false);
+ }
+});
