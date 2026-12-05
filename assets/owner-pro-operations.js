@@ -745,6 +745,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
         if(action==='expense_payment_correct'&&(result?.id!==clean.id||result.paymentId!==clean.paymentId||result.correctionKind!==clean.correctionKind||result.ledger_changed!==true||result.payment_changed!==false||result.original_retained!==true))throw Error('Expense payment correction was not confirmed. Reload the bill.');
         if(action==='staff_payment_correct'&&(result?.id!==clean.id||result.correctionKind!==clean.correctionKind||result.ledger_changed!==true||result.payment_changed!==false||result.original_retained!==true))throw Error('Staff payment correction was not confirmed; reload the record.');
         if(action==='paid_payroll_adjustment'&&(result?.id!==clean.id||result.decision!==clean.decision||result.original_retained!==true||result.payment_changed!==false||result.cash_changed!==false||result.approval_changed!==(clean.decision==='apply_open')||result.status!==(clean.decision==='apply_open'?'approved_replacement':'review_recorded_not_applied')||(clean.decision==='apply_open'?!result.new_closing_id:result.new_closing_id!==null)))throw Error('Paid payroll adjustment outcome not confirmed; reload before retrying.');
+        if(action==='staff_advance'&&result?.id!==request)throw Error('Staff advance was not confirmed. Check the saved request or retry the same details.');
         return result;
       })
     ),{reload:'operations',close:true,success:'रिकॉर्ड server पर सेव हो गया।',...options});

@@ -477,7 +477,19 @@ async function main(){
    await sign(c);
    const freshStaff=(await call('staff_save',{name:'Synthetic Advance Correction',role:'Chef',joined:businessDay,salary:'1000',note:'Isolated test'})).id;
    const advanceReq=randomUUID(),advanceArgs={id:freshStaff,month:businessDay.slice(0,7),amount:'100',day:businessDay,method:'cash',reference:'SYNTH ADVANCE'};
-   await call('staff_advance',advanceArgs,advanceReq);
+   // P119 original advance replay, separate from subsequent correction replay.
+   const originalAdvance=await call('staff_advance',advanceArgs,advanceReq);
+   assert.equal(originalAdvance.id,advanceReq);
+   assert.deepEqual(await call('staff_advance',advanceArgs,advanceReq),originalAdvance);
+   await deny(()=>call('staff_advance',{...advanceArgs,amount:'101'},advanceReq),/different details/i);
+   const replayState=await ws();
+   const originalAdvances=replayState.advances.filter(x=>x.staffId===freshStaff);
+   assert.equal(originalAdvances.length,1);assert.equal(originalAdvances[0].id,advanceReq);
+   assert.equal(originalAdvances[0].amountPaise,10000);
+   const advanceLedger=replayState.ledger.filter(x=>x.ref===advanceReq&&x.source==='payroll');
+   assert.equal(advanceLedger.length,1);assert.equal(advanceLedger[0].amountPaise,10000);
+   assert.equal(advanceLedger[0].direction,'out');
+   console.log('PASS P119 original staff advance exact replay, changed request denied, one 100 INR advance and one payroll outflow');
    // Salary payment may have a calendar date ahead of the 11AM business date
    // on an early runner; normalize only the isolated fixture, preserving the
    // original approved payment identity. This is not production modification.
