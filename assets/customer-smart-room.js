@@ -30,7 +30,7 @@ function readSavedAttempt(storage,key){
  return {status:'blocked',attempt:null};
 }
 const recoveryWarning='Previous request information cannot be verified. Do not place another request. Ask reception to check the existing request.';
-const state={token:'',sequence:0,view:null,requests:[],assistance:[],outlet:null,lines:[],quote:null,attempt:null,storageKey:null,recoveryBlocked:false,busy:false,mutation:null};
+const state={token:'',sequence:0,view:null,requests:[],assistance:[],outlet:null,lines:[],quote:null,attempt:null,storageKey:null,recoveryBlocked:false,busy:false,mutation:null,readBarrier:null};
 let sb,dialog,content,status,returnFocus,timer;
 const current=(seq,token)=>seq===state.sequence&&token===state.token&&dialog?.open&&document.visibilityState!=='hidden';
 const money=x=>'₹'+Number(x).toFixed(2);
@@ -85,17 +85,17 @@ function renderOptions(){
 }
 async function refresh({initial=false}={}){
  if(!state.token||document.visibilityState==='hidden')return;
- const seq=++state.sequence,token=state.token,startedMutation=state.mutation;status.textContent='Checking hotel access…';
+ const seq=++state.sequence,token=state.token,startedMutation=state.mutation,startedBarrier=state.readBarrier;status.textContent='Checking hotel access…';
  try{
   const [v,requests,assistance]=await Promise.all([rpc('bite_room_guest_view_v1',{p_token:token}),rpc('bite_guest_food_list_v1',{p_token:token}),rpc('bite_guest_assistance_list_v1',{p_token:token})]);
   if(!current(seq,token))return;
   if(!v?.property?.name||!Array.isArray(v.outlets)||!Array.isArray(requests)||!Array.isArray(assistance))throw Error(safeError());
-  // A read started before a newer mutation must not rebuild that operation's controls.
-  if(state.busy&&state.mutation!==startedMutation)return;
+  // Ignore earlier successful reads even after a newer mutation has finished.
+  if(state.readBarrier!==startedBarrier||(state.busy&&state.mutation!==startedMutation))return;
   const previousOutlet=state.view?.outlets?.find(x=>x.id===state.outlet);
   state.view=v;state.requests=requests;state.assistance=assistance;
   if(initial||!state.storageKey||state.recoveryBlocked)await restoreAttempt(seq,token);
-  if(!current(seq,token))return;
+  if(!current(seq,token)||state.readBarrier!==startedBarrier)return;
   if(!state.recoveryBlocked&&state.attempt&&(state.attempt.kind==='service'?assistance:requests).some(x=>x.request_key===state.attempt.key)){const food=state.attempt.kind!=='service';state.attempt=null;if(food){state.lines=[];state.quote=null;}persist();}
   // A pending attempt is immutable. Only an unsent cart can be invalidated by a menu refresh.
   let cartNotice='';
@@ -137,7 +137,7 @@ async function mutate(action,serviceDetails){
  if(state.busy||!state.view)return;
  if(state.recoveryBlocked){status.textContent=recoveryWarning;return;}
  const seq=state.sequence,token=state.token,operation={};
- state.mutation=operation;state.busy=true;for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=true;
+ state.mutation=operation;state.readBarrier=operation;state.busy=true;for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=true;
  try{
   if(action==='quote'){
    if(!state.lines.length||state.attempt)return;
