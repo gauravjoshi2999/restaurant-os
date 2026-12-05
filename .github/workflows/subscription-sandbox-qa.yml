@@ -10,6 +10,8 @@ on:
       - 'scripts/paid_subscription_checkout_pg_test.sql'
       - 'scripts/paid_subscription_status_pg_test.sql'
       - 'scripts/paid_subscription_reconciliation_pg_test.sql'
+      - 'scripts/paid_subscription_pilot_pg_test.sql'
+      - 'docs/sql/paid_subscription_pilot_staging.sql'
       - 'docs/sql/paid_subscription_reconciliation_staging.sql'
       - 'supabase/functions/bite-paid-subscription-reconcile/**'
       - 'supabase/functions/_shared/paid-subscription-cashfree.mjs'
@@ -85,6 +87,8 @@ jobs:
           psql "$db" -X -v ON_ERROR_STOP=1 -c 'create extension if not exists pgcrypto with schema extensions; create extension if not exists supabase_vault with schema vault; create extension if not exists pg_net;'
           psql "$db" -X -v ON_ERROR_STOP=1 -f docs/sql/paid_subscription_reconciliation_staging.sql
           psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_reconciliation_pg_test.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f docs/sql/paid_subscription_pilot_staging.sql
+          psql "$db" -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_pilot_pg_test.sql
       - name: Stop disposable Supabase
         if: always()
         working-directory: ${{ runner.temp }}
