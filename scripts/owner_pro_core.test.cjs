@@ -296,3 +296,15 @@ test('P135 delayed mutation settlement cannot erase a replacement pending POS re
   assert.equal(storage.size,0);
  }
 });
+
+
+test('P135 damaged retry journal fails closed without sending or replacing the original entry',async()=>{
+ const payload={amount:100},action='sale';
+ const fingerprint=Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(payload)))).toString('hex');
+ for(const raw of ['', 'null', 'false', '{', JSON.stringify({fingerprint}),JSON.stringify({id:17,fingerprint}),JSON.stringify({id:' ',fingerprint})]){
+  const {app,storage,context}=setup();context.localStorage.getItem=k=>storage.has(k)?storage.get(k):null;
+  const key='bite_pro_request:user-a:property-a:restaurant-a:'+action;storage.set(key,raw);let sent=0;
+  await assert.rejects(app.idempotent(action,payload,async()=>{sent++;return {id:'unexpected'};}));
+  assert.equal(sent,0);assert.equal(storage.get(key),raw);assert.equal(app.hasPendingRequest(action),true);
+ }
+});
