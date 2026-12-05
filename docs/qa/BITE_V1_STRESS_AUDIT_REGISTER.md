@@ -11,6 +11,10 @@ Source: user-provided `BITE_V1_Owner_Stress_Audit(1).xlsx`, SHA-256 `6cfe4d2d75c
 - **P120/P121/P123:** #454 [145172196524](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47370617562/job/145172196524) actual isolated PostgreSQL paid preview, audited review/eligible canonical replacement, unchanged payments/cash, stale proof, exact replay, excess rejection and updated cap PASS; two-session overlap/leave basis PASS. UI implemented; registry-count failure corrected in c4f5683; [47370807621](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47370807621) 21/22 at observation. Closed-period/overpaid review-only; final native operator/UI acceptance and financial report reconciliation remain open.
 - **P139/P140/P142:** actual provider evidence, encrypted production database/Auth/private byte recovery and seven actual operator business days remain open. No activation; all 142 acceptance criteria/statuses retained.
 
+## 5 December 2026 — native HR cross-candidate regression (not yet executed)
+
+P120/P121: existing consolidated #429 operations PostgreSQL and native Accounting/Smart Room evidence remains scoped. The new exact-pinned native HR installation and synthetic authenticated payroll/payment/review, replay, stale/excess and immutable accounting check are candidate tests; full native execution and all production acceptance remain NOT RUN. P139/P140/P142 gates remain open.
+
 ## Production acceptance (P001–P142)
 
 | ID | Batch | Priority | Scenario | Acceptance criterion | Current acceptance | Evidence/blocker |

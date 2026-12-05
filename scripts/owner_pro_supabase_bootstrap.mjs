@@ -60,6 +60,17 @@ const smartRoomSources=await Promise.all([
  assert.equal(digest,gitBlob,'Reviewed Smart Room candidate changed: '+name);
  return {name,sql:bytes.toString('utf8'),sha256:sha256(bytes)};
 }));
+// HR must be installed with its existing staff-payment dependency, only on
+// this disposable native stack. Do not loosen either reviewed blob pin.
+const hrSources=await Promise.all([
+ ['owner_staff_payment_correction_candidate.sql','33aa31930474e21b40096305e046ed326be2a835'],
+ ['owner_hr_integrity_candidate.sql','56806e8bc3b99b2208dafdc27754c99006f768a3'],
+].map(async ([name,gitBlob])=>{
+ const bytes=await readFile(`${root}supabase/${name}`);
+ const digest=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+ assert.equal(digest,gitBlob,'Reviewed HR candidate changed: '+name);
+ return {name,sql:bytes.toString('utf8'),sha256:sha256(bytes)};
+}));
 const baseline = await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.sql`, 'utf8');
 const manifest = JSON.parse(await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.manifest.json`, 'utf8'));
 assert.equal(sha256(baseline), manifest.sha256, 'Source baseline checksum mismatch');
@@ -95,11 +106,15 @@ try {
     await db.query(candidate.sql);
     console.log('Applied Smart Room candidate ONLY to disposable native stack: '+candidate.name);
   }
+  for(const candidate of hrSources){
+    await db.query(candidate.sql);
+    console.log('Applied HR candidate ONLY to disposable native stack: '+candidate.name);
+  }
   await db.query(await readFile(root+'docs/sql/hotel_checkin_receivers_candidate.sql','utf8'));
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
   assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');
-  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), smartRoomCandidates:smartRoomSources.map(({name,sha256})=>({name,sha256})), accountingCandidates:accountingSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), smartRoomCandidates:smartRoomSources.map(({name,sha256})=>({name,sha256})), accountingCandidates:accountingSources.map(({name,sha256})=>({name,sha256})), hrCandidates:hrSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
 } finally {
   await db.end();
 }

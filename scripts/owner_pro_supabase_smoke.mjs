@@ -929,6 +929,71 @@ try {
   assert.equal((await db.query("select count(*)::int n from public.bite_property_audit where entity_id=$1 and action='guest_document_delete'", [documentId])).rows[0].n, 1);
   done('Actual object deletion must precede idempotent guest metadata retirement and private-copy denial');
 
+  // P120/P121: real owner JWT across all installed review candidates. Keep
+  // this fixture after the prior financial, room-food and recovery checks.
+  {
+    const hrDates=(await db.query("select (date_trunc('month',now() at time zone 'Asia/Kolkata')-interval '1 month')::date::text as first_day, (date_trunc('month',now() at time zone 'Asia/Kolkata')-interval '1 day')::date::text as last_day")).rows[0];
+    const hrMonth=hrDates.first_day.slice(0,7);
+    const hrWorkspaceArgs={p_property:property,p_restaurant:restaurant,p_from:hrDates.first_day,p_to:today,p_cash_day:today,p_attendance_day:hrDates.first_day,p_month:hrDates.first_day};
+    const hrWorkspace=actor=>rpc(config,actor,'owner_operations_workspace',hrWorkspaceArgs);
+    const beforeHr=await hrWorkspace(owner);
+    assert.equal(beforeHr.accountingReviewVersion,1);
+    assert.equal(beforeHr.paidPayrollAdjustmentVersion,1);
+    assert.equal(beforeHr.staffPaymentCorrectionVersion,1);
+    const hrStaff=(await operation(owner,'staff_save',{name:'Synthetic native payroll review',role:'Chef',joined:hrDates.first_day,salary:'1000',note:'Synthetic disposable HR fixture'})).id;
+    const hrAttendance={id:hrStaff,day:hrDates.first_day,status:'Present',inTime:'09:00',outTime:'17:00',note:'Synthetic recorded shift',expectedUpdated:null};
+    await operation(owner,'attendance_save',hrAttendance);
+    await operation(owner,'payroll_prepare',{month:hrMonth});
+    await operation(owner,'payroll_line',{staffId:hrStaff,month:hrMonth,earned:'1000',bonus:'0',deduction:'0',note:'Synthetic reviewed payroll'});
+    const approveId=randomUUID(),approvePayload={month:hrMonth,confirmed:'on'};
+    const approval=await operation(owner,'payroll_approve',approvePayload,approveId);
+    assert.deepEqual(await operation(owner,'payroll_approve',approvePayload,approveId),approval);
+    const paidId=randomUUID(),paidPayload={staffId:hrStaff,month:hrMonth,amount:'600',day:today,method:'cash',reference:'SYNTH-NATIVE-HR'};
+    const payment=await operation(owner,'salary_payment',paidPayload,paidId);
+    assert.deepEqual(await operation(owner,'salary_payment',paidPayload,paidId),payment);
+    const activeClosing=(await db.query('select id from public.restaurant_employee_salary_closings where restaurant_id=$1 and employee_id=$2 and period_month=$3 and owner_recalled_at is null',[restaurant,hrStaff,hrDates.first_day])).rows;
+    assert.equal(activeClosing.length,1);
+    const closingId=activeClosing[0].id;
+    const previewArgs={p_property:property,p_restaurant:restaurant,p_closing:closingId,p_gross_paise:40000,p_bonus_paise:0,p_deduction_paise:0};
+    const hrSnapshot=async()=>({
+      closings:(await db.query('select to_jsonb(c) row from public.restaurant_employee_salary_closings c where employee_id=$1 order by id',[hrStaff])).rows,
+      payments:(await db.query('select to_jsonb(p) row from public.restaurant_employee_payments p where employee_id=$1 order by id',[hrStaff])).rows,
+      cash:(await db.query('select to_jsonb(c) row from private.owner_cash_closings c where property_id=$1 order by id',[property])).rows,
+      review:await accounting(hrDates.first_day,today)
+    });
+    const before=await hrSnapshot();
+    assert.equal(before.payments.length,1);
+    const preview=await rpc(config,owner,'owner_paid_payroll_review_v1',previewArgs);
+    assert.equal(preview.recorded_paid_paise,'60000');
+    assert.equal(preview.proposed_excess_paise,'20000');
+    assert.equal(preview.apply_available,false);
+    assert.equal(preview.apply_blocker,'excess_payment_review');
+    for(const actor of [cashier,other,admin,reception])await deniedRpc(config,actor,'owner_paid_payroll_review_v1',previewArgs);
+    const reviewPayload={id:closingId,grossPaise:40000,bonusPaise:0,deductionPaise:0,sourceVersion:preview.source_version,reason:'Synthetic native excess review',reviewed:'on',decision:'record_review'};
+    await deniedRpc(config,owner,'owner_operations_command',correctionArgs('paid_payroll_adjustment',{...reviewPayload,decision:'apply_open'}),['23514']);
+    await deniedRpc(config,owner,'owner_operations_command',correctionArgs('paid_payroll_adjustment',{...reviewPayload,sourceVersion:'stale'}),['40001']);
+    const reviewId=randomUUID(),recorded=await operation(owner,'paid_payroll_adjustment',reviewPayload,reviewId);
+    assert.equal(recorded.status,'review_recorded_not_applied');
+    assert.equal(recorded.approval_changed,false);
+    assert.equal(recorded.payment_changed,false);
+    assert.equal(recorded.cash_changed,false);
+    assert.deepEqual(await operation(owner,'paid_payroll_adjustment',reviewPayload,reviewId),recorded);
+    assert.equal((await db.query("select count(*)::int n from private.owner_operation_requests where request_id=$1 and action='paid_payroll_adjustment'",[reviewId])).rows[0].n,1);
+    const after=await hrSnapshot();
+    assert.deepEqual(after.closings,before.closings);
+    assert.deepEqual(after.payments,before.payments);
+    assert.deepEqual(after.cash,before.cash);
+    for(const key of ['groups','record_count','period_components'])assert.deepEqual(after.review[key],before.review[key]);
+    const afterHr=await hrWorkspace(owner);
+    assert.equal(afterHr.accountingReviewVersion,1);
+    assert.equal(afterHr.paidPayrollAdjustmentVersion,1);
+    assert.ok(afterHr.paidPayrollAdjustmentHistory.some(x=>x.request_id===reviewId));
+    const cashierHr=await hrWorkspace(cashier);
+    assert.equal(cashierHr.paidPayrollAdjustmentVersion,undefined);
+    assert.equal(cashierHr.accountingReviewVersion,undefined);
+    done('P120/P121 cross-candidate native JWT payroll: exact salary replay, paid preview, excess and stale denial, audited review replay; immutable payment/cash/accounting and cashier denial');
+  }
+
   assert.equal((await db.query('select count(*)::int n from vault.secrets')).rows[0].n, 0);
   await evidence('smoke', { status: 'passed', scope: 'disposable native Supabase; synthetic records and PNG only; no provider calls', checks, checksPassed: checks.length, fixtureBytesSha256: sha256(png), realAuth: true, realStorage: true, realEdgeRuntime: true });
 } catch (error) {
