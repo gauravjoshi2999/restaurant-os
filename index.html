@@ -4746,14 +4746,33 @@ async function handlePendingNativeApprovalOpen(){
  if(ownerApprovalOpenBusy||!native?.consumeApprovalOpen||
     access.role!=='owner'||!currentUser||!access.restaurantId)return;
  const scope=nativeOwnerNotificationScope();if(!scope)return;
- const isCurrent=()=>nativeOwnerNotificationScope()===scope;
+ const professional=window.BiteOwnerProfessional?.getApp?.()||null;
+ const appScope=professional?.scope(),navigation=professional?._navigationSequence,modal=professional?._modalSequence;
+ const isCurrent=()=>nativeOwnerNotificationScope()===scope&&
+  (window.BiteOwnerProfessional?.getApp?.()||null)===professional&&(!professional||professional.current(appScope));
+ const canOpen=()=>!professional||(professional.allowed('orders')&&!professional.busy&&!professional.modalOptions&&professional._navigationSequence===navigation&&professional._modalSequence===modal);
+ // Do not consume a native request while the current workspace is busy or a dialog is open.
+ if(!isCurrent()||!canOpen())return;
  ownerApprovalOpenBusy=true;
  try{
   const request=await native.consumeApprovalOpen();
-  if(!isCurrent()||!request?.intent_id)return;
+  if(!isCurrent()||!canOpen()||!request?.intent_id)return;
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(request.intent_id)||
      request.restaurant_id!==access.restaurantId){
    showOrderLiveToast('Confirmation request does not belong to this restaurant.');
+   return;
+  }
+  if(professional){
+   // Force a scoped server read, then use the existing read-only review action for this exact request.
+   professional.invalidate('restaurant');
+   await professional.go('orders');
+   if(!isCurrent()||professional._navigationSequence!==navigation+1||professional.view!=='orders'||
+      !professional.allowed('orders')||professional.busy||professional.modalOptions||!professional.ready('restaurant'))return;
+   const records=professional.s.restaurant;
+   const pending=records?.loaded&&records.scopeKey===appScope.key&&records.confirmations?.find(row=>
+    row.intent_id===request.intent_id&&row.restaurant_id===appScope.restaurantId&&row.state==='pending'&&Date.parse(row.expires_at)>Date.now());
+   if(!pending){showOrderLiveToast('Confirmation request is no longer pending or available. Check Orders.');return;}
+   await professional.dispatch('action','r-confirmation-view',{id:request.intent_id});
    return;
   }
   await loadCloudData();
