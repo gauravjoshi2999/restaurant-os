@@ -13,7 +13,7 @@ const flush=async()=>{for(let i=0;i<20;i++)await Promise.resolve();};
 function fixture(){
  const reads=[],writes=[],alerts=[],sounds=[],events=[],channels=[];let renders=0;
  const client={from(){const q={select(){return q;},eq(){return q;},gte(){return q;},order(){return q;},limit(){return new Promise(resolve=>reads.push(resolve));}};return q;},rpc(name,args){return new Promise(resolve=>writes.push({name,args,resolve}));},channel(){const c={on(_type,_filter,callback){c.callback=callback;return c;},subscribe(){return c;}};channels.push(c);return c;},removeChannel(){}};
- const ctx={root:{alert:m=>alerts.push(m),showOrderLiveToast:m=>alerts.push(m),playOrderAlertSound:()=>sounds.push(1),dispatchEvent:e=>events.push(e.type)},document:{visibilityState:'visible',getElementById:()=>null},Event:class{constructor(type){this.type=type;}},console:{warn(){}},setInterval:()=>1,clearInterval(){},tick(){},render(){renders++;},countdown:x=>({seconds:Math.max(0,Math.ceil((Date.parse(x)-Date.now())/1000))})};
+ const ctx={root:{alert:m=>alerts.push(m),showOrderLiveToast:m=>alerts.push(m),playOrderAlertSound:()=>sounds.push(1),dispatchEvent:e=>events.push(e.type)},document:{visibilityState:'visible',getElementById:()=>null},Event:class{constructor(type){this.type=type;}},console:{warn(){}},setInterval:()=>1,clearInterval(){},setTimeout,clearTimeout,tick(){},render(){renders++;},countdown:x=>({seconds:Math.max(0,Math.ceil((Date.parse(x)-Date.now())/1000))})};
  vm.createContext(ctx);vm.runInContext(functions+'\nthis.api={mount,refresh,review,stop,snapshot,isBusy:id=>busy.has(id)};',ctx);
  const api=ctx.api;
  const answer=async(i,data,error=null)=>{reads[i]({data,error});await flush();};
@@ -36,12 +36,12 @@ test('P085 same pending ID returning after a snapshot gap is not announced twice
 });
 test('P077 duplicate direct review does not send two mutations; non-current ID denied',async()=>{
  const f=fixture();await f.mount(A,[row()]);const first=f.api.review(X,'approved');assert.equal(f.writes.length,1);const duplicate=f.api.review(X,'approved');assert.equal(f.writes.length,1);await duplicate;await f.api.review(Y,'rejected');assert.equal(f.writes.length,1);
- f.writes[0].resolve({data:{state:'approved'},error:null});await flush();assert.equal(f.reads.length,2);await f.answer(1,[]);await first;assert.equal(f.api.isBusy(X),false);assert.deepEqual(f.ids(A),[]);
+ f.writes[0].resolve({data:{...row(),state:'approved'},error:null});await flush();assert.equal(f.reads.length,2);await f.answer(1,[]);await first;assert.equal(f.api.isBusy(X),false);assert.deepEqual(f.ids(A),[]);
 });
 test('P129 stale mutation failure after remount cannot alert or unlock current request',async()=>{
  const f=fixture();await f.mount(A,[row()]);const first=f.api.review(X,'approved');await f.mount(B,[row(B,Y)]);await f.mount(A,[row()]);const second=f.api.review(X,'approved');assert.equal(f.writes.length,2);const n=f.reads.length,r=f.renders;
  f.writes[0].resolve({error:Error('old scope failure')});await flush();assert.equal(f.alerts.length,0);assert.equal(f.reads.length,n);assert.equal(f.renders,r);assert.equal(f.api.isBusy(X),true);await first;
- f.writes[1].resolve({data:{state:'approved'},error:null});await flush();await f.answer(n,[]);await second;assert.equal(f.api.isBusy(X),false);
+ f.writes[1].resolve({data:{...row(),state:'approved'},error:null});await flush();await f.answer(n,[]);await second;assert.equal(f.api.isBusy(X),false);
 });
 test('P005 unavailable current read clears private rows without forgetting alert identity',async()=>{
  const f=fixture();await f.mount(A,[]);let p=f.api.refresh();await f.answer(1,[row()]);await p;assert.equal(f.sounds.length,1);
@@ -57,7 +57,7 @@ test('P085 unavailable queue visibly distinguishes failed verification from zero
  elements.set('orderEmpty',empty);elements.set('orderBoard',board);
  const document={visibilityState:'visible',getElementById:id=>elements.get(id)||null,createElement(){return {hidden:false,innerHTML:'',setAttribute(){},addEventListener(type,callback){this[type]=callback;},querySelectorAll(){return [];}};},querySelector(sel){if(sel.includes('order-card-empty'))return placeholder;if(sel.includes('data-bite-stage-count'))return badge;return null;},addEventListener(){}};
  const client={from(){const q={select(){return q;},eq(){return q;},gte(){return q;},order(){return q;},limit(){return new Promise(resolve=>reads.push(resolve));}};return q;},channel(){return {on(){return this;},subscribe(){return this;}};},removeChannel(){}};
- const root={};const context={window:root,document,console:{warn(){}},Event:class{},setInterval:()=>1,clearInterval(){}};
+ const root={};const context={window:root,document,console:{warn(){}},Event:class{},setInterval:()=>1,clearInterval(){},setTimeout,clearTimeout};
  vm.runInNewContext(source,context);root.BiteOwnerConfirmations.mount(client,A,'new',2);
  reads[0]({data:null,error:Error('offline')});await flush();assert.equal(panel.hidden,false);assert.match(panel.innerHTML,/Approval queue could not be verified/);assert.equal(empty.style.display,'none');assert.equal(placeholder.hidden,true);assert.equal(badge.textContent,'2');
  const retry=panel.click({target:{closest(sel){return sel.includes('data-bite-confirm-refresh')?{}:null;}}});assert.equal(reads.length,2);reads[1]({data:[],error:null});await retry;assert.equal(panel.hidden,true);assert.equal(panel.innerHTML,'');assert.equal(placeholder.hidden,false);assert.equal(empty.style.display,'block');assert.equal(badge.textContent,'2');
