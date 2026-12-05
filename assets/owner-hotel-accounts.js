@@ -456,12 +456,15 @@
  }
  function gstRows(v){
   const rows=[['Bill date','Bill number','Guest','Hotel GSTIN','Room taxable','Food taxable','Extra taxable','Total taxable','SAC codes','CGST rate(s)','CGST amount','SGST rate(s)','SGST amount','Bill total']];
+  const cell=raw=>{const cents=billAmountCents(raw);return cents===null?'':cents/100;};
+  const sum=values=>{let cents=0;for(const raw of values){const amount=billAmountCents(raw);if(amount===null||!Number.isSafeInteger(cents+amount))return '';cents+=amount;}return cents/100;};
   for(const bill of v.gst_invoices||[]){
-   const lines=bill.tax_lines?.length?bill.tax_lines:[{category:'other',sac:'',taxable:bill.total,rate:0,cgst:0,sgst:0}];
-   const sum=fn=>lines.reduce((n,g)=>n+fn(g),0),rates=[...new Set(lines.map(g=>Number(g.rate)/2+'%'))].join(' / '),sac=[...new Set(lines.map(g=>g.sac).filter(Boolean))].join(', ');
-   rows.push([bill.date,bill.number,bill.guest,bill.gstin||'',sum(g=>g.category==='room'?Number(g.taxable):0),sum(g=>g.category==='food'?Number(g.taxable):0),sum(g=>!['room','food'].includes(g.category)?Number(g.taxable):0),sum(g=>Number(g.taxable)),sac,rates,sum(g=>Number(g.cgst)),rates,sum(g=>Number(g.sgst)),Number(bill.total)]);
+   const lines=Array.isArray(bill.tax_lines)&&bill.tax_lines.length&&bill.tax_lines.every(g=>g&&typeof g==='object'&&!Array.isArray(g))?bill.tax_lines:null;
+   const taxable=category=>lines?sum(lines.filter(g=>category(g.category)).map(g=>g.taxable)):'';
+   const rates=lines&&lines.every(g=>billAmountCents(g.rate)!==null&&Number(g.rate)>=0)?[...new Set(lines.map(g=>Number(g.rate)/2+'%'))].join(' / '):'',sac=lines?[...new Set(lines.map(g=>g.sac).filter(Boolean))].join(', '):'';
+   rows.push([bill.date,bill.number,bill.guest,bill.gstin||'',taxable(c=>c==='room'),taxable(c=>c==='food'),taxable(c=>!['room','food'].includes(c)),taxable(()=>true),sac,rates,lines?sum(lines.map(g=>g.cgst)):'',rates,lines?sum(lines.map(g=>g.sgst)):'',cell(bill.total)]);
   }
-  const total=Array(14).fill('');total[0]='TOTAL';for(const i of [4,5,6,7,10,12,13])total[i]=rows.slice(1).reduce((n,row)=>n+Number(row[i]||0),0);
+  const total=Array(14).fill('');total[0]='TOTAL';for(const i of [4,5,6,7,10,12,13])total[i]=sum(rows.slice(1).map(row=>row[i]));
   return [...rows,total];
  }
  // H02/H03 read-only Home metrics, served by the existing authorized Daily Book.
