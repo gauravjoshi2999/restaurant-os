@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 5 December 2026 — P087 printed QR authorization deadline
+
+- [47523527832](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47523527832) exact fd91954 final workflow conclusion SUCCESS, 22/22 jobs successful. Exact 34937c6 [47523929379](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47523929379) and newer f82cb59 [47524464267](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47524464267) each observed 21/22 successful jobs, static Chromium still in progress; no completed failure, not final PASS.
+- Independent P087 printed QR entry (separate from authenticated Smart Room RPC): original exact blob 2b48dc7cbb1a042340734156d2cd6ebbc0283314 verified locally; Node v22.16.0 targeted synthetic transport fixture 0/3 before, 3/3 after. Corrected exact source 578c40ba4a2efe54f6b83ac9ec6db6267c8bcac7, regression 9e32caae93e90ebf825509958cdde20ace1f56e1. A hung read now rejects at 15 seconds, uses existing form error/finally retry path, late success cannot authorize or redirect and late rejection is handled. Normal successful response clears timer; no auto-retry, new write, token or authorization bypass. Room guest cache tag updated. Hosted exact-head CI and physical printed QR/operator acceptance still required.
+- Preserve integrated draft and prior recovery evidence. No manual rerun of successful suites, no production writes, migration, provider action, paid resource, or deployment. P139/P140/P142 gates and all 142 production acceptance statuses unchanged. NO-GO.
+
 ## 5 December 2026 — Owner approval queue scope, race and duplicate-alert correction (P005/P077/P085/P129)
 
 - CI 47523527832 and exact 34937c6 CI 47523929379: both last observed 21/22 successful jobs, static Chromium still running, no completed failure. No final success claimed and no prior successful suite manually rerun.
