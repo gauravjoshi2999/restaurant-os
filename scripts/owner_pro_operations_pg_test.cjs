@@ -15,7 +15,10 @@ async function main(){
   await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
   // Minimal historical-register scope fixture for this disposable Operations database.
   // Production supplies the established historical register through its normal migrations.
-  await c.query('create table public.bite_owner_historical_entries(id uuid primary key default gen_random_uuid(),property_id uuid,restaurant_id uuid)');
+  await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261118130000_owner_historical_date_entries.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/hotel_historical_receipt_dates.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_accounting_review_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_month_cash_integrity_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_initial_money_opening_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_delete_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_manual_cashbook_correction_candidate.sql'),'utf8'));
@@ -38,6 +41,102 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  assert.equal(workspace.accountingReviewVersion,1,'scoped finance workspace advertises installed review RPC');
+  const noFinance=await ws(c,ids.cashier);
+  assert.equal(noFinance.accountingReviewVersion,undefined,'cashier workspace does not advertise finance review');
+  await sign(c);
+
+  // Isolated regression: report classification must not mutate original cash-closing hash/ledger.
+  const accountingReview=async(prop=ids.p,rest=ids.r,from=dates.day,to=dates.day)=> (await c.query(
+   'select public.owner_accounting_review($1,$2,$3::date,$4::date) result',[prop,rest,from,to])).rows[0].result;
+  const components=review=>Object.fromEntries(review.period_components.rows.map(x=>[x.key,x.amount_paise]));
+  const extra=review=>Object.fromEntries(review.supplemental_evidence.rows.map(x=>[x.key,x]));
+  await c.query('begin');
+  try {
+   await c.query('reset role');
+   for(const [kind,amount,method] of [['opening',1000,'Cash'],['income',200,'UPI'],['transfer_in',300,'Cash'],['transfer_out',300,'UPI'],['salary_expense',800,'Non-cash'],['salary_payment',600,'Cash'],['staff_advance',100,'Cash']]){
+    await c.query('insert into public.bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2::date,$3,$3,$3,$4,$5,$6)',[ids.p,dates.day,kind,amount,method,ids.owner]);
+   }
+   await c.query("insert into public.restaurant_cashbook_manual_entries(restaurant_id,entry_date,direction,category,description,amount,payment_method,created_by) values($1,$2::date,'in','Ambiguous original source','Synthetic opening-like manual entry',400,'Cash',$3),($1,$2::date,'out','Unmapped transfer','Synthetic manual payout',50,'UPI',$3)",[ids.r,dates.day,ids.owner]);
+   await sign(c);
+   const before=await ws(),review=await accountingReview(),after=await ws();
+   const groups=Object.fromEntries(review.groups.map(x=>[x.classification,x.amount_paise]));
+   assert.equal(review.record_count,9);
+   assert.equal(review.classified_count,9);
+   assert.equal(review.manual_or_unclassified_count,2);
+   assert.equal(groups.opening_balance,'100000');
+   assert.equal(groups.other_recorded_income,'20000');
+   assert.equal(groups.transfer_in,'30000');
+   assert.equal(groups.transfer_out,'30000');
+   assert.equal(groups.salary_accrued,'80000');
+   assert.equal(groups.salary_paid,'60000');
+   assert.equal(groups.staff_advance_paid,'10000');
+   assert.equal(groups.manual_in_review,'40000');
+   assert.equal(groups.manual_out_review,'5000');
+   assert.equal(groups.customer_receipt,undefined);
+   assert.equal(review.profit_verified,false);
+   assert.equal(review.ledger_posted,false);
+   assert.equal(review.period_components.net_profit,null);
+   assert.equal(components(review).manual_salary_accrued,'80000');
+   assert.deepEqual(before.ledger,after.ledger);
+   assert.equal(before.cashSnapshots[dates.day].sourceHash,after.cashSnapshots[dates.day].sourceHash);
+  } finally {await c.query('rollback');await sign(c);}
+  await reject(()=>accountingReview(ids.p2,ids.r2),/membership|required|permission/i);
+  await sign(c,ids.cashier);
+  await reject(()=>accountingReview(),/Reporting permission required/i);
+  await sign(c);
+  assert.equal((await accountingReview()).record_count,0);
+  console.log('PASS accounting source review: opening/transfers/manual movements, payroll cost/payment, tenant and finance permission, no mutation or closing hash change');
+  // Completed-month integrity: exact source values, not only IDs. Synthetic transaction only.
+  await c.query('reset role');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_month_cash_integrity_candidate.sql'),'utf8'));
+  await sign(c);
+  const integrity=async(prop=ids.p,rest=ids.r,month='2020-02-01')=>(await c.query('select public.owner_month_cash_integrity($1,$2,$3::date) result',[prop,rest,month])).rows[0].result;
+  const completedMonth=(await integrity());assert.equal(completedMonth.days,29);assert.equal(completedMonth.missing_days,29);
+  assert.equal(completedMonth.month_lock_available,false);assert.equal(completedMonth.review_only,true);
+  await reject(()=>integrity(ids.p,ids.r,'2020-02-02'),/completed business month/);
+  await reject(()=>integrity(ids.p,ids.r,'2099-01-01'),/completed business month/);
+  await sign(c,ids.manager);await reject(()=>integrity(),/owner financial review/);
+  await sign(c,ids.other);await reject(()=>integrity(),/membership|required/);await sign(c);
+  await reject(()=>integrity(ids.p,ids.r2),/outside selected property/);
+  await c.query('begin');
+  try{
+   await c.query('reset role');
+   const day='2020-02-10';
+   await c.query("insert into bite_daily_book_entries(property_id,entry_date,kind,category,description,amount,method,created_by) values($1,$2,'income','Other income','Synthetic integrity source',50,'Cash',$3)",[ids.p,day,ids.owner]);
+   const canonical=(await c.query("select md5(coalesce(string_agg(to_jsonb(l)::text,'|' order by l.id),'')) hash from private.owner_ops_ledger($1,$2,$2)l",[ids.p,day])).rows[0].hash;
+   await sign(c);
+   const closing=await call('cash_close',{day,opening:'0',countedPaise:5000,expectedPaise:5000,sourceHash:canonical,reviewed:'on',note:'Synthetic month integrity'});
+   let review=await integrity();assert.equal(review.consistent_days,1);assert.equal(review.changed_days,0);assert.equal(review.missing_days,28);
+   assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,true);
+   const preparation=async()=>(await accountingReview(ids.p,ids.r,'2020-02-01','2020-02-29')).monthly_preparation;
+   const assertClosingEvidence=async(expected)=>{
+    const p=await preparation();assert.equal(p.locked_days,1);assert.equal(p.changed_locked_days,expected?1:0);
+    assert.equal(p.review_days.some(x=>x.day===day&&x.changed_source),expected);
+    assert.equal(p.final_close_available,false);
+   };
+   await assertClosingEvidence(false);
+   await c.query('reset role');
+   const original=(await c.query('select snapshot,source_hash from private.owner_cash_closings where id=$1',[closing.id])).rows[0];
+   // Corrupt only a synthetic saved amount, leaving the original source IDs intact.
+   await c.query("update private.owner_cash_closings set snapshot=jsonb_set(snapshot,'{0,amount_paise}','5001'::jsonb) where id=$1",[closing.id]);
+   await sign(c);review=await integrity();assert.equal(review.changed_days,1);
+   assert.equal(review.rows.find(x=>x.day===day).snapshot_matches,false);assert.equal(review.rows.find(x=>x.day===day).hash_matches,true);
+   await assertClosingEvidence(true);
+   await c.query('reset role');
+   await c.query("update private.owner_cash_closings set snapshot=$2::jsonb,source_hash='incorrect' where id=$1",[closing.id,JSON.stringify(original.snapshot)]);
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).hash_matches,false);await assertClosingEvidence(true);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set source_hash=$2,expected_cash=expected_cash+1 where id=$1',[closing.id,original.source_hash]);
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).arithmetic_matches,false);await assertClosingEvidence(true);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set expected_cash=expected_cash-1,difference=difference+1 where id=$1',[closing.id]);
+   await sign(c);review=await integrity();assert.equal(review.rows.find(x=>x.day===day).arithmetic_matches,false);await assertClosingEvidence(true);
+   await c.query('reset role');await c.query('update private.owner_cash_closings set difference=difference-1 where id=$1',[closing.id]);
+   await sign(c);await assertClosingEvidence(false);await call('cash_reopen',{id:closing.id,reason:'Synthetic reopen integrity'});
+   console.log('PASS P110/P142 monthly preparation flags saved snapshot, hash, expected cash and difference corruption independently; restored fixture matches');
+   review=await integrity();assert.equal(review.reopened_days,1);assert.equal(review.consistent_days,0);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS month cash snapshot/hash integrity, same-ID changed amount detection, completed month and owner scope');
+
   // Run the opening flow on a disposable transaction, leaving all existing fixture checks unchanged.
   const openingId=randomUUID(), openingRows=[{kind:'cash',label:'Cash drawer',amount:'1500.05'},{kind:'bank',label:'Synthetic bank A',amount:'8000.10'},{kind:'bank',label:'Synthetic bank B',amount:'0'}];
   const open=async(request=openingId,rows=openingRows,confirm=true,prop=ids.p,rest=ids.r)=>
@@ -78,7 +177,7 @@ async function main(){
   for(const historicalScope of ['property_id','restaurant_id']){
    await c.query('begin');
    try{
-    await c.query('reset role');await c.query('insert into public.bite_owner_historical_entries('+historicalScope+') values($1)',[historicalScope==='property_id'?ids.p:ids.r]);await sign(c);
+    await c.query('reset role');if(historicalScope==='property_id')await c.query("insert into public.bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,room_number,amount,created_by) values($1,'room',$2,$3::date-2,$3::date-1,'Synthetic cutover','Fixture room',100,$4)",[randomUUID(),ids.p,dates.day,ids.owner]);else await c.query("insert into public.bite_owner_historical_entries(request_id,entry_kind,restaurant_id,record_date,customer_name,amount,visit_type,items,created_by) values($1,'pos',$2,$3::date-1,'Synthetic cutover',100,'takeaway','[{\"name\":\"Fixture\",\"quantity\":1,\"unit_price\":100}]'::jsonb,$4)",[randomUUID(),ids.r,dates.day,ids.owner]);await sign(c);
     await rejectedOpening(()=>open(),/Existing financial records require a reconciled historical cutover/);
     await c.query('reset role');assert.equal((await c.query("select count(*)::int n from bite_daily_book_entries where property_id=$1 and kind='opening'",[ids.p])).rows[0].n,0);
    } finally{await c.query('rollback');await sign(c);}
@@ -113,6 +212,25 @@ async function main(){
   workspace=await ws();let expense=workspace.expenses.find(x=>x.id===bill);assert.equal(expense.payments.length,1);assert.equal(expense.payments[0].amountPaise,5000);
   await reject(()=>call('expense_payment',{...exp,amount:'151'}),/exceeds/);
   await reject(()=>call('expense_save',{id:bill,title:expense.title,amount:'40',day:dates.day,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Cannot erase paid',expectedUpdated:expense.updatedAt}),/immutable|below payments/);
+  // The ₹200 bill is incurred once. Its ₹50 allocation is a payment, not another ₹50 expense.
+  let evidence=await accountingReview(),parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'20000');
+  assert.equal(parts.selected_bills_paid_asof,'5000');
+  assert.equal(parts.selected_bills_due_asof,'15000');
+  assert.equal(parts.legacy_restaurant_expense,'0','linked payment must not appear as another incurred expense');
+  assert.equal(parts.legacy_hotel_expense,'0');
+  assert.equal(evidence.period_components.net_profit,null);
+  // Later payments must not reduce the historical as-of outstanding amount.
+  const monthEnd=new Date(dates.month+'T12:00:00Z');monthEnd.setUTCMonth(monthEnd.getUTCMonth()+1);monthEnd.setUTCDate(0);
+  const endOfPrior=monthEnd.toISOString().slice(0,10);
+  await c.query('begin');try{
+  const priorBill=(await call('expense_save',{title:'Synthetic prior month expense',amount:'300',day:dates.month,category:'Other',workspace:'restaurant',supplierId:supplier,note:'Later payment',initialMethod:'unpaid'})).id;
+  await call('expense_payment',{id:priorBill,amount:'100',day:dates.day,method:'cash',reference:'SYNTH-PRIOR-EXP-2'});
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(parts.expense_bills_incurred,'30000');assert.equal(parts.selected_bills_paid_asof,'0');assert.equal(parts.selected_bills_due_asof,'30000');
+  assert.equal(parts.legacy_restaurant_expense,'0');
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS period expense evidence: bill once, as-of payment, historical payable, no fabricated profit');
   console.log('PASS payable expense separates bill/receipt/cash and caps duplicate payments');
   // Disposable demo-data correction: independently created unpaid manual bill.
   const demoBill=(await call('expense_save',{title:'Synthetic mistaken expense',amount:'125.05',day:dates.yesterday,category:'Other',workspace:'restaurant',initialMethod:'unpaid'})).id;
@@ -215,6 +333,13 @@ async function main(){
   const recipe=(await call('recipe_save',{name:'Synthetic recipe',menuId:menu,servings:1,ingredients:[{stockId:stock,quantity:.5}],note:'One ingredient'})).id;
   const useReq=randomUUID();await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);await call('recipe_use',{id:recipe,portions:2,reference:'SYNTH-BATCH-1'},useReq);assert.equal((await ws()).stock[0].quantity,16);
   const blocked=await call('recipe_use',{id:recipe,portions:100,reference:'SYNTH-BATCH-SHORT'});assert.equal(blocked.status,'blocked');assert.equal((await ws()).stock[0].quantity,16);
+  const stockEvidence=extra(await accountingReview());
+  assert.equal(stockEvidence.recipe_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.recipe_recorded_cost.count,1);
+  assert.equal(stockEvidence.waste_recorded_cost.amount_paise,'10000');
+  assert.equal(stockEvidence.other_stock_out_cost.amount_paise,'20000');
+  assert.equal(stockEvidence.online_provider_fee.amount_paise,null);
+  console.log('PASS original recipe, waste, other stock-out valuation evidence without purchase/opening duplication');
   console.log('PASS physical count stale review, wastage and recipe atomic shortage/replay');
   // Exercise exact deployed staff guard. Only the server-created, transaction-bound
   // authorization marker permits a cashier's canonical recipe consumption.
@@ -302,6 +427,13 @@ async function main(){
 
   const salaryReq=randomUUID(),salary={staffId:employee,month,amount:'600',day:dates.day,method:'cash',reference:'SYNTH-SALARY-1'};await call('salary_payment',salary,salaryReq);await call('salary_payment',salary,salaryReq);await reject(()=>call('salary_payment',{...salary,amount:'401'}),/balance|due|approved/i);
   await reject(()=>call('payroll_recall',{month,reason:'Cannot recall after payment'}),/Paid payroll/);
+
+  evidence=await accountingReview(ids.p,ids.r,dates.month,endOfPrior);parts=components(evidence);
+  assert.equal(evidence.period_components.full_payroll_months,true);
+  assert.equal(parts.approved_salary_gross,'100000');assert.equal(parts.approved_salary_bonus,'0');
+  assert.equal(parts.approved_salary_deductions,'0');
+  assert.equal(components(await accountingReview()).approved_salary_gross,undefined,'partial month must not report approved salary as zero');
+  console.log('PASS period payroll evidence: approved earned month, later payment independent');
   console.log('PASS attendance conflict/correction, leave cancel, payroll recall/reapprove/payment cap');
   // Stress P123: overlapping pending requests may coexist, but only one approval
   // may become effective. Savepoint keeps expected failures isolated.
@@ -393,6 +525,22 @@ async function main(){
   await c.query('reset role');await c.query("update order_financials set payment_status='partially_refunded',refund_amount_actual=100 where order_id=$1",[online]);assert.equal((await ws()).ledger.find(x=>x.id==='sale:'+online).amountPaise,90000,'provider refund cannot erase the verified food basis');
   await c.query('reset role');await c.query("update order_financials set payment_status='pending' where order_id=$1",[online]);assert(!(await ws()).ledger.some(x=>x.id==='sale:'+online));
   await c.query('reset role');await c.query("update order_financials set payment_status='paid',refund_amount_actual=0 where order_id=$1",[online]);await sign(c);
+  let onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_recorded_commission.amount_paise,'9000');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'0');
+  assert.equal(onlineEvidence.online_provider_fee.known_count,0);
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,null);
+  assert.equal(onlineEvidence.settlement_recorded_commission.amount_paise,'5000');
+  assert.equal(onlineEvidence.settlement_owner_matched_receipt.amount_paise,'45000');
+  assert.equal(onlineEvidence.standalone_pos_tax_missing.amount_paise,null);
+  await c.query('begin');try{await c.query('reset role');
+  await c.query("update order_financials set provider_fee_actual=12.34,tax_amount=45 where order_id=$1",[online]);
+  await sign(c);onlineEvidence=extra(await accountingReview());
+  assert.equal(onlineEvidence.online_provider_fee.amount_paise,'1234');
+  assert.equal(onlineEvidence.online_recorded_tax.amount_paise,'4500');
+  assert.equal((await accountingReview()).supplemental_evidence.profit_verified,false);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS recorded online tax/commission/actual fees and settlement evidence separated; unknown not zero');
   console.log('PASS online food value excludes delivery/platform payment and keeps provider receipts separate');
   await sign(c,ids.cashier);for(const table of ['order_financials','restaurant_settlements','restaurant_suppliers','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'cashier direct finance denied: '+table);
   await sign(c,ids.manager);for(const table of ['order_financials','restaurant_settlements','restaurant_supplier_payments'])assert.equal((await c.query(`select count(*)::int n from public.${table} where restaurant_id=$1`,[ids.r])).rows[0].n,0,'inventory-only manager finance denied: '+table);
@@ -436,6 +584,26 @@ async function main(){
   await c.query('reset role');await c.query('insert into restaurant_cashbook_closings(restaurant_id,close_date,opening_cash,cash_in,cash_out,expected_cash,counted_cash,difference,closed_by)values($1,$2,0,0,0,0,0,0,$3)',[ids.r,dates.yesterday,ids.owner]);await sign(c);
   const legacyDay=(await c.query('select owner_operations_workspace($1,$2,$3::date,$4::date,$5::date,$4::date,$3::date)r',[ids.p,ids.r,dates.month,dates.day,dates.yesterday])).rows[0].r;assert.equal(legacyDay.legacyCashLocks.length,1);assert.equal(legacyDay.legacyCashLocks[0].source,'Restaurant cashbook');
   await reject(()=>call('cash_close',{...close,day:dates.yesterday}),/Legacy day closing is locked/);
+  // Read-only historical date-basis regression, separate from live occupancy and postings.
+  await c.query('begin');try{
+   await c.query('reset role');
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,property_id,record_date,departure_date,customer_name,room_number,amount,received_amount,created_by) values($1,'room',$2,$3,$4,'Synthetic history','Synthetic R',100,50,$5)",[randomUUID(),ids.p,dates.yesterday,dates.day,ids.owner]);
+   await c.query("insert into bite_owner_historical_entries(request_id,entry_kind,restaurant_id,record_date,customer_name,amount,received_amount,received_date,payment_method,visit_type,items,created_by) values($1,'pos',$2,$3,'Synthetic history',75,75,$4,'UPI','takeaway',$5,$6)",[randomUUID(),ids.r,dates.yesterday,dates.day,JSON.stringify([{name:'Synthetic item',quantity:1,unit_price:75}]),ids.owner]);
+   await sign(c);
+   const readiness=(await accountingReview(ids.p,ids.r,dates.yesterday,dates.day)).monthly_preparation;
+   assert.equal(readiness.history_room_bills,1);assert.equal(readiness.history_pos_bills,1);
+   assert.equal(readiness.history_dated_receipts,1);assert.equal(readiness.history_undated_receipts,1);
+   assert.equal(readiness.history_room_billed_paise,'10000');assert.equal(readiness.history_pos_billed_paise,'7500');
+   assert.equal(readiness.history_dated_received_paise,'7500');assert.equal(readiness.history_undated_received_paise,'5000');
+   const service=(await accountingReview(ids.p,ids.r,dates.yesterday,dates.yesterday)).monthly_preparation;
+   assert.equal(service.history_room_billed_paise,'10000');assert.equal(service.history_pos_billed_paise,'7500');assert.equal(service.history_dated_received_paise,'0');assert.equal(service.history_undated_received_paise,'5000');
+   const receipt=(await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation;
+   assert.equal(receipt.history_room_billed_paise,'0');assert.equal(receipt.history_pos_billed_paise,'0');assert.equal(receipt.history_dated_received_paise,'7500');assert.equal(receipt.history_undated_received_paise,'0');
+   assert.equal(readiness.final_close_available,false);assert.equal(readiness.historical_postings_verified,false);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_pos_bills,0);
+   assert.equal((await accountingReview(ids.p,ids.r,dates.day,dates.day)).monthly_preparation.history_dated_receipts,1);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P111/P125 historical register bill and receipt dates AND exact amount bases remain independent in read-only accounting review');
   const fixtureDir=path.join(root,'scripts/fixtures');fs.mkdirSync(fixtureDir,{recursive:true});fs.writeFileSync(path.join(fixtureDir,'owner_pro_operations_data.json'),JSON.stringify({...workspace,_fixture:'SYNTHETIC ONLY: isolated PostgreSQL regression data; no real business/person records'},null,2)+'\n');
 
   await c.query('reset role');const before=(await c.query("select private.owner_ops_business_day('2026-11-30 05:29:59+00')::text d")).rows[0].d,after=(await c.query("select private.owner_ops_business_day('2026-11-30 05:30:00+00')::text d")).rows[0].d;assert.equal(before,'2026-11-29');assert.equal(after,'2026-11-30');
@@ -487,6 +655,196 @@ async function main(){
   summary.checks.push('historical release pause retains posted expense bills and revokes both direct private and public import execution');
   console.log('PASS unpaid expense posting paused without deleting canonical bills');
 
+
+  // P120/P123 candidate, exercised only in this disposable operations database.
+  // Install production's existing tenant trigger (fixture contains its exact body).
+  await c.query('create schema if not exists extensions');
+  await c.query('create trigger restaurant_employee_attendance_tenant_guard before insert or update on public.restaurant_employee_attendance for each row execute function public.guard_employee_record_tenant()');
+  await c.query('create trigger restaurant_employee_leaves_tenant_guard before insert or update on public.restaurant_employee_leaves for each row execute function public.guard_employee_record_tenant()');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_hr_integrity_candidate.sql'),'utf8'));
+  // Both existing candidate extensions must survive installation and accounting reapplication.
+  const combinedOwnerWorkspace=await ws(c,ids.owner);
+  assert.equal(combinedOwnerWorkspace.accountingReviewVersion,1);
+  assert.equal(combinedOwnerWorkspace.paidPayrollAdjustmentVersion,1);
+  assert.ok(Array.isArray(combinedOwnerWorkspace.paidPayrollAdjustmentRows));
+  const combinedCashierWorkspace=await ws(c,ids.cashier);
+  assert.equal(combinedCashierWorkspace.accountingReviewVersion,undefined);
+  assert.equal(combinedCashierWorkspace.paidPayrollAdjustmentVersion,undefined);
+  await c.query('reset role');
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_accounting_review_candidate.sql'),'utf8'));
+  const combinedReapplied=await ws(c,ids.owner);
+  assert.equal(combinedReapplied.accountingReviewVersion,1);
+  assert.equal(combinedReapplied.paidPayrollAdjustmentVersion,1);
+  assert.deepEqual(combinedReapplied.paidPayrollAdjustmentRows,combinedOwnerWorkspace.paidPayrollAdjustmentRows);
+  await c.query('reset role');
+  console.log('PASS integrated Accounting + HR capabilities, cashier denial and accounting reapplication preserve both workspace extensions');
+  // Paid payroll review uses the existing approved closing and real recorded
+  // partial payment from above, not a parallel salary or inferred transfer.
+  const paidClosing=(await c.query('select id from public.restaurant_employee_salary_closings where restaurant_id=$1 and employee_id=$2 and period_month=$3 and owner_recalled_at is null',[ids.r,employee,dates.month])).rows[0].id;
+  const payrollSnapshot=async()=>({
+   closings:(await c.query('select to_jsonb(x) row from public.restaurant_employee_salary_closings x where employee_id=$1 order by id',[employee])).rows,
+   payments:(await c.query('select to_jsonb(x) row from public.restaurant_employee_payments x where employee_id=$1 order by id',[employee])).rows,
+   cash:(await c.query('select to_jsonb(x) row from private.owner_cash_closings x where property_id=$1 order by id',[ids.p])).rows
+  });
+  const beforePaidReview=await payrollSnapshot();
+  const paidPreview=async(gross=120000,bonus=0,deduction=0,closing=paidClosing,property=ids.p)=>(await c.query('select public.owner_paid_payroll_review_v1($1,$2,$3,$4,$5,$6) result',[property,ids.r,closing,gross,bonus,deduction])).rows[0].result;
+  await sign(c);
+  const higher=await paidPreview();
+  assert.equal(higher.recorded_paid_paise,'60000');assert.equal(higher.original_due_paise,'40000');
+  assert.equal(higher.proposed_due_paise,'60000');assert.equal(higher.net_change_paise,'20000');
+  assert.equal(typeof higher.apply_available,'boolean');assert.equal(higher.approval_changed,false);assert.equal(higher.payment_changed,false);
+  const lower=await paidPreview(40000);
+  assert.equal(lower.apply_available,false);assert.equal(lower.apply_blocker,'excess_payment_review');assert.equal(lower.proposed_due_paise,'0');assert.equal(lower.proposed_excess_paise,'20000');assert.equal(lower.requires_overpayment_review,true);assert.equal(lower.source_version,higher.source_version);
+  const adjusted=await paidPreview(100000,25000,10000);assert.equal(adjusted.proposed_net_paise,'115000');assert.equal(adjusted.proposed_due_paise,'55000');
+  await reject(()=>paidPreview(-1),/nonnegative/);
+  await reject(()=>paidPreview(1000,0,2000),/deductions/);
+  await reject(()=>paidPreview(120000,0,0,randomUUID()),/approved salary unavailable/);
+  await reject(()=>paidPreview(120000,0,0,paidClosing,randomUUID()),/owner required/);
+  await sign(c,ids.manager);await reject(()=>paidPreview(),/owner required/);
+  await c.query('reset role');
+  assert.deepEqual(await payrollSnapshot(),beforePaidReview);
+  const paidReviewAcl=(await c.query("select has_function_privilege('anon','public.owner_paid_payroll_review_v1(uuid,uuid,uuid,bigint,bigint,bigint)','execute') a,has_function_privilege('authenticated','private.owner_paid_payroll_review_v1(uuid,uuid,uuid,bigint,bigint,bigint)','execute') b")).rows[0];assert.deepEqual(paidReviewAcl,{a:false,b:false});
+  console.log('PASS P120/P121 paid payroll recalculation preview: actual recorded partial payment, increased due, explicit excess, bonus/deduction, owner scope, no approval/payment/cash mutation');
+  summary.checks.push('P120/P121 paid payroll review-only projection of revised earnings versus canonical recorded pay; immutable original and cash history');
+  await sign(c);
+
+  // Exercise the journal, stale proof, exact replay, and canonical replacement
+  // in a rolled-back synthetic transaction, never rewriting the shared fixture.
+  await c.query('begin');
+  try{
+   const deny=async(fn,pattern)=>{await c.query('savepoint paid_review_deny');try{await assert.rejects(fn,pattern);}finally{await c.query('rollback to savepoint paid_review_deny');await c.query('release savepoint paid_review_deny');}};
+   await sign(c);
+   const reviewPayload={id:paidClosing,grossPaise:40000,bonusPaise:0,deductionPaise:0,sourceVersion:lower.source_version,reason:'Synthetic reviewed excess payment',reviewed:'on',decision:'record_review'};
+   await deny(()=>call('paid_payroll_adjustment',{...reviewPayload,sourceVersion:'stale'}),/sources changed/);
+   await deny(()=>call('paid_payroll_adjustment',{...reviewPayload,decision:'apply_open'}),/excess_payment_review/);
+   const reviewRequest=randomUUID(),recorded=await call('paid_payroll_adjustment',reviewPayload,reviewRequest);
+   assert.equal(recorded.status,'review_recorded_not_applied');assert.equal(recorded.approval_changed,false);assert.equal(recorded.new_closing_id,null);
+   assert.deepEqual(await call('paid_payroll_adjustment',reviewPayload,reviewRequest),recorded);
+   await deny(()=>call('paid_payroll_adjustment',{...reviewPayload,reason:'Changed replay should fail'},reviewRequest),/Request ID already used/);
+   await c.query('reset role');assert.deepEqual(await payrollSnapshot(),beforePaidReview);
+   assert.equal((await c.query("select count(*)::int n from private.owner_operation_requests where request_id=$1 and action='paid_payroll_adjustment'",[reviewRequest])).rows[0].n,1);
+   assert.equal((await c.query("select count(*)::int n from public.bite_operation_audit where detail->>'request_id'=$1",[reviewRequest])).rows[0].n,1);
+   // Remove only synthetic period closings in this rolled-back QA transaction
+   // to exercise the explicitly open-period replacement branch.
+   await c.query('update private.owner_cash_closings set locked=false where property_id=$1 and day>=$2::date and day<($2::date+interval \'1 month\')::date',[ids.p,dates.month]);
+   await c.query('update public.bite_property_shift_closings set locked=false where property_id=$1 and shift_date>=$2::date and shift_date<($2::date+interval \'1 month\')::date',[ids.p,dates.month]);
+   await c.query('delete from public.restaurant_cashbook_closings where restaurant_id=$1 and close_date>=$2::date and close_date<($2::date+interval \'1 month\')::date',[ids.r,dates.month]);
+   const openSnapshot=await payrollSnapshot();
+   await sign(c);
+   const fresh=await paidPreview();assert.equal(fresh.apply_available,true,fresh.apply_blocker);
+   const apply={...reviewPayload,grossPaise:120000,sourceVersion:fresh.source_version,reason:'Synthetic corrected earned salary',decision:'apply_open'};
+   await sign(c,ids.manager);await deny(()=>call('paid_payroll_adjustment',apply),/owner required|permission denied/i);await sign(c);
+   const applyRequest=randomUUID(),replacement=await call('paid_payroll_adjustment',apply,applyRequest);
+   assert.equal(replacement.status,'approved_replacement');assert.ok(replacement.new_closing_id);assert.notEqual(replacement.new_closing_id,paidClosing);
+   assert.deepEqual(await call('paid_payroll_adjustment',apply,applyRequest),replacement);
+   await deny(()=>call('paid_payroll_adjustment',apply),/Current approved salary unavailable|changed/);
+   const refreshed=await ws(),run=refreshed.payrolls.find(x=>x.month===month),staffLine=run.lines.find(x=>x.staffId===employee);
+   assert.equal(staffLine.earnedPaise,120000);assert.equal(run.payments.filter(x=>x.staffId===employee).reduce((n,x)=>n+x.amountPaise,0),60000);
+   assert.ok(refreshed.paidPayrollAdjustmentRows.some(x=>x.id===replacement.new_closing_id));
+   assert.ok(refreshed.paidPayrollAdjustmentHistory.some(x=>x.request_id===applyRequest));
+   await c.query('reset role');
+   const end=await payrollSnapshot();assert.deepEqual(end.payments,openSnapshot.payments);assert.deepEqual(end.cash,openSnapshot.cash);
+   const old=end.closings.find(x=>x.row.id===paidClosing).row;assert.ok(old.owner_recalled_at);assert.equal(Number(old.approved_gross),1000);
+   const active=end.closings.filter(x=>x.row.owner_recalled_at===null);assert.equal(active.length,1);assert.equal(active[0].row.id,replacement.new_closing_id);assert.equal(Number(active[0].row.due_at_close),600);
+   assert.equal((await c.query("select count(*)::int n from private.owner_payroll_recall_events where closing_id=$1 and request_id=$2",[paidClosing,applyRequest])).rows[0].n,1);
+   await sign(c);await deny(()=>call('salary_payment',{...salary,amount:'600.01',reference:'Synthetic over revised due'}),/balance|due|approved/i);
+  }finally{await c.query('rollback');await sign(c);}
+  console.log('PASS P120/P121 audited paid payroll review/excess denial, exact replay, stale proof, owner scope, canonical replacement and revised cap; original pay/cash retained');
+  summary.checks.push('P120/P121 actual isolated audited paid salary open-period replacement and review-only excess, immutable payment/cash, exact replay and stale denial');
+
+  const raceStaff=(await call('staff_save',{name:'Synthetic HR race',role:'Chef',joined:dates.month,salary:'1000',note:'Disposable candidate tests'})).id;
+  const raceDay=dates.month;
+  const raceAttendance=(await call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Initial owner shift',expectedUpdated:null})).id;
+  await c.query('reset role');
+  const initial=(await c.query('select updated_at::text as updated_at,recorded_by from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
+  await sign(c,ids.manager);
+  await call('attendance_save',{id:raceStaff,day:raceDay,status:'Absent',inTime:'',outTime:'',note:'Manager correction with reason',expectedUpdated:initial.updated_at});
+  await c.query('reset role');
+  const corrected=(await c.query('select status,recorded_by,updated_at::text as updated_at from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0];
+  assert.equal(corrected.status,'Absent');assert.equal(corrected.recorded_by,ids.owner);
+  assert.equal((await c.query('select actor_id from private.owner_attendance_history where attendance_id=$1 order by created_at desc limit 1',[raceAttendance])).rows[0].actor_id,ids.manager);
+  await sign(c);
+  const lv={staffId:raceStaff,from:dates.day,to:dates.day,type:'Unpaid',reason:'Synthetic race leave'};
+  const l1=(await call('leave_save',lv)).id,l2=(await call('leave_save',{...lv,reason:'Second pending leave'})).id;
+  const priorDays=(await c.query("select ($1::date+1)::text approved_day,($1::date+2)::text pending_day,($1::date+3)::text decline_day",[raceDay])).rows[0];
+  const approvedLeave=(await call('leave_save',{staffId:raceStaff,from:priorDays.approved_day,to:priorDays.approved_day,type:'Unpaid',reason:'Before salary approval'})).id;
+  const pendingLeave=(await call('leave_save',{staffId:raceStaff,from:priorDays.pending_day,to:priorDays.pending_day,type:'Unpaid',reason:'Pending leave in salary month'})).id;
+  const declinedLeave=(await call('leave_save',{staffId:raceStaff,from:priorDays.decline_day,to:priorDays.decline_day,type:'Unpaid',reason:'Can still decline pending leave'})).id;
+  await c.query('reset role');
+  const leaveVersion=async id=>(await c.query('select updated_at::text updated_at from restaurant_employee_leaves where id=$1',[id])).rows[0].updated_at;
+  const approvedVersion=await leaveVersion(approvedLeave),pendingVersion=await leaveVersion(pendingLeave),declineVersion=await leaveVersion(declinedLeave);
+  await sign(c);
+  await call('leave_review',{id:approvedLeave,decision:'Approved',expectedUpdated:approvedVersion,reason:'Reviewed before payroll'});
+  await c.query('reset role');
+  const beforeApprovedLeave=(await c.query('select to_jsonb(l) j from restaurant_employee_leaves l where id=$1',[approvedLeave])).rows[0].j;
+  const beforeApprovedVersion=await leaveVersion(approvedLeave);
+  await sign(c);
+  const leaveRaceStaff=(await call('staff_save',{name:'Synthetic payroll leave race',role:'Chef',joined:dates.month,salary:'1000',note:'Disposable lock test'})).id;
+  const leaveRace=(await call('leave_save',{staffId:leaveRaceStaff,from:priorDays.approved_day,to:priorDays.approved_day,type:'Unpaid',reason:'Pending until payroll lock'})).id;
+  await c.query('reset role');
+  // No external credentials: independent local PostgreSQL sessions; observe actual lock blocking.
+  const writer=await connect(),contender=await connect();
+  const waitBlocked=async(pid,blocker)=>{
+   for(let i=0;i<100;i++){
+    const q=await c.query('select $2::int=any(pg_blocking_pids($1::int)) blocked',[pid,blocker]);
+    if(q.rows[0].blocked)return;
+    await new Promise(r=>setTimeout(r,30));
+   }
+   throw Error('Expected simultaneous database lock was not observed');
+  };
+  const race=async(first,second,expectedCode)=>{
+   let p;
+   try{
+    await writer.query('begin');await writer.query("set local statement_timeout='8s'");
+    await contender.query('begin');await contender.query("set local statement_timeout='8s'");
+    await writer.query("select set_config('request.jwt.claim.sub',$1,true)",[ids.owner]);
+    await contender.query("select set_config('request.jwt.claim.sub',$1,true)",[ids.owner]);
+    await first(writer);
+    p=second(contender).then(()=>({ok:true}),e=>({ok:false,code:e.code,message:e.message}));
+    await waitBlocked(contender.processID,writer.processID);
+    await writer.query('commit');
+    const actual=await p;assert.equal(actual.ok,false,JSON.stringify(actual));assert.equal(actual.code,expectedCode,actual.message);
+   }finally{
+    await writer.query('rollback').catch(()=>{});await contender.query('rollback').catch(()=>{});
+    if(p)await p.catch(()=>{});
+   }
+  };
+  try{
+   await race(w=>w.query("update public.restaurant_employee_leaves set status='Approved' where id=$1",[l1]),s=>s.query("update public.restaurant_employee_leaves set status='Approved' where id=$1",[l2]),'23P01');
+   const leaves=(await c.query('select id,status from restaurant_employee_leaves where id=any($1::uuid[])',[[l1,l2]])).rows;
+   assert.equal(leaves.find(x=>x.id===l1).status,'Approved');assert.equal(leaves.find(x=>x.id===l2).status,'Pending');
+   // Use the actual legacy payroll RPC; the candidate shares its employee lock.
+   await race(w=>w.query("select public.owner_close_employee_salary_month($1,$2,$3,1000,0,0,0,0,0,$4,'Synthetic race approval')",[ids.r,raceStaff,dates.month,randomUUID()]),s=>s.query("update public.restaurant_employee_attendance set status='Present' where id=$1",[raceAttendance]),'23514');
+   assert.equal((await c.query('select status from restaurant_employee_attendance where id=$1',[raceAttendance])).rows[0].status,'Absent');
+   await sign(c);
+   await reject(()=>call('attendance_save',{id:raceStaff,day:raceDay,status:'Present',inTime:'09:00',outTime:'17:00',note:'Approved month must stay locked',expectedUpdated:corrected.updated_at}),/Attendance locked by approved salary/);
+   await c.query('reset role');
+   assert.equal((await c.query('select count(*)::int n from restaurant_employee_salary_closings where employee_id=$1 and owner_recalled_at is null',[raceStaff])).rows[0].n,1);
+   console.log('PASS P120/P123 actual two-session lock overlap: one leave approval, payroll versus attendance, original recorder and Professional audit actor');
+   // Effective leave changes must be blocked by the same completed salary
+   // period in both canonical Professional and legacy/direct paths.
+   await sign(c);
+   await reject(()=>call('leave_review',{id:pendingLeave,decision:'Approved',expectedUpdated:pendingVersion,reason:'Cannot change approved salary basis'}),/Leave locked by approved salary/);
+   await reject(()=>call('leave_cancel',{id:approvedLeave,expectedUpdated:beforeApprovedVersion,reason:'Cannot cancel after salary approval'}),/Leave locked by approved salary/);
+   await call('leave_review',{id:declinedLeave,decision:'Declined',expectedUpdated:declineVersion,reason:'No change to approved payroll'});
+   await c.query('reset role');
+   await reject(()=>c.query('delete from restaurant_employee_leaves where id=$1',[approvedLeave]),/Leave locked by approved salary/);
+   await reject(()=>c.query("update restaurant_employee_leaves set leave_type='Other' where id=$1",[approvedLeave]),/Leave locked by approved salary/);
+   await reject(()=>c.query('update restaurant_employee_leaves set start_date=$2,end_date=$2 where id=$1',[approvedLeave,dates.day]),/Leave locked by approved salary/);
+   assert.deepEqual((await c.query('select to_jsonb(l) j from restaurant_employee_leaves l where id=$1',[approvedLeave])).rows[0].j,beforeApprovedLeave);
+   assert.equal((await c.query('select status from restaurant_employee_leaves where id=$1',[pendingLeave])).rows[0].status,'Pending');
+   assert.equal((await c.query('select status from restaurant_employee_leaves where id=$1',[declinedLeave])).rows[0].status,'Rejected');
+   // Open current-month leave remains unaffected by closing a prior month.
+   // Use exact server timestamp from the canonical row, not display precision.
+   const openUpdated=await leaveVersion(l1);await sign(c);
+   await call('leave_cancel',{id:l1,expectedUpdated:openUpdated,reason:'Open current month cancellation'});
+   await c.query('reset role');
+   await race(w=>w.query("select public.owner_close_employee_salary_month($1,$2,$3,1000,0,0,0,0,0,$4,'Synthetic leave race approval')",[ids.r,leaveRaceStaff,dates.month,randomUUID()]),s=>s.query("update public.restaurant_employee_leaves set status='Approved' where id=$1",[leaveRace]),'23514');
+   assert.equal((await c.query('select status from restaurant_employee_leaves where id=$1',[leaveRace])).rows[0].status,'Pending');
+   const privileges=(await c.query("select has_function_privilege('anon','private.bite_guard_approved_leave_payroll()','execute') a,has_function_privilege('authenticated','private.bite_guard_approved_leave_payroll()','execute') b")).rows[0];assert.deepEqual(privileges,{a:false,b:false});
+   console.log('PASS P120/P123 approved payroll preserves effective leave basis, allows decline/open month cancellation and concurrent salary wins safely');
+   summary.checks.push('P120/P123 candidate actual concurrent lock overlap, legacy payroll RPC and Professional recorder compatibility','P120/P123 approved payroll protects effective leave basis; current open month and pending decline allowed; concurrent leave approval vs payroll tested');
+  }finally{await writer.end();await contender.end();}
 
   fs.writeFileSync(path.join(root,'docs/owner-professional/operations-test-evidence.json'),JSON.stringify(summary,null,2)+'\n');
 

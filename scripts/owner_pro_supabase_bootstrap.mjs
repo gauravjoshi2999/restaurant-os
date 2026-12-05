@@ -20,6 +20,7 @@ const exactCandidates = [
   'owner_historical_reference_correction_candidate.sql',
   'owner_manual_cashbook_correction_candidate.sql',
   'owner_expense_payment_correction_candidate.sql',
+  'owner_prearrival_atomic_review_candidate.sql',
 ];
 assert.deepEqual(correctionReview.orderedCandidates.map(x => x.file), exactCandidates);
 const correctionSources = await Promise.all(correctionReview.orderedCandidates.map(async ({file, gitBlob}) => {
@@ -27,6 +28,17 @@ const correctionSources = await Promise.all(correctionReview.orderedCandidates.m
   const digest = createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
   assert.equal(digest, gitBlob, 'Reviewed correction candidate changed: '+file);
   return {name:file, sql:bytes.toString('utf8'), sha256:sha256(bytes)};
+}));
+// Accounting candidates remain outside production migrations. Verify exact Git
+// blobs before running them on this disposable, egress-blocked native stack.
+const accountingSources = await Promise.all([
+  ['owner_accounting_review_candidate.sql','1422f7a3990e0dbd49cdf684ceb74b2b144186de'],
+  ['owner_month_cash_integrity_candidate.sql','5250739e6311a78ef83e1f374ed7497a75da1262'],
+].map(async ([name, gitBlob]) => {
+  const bytes=await readFile(`${root}supabase/${name}`);
+  const digest=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+  assert.equal(digest,gitBlob,'Reviewed accounting candidate changed: '+name);
+  return {name,sql:bytes.toString('utf8'),sha256:sha256(bytes)};
 }));
 // Install the separately reviewed online reservation and identity additions.
 const bookingSources = await Promise.all([
@@ -36,6 +48,29 @@ const bookingSources = await Promise.all([
   const sql = await readFile(`${root}supabase/migrations/${name}`, 'utf8');
   assert.equal(sha256(sql), checksum, 'Reviewed booking migration changed: '+name);
   return {name, sql, sha256: checksum};
+}));
+// Smart Room is a reviewed candidate, not a production migration. Native
+// QA must exercise the identical bytes used by the disposable PG room suite.
+const smartRoomSources=await Promise.all([
+ ['smart_room_active_stay_candidate.sql','d10f96cc0869f5a81eeb180aa734933ef9ca85ab'],
+ ['smart_room_guest_food_candidate.sql','b5362a7280de08149baafb6d47971a07fcbff770'],
+ ['smart_room_guest_assistance_candidate.sql','9bd0281a0667f7bf4b9cde026c6eae2719a44fd8'],
+].map(async ([name,gitBlob])=>{
+ const bytes=await readFile(`${root}docs/sql/${name}`);
+ const digest=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+ assert.equal(digest,gitBlob,'Reviewed Smart Room candidate changed: '+name);
+ return {name,sql:bytes.toString('utf8'),sha256:sha256(bytes)};
+}));
+// HR must be installed with its existing staff-payment dependency, only on
+// this disposable native stack. Do not loosen either reviewed blob pin.
+const hrSources=await Promise.all([
+ ['owner_staff_payment_correction_candidate.sql','33aa31930474e21b40096305e046ed326be2a835'],
+ ['owner_hr_integrity_candidate.sql','56806e8bc3b99b2208dafdc27754c99006f768a3'],
+].map(async ([name,gitBlob])=>{
+ const bytes=await readFile(`${root}supabase/${name}`);
+ const digest=createHash('sha1').update(Buffer.from('blob '+bytes.length+'\0')).update(bytes).digest('hex');
+ assert.equal(digest,gitBlob,'Reviewed HR candidate changed: '+name);
+ return {name,sql:bytes.toString('utf8'),sha256:sha256(bytes)};
 }));
 const baseline = await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.sql`, 'utf8');
 const manifest = JSON.parse(await readFile(`${root}scripts/fixtures/owner_pro_supabase_baseline.manifest.json`, 'utf8'));
@@ -64,11 +99,23 @@ try {
     await db.query(candidate.sql);
     console.log('Applied correction candidate ONLY to disposable native stack: '+candidate.name);
   }
+  for(const candidate of accountingSources){
+    await db.query(candidate.sql);
+    console.log('Applied accounting candidate ONLY to disposable native stack: '+candidate.name);
+  }
+  for(const candidate of smartRoomSources){
+    await db.query(candidate.sql);
+    console.log('Applied Smart Room candidate ONLY to disposable native stack: '+candidate.name);
+  }
+  for(const candidate of hrSources){
+    await db.query(candidate.sql);
+    console.log('Applied HR candidate ONLY to disposable native stack: '+candidate.name);
+  }
   await db.query(await readFile(root+'docs/sql/hotel_checkin_receivers_candidate.sql','utf8'));
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
   assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');
-  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
+  await evidence('bootstrap', { status: 'passed', source: 'schema-only live catalog; synthetic records only', nativeAuthStoragePreserved: true, nativeManagedDefaultPrivilegesPreserved: true, applicationObjectOwner: 'postgres', baselineSha256: sha256(baseline), migrations: [...source,...bookingSources].map(({name,sha256}) => ({name,sha256})), correctionCandidates:correctionSources.map(({name,sha256})=>({name,sha256})), smartRoomCandidates:smartRoomSources.map(({name,sha256})=>({name,sha256})), accountingCandidates:accountingSources.map(({name,sha256})=>({name,sha256})), hrCandidates:hrSources.map(({name,sha256})=>({name,sha256})), disposableCandidateApplication:true });
 } finally {
   await db.end();
 }
