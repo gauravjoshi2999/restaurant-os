@@ -100,7 +100,8 @@
   const method=f.deposit_method;if(!['Cash','UPI','Card','Bank Transfer'].includes(method))throw fieldError('deposit_method','Choose how the deposit was received.');
   const online=method!=='Cash',verified=online&&f.deposit_verified==='on',reference=online?String(f.deposit_reference||'').trim():'',account_note=online?String(f.deposit_account||'').trim():'';
   if(verified&&!reference)throw fieldError('deposit_reference','Enter the verified deposit receipt reference.');
-  if(reference.length>100||account_note.length>80)throw fieldError('deposit_reference','Deposit reference or account note is too long.');
+  if(reference.length>100)throw fieldError('deposit_reference','Deposit reference is too long.');
+  if(account_note.length>80)throw fieldError('deposit_account','Deposit receiving account is too long.');
   return {amount,method,verified,reference,account_note};
  }
  function addDepositFields(form,booking,draft){
