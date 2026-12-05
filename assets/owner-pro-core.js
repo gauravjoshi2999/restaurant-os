@@ -238,7 +238,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         let saved,raw;try{raw=root.localStorage.getItem(key);saved=raw===null?null:JSON.parse(raw);if(raw!==null&&(!saved||typeof saved.id!=='string'||!saved.id.trim()||typeof saved.fingerprint!=='string'))throw Error('Invalid retry record.');}catch{throw Error('Safe retry details पढ़े नहीं गए। Request नहीं भेजी गई।');}
         if(saved&&saved.fingerprint!==fingerprint)throw Error('पहली request की पुष्टि बाकी है। वही details फिर भेजें या saved record जाँचें।');
         if(!saved){saved={id:this.uid(),fingerprint};try{raw=JSON.stringify(saved);root.localStorage.setItem(key,raw);}catch{throw Error('Safe retry storage उपलब्ध नहीं है। Request नहीं भेजी गई।');}}
-        const clearOwnRequest=()=>{if(root.localStorage.getItem(key)===raw)root.localStorage.removeItem(key);};
+        const clearOwnRequest=()=>{try{if(root.localStorage.getItem(key)===raw)root.localStorage.removeItem(key);}catch{/* A confirmed server response must not become a failed mutation because local cleanup failed. */}};
         try{this.assertCurrent(scope);const result=await send(saved.id);this.assertCurrent(scope);clearOwnRequest();return result;}
         catch(error){if(['P0001','42501','P0002','40001'].includes(error.code)||/^(22|23)/.test(error.code||''))clearOwnRequest();throw error;}
       },
