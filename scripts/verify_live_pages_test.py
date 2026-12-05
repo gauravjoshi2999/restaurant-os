@@ -84,6 +84,39 @@ class ReleaseAttestationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "customer.html"):
             verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch)
 
+    def test_rejects_a_stale_professional_module_even_with_fresh_html_and_marker(self):
+        assets = tuple(path for path in PUBLIC_FILES if path.startswith("assets/owner-pro"))
+        self.assertTrue(assets)
+        for asset in assets:
+            with self.subTest(asset=asset):
+                original = self.contents[asset]
+                try:
+                    self.contents[asset] = b"previous professional module from CDN"
+                    with self.assertRaisesRegex(ValueError, "Live Pages file differs"):
+                        verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch)
+                finally:
+                    self.contents[asset] = original
+
+    def test_rollback_rejects_mixed_refresh_payment_and_notification_assets(self):
+        # A verified rollback to an earlier release may be legitimate. Its
+        # exact older HTML/manifest must not authorize newer cached scripts.
+        rolled_back_sha = "b" * 40
+        expected = create_fixture(self.dist, rolled_back_sha)
+        actual = dict(expected)
+        def fetch(site, path, sha):
+            self.assertEqual(site, DEFAULT_SITE)
+            self.assertEqual(sha, rolled_back_sha)
+            return actual[path]
+        self.assertEqual(verify_release(rolled_back_sha, DEFAULT_SITE, self.dist, fetch), list(PUBLIC_FILES))
+        for asset in ("assets/bite-live-refresh.js", "assets/customer-completion.js", "assets/customer-payment-status.js", "assets/customer-notification-center.js"):
+            with self.subTest(asset=asset):
+                actual[asset] = b"cached bytes from different release"
+                try:
+                    with self.assertRaisesRegex(ValueError, "Live Pages file differs"):
+                        verify_release(rolled_back_sha, DEFAULT_SITE, self.dist, fetch)
+                finally:
+                    actual[asset] = expected[asset]
+
     def test_rejects_wrong_build_marker_even_when_live_matches_build(self):
         (self.dist / "index.html").write_text('<meta name="bite-deploy-sha" content="__BITE_BUILD_SHA__">')
         self.contents["index.html"] = (self.dist / "index.html").read_bytes()

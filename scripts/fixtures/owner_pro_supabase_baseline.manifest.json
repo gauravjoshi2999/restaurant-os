@@ -1,0 +1,2401 @@
+{
+  "format": 1,
+  "artifact": "source-only disposable native Supabase baseline",
+  "source_project": "wedbgpybbgsszcmffoha",
+  "captured_at": "2026-11-30T07:39:26.454586+00:00",
+  "source_schema_captured_at": {
+    "bite_private": "2026-11-30T08:31:40.010844+00:00",
+    "private": "2026-11-30T07:39:26.454586+00:00",
+    "public": "2026-11-30T07:39:26.454586+00:00"
+  },
+  "application_object_owner": "postgres",
+  "managed_default_privileges": [
+    {
+      "kind": "S",
+      "owner": "supabase_admin",
+      "grants": [
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "UPDATE"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "USAGE"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "UPDATE"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "USAGE"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "UPDATE"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "USAGE"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "UPDATE"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "USAGE"
+        }
+      ],
+      "schema": "public"
+    },
+    {
+      "kind": "f",
+      "owner": "supabase_admin",
+      "grants": [
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "EXECUTE"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "EXECUTE"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "EXECUTE"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "EXECUTE"
+        }
+      ],
+      "schema": "public"
+    },
+    {
+      "kind": "r",
+      "owner": "supabase_admin",
+      "grants": [
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "DELETE"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "INSERT"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "MAINTAIN"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "REFERENCES"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "TRIGGER"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "TRUNCATE"
+        },
+        {
+          "grantee": "postgres",
+          "grantable": false,
+          "privilege": "UPDATE"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "DELETE"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "INSERT"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "MAINTAIN"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "REFERENCES"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "TRIGGER"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "TRUNCATE"
+        },
+        {
+          "grantee": "anon",
+          "grantable": false,
+          "privilege": "UPDATE"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "DELETE"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "INSERT"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "MAINTAIN"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "REFERENCES"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "TRIGGER"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "TRUNCATE"
+        },
+        {
+          "grantee": "authenticated",
+          "grantable": false,
+          "privilege": "UPDATE"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "DELETE"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "INSERT"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "MAINTAIN"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "REFERENCES"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "SELECT"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "TRIGGER"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "TRUNCATE"
+        },
+        {
+          "grantee": "service_role",
+          "grantable": false,
+          "privilege": "UPDATE"
+        }
+      ],
+      "schema": "public"
+    }
+  ],
+  "sha256": "d8766e58c0122f946e394529c21219cc7dbed2c592098385c15b187fe38380a3",
+  "sql_bytes": 1356372,
+  "counts": {
+    "types": 0,
+    "views": 5,
+    "tables": 117,
+    "buckets": 3,
+    "indexes": 349,
+    "schemas": 3,
+    "policies": 228,
+    "triggers": 144,
+    "functions": 277,
+    "sequences": 2,
+    "extensions": 7,
+    "constraints": 774,
+    "column_grants": 7,
+    "object_grants": 404,
+    "default_grants": 6,
+    "event_triggers": 0,
+    "native_helpers": 7,
+    "migration_versions": 154,
+    "standalone_indexes": 181
+  },
+  "migration_versions": [
+    {
+      "name": "phase4_external_channel_owner_guard",
+      "version": "20261106150229"
+    },
+    {
+      "name": "phase4_strict_owner_only_guards",
+      "version": "20261106150442"
+    },
+    {
+      "name": "phase5_security_performance_indexes",
+      "version": "20261106151639"
+    },
+    {
+      "name": "restaurant_expenses_owner_module",
+      "version": "20261106154819"
+    },
+    {
+      "name": "restaurant_purchase_supplier_module",
+      "version": "20261106155407"
+    },
+    {
+      "name": "restaurant_purchase_supplier_fk_indexes",
+      "version": "20261106155453"
+    },
+    {
+      "name": "restaurant_purchase_relationship_guards",
+      "version": "20261106155547"
+    },
+    {
+      "name": "restaurant_inventory_stock_ledger",
+      "version": "20261106155919"
+    },
+    {
+      "name": "restaurant_stock_movement_concurrency_guard",
+      "version": "20261106155927"
+    },
+    {
+      "name": "restaurant_inventory_fk_indexes",
+      "version": "20261106155949"
+    },
+    {
+      "name": "restaurant_inventory_balance_view",
+      "version": "20261106160036"
+    },
+    {
+      "name": "restaurant_table_management",
+      "version": "20261106165209"
+    },
+    {
+      "name": "table_aware_pos_order_creation",
+      "version": "20261106165324"
+    },
+    {
+      "name": "prevent_deactivating_occupied_tables",
+      "version": "20261106165357"
+    },
+    {
+      "name": "secure_table_order_helper_and_indexes",
+      "version": "20261106165425"
+    },
+    {
+      "name": "pos_refunds_khata_cashbook",
+      "version": "20261106165750"
+    },
+    {
+      "name": "allow_refunds_on_rejected_pos_orders",
+      "version": "20261106165834"
+    },
+    {
+      "name": "clarify_refund_payment_status",
+      "version": "20261106165905"
+    },
+    {
+      "name": "index_pos_refund_foreign_keys",
+      "version": "20261106165949"
+    },
+    {
+      "name": "guard_restaurant_publication",
+      "version": "20261106175833"
+    },
+    {
+      "name": "add_restaurant_map_locations",
+      "version": "20261107051554"
+    },
+    {
+      "name": "add_admin_gateway_fee_recording",
+      "version": "20261107074613"
+    },
+    {
+      "name": "use_india_local_dates_for_weekly_settlement",
+      "version": "20261107074628"
+    },
+    {
+      "name": "fix_public_customer_menu_rls",
+      "version": "20261107094903"
+    },
+    {
+      "name": "bite_phase1_restaurant_onboarding_guard",
+      "version": "20261108025041"
+    },
+    {
+      "name": "bite_phase1_public_function_grants",
+      "version": "20261108025114"
+    },
+    {
+      "name": "bite_phase1_configurable_commission",
+      "version": "20261108025736"
+    },
+    {
+      "name": "bite_phase1_approved_restaurant_discovery",
+      "version": "20261108025843"
+    },
+    {
+      "name": "bite_phase1_demo_data_marker",
+      "version": "20261108032744"
+    },
+    {
+      "name": "bite_phase1_demo_financial_marker",
+      "version": "20261108032805"
+    },
+    {
+      "name": "bite_phase1_delivery_area_approval_guard",
+      "version": "20261108033232"
+    },
+    {
+      "name": "bite_phase1_disable_legacy_manual_order_rpcs",
+      "version": "20261108034400"
+    },
+    {
+      "name": "bite_checkout_commission_rate_fix",
+      "version": "20261108054536"
+    },
+    {
+      "name": "bite_single_restaurant_owner_assignment_guard",
+      "version": "20261108055017"
+    },
+    {
+      "name": "bite_prevent_platform_admin_owner_assignment",
+      "version": "20261108055222"
+    },
+    {
+      "name": "bite_owner_assignment_concurrency_guard",
+      "version": "20261108055426"
+    },
+    {
+      "name": "bite_revoke_unused_anon_rpc_access",
+      "version": "20261108061411"
+    },
+    {
+      "name": "bite_owner_availability_controls",
+      "version": "20261108061530"
+    },
+    {
+      "name": "bite_availability_rpc_grants_hardening",
+      "version": "20261108061736"
+    },
+    {
+      "name": "bite_admin_owner_mapping_resolution",
+      "version": "20261108062006"
+    },
+    {
+      "name": "bite_fix_owner_mapping_list_return_types",
+      "version": "20261108062024"
+    },
+    {
+      "name": "bite_customer_support_tickets",
+      "version": "20261108062324"
+    },
+    {
+      "name": "bite_fix_support_ticket_audit_trigger",
+      "version": "20261108062422"
+    },
+    {
+      "name": "bite_restaurant_change_request_approval",
+      "version": "20261108062533"
+    },
+    {
+      "name": "bite_index_new_workflow_foreign_keys",
+      "version": "20261108062717"
+    },
+    {
+      "name": "bite_restrict_membership_admin_writes",
+      "version": "20261108062743"
+    },
+    {
+      "name": "bite_index_remaining_foreign_keys",
+      "version": "20261108062840"
+    },
+    {
+      "name": "bite_customer_review_reporting",
+      "version": "20261108062915"
+    },
+    {
+      "name": "bite_index_review_report_reviewer_fk",
+      "version": "20261108063050"
+    },
+    {
+      "name": "bite_audit_owner_and_review_requests",
+      "version": "20261108063450"
+    },
+    {
+      "name": "bite_restrict_review_report_direct_updates",
+      "version": "20261108063654"
+    },
+    {
+      "name": "bite_require_delivery_handoff_and_otp",
+      "version": "20261108071031"
+    },
+    {
+      "name": "bite_owner_only_cancellation_decisions",
+      "version": "20261108071820"
+    },
+    {
+      "name": "bite_customer_review_owner_permissions",
+      "version": "20261108072910"
+    },
+    {
+      "name": "bite_platform_admin_tenant_write_boundaries",
+      "version": "20261108073410"
+    },
+    {
+      "name": "bite_lock_marketplace_order_mutations",
+      "version": "20261108073727"
+    },
+    {
+      "name": "bite_restaurant_settings_role_boundary",
+      "version": "20261108073940"
+    },
+    {
+      "name": "bite_lock_customer_review_mutations",
+      "version": "20261108074159"
+    },
+    {
+      "name": "grant_public_published_menu_read_helper",
+      "version": "20261108150104"
+    },
+    {
+      "name": "restrict_trigger_guard_function_execute",
+      "version": "20261108181007"
+    },
+    {
+      "name": "bite_owner_delivery_link_recovery",
+      "version": "20261109005604"
+    },
+    {
+      "name": "fix_verified_live_checkout_generated_line_total",
+      "version": "20261109035735"
+    },
+    {
+      "name": "enable_authenticated_restaurant_pos_billing_rpc",
+      "version": "20261109074616"
+    },
+    {
+      "name": "bite_deep_qa_owner_checkout_guards",
+      "version": "20261109152400"
+    },
+    {
+      "name": "bite_customer_order_null_ownership_guard",
+      "version": "20261109164846"
+    },
+    {
+      "name": "bite_launch_completion",
+      "version": "20261110072018"
+    },
+    {
+      "name": "bite_owner_fcm_push_devices_and_order_outbox",
+      "version": "20261112132729"
+    },
+    {
+      "name": "bite_private_trigger_only_fcm_order_queue",
+      "version": "20261112133649"
+    },
+    {
+      "name": "bite_vault_secured_owner_fcm_dispatch_secret",
+      "version": "20261112152220"
+    },
+    {
+      "name": "bite_owner_push_dispatch_secret_vault_and_service_role_verifier",
+      "version": "20261112152224"
+    },
+    {
+      "name": "bite_enable_pg_net_and_cron_for_owner_push",
+      "version": "20261112152323"
+    },
+    {
+      "name": "bite_owner_fcm_secure_webhook_and_minutely_retry",
+      "version": "20261112152434"
+    },
+    {
+      "name": "bite_owner_vault_authenticated_push_http_trigger",
+      "version": "20261112152624"
+    },
+    {
+      "name": "bite_owner_fcm_lock_screen_test_throttle",
+      "version": "20261112152641"
+    },
+    {
+      "name": "bite_owner_push_action_capability_gated",
+      "version": "20261112155533"
+    },
+    {
+      "name": "bite_verified_owner_atomic_notification_order_actions",
+      "version": "20261112155603"
+    },
+    {
+      "name": "admin_replace_owner_identity_atomic",
+      "version": "20261113045341"
+    },
+    {
+      "name": "bite_pos_drafts_safe_corrections_20261113",
+      "version": "20261113113536"
+    },
+    {
+      "name": "bite_priced_options_foundation_guarded",
+      "version": "20261113135056"
+    },
+    {
+      "name": "bite_priced_options_read_only_quote",
+      "version": "20261113135449"
+    },
+    {
+      "name": "bite_quote_anon_role_guard",
+      "version": "20261113135618"
+    },
+    {
+      "name": "bite_option_snapshot_columns_v3_safe",
+      "version": "20261113142110"
+    },
+    {
+      "name": "bite_prepare_checkout_v3_legacy_safe_gate",
+      "version": "20261113142133"
+    },
+    {
+      "name": "bite_checkout_v3_immutable_line_snapshot_columns",
+      "version": "20261113142155"
+    },
+    {
+      "name": "bite_checkout_v3_quote_with_line_notes",
+      "version": "20261113142352"
+    },
+    {
+      "name": "bite_v3_option_snapshot_immutable_guard",
+      "version": "20261113142518"
+    },
+    {
+      "name": "bite_checkout_v3_priced_candidate_locked",
+      "version": "20261113142750"
+    },
+    {
+      "name": "bite_finalize_verified_v3_option_snapshots_safe",
+      "version": "20261113143141"
+    },
+    {
+      "name": "bite_v3_reject_overlong_variant_identity_before_payment",
+      "version": "20261113143220"
+    },
+    {
+      "name": "bite_v3_order_snapshot_delete_shadow_guard",
+      "version": "20261113143503"
+    },
+    {
+      "name": "create_private_owner_discovery_feedback",
+      "version": "20261114054803"
+    },
+    {
+      "name": "expand_owner_feedback_competitor_and_trial_discovery",
+      "version": "20261114061034"
+    },
+    {
+      "name": "bite_trusted_auto_refunds_20261115",
+      "version": "20261115082059"
+    },
+    {
+      "name": "bite_auto_refund_vault_signed_cron_20261115",
+      "version": "20261115083600"
+    },
+    {
+      "name": "bite_owner_cancellation_push_20261115",
+      "version": "20261115121823"
+    },
+    {
+      "name": "bite_kids_choice_menu_label",
+      "version": "20261115174423"
+    },
+    {
+      "name": "bite_owner_free_delivery_subtotal_threshold",
+      "version": "20261115175529"
+    },
+    {
+      "name": "bite_scheduled_delivery_opt_in_snapshot_v1",
+      "version": "20261115180752"
+    },
+    {
+      "name": "bite_public_schedule_capability_v1",
+      "version": "20261115181751"
+    },
+    {
+      "name": "bite_scheduled_future_hours_v1",
+      "version": "20261115213814"
+    },
+    {
+      "name": "universal_owner_platform",
+      "version": "20261116094006"
+    },
+    {
+      "name": "owner_operational_completion",
+      "version": "20261116104349"
+    },
+    {
+      "name": "owner_room_discount_guard",
+      "version": "20261116105700"
+    },
+    {
+      "name": "owner_remaining_workflows",
+      "version": "20261116135719"
+    },
+    {
+      "name": "guest_document_privacy",
+      "version": "20261116164724"
+    },
+    {
+      "name": "guest_document_storage_info",
+      "version": "20261116165500"
+    },
+    {
+      "name": "guest_document_proxy_download",
+      "version": "20261116170140"
+    },
+    {
+      "name": "owner_housekeeping_ui_preferences_20261116",
+      "version": "20261116170330"
+    },
+    {
+      "name": "hotel_guest_register_daily_accounts",
+      "version": "20261117004732"
+    },
+    {
+      "name": "hotel_register_arrival_time",
+      "version": "20261117021445"
+    },
+    {
+      "name": "hotel_checkin_guest_flow",
+      "version": "20261117032832"
+    },
+    {
+      "name": "hotel_checkin_scenarios",
+      "version": "20261117051924"
+    },
+    {
+      "name": "owner_pre_payment_confirmation_20261117",
+      "version": "20261117055048"
+    },
+    {
+      "name": "confirm_intent_payment_gate_20261117",
+      "version": "20261117064323"
+    },
+    {
+      "name": "hotel_checkin_physical_room_guard",
+      "version": "20261117064620"
+    },
+    {
+      "name": "enable_restaurant_approval_default_20261117",
+      "version": "20261117075445"
+    },
+    {
+      "name": "prepaid_owner_confirmation_push_20261117",
+      "version": "20261117082352"
+    },
+    {
+      "name": "auto_accept_verified_approved_checkout_20261117",
+      "version": "20261117082355"
+    },
+    {
+      "name": "hotel_bill_tax_checkout_and_linked_rooms",
+      "version": "20261117092607"
+    },
+    {
+      "name": "pos_visit_counts_step2_20261117",
+      "version": "20261117142916"
+    },
+    {
+      "name": "pos_service_guest_count_20261117",
+      "version": "20261117144150"
+    },
+    {
+      "name": "pos_calendar_reports_step3_20261117",
+      "version": "20261117160228"
+    },
+    {
+      "name": "atomic_family_multi_room_booking",
+      "version": "20261117212921"
+    },
+    {
+      "name": "owner_guest_controls",
+      "version": "20261118031835"
+    },
+    {
+      "name": "staff_entry_retry_guard",
+      "version": "20261118035815"
+    },
+    {
+      "name": "staff_room_charge_scope",
+      "version": "20261118040512"
+    },
+    {
+      "name": "super_admin_workspace",
+      "version": "20261118045931"
+    },
+    {
+      "name": "owner_historical_date_entries",
+      "version": "20261118075830"
+    },
+    {
+      "name": "owner_a04_supplier_payment_date_ledger",
+      "version": "20261119041054"
+    },
+    {
+      "name": "owner_a05_customer_khata_idempotent_receipts",
+      "version": "20261119045445"
+    },
+    {
+      "name": "owner_a10_salary_closing",
+      "version": "20261119121127"
+    },
+    {
+      "name": "owner_a12_salary_payment_cap",
+      "version": "20261119133047"
+    },
+    {
+      "name": "customer_reorder_historical_price_review_20261119",
+      "version": "20261119162007"
+    },
+    {
+      "name": "owner_h10_checkin_deposit",
+      "version": "20261121061528"
+    },
+    {
+      "name": "owner_h13_selected_checkout_split_tender_guest_credit",
+      "version": "20261121134610"
+    },
+    {
+      "name": "owner_h15_historical_receipt_dates_overlap",
+      "version": "20261121150711"
+    },
+    {
+      "name": "owner_support_ticket_foundation",
+      "version": "20261122110433"
+    },
+    {
+      "name": "owner_support_ticket_history",
+      "version": "20261122112940"
+    },
+    {
+      "name": "bite_verified_refund_observation_20261123",
+      "version": "20261123050813"
+    },
+    {
+      "name": "bite_readonly_refund_status_cron_20261124",
+      "version": "20261124122622"
+    },
+    {
+      "name": "bite_verified_refund_not_initiated_observation_20261124",
+      "version": "20261124125009"
+    },
+    {
+      "name": "menu_dietary_classification",
+      "version": "20261125052036"
+    },
+    {
+      "name": "staff_hotel_expense_entry",
+      "version": "20261128054938"
+    },
+    {
+      "name": "staff_guest_entry_without_folios",
+      "version": "20261128113352"
+    },
+    {
+      "name": "property_trial_metering",
+      "version": "20261128150245"
+    },
+    {
+      "name": "owner_front_desk_corrections",
+      "version": "20261129082901"
+    },
+    {
+      "name": "owner_subscription_catalog_foundation",
+      "version": "20261129111605"
+    },
+    {
+      "name": "bite_subscription_sandbox_owner_pilot",
+      "version": "20261129152746"
+    },
+    {
+      "name": "paid_subscription_ledger",
+      "version": "20261129173758"
+    },
+    {
+      "name": "paid_subscription_attempt_lookup",
+      "version": "20261129175453"
+    },
+    {
+      "name": "paid_subscription_checkout",
+      "version": "20261129175639"
+    },
+    {
+      "name": "paid_subscription_status",
+      "version": "20261129175642"
+    },
+    {
+      "name": "paid_subscription_reconciliation",
+      "version": "20261129181245"
+    },
+    {
+      "name": "paid_subscription_pilot_gate",
+      "version": "20261129182149"
+    }
+  ],
+  "extensions": [
+    {
+      "name": "pg_cron",
+      "schema": "pg_catalog",
+      "version": "1.6.4"
+    },
+    {
+      "name": "pg_net",
+      "schema": "extensions",
+      "version": "0.20.4"
+    },
+    {
+      "name": "pg_stat_statements",
+      "schema": "extensions",
+      "version": "1.11"
+    },
+    {
+      "name": "pgcrypto",
+      "schema": "extensions",
+      "version": "1.3"
+    },
+    {
+      "name": "plpgsql",
+      "schema": "pg_catalog",
+      "version": "1.0"
+    },
+    {
+      "name": "supabase_vault",
+      "schema": "vault",
+      "version": "0.3.1"
+    },
+    {
+      "name": "uuid-ossp",
+      "schema": "extensions",
+      "version": "1.1"
+    }
+  ],
+  "native_helpers": [
+    {
+      "owner": "supabase_auth_admin",
+      "config": null,
+      "identity": "auth.email()",
+      "definition_md5": "bf3569f4ae1c7e250e74daf51d0311c7",
+      "security_definer": false
+    },
+    {
+      "owner": "supabase_auth_admin",
+      "config": null,
+      "identity": "auth.jwt()",
+      "definition_md5": "20054548ba2003f61a6bcb472175700b",
+      "security_definer": false
+    },
+    {
+      "owner": "supabase_auth_admin",
+      "config": null,
+      "identity": "auth.role()",
+      "definition_md5": "8a3e05459e07e0633d43c6fba2a2cdf4",
+      "security_definer": false
+    },
+    {
+      "owner": "supabase_auth_admin",
+      "config": null,
+      "identity": "auth.uid()",
+      "definition_md5": "ea3b41bf29e2ad573067939329aa088e",
+      "security_definer": false
+    },
+    {
+      "owner": "supabase_storage_admin",
+      "config": null,
+      "identity": "storage.extension(text)",
+      "definition_md5": "75d83971130753081a84c3270878d8e7",
+      "security_definer": false
+    },
+    {
+      "owner": "supabase_storage_admin",
+      "config": null,
+      "identity": "storage.filename(text)",
+      "definition_md5": "0e8171709dc2934861de959d743ff809",
+      "security_definer": false
+    },
+    {
+      "owner": "supabase_storage_admin",
+      "config": null,
+      "identity": "storage.foldername(text)",
+      "definition_md5": "93671af66e1fe108a56068ad4137d001",
+      "security_definer": false
+    }
+  ],
+  "exclusions": [
+    "business rows",
+    "Auth rows",
+    "Storage objects and bytes",
+    "Vault secret values",
+    "cron jobs",
+    "sequence current positions",
+    "provider credentials"
+  ],
+  "catalog_digest": "2fb0e4f4b9605ac3c871be82eb556b22d626b30731f498a0da1f6512daeae5ab",
+  "application_function_hashes": [
+    {
+      "identity": "bite_private.dispatch_auto_refund_queue()",
+      "sha256": "8c955a81f8cec5e6ba4a2ac160bcf3edd5bafb091bb81c6f906913addc498a71",
+      "md5": "50910ca3f2cfd51cc7c6bd267d2008e2"
+    },
+    {
+      "identity": "bite_private.dispatch_owner_push_queue()",
+      "sha256": "a8d8e350e36150390dea975b404ecb197239286d3f2afcaaf937f5e7141646b2",
+      "md5": "2512b0e4754399e8ce9483666dd2342e"
+    },
+    {
+      "identity": "bite_private.dispatch_push_after_insert()",
+      "sha256": "39d4fb756e074ffc05598eca43b39f63ae7ca34598ee5e2e055036760450e2ba",
+      "md5": "0eb3f3d6baf170dfd27f1b0e385c5b72"
+    },
+    {
+      "identity": "bite_private.dispatch_refund_status_reconciliation()",
+      "sha256": "a7988156143f0088e3f38008f7f0cd0e623b72469b38ec08440c20408cee967e",
+      "md5": "4eff4c565204411733a008e0682b60fa"
+    },
+    {
+      "identity": "bite_private.enqueue_owner_approval_push()",
+      "sha256": "12bc4a84a449191ea95f86fde615f32b41794e5f280e8458f92882e1e2a03e0c",
+      "md5": "1dfd835a7dbd0764149c9d01d97df1a2"
+    },
+    {
+      "identity": "bite_private.enqueue_owner_push_on_order()",
+      "sha256": "a56333e13637e1670950764c707863db3756a06bcb4d54ac4a2c9d156266516a",
+      "md5": "1ed638259abffd2f8ea022b9aef9c930"
+    },
+    {
+      "identity": "bite_private.kick_owner_push_dispatch(text)",
+      "sha256": "a5a1a48e86717298c541d9b921ac25e3bf9e9898c5ecd9f263832baa9efb059e",
+      "md5": "50cdbc61fc41c6f47192ce4442d569b4"
+    },
+    {
+      "identity": "bite_private.on_owner_push_queue_insert()",
+      "sha256": "632bd8a16a9f126619c00db1579fa9456e1cdcc3612fb448156429044e02ecc1",
+      "md5": "d810b7d64f972344942e4e8371a1bc6a"
+    },
+    {
+      "identity": "private.append_owner_support_event()",
+      "sha256": "0835cfd6164c220e1b6a4a6aeff9e996f699c077fa7936b7ed9502f032a50db2",
+      "md5": "a9da32aa2d9ea329ecd9e5e681fd032b"
+    },
+    {
+      "identity": "private.bite_apply_bill_tax(uuid,uuid,text)",
+      "sha256": "578205cd8f174f2ebb2d838e63da16c375f969697586a3850b02420f333b8260",
+      "md5": "202877429c14c9e0c03dfd89b275ddac"
+    },
+    {
+      "identity": "private.bite_assert_staff_action(uuid,text,jsonb)",
+      "sha256": "f0e976cad8d2de1438bd6aac31729d688373e0c6c5237c87cb92c4bcb4f270e0",
+      "md5": "97a8f71687c7ff0d7c8e4e7bf70fafee"
+    },
+    {
+      "identity": "private.bite_attach_approved_outlet()",
+      "sha256": "f0bf859d590b1b583fe58ebd85c1ed3d98886c4505fd29ec88d5ad602bf0c27b",
+      "md5": "3796561b6d10965c4302fd011a516b4e"
+    },
+    {
+      "identity": "private.bite_audit_outlet(jsonb,text)",
+      "sha256": "375bfc88686ad3b08c44956c775c1a0c5223e9bfaf84c57581a5edb15fdbbdce",
+      "md5": "2f1440d254148e79eee50eaed85b6851"
+    },
+    {
+      "identity": "private.bite_audit_search(uuid,text,bigint)",
+      "sha256": "5b57e19237cabffd0c9c513555c81e0ff050e68b8f7ab68b49c0bca9d632a7da",
+      "md5": "88e9ff0113ea30a38f887d6b2c864aaf"
+    },
+    {
+      "identity": "private.bite_can(uuid,text)",
+      "sha256": "b99d03d494ca26c32ea1fb8570f9c55b2b41672c0744a67689e3790816f0d0cf",
+      "md5": "eb51cc55b9ea6d3c98e61813c5f786ee"
+    },
+    {
+      "identity": "private.bite_check_room_timing(uuid,uuid,date,date,uuid)",
+      "sha256": "49284b0d0f8c0dcc6180d8678df1e0c094d437bb8a04770baa4a2406cd7a1673",
+      "md5": "cb71d97d3585821f8ea44db79fea0d4a"
+    },
+    {
+      "identity": "private.bite_checkout_policy_quote(uuid,uuid)",
+      "sha256": "fe8468522d299c2fd15e29cea7782ee5408b58aa64b4343195c940f6ee59a870",
+      "md5": "259212a34a2d0b1dae3741b5fd8d8b55"
+    },
+    {
+      "identity": "private.bite_create_property(text,text,uuid)",
+      "sha256": "d6c0da6296bf1b5de4f136dd8d71b36cba09a7b156b2b8a889529eb7a0504757",
+      "md5": "045eadfc0711e20452cabcb1b6d31407"
+    },
+    {
+      "identity": "private.bite_daily_book(uuid,date,date)",
+      "sha256": "9c25562a18d1e32420682145f7188d70cde9e39082caa2100a8c932a37cc48d8",
+      "md5": "a5de75886a9c5f56beb5a6c3e271e9b4"
+    },
+    {
+      "identity": "private.bite_default_capabilities(text)",
+      "sha256": "1e9bed9f8494e0d4a0d4a5d09d9f06f6133bec7086b083459e4edcfbd0992522",
+      "md5": "606cdad955ad3b9af94f7df29e414864"
+    },
+    {
+      "identity": "private.bite_dispatch_subscription_reconciliation()",
+      "sha256": "139bad328de07afb358c93fb535c9e352c5d8980906fa89892951c93759d3a2f",
+      "md5": "0be46918dc970df01c701c4624476595"
+    },
+    {
+      "identity": "private.bite_document_access(text,boolean)",
+      "sha256": "242893648170c8ca558fcf8dc3c3565ac7f6227754d4754ca147e04b4af1caa8",
+      "md5": "41cecb5006a0448f7316264b3f8c453a"
+    },
+    {
+      "identity": "private.bite_ensure_cleaning(uuid,uuid,uuid,text)",
+      "sha256": "dd48785574de41e170662efde3cd28d6e0b9fa56ccca9cab9f2bbc510cde4533",
+      "md5": "7282a5ef391f7f6c5eabf6a3dbfc5be5"
+    },
+    {
+      "identity": "private.bite_financial_year(timestamp with time zone,text)",
+      "sha256": "01dfb66e664d04abd64715bc48a70cd8668743487a3f3fbf74a3ba28a8bcf658",
+      "md5": "c97eb5d6f7d6346d4c8442c9a66f163a"
+    },
+    {
+      "identity": "private.bite_folio_totals(uuid)",
+      "sha256": "da4ccc11a3ab649842f1d84dc48b7bedf0f6912769091ec43ea45b666d6dc8bf",
+      "md5": "b71adfb69f6da8a29d4be5d7910cbaae"
+    },
+    {
+      "identity": "private.bite_front_desk_command(uuid,text,jsonb,uuid)",
+      "sha256": "b44ba6f1240972a5c547a0caa21c4135ba7ab927a53603650e21d697a5b776a2",
+      "md5": "042303940c564141d7027ba2f986657f"
+    },
+    {
+      "identity": "private.bite_guard_combined_hotel_day()",
+      "sha256": "6b9f27ddfaa7d603dca3dda04679a627acbe02a02d32396e6ce8ed5a48977bc1",
+      "md5": "1d7628a099865224d878ba5c6cffe469"
+    },
+    {
+      "identity": "private.bite_guard_combined_restaurant_day()",
+      "sha256": "a45cfb4e7ae1517df0539fe5340ddd629f0c76ef4a4b73044048d14228b19c46",
+      "md5": "1d9244c75e581112c60189450565df1b"
+    },
+    {
+      "identity": "private.bite_guard_outlet_module()",
+      "sha256": "b2308a705987e8024573465db8f044faae51245f132eb60de63bb170ec0f63c0",
+      "md5": "8702b0ae1fa60d4b628ba40e716a885f"
+    },
+    {
+      "identity": "private.bite_guard_restaurant_staff()",
+      "sha256": "90b948187315a0d9ecea0f0a0681f6079f25def9896fee4f6d54657a3e522478",
+      "md5": "a63c7b6085a7951e3f3b9b97a4a533d8"
+    },
+    {
+      "identity": "private.bite_guard_room_posted_pos()",
+      "sha256": "7044556194ccc93a947993bbda9bdefc8f33dbf0d75f1d88d73f026102358b46",
+      "md5": "ca1c5d4c12095a50f8994717096dfbd8"
+    },
+    {
+      "identity": "private.bite_guest_document_command(uuid,uuid,uuid,text,jsonb)",
+      "sha256": "5204e34a9e4212d464728879551fa4415b0614e7c05e6d51ef7a03fb9a21d056",
+      "md5": "7f46f996acf5294768ebbb8e2c612ab4"
+    },
+    {
+      "identity": "private.bite_guest_document_command_before_staff_permissions(uuid,uuid,uuid,text,jsonb)",
+      "sha256": "e32635f52b0ee73b187afca067325efe4c3d4a6d36c32c85d0f36b9ed2e4a445",
+      "md5": "4a0cbb84b8f4ef2571cf2dbfecb100f8"
+    },
+    {
+      "identity": "private.bite_guest_document_list(uuid,uuid)",
+      "sha256": "fc7316dcd186aef80b77da80cf617ee19a4b8d5d6174916abf55f2f3a49bd7be",
+      "md5": "0964235d86c4cbcfcdda74140276189d"
+    },
+    {
+      "identity": "private.bite_guest_document_read(uuid,uuid,uuid)",
+      "sha256": "1083b39bb16d5b3d1ec74cbd2f78b5c7a08120e2546aa5db1ea83dc73ebb92ce",
+      "md5": "7d81f3eff6781d6dae69c66e1a4e9e3d"
+    },
+    {
+      "identity": "private.bite_guest_folio(text)",
+      "sha256": "e57d0ed873854ebc2ab9ffdc151a0f14e28122bf56d459035ff55fab00482cde",
+      "md5": "1acfbc986da649e6791b3d5f7cdb7453"
+    },
+    {
+      "identity": "private.bite_guest_link(uuid,uuid)",
+      "sha256": "017138c25dab4e8dd0cb910e5a7543ad8dc20b6c956462eb8ba05521774ac744",
+      "md5": "95a4e7fc911893a6e7c37a898317f649"
+    },
+    {
+      "identity": "private.bite_hotel_account_command(uuid,text,jsonb,uuid)",
+      "sha256": "49aa6de632ddf03a9a788198c16a439bd2619048adcaa4b17d47c56efaf387cb",
+      "md5": "b1f106193345e424191776a1f8fbfe95"
+    },
+    {
+      "identity": "private.bite_hotel_account_command_before_staff_permissions(uuid,text,jsonb,uuid)",
+      "sha256": "f3903d22b698d28ef02cea0b304dff1574d22d70ca0256cabb32b9f173e92ef7",
+      "md5": "e09ff7e39b42f9642d8cd8a3bf6c45d7"
+    },
+    {
+      "identity": "private.bite_hotel_credit_candidate(uuid,uuid,numeric,date,text)",
+      "sha256": "68a828b8ed1f2fe16c814f9cebd8ce93339138e092630cdb8e6f1a61fc6c64c8",
+      "md5": "b14c4a4c1172813d789440a60e75f32f"
+    },
+    {
+      "identity": "private.bite_hotel_credit_checkout(uuid,uuid,numeric,date,text,uuid)",
+      "sha256": "09dcc2b9c31c9837ff3790565ee0263241cadf263c20833903c293d425c0be7d",
+      "md5": "b0202cc8aadcaf25e8def3e63fc3913b"
+    },
+    {
+      "identity": "private.bite_hotel_credit_receipt(uuid,uuid,numeric,text,text,text,boolean,uuid)",
+      "sha256": "8de08fe320581281065637ba4b127185665c77a4c2d6a550e1b2324e7887ff96",
+      "md5": "1260a2db8494d7cb2045bdc313dc86d1"
+    },
+    {
+      "identity": "private.bite_hotel_workspace(uuid)",
+      "sha256": "0f9e258b127f7b2b5dbf4cd10b0b0aa737f8e0b1ca2862073148030fbac668bb",
+      "md5": "904570898bb746a0e1efa634e7171451"
+    },
+    {
+      "identity": "private.bite_hotel_workspace_before_remaining(uuid)",
+      "sha256": "d5dc607a7e6eb7043645c41f1be984beaa06bfd8912fbb3f413852323832af2e",
+      "md5": "1973d9f46459c83590c81b96e95b3ba0"
+    },
+    {
+      "identity": "private.bite_hotel_workspace_before_staff_permissions(uuid)",
+      "sha256": "b59c6200f2cf4ca5b423fc385ff8bcf4e55660ee61c03e9cd5fd761d79f4cba2",
+      "md5": "6d309c040967ae75033fd86546bb792e"
+    },
+    {
+      "identity": "private.bite_invoice_gst(jsonb)",
+      "sha256": "185e65bbd654bdb0e3899df21d3f1eaddd37770f5a190b714e006a7eda44f401",
+      "md5": "6a8c0200abd590498242eba19652b9d7"
+    },
+    {
+      "identity": "private.bite_limit_paid_active_rooms()",
+      "sha256": "5f0a49d44b4ff58bf051be20e8b6423548ea40827169a146a368f95c734711db",
+      "md5": "fd354b8b6c6b65c72647331daf76c213"
+    },
+    {
+      "identity": "private.bite_meter_paid_pos_bill()",
+      "sha256": "b8648cd0b4d18261494b5c369c44ec05cedbab92624dabc0933c25737eac24f8",
+      "md5": "da861e80578c1dcb9edf18ec53f2a4cb"
+    },
+    {
+      "identity": "private.bite_meter_trial_pos_bill()",
+      "sha256": "1ebf514466fd0ae8cbb8f083b6859d8cd9893429da686aa19919ecbba298e829",
+      "md5": "1f5594bd582cd314cc1711bf3a7319cb"
+    },
+    {
+      "identity": "private.bite_next_invoice_number(uuid)",
+      "sha256": "e0adb6fca04e8e2fa0966353d59b016ae9d6022c296d09c5cdadebeab3d0c487",
+      "md5": "a25c043e365740f7970aa6c0ad482ed1"
+    },
+    {
+      "identity": "private.bite_outlet_enabled(uuid,text)",
+      "sha256": "a771b67730ee92253d23c1be1df498b2f63bff320049f43a943423533506c0ea",
+      "md5": "1dae2e8d6316af45c1b4353d55e28d5b"
+    },
+    {
+      "identity": "private.bite_owner_context()",
+      "sha256": "6333d2d5019fedcb16b5614037aad68b74c7cf796791ac833995784a61d4018e",
+      "md5": "04d86eee8808d6d48e9de05056f68751"
+    },
+    {
+      "identity": "private.bite_owner_context_before_remaining()",
+      "sha256": "92de628e9bdb68a9a603fbcf08c2ece8bb1a469582fb1645b26828fe9d678aa8",
+      "md5": "2dc6bdce540add898bd22a1ec32bb619"
+    },
+    {
+      "identity": "private.bite_owner_context_before_staff_permissions()",
+      "sha256": "a15dc96ed8c25b3f5aa16e6ed31278b580d0f1cf20b434e9104978e33595074a",
+      "md5": "4af84a0557ecd3eae49b811589297c59"
+    },
+    {
+      "identity": "private.bite_owner_data_delete(uuid,text,uuid[],text,text,uuid)",
+      "sha256": "062de054ffb3c89c223a5ab6694678af317fd639bf07d72a423981767e5be756",
+      "md5": "5b4ffefd8ef98c45c3edc99848cc485f"
+    },
+    {
+      "identity": "private.bite_owner_data_preview(uuid,text,uuid[])",
+      "sha256": "8e42fe85c893ee803b65f9df831a89d1b629374896973e30ab9ad464f33d7a96",
+      "md5": "5842bd744b65cf4e847e9869409e7cf3"
+    },
+    {
+      "identity": "private.bite_owner_data_snapshot(uuid,text,uuid[])",
+      "sha256": "ef6fd1c5324ca65d10af4f15af3c247bd840d6785263c39699852c5f08b5357b",
+      "md5": "f1d837ece274f0f3d88938b1fc2796c6"
+    },
+    {
+      "identity": "private.bite_owner_subscription_catalog(uuid)",
+      "sha256": "f9ea6878186eb3e40394faf4de2ecab52dc5402ce44a1006b0b2e41bc172c632",
+      "md5": "d4856a9c0ada208781477b206ef2b925"
+    },
+    {
+      "identity": "private.bite_paid_active_offer(uuid,timestamp with time zone)",
+      "sha256": "59f22d09049b39ed9c6df2be59e9d56eb6d9414879dd83b14be67113f7acb896",
+      "md5": "844fa8bbf33a3b750a69d2e27d12c91b"
+    },
+    {
+      "identity": "private.bite_paid_recharge_balance(uuid)",
+      "sha256": "eb38e920da6abb4ce9de1312b482e395d44e766b9662c5e87aee3ccbd651b1ba",
+      "md5": "13f0c67fb8d2d4a0bbc1e13e98d6368f"
+    },
+    {
+      "identity": "private.bite_paid_subscription_owner(uuid,uuid)",
+      "sha256": "d49c52bb7e7e4ef8028a11a3a77bfe7b46fc5c2cfd5edf7d87782dd7e6ae5c2e",
+      "md5": "19b7e6e78c9d47f84f7b82eecf468dc9"
+    },
+    {
+      "identity": "private.bite_paid_subscription_pilot_allowed(uuid)",
+      "sha256": "9093a58a0d62ab1b049ab92c486dccfbe4a4c1c2a1269121590e1e688a87b3db",
+      "md5": "0381b961559c8d6f7b3b02c738267213"
+    },
+    {
+      "identity": "private.bite_platform_owner_contexts()",
+      "sha256": "3151779497ad9b5dfe53801098cdd1d3f689b0b47a8cd2fb3265adaa6daa8d86",
+      "md5": "e85a68cba041db7aa7507a3c80ff0315"
+    },
+    {
+      "identity": "private.bite_policy_quote(uuid,timestamp with time zone)",
+      "sha256": "128e4abe556bb5da608499d56c38f49990ac4b3e804950939b49fcbc152d3c95",
+      "md5": "6b878a686fbb48102aee0594a9c44b04"
+    },
+    {
+      "identity": "private.bite_policy_valid(jsonb)",
+      "sha256": "6c70c07dbf88e840f5bb99da183eb38f99a7fec2617d5f16a6a8e57af6bd1322",
+      "md5": "f1170f29c9f614403918015386653061"
+    },
+    {
+      "identity": "private.bite_pos_service_from_property_command()",
+      "sha256": "029f90a89fec609f1ad19feb7d23ec7452929935c499c9fc91b4fc9c7bce2095",
+      "md5": "b71f2465f54df7ee10934094f3b55096"
+    },
+    {
+      "identity": "private.bite_pos_visit_from_property_command_v1()",
+      "sha256": "74071ffe58acb8be6c59c6547c199e03866161d040805d557b0e3a799dca17f6",
+      "md5": "43bbdcf91ffed3d8b47743693d1223b7"
+    },
+    {
+      "identity": "private.bite_property_command(uuid,text,jsonb,uuid)",
+      "sha256": "cbccb1dd58762302be679e96fca942adfda1e8c37e4dc3b9e19321e0064bc3f4",
+      "md5": "a22e6068d2b5120b54540d3e8bc941f2"
+    },
+    {
+      "identity": "private.bite_property_command_before_staff_permissions(uuid,text,jsonb,uuid)",
+      "sha256": "d6b2d01a1bd57fd9450f2b0d73215a3590d45ea7e6aa43fdcb8a301244b3e71e",
+      "md5": "c7856e2d04246d99bea61d8e505e8a3c"
+    },
+    {
+      "identity": "private.bite_property_report(uuid,date,date)",
+      "sha256": "23b143e02916c6e112b6f13ec4a99020e4cd10b4e7be82538a201d9ce4b84f89",
+      "md5": "66e6ee13e8698e3a25a13cc8994a408b"
+    },
+    {
+      "identity": "private.bite_property_report_before_remaining(uuid,date,date)",
+      "sha256": "3e72450d3ff44932907bd4ce1fc1439836dabd084d4efa9387f04739e211377a",
+      "md5": "a49d8e7d1f85d77f801c06304584235c"
+    },
+    {
+      "identity": "private.bite_property_role(uuid)",
+      "sha256": "59ff0696d32fc5f76cd296ababdbbd313b8823f889d94964be2a6eb81e55ea51",
+      "md5": "f576d829d0a0f1fa9ffa5ca800c91e79"
+    },
+    {
+      "identity": "private.bite_record_staff_property_expense(uuid,jsonb,uuid)",
+      "sha256": "ce2f16eaf97fd4a7153ed6c51dead1057df8eb29fa117fb74d56dfed1101f374",
+      "md5": "f1cd9b3b4e86c5cbda48904e427c6a85"
+    },
+    {
+      "identity": "private.bite_reservation_quote(uuid,jsonb)",
+      "sha256": "9e0eebafd97b6983f90738962d814c594a2a857b7eb437f807846e1c5cc600ff",
+      "md5": "525cc1680a2e13d49cec82b28b3c8bfe"
+    },
+    {
+      "identity": "private.bite_restaurant_staff_can(uuid,text)",
+      "sha256": "4db9f9412baf492ad28bc24d6b0b2ae8434b76a5ecf11f9d70d40bd480a6dbfb",
+      "md5": "27ee9a6dd52b891f8a468ec60e8570d4"
+    },
+    {
+      "identity": "private.bite_room_charge_targets(uuid)",
+      "sha256": "2da9538160aaf11c7ee18d3ab79689c7f72a6c87c1c4c8efaa43b25394492473",
+      "md5": "538b9f66de871c36abb5e2abb9a56995"
+    },
+    {
+      "identity": "private.bite_room_pos_update_valid(jsonb,jsonb)",
+      "sha256": "760587647b4f81aeeb3fa9d41024b6dd306989a37dff77cd53ae9fbeb9da11d4",
+      "md5": "77549edc8c987bf5960040faee531f1d"
+    },
+    {
+      "identity": "private.bite_sandbox_recharge_balance(uuid)",
+      "sha256": "dce676742afe69009a02fdba4dcbe2db4383d65651be6e300f30fc315c4f9060",
+      "md5": "c3b60515c341bef6d0a5f300151605af"
+    },
+    {
+      "identity": "private.bite_save_staff_access(uuid,uuid,text,text,boolean,text[])",
+      "sha256": "d5039d5c532f7582e4228c08526933a51fa2c2c0a7b945bcb73a89dd3d98612f",
+      "md5": "e988e91c3ce030e92fc61544cd889ddc"
+    },
+    {
+      "identity": "private.bite_schedule_sandbox_subscription()",
+      "sha256": "ded8dc122b0fac66d8e99caafefa200af565475b6244205b4b5f825bda70a754",
+      "md5": "a4510a00bb83c2b896a471f08eef0765"
+    },
+    {
+      "identity": "private.bite_split_invoice(jsonb,jsonb)",
+      "sha256": "2a1d4661590c68392b194ba018fc01efdaca8bc2a8aba37115fb9d2143e6037d",
+      "md5": "59f024068a1af0f1572299fca447beff"
+    },
+    {
+      "identity": "private.bite_staff_can(uuid,text)",
+      "sha256": "475dfd8a2bff17b375b58f1d8cae81cb8dd7f5a994cb765b436697681570d187",
+      "md5": "9f019c53571cfce8c70c8a12622da533"
+    },
+    {
+      "identity": "private.bite_staff_defaults(text)",
+      "sha256": "c1eaf0e2b006f858122f18bb80e71c709c4bba1aa33b7243716f0ef5f0ae8521",
+      "md5": "aed80eec6e02de8670241954c2a7e7d6"
+    },
+    {
+      "identity": "private.bite_staff_permissions(uuid)",
+      "sha256": "7c9b78ac047c094099450c5acc0184820d8a36b397cf011667d53eaa569746eb",
+      "md5": "bb7e140104fd7786f384ef9320448da2"
+    },
+    {
+      "identity": "private.bite_unified_audit(uuid,text,text)",
+      "sha256": "4d747976e643282e0de98c8cce503ceeb4e903e8ad98cb03e7a76571abb652f4",
+      "md5": "859b9977ed75ed1eb50b392006223cab"
+    },
+    {
+      "identity": "private.bite_validate_foreign_details(jsonb,date,text)",
+      "sha256": "fec2785e3f2618f97c712716a0e101c42cdf540d59e9b66549ac7960d2d6d8ca",
+      "md5": "f98f20e5a418eb3684b15f80319a8522"
+    },
+    {
+      "identity": "private.bite_verified_owner_portfolio(uuid,uuid)",
+      "sha256": "5d7e8126980d2383935d2b91415a76cf65b2138257d3d40e6ca10cb030e54de5",
+      "md5": "bab4865dbc1121bd932541c627463e7e"
+    },
+    {
+      "identity": "private.create_order_with_items_and_table(uuid,text,text,text,text,jsonb,uuid)",
+      "sha256": "e4981971a684df0f8712dc704e162ec772a5a50bbcd36432ad8d8df4a6f3784a",
+      "md5": "80e18c88f1dc403fd531578c7eed39a6"
+    },
+    {
+      "identity": "add_creator_as_restaurant_owner()",
+      "sha256": "5f323d89bd05686c20454a71925bb65b299e18748145f2475b3764c32173e404",
+      "md5": "c613ee6697af779baf53fb3a7f906bcb"
+    },
+    {
+      "identity": "admin_list_owner_assignments()",
+      "sha256": "62adb7d69a5d35c4ed3d7109aefed3c1b2957e0055803aed8c0b0b4daa1cdf36",
+      "md5": "7ea49c1fb2d481eb51dcca6a381a52f4"
+    },
+    {
+      "identity": "admin_list_restaurant_change_requests()",
+      "sha256": "796b29564b50693faeaa30dafaff25d4eae993969a79a324154bd498ce74e81b",
+      "md5": "c7ce31b935a4d4f9093b7e34d1a6de74"
+    },
+    {
+      "identity": "admin_list_review_reports()",
+      "sha256": "32b814998d36e4a3df0e83ea95be78b34df0ca8195471c2ec6e434f57e1bb610",
+      "md5": "5d4387b0e26b97adbab24724bef24c73"
+    },
+    {
+      "identity": "admin_replace_owner_mapping(uuid,uuid,uuid)",
+      "sha256": "26fe1310b2ef5624b71b39ccdac3261018f9afa2d7185c602a3cb4cdac3584b0",
+      "md5": "023c7d761aff198fe2696c4ed15a335a"
+    },
+    {
+      "identity": "admin_resolve_owner_mapping(uuid,uuid)",
+      "sha256": "b2d3882b6d1b76e6719aaf5894aa5109688f359bd604fd7cce0d8a544ff19b91",
+      "md5": "1134ab32653b64e38a50d047e69db028"
+    },
+    {
+      "identity": "admin_review_restaurant_change_request(uuid,text,text)",
+      "sha256": "62d8b06bf08a4a00a25478a73e668d433a3c0fce5b053d8c05995ea9e0af6215",
+      "md5": "33607a7c24a9224e25ac6edb8ab12672"
+    },
+    {
+      "identity": "admin_review_review_report(uuid,text,text)",
+      "sha256": "5ef915ebb778f2c785ad667d75b9605f1c80170ecb17393b6635d346f2475db6",
+      "md5": "b20b6c61604efbefeb34d3c7a5161f32"
+    },
+    {
+      "identity": "audit_customer_review_report_insert()",
+      "sha256": "32990a4309e86e70787275f1a06a4938a686624bde0513f51674149503a8897b",
+      "md5": "fc02aac1761950375984f7e37913d25a"
+    },
+    {
+      "identity": "audit_restaurant_change_request_insert()",
+      "sha256": "e0d42bea7d8286d05303172296384222c13e3cae2597054a16661aadd78774f4",
+      "md5": "7072b646e85219175e97443c97d8a347"
+    },
+    {
+      "identity": "audit_support_ticket_change()",
+      "sha256": "4547e444ec1eefecf1a37cc5d28a2efdb90e7645d0a19dcbf56c23f2cefd24bc",
+      "md5": "1e5c41693a92d11c566d7e240bcfb473"
+    },
+    {
+      "identity": "bite_activate_verified_checkout(uuid,uuid)",
+      "sha256": "178d022c0e695d8c44ca200921b83a91482800d085cef69e1bfc2f1d17a6c579",
+      "md5": "538a276ae17b284a9fe17db779034c28"
+    },
+    {
+      "identity": "bite_admin_business_metrics(date,date)",
+      "sha256": "9cb918ef33ef17f8554088c476eb7a40aaf05ba46d5b89ea0964f0a2d9f0fb72",
+      "md5": "f16bebada5a8e6ca8cb8809af8ba1a36"
+    },
+    {
+      "identity": "bite_admin_customers(text,integer)",
+      "sha256": "da3c77d9b929b0c56afced09a5cbcfd938548988e7b52632464d5ee2367c2858",
+      "md5": "e3a2619bc625d65be7ee87aa31158ca1"
+    },
+    {
+      "identity": "bite_admin_refund_decision(uuid,boolean,text)",
+      "sha256": "c44afccf3ab1e936ce28be252cbe20a7b9cbd847d80399effafd9b647e10d989",
+      "md5": "ba99852fc9a8ca7afb9105d77ccaf2f4"
+    },
+    {
+      "identity": "bite_admin_request_refund(uuid,numeric,text)",
+      "sha256": "602c3f7606738fcc5fa388a24cb4c9d174065cff777d87707ba8e176488c7a4d",
+      "md5": "6e3a3bf561075ebf612b8bd9fda9f31d"
+    },
+    {
+      "identity": "bite_admin_set_acceptance_timeout(boolean)",
+      "sha256": "7c464f492f9cbd6ae2d9ac1f43397f7b3ffbdf83da46860de8d0bf499dc3e8a7",
+      "md5": "ea5e98f234b1f10322049613dd6f1af1"
+    },
+    {
+      "identity": "bite_admin_set_customer_status(uuid,boolean,text)",
+      "sha256": "1c8e06f1646aa4002d41f5fa8dee0f2ab276c22d52b25c5b19bf6222c0ed358f",
+      "md5": "5fa54e60ff0d63cfb6338af263052278"
+    },
+    {
+      "identity": "bite_assert_customer_can_order()",
+      "sha256": "914a2d8c02952a5ecfa3ccc6530a7e9d0bc51a469a1a33a5958ab5351c846d94",
+      "md5": "0f322b827c51d271d865ae5e8ceb3065"
+    },
+    {
+      "identity": "bite_audit_control_change()",
+      "sha256": "b9c7468bed0f98fb15bc9913e50b10a7109c29ba4bb1ebeee4d6752e33b5f124",
+      "md5": "ee9be310d9d94a1c1b72b47b44fe5b93"
+    },
+    {
+      "identity": "bite_audit_search(uuid,text,bigint)",
+      "sha256": "7f8e49f154dd571212e51e52cd0ed999884d851afb1098fb6f6bba3e1be13541",
+      "md5": "6f28718c9b815a35faa7306c4f013ad3"
+    },
+    {
+      "identity": "bite_booking_with_deposit(uuid,text,jsonb,uuid)",
+      "sha256": "ba4d7ffd3364b5cee8642a3bfb1c3e4bf2253431aef394f32a503dffb6e92ea6",
+      "md5": "8f438a06d11699dc76658d8657120cdc"
+    },
+    {
+      "identity": "bite_cancel_order_confirmation(uuid)",
+      "sha256": "d43d000f1c172896a43d1666e2769ac9f6cc287eb4d380790f508089a2f8c5b6",
+      "md5": "9cd60177031b8494d5dc922e56958f41"
+    },
+    {
+      "identity": "bite_cancel_unanswered_orders()",
+      "sha256": "6d297781b4ccbc2888235367a1b159f35758f2c75a871af220f8a21c713ae535",
+      "md5": "6e0d1fe2891091e0484f33d68533a5bb"
+    },
+    {
+      "identity": "bite_checkout_policy_quote(uuid,uuid)",
+      "sha256": "67be1bbd94e2c61e29d847fbafd2c06fbba64b244fc79f952163b2b32a951b90",
+      "md5": "c67d9dc59a75527112214353e39a1324"
+    },
+    {
+      "identity": "bite_claim_auto_refund(uuid)",
+      "sha256": "e4826510402637ac9dbb30ee5c62e6c0cf0fdb8580e3306bc8ee6b5bedcd40e8",
+      "md5": "81a74b2ca56e5c6f0ffe126e1f10a0ee"
+    },
+    {
+      "identity": "bite_close_unpaid_subscription(uuid,uuid,uuid)",
+      "sha256": "dfbf2dc88790964645650acc9dda54946971b5ec55c3932f03edc1fedfc9660a",
+      "md5": "5e70f0c01f704be1c9b3d3ae116f99fc"
+    },
+    {
+      "identity": "bite_coupon_quote(uuid,text,numeric)",
+      "sha256": "f4e0fa40017cecd127050866fd87c9fdd7ef0930fd4466072071360e1cc7c250",
+      "md5": "f6124bcf35a2a5f311e6b50528d00560"
+    },
+    {
+      "identity": "bite_create_counter_pos_visit_v1(uuid,text,integer,jsonb)",
+      "sha256": "886b0f43515da0bcdb321f34b0980e629061e3226deb00df5cc4af4a93835b35",
+      "md5": "08267cafacb37e167d956ee3cd40d6ce"
+    },
+    {
+      "identity": "bite_create_pos_bill_with_service_v1(uuid,text,text,text,jsonb,numeric,text,date,text,text,text,text,integer,uuid,uuid)",
+      "sha256": "5f21fb0df3c2020e97ae4c984c8253d27f080a5fbe8f81f4d688fe69e38c9738",
+      "md5": "3bf3b32caa678892cf3c67ff04f7dca2"
+    },
+    {
+      "identity": "bite_create_property(text,text,uuid)",
+      "sha256": "a2562200b40a6f5cafd1e47c7a5ad2f4eae9b5cb05b0ac0d8af2a56e076f29f9",
+      "md5": "034cd846648baba777a43b0cac057bde"
+    },
+    {
+      "identity": "bite_customer_invoice(uuid)",
+      "sha256": "373c26f97429c78c444671b91a4ce657c0767f6fa64cbb469cf4baa497da033b",
+      "md5": "c1f29e4a97ad434add7ae3781eadcbca"
+    },
+    {
+      "identity": "bite_daily_book(uuid,date,date)",
+      "sha256": "5f2d2fcc2c6b698701b27354ad0821f2d26afcd67713b142a248fe7da56931e4",
+      "md5": "084f720d38ff6fe012f9421a3e4a976a"
+    },
+    {
+      "identity": "bite_enqueue_owner_cancellation_push()",
+      "sha256": "301040eafd12cefe4af56696e2ad6cd3486abf4ab32ce7f82c7f930080c1465f",
+      "md5": "c58d84fc5695f404983bf84443723abf"
+    },
+    {
+      "identity": "bite_enroll_property_trial(uuid)",
+      "sha256": "da180b2a2e3c307a3d6b907ff942c4428a0fcb48e9f6d0fe4f7a00c21ae73f4e",
+      "md5": "90cb90fb88232086f8158a0975622db0"
+    },
+    {
+      "identity": "bite_expire_unstarted_checkouts()",
+      "sha256": "e2830a2d74a4d6b95412591a26a0cd026ef7ae1d5d6c87c56e72da827532db59",
+      "md5": "ec15be027f81eef55f6f4f1a454ae3e8"
+    },
+    {
+      "identity": "bite_family_booking(uuid,jsonb,uuid)",
+      "sha256": "71f29ef992d2a7d5156e85625987f4317a9a114485b605b26ea6d2e450389029",
+      "md5": "b0a8ac3b4a1bd9ef8818be168a92e924"
+    },
+    {
+      "identity": "bite_finalize_verified_live_checkout(uuid)",
+      "sha256": "a7790851e159250811d3b152e015b41591d319549c63ca2a4bca65665aa81960",
+      "md5": "202524fe115424866d9ce501e3b5ce16"
+    },
+    {
+      "identity": "bite_front_desk_command(uuid,text,jsonb,uuid)",
+      "sha256": "5af74bf8912cb3a2077fd8f61610cb56381948844f57758df8dffe6d2e1547f7",
+      "md5": "71cd7a0a222a40050b98e50eae87ce8d"
+    },
+    {
+      "identity": "bite_guard_acceptance_deadline()",
+      "sha256": "38a24e87e5f4623276e99a7d4d44a4733dc9d943f6c76aa1c3c54c3fac82d662",
+      "md5": "b548141125655d26e6b7ca863783de2f"
+    },
+    {
+      "identity": "bite_guard_checkout_customer()",
+      "sha256": "89973ac81897338a96ebf90134ed4bda8bd8f7b65544986c14b41f6d55c4cb3a",
+      "md5": "834bd3c235fcec628351d0d6873d26ac"
+    },
+    {
+      "identity": "bite_guard_supplier_paid_purchase()",
+      "sha256": "b968fc0c886fc94ff23174fee0270f68c3d2df0bf6b922cfbb21c032fdbeeab3",
+      "md5": "7e36db069285095a9a2fa6c92299386c"
+    },
+    {
+      "identity": "bite_guard_v3_order_item_audit()",
+      "sha256": "b98bfb9aefd1f887c919a3475455e267a3f1ac9b82fa92f683e5472729cb9450",
+      "md5": "63043e559bf5c36dad791d4615a159cf"
+    },
+    {
+      "identity": "bite_guest_document_command(uuid,uuid,uuid,text,jsonb)",
+      "sha256": "72d2e8918ef5d898894447048a0001c121caae574e4adc9b5396a2c3126ef366",
+      "md5": "e0689a57f519acec0507b20ecd3a7d4d"
+    },
+    {
+      "identity": "bite_guest_document_list(uuid,uuid)",
+      "sha256": "2244b912bc1eb58b9b5a44c8df62800a7a6915a0df6f07802f315a53e95f6203",
+      "md5": "957553756b8d6528b26bbec3120a2a62"
+    },
+    {
+      "identity": "bite_guest_document_read(uuid,uuid,uuid)",
+      "sha256": "7949d0711c2c44db65c7fdbb9f4c957b9df69e2468bef82f6423f9d26b2da63d",
+      "md5": "88235d17c66a4b3c960457a004801c4f"
+    },
+    {
+      "identity": "bite_guest_folio(text)",
+      "sha256": "7789d7c2619669f66263e6031ab3b8352c40326d9517da5a7404f8859b116841",
+      "md5": "31dbf7857d854596c844c24fc7191f03"
+    },
+    {
+      "identity": "bite_guest_link(uuid,uuid)",
+      "sha256": "67c2f87701ee75d266a89a01511914e783128341343ed637e17b9a628113a339",
+      "md5": "81f289be2137b85517e120c47127d7a0"
+    },
+    {
+      "identity": "bite_historical_room_overlap_guard()",
+      "sha256": "58c101c1eba84162ad3adafa70914a07d56db326b1b51287f3e883ee19918d03",
+      "md5": "5b01aa5599e65bcdb865061994630309"
+    },
+    {
+      "identity": "bite_historical_room_period(uuid,date,date)",
+      "sha256": "bf18c4e165d4ddc817c66ab183b2fa7c12a61b467f97a569688d7a32605290d3",
+      "md5": "a24330a8314ed53791d5edffb40fbc7c"
+    },
+    {
+      "identity": "bite_hotel_workspace(uuid)",
+      "sha256": "5f6a2eddb09f7b208c3bc8a3833ce22dbac89e15bf5800385c7280216fab0669",
+      "md5": "b0fd80f2a1613d1030233a8dde6675d6"
+    },
+    {
+      "identity": "bite_meter_sandbox_subscription_bill(uuid,uuid)",
+      "sha256": "dfbc857ff83f102870f9c1af20ec6b6a76189893488a894c7cd17b22b7f6883d",
+      "md5": "16a35f3cc9eb06079e1d621b74afbdde"
+    },
+    {
+      "identity": "bite_my_sandbox_orders()",
+      "sha256": "669565444c08d3fea94aecf4a321f6ec9f0a0918304c5dfd8ce766f5dff4bcdb",
+      "md5": "1c9498b78ee3e706dd04f352b2df5528"
+    },
+    {
+      "identity": "bite_observe_subscription_reconciliation(uuid,text)",
+      "sha256": "33005200403296ce33b77efb3284c6d7f77228e4a9c4552a65f324a0102aab8c",
+      "md5": "d91fdfcc8239d35e91e6193708a1e105"
+    },
+    {
+      "identity": "bite_outlet_module_enabled(uuid,text)",
+      "sha256": "e365fd1ea35775f4f203f584f32c9574bffcad01de290417ee3974979a76094e",
+      "md5": "3784324bd382bf310b697b61327b38aa"
+    },
+    {
+      "identity": "bite_owner_context()",
+      "sha256": "daca4a571e61f9f169de2480f085390672ea5bc7237361f2cdaebd8cfa7e8382",
+      "md5": "79328cc77539728eee3fae78fa8f19f1"
+    },
+    {
+      "identity": "bite_owner_data_delete(uuid,text,uuid[],text,text,uuid)",
+      "sha256": "e3c05ee383e03cbdeac8e0ea23de6c7db935f9eb8e34345796e1a89cfac7b7c1",
+      "md5": "330c25ed71ac9549c7a5a8732149a559"
+    },
+    {
+      "identity": "bite_owner_data_preview(uuid,text,uuid[])",
+      "sha256": "e97dda6319fd119735303c249c5b38d30a025c3402a925f8b854c8530e5d0ade",
+      "md5": "37fde7fb691bf7bbd2114ec7114b09cc"
+    },
+    {
+      "identity": "bite_owner_notification_order_action(uuid,uuid,text,text)",
+      "sha256": "9e88d89593855ac80aa32f9db839b97583762dc42c3d1d55b114781f50203f89",
+      "md5": "6db9753a44a9a32ee45489a1c254f7a5"
+    },
+    {
+      "identity": "bite_owner_subscription_catalog(uuid)",
+      "sha256": "c4fb880c60de5d7f63855124655fafe8ad2130691485748e355715d3b66b70c2",
+      "md5": "cfcbe8443742c876ab2a0159c09c6a48"
+    },
+    {
+      "identity": "bite_paid_subscription_status(uuid,uuid)",
+      "sha256": "28d40401f785c2341afeb38c3a28d407142405eae92ccb5bb8c183b6802ea706",
+      "md5": "d0cbd07cf62ab38edc4385e9878fd91a"
+    },
+    {
+      "identity": "bite_pause_coupon(uuid,boolean)",
+      "sha256": "589b5f858844c5e80cda6df478f2ebead3046c7ff7077dd640122dea0de1e909",
+      "md5": "163551120c40a53e7d8d9d3a9da12952"
+    },
+    {
+      "identity": "bite_pending_subscription_reconciliation()",
+      "sha256": "7ab2db9362a4775bcdcfd2a2b3561c232c5272134162f9afcb42359a272f0b28",
+      "md5": "339201458bf823318848cb9dc176830f"
+    },
+    {
+      "identity": "bite_platform_owner_contexts()",
+      "sha256": "cff18e62693a2441809ed1fd693f07842ca4241334a4a6943aa486842040197f",
+      "md5": "8f0abae8bf3e6f06322f98bd19162948"
+    },
+    {
+      "identity": "bite_pos_reports_v1(uuid,date,date)",
+      "sha256": "28957249bf07749a78163bffc134a41cdac950f18201a6b548af8a4560afbebc",
+      "md5": "9460b9745929c916d4860579815c6efa"
+    },
+    {
+      "identity": "bite_prepare_checkout_v2(uuid,text,uuid,text,jsonb,text,uuid)",
+      "sha256": "6487c1ebb26f327471b41d455dee913005dc962c4e425d33c4d1eae009ef424a",
+      "md5": "66be0f3d8e188de687a8d4967d49a6ef"
+    },
+    {
+      "identity": "bite_prepare_checkout_v3(uuid,text,uuid,text,jsonb,text,uuid)",
+      "sha256": "aeeda0a0a61ab49198abc37aa64e9d2a51607b05001049a87a4d03f2255654d5",
+      "md5": "4b55aeaee9aef097834261039ed74bc6"
+    },
+    {
+      "identity": "bite_prepare_checkout_v3_priced_candidate(uuid,text,uuid,text,jsonb,text,uuid)",
+      "sha256": "8c1d26fada7505e635b4ce7b819e8f02fbd391bcd70aab41650571c371356dc4",
+      "md5": "1c9e7734eb4061481c37b8ca8c673d6e"
+    },
+    {
+      "identity": "bite_prepare_live_checkout(uuid,text,uuid,text,jsonb)",
+      "sha256": "7c7de19026f2a90644e7643cd8c97d5db30a388859e2806e2f03cd0cada6da0b",
+      "md5": "5efed5162a286b9c972103292ba560f4"
+    },
+    {
+      "identity": "bite_prepare_paid_subscription(uuid,uuid,uuid,integer,text)",
+      "sha256": "2e2534b83d44d7c5a259673feb461dfe1158f8639e0ccb59e39b5bd126e333de",
+      "md5": "6ddbe395a1247ac47e37cb292c033510"
+    },
+    {
+      "identity": "bite_prepare_paid_subscription_checkout(uuid,uuid,uuid,integer,text)",
+      "sha256": "5d5d7e5707f6da50a779b61fbf5e4892b2826fc6a41e5ee77fb99da1dc194f68",
+      "md5": "f7e4de1419fb529bc7b8b15f8c10f7ac"
+    },
+    {
+      "identity": "bite_prepare_scheduled_checkout_v1(uuid,text,uuid,text,jsonb,text,uuid,timestamp with time zone)",
+      "sha256": "ec441ba587bc7b5e7d1b61dc392066864d9f5fee06975876d4cbee99d98f79e9",
+      "md5": "dd1b3d009a1e3aec55fdb2467572b942"
+    },
+    {
+      "identity": "bite_prepare_subscription_sandbox(uuid,uuid,uuid,integer,text)",
+      "sha256": "66a4b37cdaa4747edfbdfbe3cf56ea4cb8297db16eaef213e8648f7abbf52a5a",
+      "md5": "8b5894c37f397bb9b73c6ee6b1ebd493"
+    },
+    {
+      "identity": "bite_preserve_checkout_address_before_delete()",
+      "sha256": "25cec94e93f5f1fddbd8a383d5e51ec5c31f3d2f8e0b892d383eb4b7c83d4dd3",
+      "md5": "786b5cfb3ac1cb8a4b1738becaaba112"
+    },
+    {
+      "identity": "bite_property_command(uuid,text,jsonb,uuid)",
+      "sha256": "229d41f9a39f1ba10e51479ce238acef52821a881794fcd2271df25a6e5a2649",
+      "md5": "02e6f0230cb69b289b0af5ef89b10b52"
+    },
+    {
+      "identity": "bite_property_report(uuid,date,date)",
+      "sha256": "65760bf65416bf03decd79738bfcbe790dd862af36afe49e64c238bd71ca3455",
+      "md5": "bc081fd98dcc63ccb85187c97dfbd33b"
+    },
+    {
+      "identity": "bite_property_trial_usage(uuid)",
+      "sha256": "116dc0475ddef48268b60c6ec8a0bc53e2b2d783a2b15986ed93fa913e1af1eb",
+      "md5": "578c924573a0b17dab5735661e7451fa"
+    },
+    {
+      "identity": "bite_protect_priced_order_item_snapshot()",
+      "sha256": "073052cd32aec58c5480e974c8bfbe415feb00b4e2dd695d27d77f5824c67730",
+      "md5": "abb1d415227a3aa460d876cc315a5fb3"
+    },
+    {
+      "identity": "bite_queue_cancelled_refund()",
+      "sha256": "38d8a83ea0c5b7a9f0c79f4e6fc7c8a2196dfd72bbaabe24ea62c574dd34e094",
+      "md5": "53241586a7143633ba5efb570b981952"
+    },
+    {
+      "identity": "bite_quote_menu_options_v1(uuid,jsonb)",
+      "sha256": "cea68470abc3c0be134f289a3b08b84269049811d0628abeeebc6cf7fa60ca4b",
+      "md5": "8feed5407d08f4b97587d879b14554e8"
+    },
+    {
+      "identity": "bite_quote_menu_options_v2(uuid,jsonb)",
+      "sha256": "d94d79b7e5161b4d9f6a0d9e46c58dda6789122b5ffea9da1119e31776a1caf8",
+      "md5": "f02682f4f5cf4c63d910278875fc5cd2"
+    },
+    {
+      "identity": "bite_read_paid_subscription_attempt(uuid,uuid,uuid)",
+      "sha256": "355a85bfb7a494308dd0217360d26730ef34cca28107326424aa7a187f4556d9",
+      "md5": "50acd0fece235ed619fa9660a98a3af7"
+    },
+    {
+      "identity": "bite_record_paid_subscription(uuid,uuid,uuid,text,integer,text)",
+      "sha256": "97f6d3f07898d8a129010ae944fa7a1511f2e0b6a53c52888c19a3f2f5c89e13",
+      "md5": "79b745d936ee3013c03f339c3491097a"
+    },
+    {
+      "identity": "bite_record_provider_refund(uuid,text,text,numeric,text)",
+      "sha256": "94049bdc8d7ea620000bc0da2665fd868288622e23e9273b59d80e30e0b5af47",
+      "md5": "587f64657561b1ba8002ec82c6c687ac"
+    },
+    {
+      "identity": "bite_record_verified_refund_observation(uuid,text,text,numeric,text)",
+      "sha256": "0838fc5720ec55421f3e66f2c106f587c6876d599926a697c40f1b1312eb247a",
+      "md5": "0694a287070b370c70c42b3444280feb"
+    },
+    {
+      "identity": "bite_reorder_items(uuid)",
+      "sha256": "d935369f247b23cac93846095246cbf14cf61fb7f82fd0ee1cf6334fd4b4b048",
+      "md5": "d662e656f6afce3360cc9b3ceff2e7fb"
+    },
+    {
+      "identity": "bite_request_account_deletion()",
+      "sha256": "71ad1cb31d15da59141c00a760a90cc173880d34e42054cff37ca0ded7573f57",
+      "md5": "4383a4ad410250e9b82bd2053679d1c5"
+    },
+    {
+      "identity": "bite_request_order_confirmation(uuid)",
+      "sha256": "799e66c98836747edce672f004f10fe3a326693531b269377df9f3705ba4202a",
+      "md5": "3c8a1162097a89b8bbb426cd3dbbcafc"
+    },
+    {
+      "identity": "bite_reservation_quote(uuid,jsonb)",
+      "sha256": "a4db7606ca3134bdc5b0750aed34d4ba315f63c4eefcb1305b444767d399eb11",
+      "md5": "84d350131b874f07d18bea1e1e0ddbe4"
+    },
+    {
+      "identity": "bite_review_order_confirmation(uuid,text)",
+      "sha256": "2033867f871afe984e8014090adb4482c7f38e339f5505c4250c1818d6f013bf",
+      "md5": "47a580347fb44d96bae78fbddccf1219"
+    },
+    {
+      "identity": "bite_room_charge_targets(uuid)",
+      "sha256": "785a1db50810a25376a6736da2bcc6e28038467251ff2f73bd12d9bcca864511",
+      "md5": "f751cd752105a4a9453415c86bcdeab5"
+    },
+    {
+      "identity": "bite_sandbox_customer_status(uuid)",
+      "sha256": "3f6e7d35e430f450c0074e24aad6bc52cd4c5fdb1f072beb130d06a6b4edf3b4",
+      "md5": "90af07c88020abe9d133535287089c6a"
+    },
+    {
+      "identity": "bite_sandbox_order_preview(uuid)",
+      "sha256": "4c8eb17ed9e8f220b77fe1c7db9276165a2f9cafc58a5463ae11d02dcf7e887a",
+      "md5": "666679accdc6c75cd21cdcb397c5a956"
+    },
+    {
+      "identity": "bite_sandbox_owner_order_action(uuid,text)",
+      "sha256": "9c414f7b58cf296049d51ea916f066db6a3b3a4efed9da88a3058a34bdf13cf1",
+      "md5": "cd41e9274705ea2fc843e639295f376b"
+    },
+    {
+      "identity": "bite_sandbox_subscription_status(uuid,uuid)",
+      "sha256": "2bfddfcda47a8eb6e98112f2291e0d23b988ae4da8cd2274ac4ff58d3a826712",
+      "md5": "77e8c2cc7fabe3b68bef23b631ece001"
+    },
+    {
+      "identity": "bite_save_coupon(uuid,uuid,jsonb)",
+      "sha256": "2ce4c0e1837878856edcd0dff1f5a52cb2645789a6f32c39765886694207b150",
+      "md5": "5966ff537d4f199dc9ba3f2d27a838dd"
+    },
+    {
+      "identity": "bite_save_staff_access(uuid,uuid,text,text,boolean,text[])",
+      "sha256": "e3cb65b49d424a6c9cb749b2a3df1beab697a06be95df18009af15662dab48d6",
+      "md5": "ae5976cebc5aeb5be24d1291cd2c4869"
+    },
+    {
+      "identity": "bite_storefront(text)",
+      "sha256": "af82665d0712de50daeaf495c5a7f423ff1be6280456e922684b963753a88484",
+      "md5": "4ece98d0b42b81c62ed699ca5d58a75f"
+    },
+    {
+      "identity": "bite_subscription_offer(integer,text)",
+      "sha256": "56a2ff92bd5d71e08b1816f04c19b2173477ab1efca4bf4de8bbd52e949bab9a",
+      "md5": "57dee7a2a2a6bd8eeb345eec8b671930"
+    },
+    {
+      "identity": "bite_subscription_sandbox_pilot_allowed(uuid,uuid)",
+      "sha256": "bfe2adedba03591db705f7da7bb3e74dcedc8a1dfaa9b2de3e499c80f90210c7",
+      "md5": "51db8e1e08a16e8249ccb98cb41d22c7"
+    },
+    {
+      "identity": "bite_subscription_sandbox_receipt(uuid,uuid,uuid,text,integer,text)",
+      "sha256": "c0f9e9231b3260f645609575104e186e414b1c3f29deaf63a771cb95f8d490c4",
+      "md5": "04420c856927fc16f976caf953e4a5a1"
+    },
+    {
+      "identity": "bite_super_admin_attention_v1(text,integer)",
+      "sha256": "194fce68052ffeeda2e45323d0d9659c6e0115a70417a391233abecc11bb8c28",
+      "md5": "6e40dac9f1b5ea72a826890f982546aa"
+    },
+    {
+      "identity": "bite_super_admin_commission_v1(uuid,numeric,numeric)",
+      "sha256": "38426e114d5a6eaf35f55941a671122fead38cc37343a53e3d2b9ba0b081f128",
+      "md5": "c249bae33f7eb97bd122cbbe31ad1bde"
+    },
+    {
+      "identity": "bite_super_admin_overview_v1()",
+      "sha256": "009279519b57cef41862fb28f8fa8b9ac90bb74f3a02b1460bad73322be60045",
+      "md5": "0043df373322a0e4ca86dd89506044c3"
+    },
+    {
+      "identity": "bite_super_admin_review_v1(uuid,text,text,timestamp with time zone)",
+      "sha256": "7f2c47a216991a2bafd9d37dede2b80c0184493cbc9a308deb9024ac2257306f",
+      "md5": "fe7bb269c4d57683c14bfd1fb3bd3e54"
+    },
+    {
+      "identity": "bite_unified_audit(uuid,text,text)",
+      "sha256": "ecbdcc096a8adee4402ce92168f06c3c8e1b21ca104d828559003b91d0b0f2c9",
+      "md5": "27d1c03012820d68b4cb0049bac89e5e"
+    },
+    {
+      "identity": "bite_validate_scheduled_delivery_v1(uuid,timestamp with time zone)",
+      "sha256": "19748de6a204217811dfcd0809a046c68377dbd93c84f529d27c2ed11e00fb8b",
+      "md5": "c71fad16e79b9d102c227f3be9e4daa2"
+    },
+    {
+      "identity": "bite_verified_live_order_inbox(uuid)",
+      "sha256": "323f84a680d78ceb61b9f03e09624cdc89f784d9dfcd1bf38c8939dd26a69bff",
+      "md5": "05b28b6c307bcf62c7b8cc92f8ad775e"
+    },
+    {
+      "identity": "bite_verify_auto_refund_dispatch(bigint,text)",
+      "sha256": "2956094486a76e2e35f0f2a877bb5e6cc0985f192bb0263ed9631510f546b452",
+      "md5": "b22821297e6e1e18e8a57390a78c49dc"
+    },
+    {
+      "identity": "bite_verify_owner_push_dispatch(text)",
+      "sha256": "59a02f30ce85b27decd50d477d6a960eae311c3d8b2c22aa10a75b1e0e74a26e",
+      "md5": "8df0440b6c329cdb2a26c5299cb1944c"
+    },
+    {
+      "identity": "bite_verify_owner_push_dispatch_secret(text)",
+      "sha256": "02858b7d851c7d7706efbd23069d934cdd6f25daf1818c35685f24bdc0e036fd",
+      "md5": "4c572078c2bf2dc2f15c7d2a3bc12077"
+    },
+    {
+      "identity": "bite_verify_subscription_dispatch(bigint,text)",
+      "sha256": "e47e0c1219c19c535a26e1a607949f8deb52de95b7aa64fbd3a5199eea925b99",
+      "md5": "c2f75e4a335e1d31a625a6adf76f18ec"
+    },
+    {
+      "identity": "calculate_cashbook_closing()",
+      "sha256": "4f575221a5d685cafdb3ccf7189c7ff7d7e8909e91ec179f7541bcf68259bd69",
+      "md5": "1f58db1ab2b36b6aa337189c4fc15116"
+    },
+    {
+      "identity": "check_restaurant_delivery_area(uuid,text)",
+      "sha256": "bf91e0d7f9bcae04d1ccb713b86d34e2ab0ff38c95014727b79117697d126ef4",
+      "md5": "c90b24df214767a686a9d179e6917360"
+    },
+    {
+      "identity": "close_restaurant_cashbook_day(uuid,date,numeric,numeric,text)",
+      "sha256": "88388c175f283b6254a780f8631cb02abe9f5ff015c96ae387af7b83e22c44c4",
+      "md5": "4ca2068dd7b9d23bd487c1664590bd4e"
+    },
+    {
+      "identity": "confirm_delivery_handoff(text,text)",
+      "sha256": "d8908d7ca7670b69f731f2914093b9d1de9c53021251a662271cd5732b5532b6",
+      "md5": "b9af8aec5b29eb66bf936e79dcfc7e39"
+    },
+    {
+      "identity": "create_bite_sandbox_order_draft(uuid,text,uuid,text,jsonb)",
+      "sha256": "15fc33d12eb900250cc05a2ac15b7b86841e9f51af336833b18b58a7f504e343",
+      "md5": "ca99b73ff11d799b8974919777d4e8be"
+    },
+    {
+      "identity": "create_customer_order_request(uuid,text,text)",
+      "sha256": "ef27fcb4da32ea76de296e4aab26bbf3c3ffcc28a8671b57cc537a26e59d321f",
+      "md5": "4cc18391aef75a00f56dcbafe0b4d9b4"
+    },
+    {
+      "identity": "create_customer_restaurant_review(uuid,integer,text)",
+      "sha256": "92907573df252d2141c2c42ff401a2ef34b6ee559c772cc75b354ccfa50d4ad1",
+      "md5": "525973fb7e15f820d7e5e14239f3d81c"
+    },
+    {
+      "identity": "create_delivery_handoff(uuid)",
+      "sha256": "421999a60dbe97cd6d5a0dbc1001f4f3ed350cef5629ad98fe35e8ba70b1da20",
+      "md5": "65678df05414c439be8a2a9f3e89b09a"
+    },
+    {
+      "identity": "create_order_financial_snapshot(uuid,numeric,numeric,numeric,numeric,numeric)",
+      "sha256": "6b2f4ef705c7cefedbc529f467d634358787ab7b4bed33937b1d17b88ea810f9",
+      "md5": "b71fef32306f5d16e3fc6ac611aac238"
+    },
+    {
+      "identity": "create_order_with_items(uuid,text,text,text,text,jsonb)",
+      "sha256": "074bc3e566eba74e159d573243faab5be1bafae9ad5e81269be8eae34eac6ad3",
+      "md5": "acb06cf2895f274d3966deb5821c2a68"
+    },
+    {
+      "identity": "create_pos_order_with_balance_action(uuid,text,text,text,jsonb,numeric,text,date,text,text,text)",
+      "sha256": "77ac0083310b48daef2a63868ddb9f1f4f3b28288aaaf18758b9e157960494e1",
+      "md5": "c198dcb298ea48d871b023980a30723b"
+    },
+    {
+      "identity": "create_pos_order_with_payment(uuid,text,text,text,text,jsonb,numeric,text,date,text,uuid)",
+      "sha256": "b13ee59ebcb7ce07226e9263ca1416f421106709d3ef84d97301d3718c346582",
+      "md5": "98a5c79ef135673598a85609f4850506"
+    },
+    {
+      "identity": "create_weekly_settlement_draft(uuid,date,date)",
+      "sha256": "6de51680f56b22c81f9ef4ba434e4c7f74db735b5bad51bbad219e874bb6036e",
+      "md5": "279fd54b61b8775188ad9a2d03249226"
+    },
+    {
+      "identity": "customer_cancel_order(uuid)",
+      "sha256": "1f0ee76df2a4eb60ffd0e69bac50089b6c0f0aca0ae4a833ca093aee3bb33eaa",
+      "md5": "88ad5332ebcb15e212826d6bfa848bbc"
+    },
+    {
+      "identity": "delete_restaurant_delivery_zone(uuid,uuid)",
+      "sha256": "62d7a885aaa0f33cd530560575936ee87a2c99618b662c804504aa1c42ed9eab",
+      "md5": "94ca362a7bc16c19eb3470d336f72ab9"
+    },
+    {
+      "identity": "enforce_external_channel_manual_entry_permission()",
+      "sha256": "ad771a8b32e23df7d8603e95339e161e65b11f1d95f5bc760ca0615c5c09cab3",
+      "md5": "3825480bb0ca530e8e3eec14cd1a991a"
+    },
+    {
+      "identity": "enforce_order_status_transition()",
+      "sha256": "f5ccb94ee1578545e2b74ab3eda910d993910e98deb114a395a119fbf0b04e72",
+      "md5": "82e2258be6b901273efef11cbeee936e"
+    },
+    {
+      "identity": "enforce_owner_order_status_updates()",
+      "sha256": "f71a74206eedece5072de554f29772071d0791ec240255450f3552f10c4bce20",
+      "md5": "4683554486efcb8b3aa9f685b0221819"
+    },
+    {
+      "identity": "enforce_single_restaurant_owner_assignment()",
+      "sha256": "8d6b15dd5b619436e40f526626b4662b889e5752ecd9a07a3526e1b2065498fe",
+      "md5": "60e8e9007927706944ccc08645792764"
+    },
+    {
+      "identity": "get_delivery_handoff(text)",
+      "sha256": "b852541ed5124f37387e67d2936f878d34f8cd4980d27688a1fa2b5ee91d2a7a",
+      "md5": "27c931084872b539f5ecb1d1e0c3d5d8"
+    },
+    {
+      "identity": "get_my_delivery_otp(uuid)",
+      "sha256": "2a3370b1a73a802d3a4f778bcc3321bfdf74697299767b28e95141ad56a4c559",
+      "md5": "6202b818d6b8f0a986de7cca51f83921"
+    },
+    {
+      "identity": "guard_cashbook_manual_entry()",
+      "sha256": "cf1402e82f9db7a8162c00f1c343abe111f2cac672c749167fa6120eb6f83721",
+      "md5": "f7a3141061625e838a315e8a6c7c246f"
+    },
+    {
+      "identity": "guard_cashbook_source_date()",
+      "sha256": "46d4ebaa2596e151e1f14d0c4229f860604eaf6af602b8d4ab0055cdf0240414",
+      "md5": "a58ce56952a115e17c32bdb1c40f8c51"
+    },
+    {
+      "identity": "guard_closed_employee_salary_payment()",
+      "sha256": "4de92ceca44b5e1c26c9e24d3b80ba936b8b711ce9ce124028474d5800dad4b7",
+      "md5": "a7e8a82bf7670ac2ad4c6ae6386a7ce4"
+    },
+    {
+      "identity": "guard_customer_ledger_entry()",
+      "sha256": "f5cce46a0d4186a410d5719b714656e9211663945c967728e1c0b92086ba9038",
+      "md5": "078d7a5141cb658363ddcb8a36768c77"
+    },
+    {
+      "identity": "guard_employee_payment()",
+      "sha256": "9d78df63f1ba9615694348f007859abf2d676c651699a7b6a42c01d26ced5e50",
+      "md5": "9b64aa833b649fcddaef80e42564c18f"
+    },
+    {
+      "identity": "guard_employee_record_tenant()",
+      "sha256": "a8518700ffcb92fff3b5960953dc580e5573a2e2d843eca5768634d9add80ffe",
+      "md5": "61b49d6b20248111446c6fa8cdbb8461"
+    },
+    {
+      "identity": "guard_inventory_item_identity()",
+      "sha256": "fa2b0bfb8e64034e045a498bc88781f38d3fe52074b07ce5424133ac7e5c75e9",
+      "md5": "aa29e7f02adbe70227bb2adc04313c4b"
+    },
+    {
+      "identity": "guard_marketplace_order_availability()",
+      "sha256": "ae69b6b97b37550f2b508e861bcbd498d1e8ee8930f74e633e205e21df33348d",
+      "md5": "9c9002804059f0e888cc090a59c281bd"
+    },
+    {
+      "identity": "guard_owner_order_mutable_fields()",
+      "sha256": "ec9ecd1b8102d35a7301af35b5a0216089434f73a66af7f044dd8e470c8e37c6",
+      "md5": "8bf1be89d5222d43132f7e2b7656b215"
+    },
+    {
+      "identity": "guard_pos_draft_identity()",
+      "sha256": "8a6285036691aaebc49768cedeea9b6a8a3341f9ebc4a4e41129037122baf00f",
+      "md5": "2ff522ef2b2020dd0fe68b26fe47f220"
+    },
+    {
+      "identity": "guard_purchase_item_inventory_link()",
+      "sha256": "22fd4051e905d8d6b8d3fa30d130118dab62de7cc1a81a225feb4ee11e96734d",
+      "md5": "b5f50bbe9c067ebbdf5f8a0793ae439b"
+    },
+    {
+      "identity": "guard_purchase_with_stock_postings()",
+      "sha256": "2d1444c3e5da5ef3ad3dbd9d22a99d3d31f99a64df37f24ebbcd185b9014f950",
+      "md5": "57b2a1491999d16a7638d7de876a1457"
+    },
+    {
+      "identity": "guard_restaurant_approval_fields()",
+      "sha256": "20f95f8c8b9e97d9ab33f40760afb4a51d8b6ec7e0eba4e2f68f06fffbe5d53e",
+      "md5": "3a2db4b357e2e8ff236b1f2541292509"
+    },
+    {
+      "identity": "guard_restaurant_commission_rate()",
+      "sha256": "7e63be700101ee72a8e4c95e1221ddda4b63cb78fc0022abdc4a10f029a43ac7",
+      "md5": "9dfa009f087208201020f8bc15ed6713"
+    },
+    {
+      "identity": "guard_restaurant_customer_identity()",
+      "sha256": "f45f7f019cd8fc921352261617b584c603c44bb7b60b73c65fd4e4bdfba724c6",
+      "md5": "0fad478f2be5d3f4dab0c0576193080b"
+    },
+    {
+      "identity": "guard_restaurant_order_payment()",
+      "sha256": "c6d7199b09272e8015be5d69b21db29bd9586f6d100f1341b4c00cca291232b9",
+      "md5": "293dfc50d41ad6f25f17c5d2fcc1040d"
+    },
+    {
+      "identity": "guard_restaurant_order_refund()",
+      "sha256": "5a2ff925ce0e034d4d5a21174f1349185512e9f83446a9b2f0c32326c2632766",
+      "md5": "8066824b29e9ccb073ed4063e69a89d6"
+    },
+    {
+      "identity": "guard_restaurant_platform_admin_operational_fields()",
+      "sha256": "97cd1c74084034d124ca07ec83e18d9844112a5d12e176c63279a9dc7687e30f",
+      "md5": "7656848e193601ba45af4f9480e43742"
+    },
+    {
+      "identity": "guard_restaurant_publication()",
+      "sha256": "051016c36f107891d6c48c695e7618b550f0f54ee2d0c7e2257cdaedd7f690a1",
+      "md5": "995603055c95ccee30ca6d3f0b490c97"
+    },
+    {
+      "identity": "guard_restaurant_purchase_links()",
+      "sha256": "ddec826a3887efd0db94c115af3ed327b4c0bcf33c2d7cb4beb59acfd7acbe35",
+      "md5": "daa9e6991b4ebd5ffd226b2182a7674e"
+    },
+    {
+      "identity": "guard_restaurant_stock_movement()",
+      "sha256": "6e5d251a4e7c54277b98752f73ed51ca2a49ed69eb9165ee50408bee1ab0d5dd",
+      "md5": "25b3fb88fcf89fc4f23e7d0d9ae319b0"
+    },
+    {
+      "identity": "guard_restaurant_supplier_identity()",
+      "sha256": "97e05379a6d6edc9f82358f799fcacac61f51df529f8d5d812300bd38b6ec89c",
+      "md5": "8797a23965b8f3b392b134b0312c40a1"
+    },
+    {
+      "identity": "handle_new_user()",
+      "sha256": "34ff92443ed20dcbdf2158a849bd95b8f684fa514bee4623135263c87dbf9fed",
+      "md5": "43469b21ae3626a1e4df1e1845a8b524"
+    },
+    {
+      "identity": "has_restaurant_role(uuid,text[])",
+      "sha256": "b480060624eed4ae5ec64137345a7abc822ad168a550e09b1dd3132b106c94b8",
+      "md5": "404fec6a9ddeb98e5845697f7e1d1f67"
+    },
+    {
+      "identity": "is_platform_admin()",
+      "sha256": "5416db913f2e6494b78ed4a300aee6cb8239aff19534cc3c4b19cea41fb4e16c",
+      "md5": "3ea8e6a81868a3c8f2067d33981d4e34"
+    },
+    {
+      "identity": "is_restaurant_member(uuid)",
+      "sha256": "28b2898865342de1da7d52800ac0a91178847da1fc39cf238c42b7e7533680bb",
+      "md5": "ea4f2eb38144f51e8293ffb7b6d07d43"
+    },
+    {
+      "identity": "is_restaurant_public(uuid)",
+      "sha256": "5b3f1cbae32a1acf338e0d62ed3073466828e8b37b6292cef0f61741bc23bebd",
+      "md5": "56bf0cbdeed90e9f00c74f2663137280"
+    },
+    {
+      "identity": "link_pos_order_customer()",
+      "sha256": "cfc7b8fe5a9520aae63281f8eae981deb049c167a01ad0c2d6eb64047ee067b0",
+      "md5": "d629d932a62de23478c26714fc3e71b6"
+    },
+    {
+      "identity": "list_my_customer_orders()",
+      "sha256": "9d747bbcbcf6c5659d26453f9aae70ba3ac9966d159a4de41e33cd29955f0128",
+      "md5": "25b8f283f3c691cef405877d30669a6b"
+    },
+    {
+      "identity": "list_public_restaurants()",
+      "sha256": "055b48a03542b3cd9fa20f6fc1e89762cff08865b7e2dc8d1db0cf70bdeb9108",
+      "md5": "10182ace1befcdb8d7ff89a231047114"
+    },
+    {
+      "identity": "normalize_indian_phone(text)",
+      "sha256": "1a80e4938bd7c695257dd59ea66ee8823f319e6b76c206795ce7698a31b06919",
+      "md5": "dc72841921a8a8a43ccb2c4d4f9ccfa4"
+    },
+    {
+      "identity": "owner_close_employee_salary_month(uuid,uuid,date,numeric,numeric,numeric,numeric,numeric,numeric,uuid,text)",
+      "sha256": "fd3fdcbac81d3b382d35da035cc83e45e14c087c73d51e1cb1a4900cbc8235d9",
+      "md5": "09a61f01bf37c3cbedd005871f7dfe34"
+    },
+    {
+      "identity": "owner_support_touch_updated_at()",
+      "sha256": "5c54c09ccc26d53303294c0c54b36c31ca20b6f072aa8e890d8bf07159b1f57a",
+      "md5": "3a519b3ab15fe8476d705d513cc1c174"
+    },
+    {
+      "identity": "place_customer_order(uuid,text,uuid,text,jsonb)",
+      "sha256": "0203acc9b565464c89cb14346220df57228c4aee57e10a6c9d65bd77d63adfe3",
+      "md5": "d643974ae8a7b70527d6e61f526b77a6"
+    },
+    {
+      "identity": "prevent_deactivating_occupied_table()",
+      "sha256": "cb748f56d17205155a8356c32a56905a98818ec3c6a888b518b4d380a986e0ca",
+      "md5": "113ceb8ac73d69cc79aba833195253aa"
+    },
+    {
+      "identity": "prevent_unapproved_restaurant_identity_change()",
+      "sha256": "a542a03285af020d6d536870e0d6c072651b51c01d580bfffafa1a86cb2ee4d0",
+      "md5": "df57ec40fa742c62a104e12b251a10d6"
+    },
+    {
+      "identity": "record_actual_gateway_fee(uuid,numeric)",
+      "sha256": "4aa3f72078e2b36347572a1c5f8348b3f1be6f282c810da605b354e27999add5",
+      "md5": "39355d07d54efd811e91d647c2eafb3c"
+    },
+    {
+      "identity": "record_order_payment_reconciliation(uuid,numeric,numeric)",
+      "sha256": "56077c8f0f1f73a5148135c5f84a1b2b2a9d268519956a08c0d64d53e6638f25",
+      "md5": "8632d3f274beb1dbf9be3b47bb277202"
+    },
+    {
+      "identity": "record_order_status_history()",
+      "sha256": "659172ca9f59c61e7cf08167d6a3bc3e502cf66e0049ee15f44a3f30e1a0d9c4",
+      "md5": "6cee68118ee6f0350b173d35ac50dc96"
+    },
+    {
+      "identity": "record_purchase_item_stock_movement()",
+      "sha256": "5ccb3a5766c7666f5bf8b2e4e15a04f11df69effdeb2a7525503b7dfbf0d6d3e",
+      "md5": "68b54cb7f4563817da6a3bc9dd65148c"
+    },
+    {
+      "identity": "record_restaurant_khata_receipt(uuid,uuid,numeric,date,text,uuid,text,text,boolean)",
+      "sha256": "d28722c6098add36f2c755cff0ec05fcd6fdea970dc2ecf28bc740810b11bfe8",
+      "md5": "c87a165d3e38705eca84c904c4cacb37"
+    },
+    {
+      "identity": "record_restaurant_supplier_payment(uuid,uuid,numeric,date,text,uuid,text)",
+      "sha256": "b2ce05df7863859e6285b7987131e3734cd5639b5e66d31d314adcad93ce5bbc",
+      "md5": "2680b6b8d1a93c63c0c3b711982910d5"
+    },
+    {
+      "identity": "replace_unpaid_pos_order(uuid,uuid,text,text,text,jsonb,numeric,text,date,text,text,text)",
+      "sha256": "51f40d533ffb808503e4f2ef1032e4e94e4cb39dad21db94fc521a7b54e871ea",
+      "md5": "6846938c996eccd77d6bcd4350fd90e3"
+    },
+    {
+      "identity": "respond_customer_order_request(uuid,text,text)",
+      "sha256": "789a0d56f98962069005e7c100abb9847cf74929c8b086e294f1f1e08c7a15d9",
+      "md5": "207da396d705137030e07edd0393d8ad"
+    },
+    {
+      "identity": "respond_restaurant_review(uuid,text,boolean)",
+      "sha256": "f020e2c948c430a88909945e08a42296ab2a536d140123796e2c0f391ae1cb60",
+      "md5": "fc802e0b01cfb14525a3c2d21f969435"
+    },
+    {
+      "identity": "save_restaurant_delivery_zone(uuid,uuid,text,text[],numeric,numeric,boolean)",
+      "sha256": "2672e2798259ae0b1e86453ac20a94752a8259b9e6ebbaa3bb9b3e73c7f9de02",
+      "md5": "98863f6b6f7cecf844eebe4aacda37ec"
+    },
+    {
+      "identity": "save_restaurant_purchase(uuid,uuid,jsonb,jsonb)",
+      "sha256": "085d1aba81579ebecaa8dab76936ffc5231bc38dfee4d27cea85c5686a993f3b",
+      "md5": "e17d02de277c28ccb69b265ab15754fc"
+    },
+    {
+      "identity": "set_cashbook_manual_updated_at()",
+      "sha256": "3b3aeb7a9337666023ff8dd0870f27b1e09b0940b1cdd550c206dd206a4a3657",
+      "md5": "2c4444864494c5a799b53eaa1cdaa5bd"
+    },
+    {
+      "identity": "set_employee_record_updated_at()",
+      "sha256": "fe12e27f3d1f979b43c6f5e54311e575f01435189684980ad4930978641538c4",
+      "md5": "691755a791c8811f38ddc260ef180cc6"
+    },
+    {
+      "identity": "set_inventory_item_updated_at()",
+      "sha256": "285676d15759aceb990344ca8c74ec1161894a98ac545f843137bdcd79b2edee",
+      "md5": "736c965f5223fec2afdf115367dde6cf"
+    },
+    {
+      "identity": "set_restaurant_customer_updated_at()",
+      "sha256": "4a411ae7f8f4288a36a2ac03e130ce27e584ad426cc18255af9f9e299ebc63e5",
+      "md5": "5481f510012b8ad4e1f7c46ffd4ce695"
+    },
+    {
+      "identity": "set_restaurant_expense_updated_at()",
+      "sha256": "4a57c43927ec97c72d85c3742793bab04b9482754dea339b395415ad82bc2e49",
+      "md5": "dfe8f7a455732f22066525c33d3aa00f"
+    },
+    {
+      "identity": "set_restaurant_supplier_updated_at()",
+      "sha256": "ab0c80aa61f2c4264a876ddda73a37ad767427ba7e523bbefb497cbd989bb461",
+      "md5": "850e970ea8f9d634e15f3c2a0759bfd6"
+    },
+    {
+      "identity": "touch_support_ticket_updated_at()",
+      "sha256": "2f6bd9075e33bdfc67f0faca13b3a432e54ce3cd36fd7fc33bd68cadda5790ed",
+      "md5": "2a15980b4083a2faa2bc726117f7206d"
+    },
+    {
+      "identity": "validate_order_table_assignment()",
+      "sha256": "cc38f90868f83f27124e5c829561288d1963553c8a8bab97a0ab0c72559bac2a",
+      "md5": "0d39556ae374145575a9fef9d97c1a24"
+    },
+    {
+      "identity": "void_unpaid_pos_order(uuid,text)",
+      "sha256": "aae24f4a97b0ba1707f2945209fe1be173d97a0efe73c80c34785dd64603b5d6",
+      "md5": "48372a81c8468b8640558be62021af4b"
+    }
+  ]
+}

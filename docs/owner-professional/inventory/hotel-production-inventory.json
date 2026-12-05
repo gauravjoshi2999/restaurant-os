@@ -1,0 +1,859 @@
+{
+  "repo": "/workspace/scratch/1fafe57b61b7/bite-owner-implementation",
+  "commit": "85c2161aa4976ab49e6282cc8f80f6188f294718",
+  "scope": "Read-only repository source audit. Current Supabase schema, migration deployment and RLS execution NOT independently verified by this agent. SQL source files outside supabase/migrations are contract candidates until parent verifies deployment.",
+  "contracts": {
+    "workspace": {
+      "api": "BiteHospitality.reload(false) + getWorkspace() OR A.rpc(bite_hotel_workspace,{p_property})",
+      "payload": [
+        "p_property: UUID"
+      ],
+      "data": [
+        "rooms",
+        "guests",
+        "stays",
+        "groups",
+        "folios",
+        "entries",
+        "tasks",
+        "members",
+        "audit",
+        "invoice_series"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 249,
+          "excerpt": " async function reload(redraw=true){"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 260,
+          "excerpt": "  const {data:rows,error}=await ctx.sb.rpc('bite_hotel_workspace',{p_property:pid});"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 511,
+          "excerpt": "  const result=await ctx.sb.rpc('bite_hotel_workspace',{p_property:prop().id});if(result.error)throw result.error;"
+        }
+      ],
+      "notes": "Scope/generation guard; server permission filters. Never infer missing monetary totals as zero."
+    },
+    "context": {
+      "api": "bite_owner_context / ctx.getAccess().property",
+      "payload": [],
+      "data": [
+        "property role",
+        "capabilities",
+        "permissions",
+        "can_configure",
+        "restaurant association"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 164,
+          "excerpt": "  const {data:rows,error}=await ctx.sb.rpc('bite_owner_context');"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 253,
+          "excerpt": "   const latest=await ctx.sb.rpc('bite_owner_context');if(latest.error)throw latest.error;"
+        },
+        {
+          "file": "supabase/migrations/20261118031835_owner_guest_controls.sql",
+          "line": 262,
+          "excerpt": "create function private.bite_owner_context() returns jsonb language sql stable security definer set search_path='' as $$"
+        }
+      ]
+    },
+    "room_save": {
+      "api": "BiteHospitality.command(room_save,payload)",
+      "payload": [
+        "id?",
+        "number",
+        "room_type",
+        "floor",
+        "nightly_rate (rupees)",
+        "adults",
+        "children",
+        "active"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 627,
+          "excerpt": " elsif p_action='room_save' then"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1129,
+          "excerpt": "    if(type==='room'){action='room_save';payload={...f,id:form.dataset.roomId||null,active:f.active==='true'}}"
+        }
+      ],
+      "notes": "Preserve UUID identity independently from room number. Deactivate room instead of deleting history. Base rate change must not rewrite agreed stay rent."
+    },
+    "room_status": {
+      "api": "BiteHospitality.command(room_status,payload)",
+      "payload": [
+        "id",
+        "status: ready|dirty|cleaning|blocked",
+        "note"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 641,
+          "excerpt": " elsif p_action='room_status' then"
+        }
+      ],
+      "notes": "DND/occupied blocking and supervisor readiness rules are server enforced."
+    },
+    "room_privacy": {
+      "api": "BiteHospitality.command(room_privacy,payload)",
+      "payload": [
+        "id",
+        "do_not_disturb",
+        "cleaning_requested",
+        "note"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 636,
+          "excerpt": " elsif p_action='room_privacy' then"
+        }
+      ],
+      "notes": "When changing only note, preserve current privacy flags. Housekeeping OFF must not accidentally create cleaning tasks."
+    },
+    "guest_save": {
+      "api": "BiteHospitality.command(guest_save,payload)",
+      "payload": [
+        "id?",
+        "full_name",
+        "phone",
+        "address",
+        "country",
+        "email",
+        "id_type",
+        "id_last4",
+        "is_oci?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1044,
+          "excerpt": "    if(!guest_id){if(!f.full_name?.trim()||!f.phone?.trim())throw Error('Enter a lead guest name and phone.');const g=await command('guest_save',{full_name:f.full_name,phone:f.phone,country:'India'});guest_id=g.id;const o=document.createElement('option');o.value=guest_id;o.textContent=f.full_name;form.elements.guest_id.append(o);form.elements.guest_id.value=guest_id;}"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1105,
+          "excerpt": "    if(!form.dataset.stayId){const g=await command('guest_save',{...Object.fromEntries(['full_name','phone','country','email','address','id_type','id_last4'].map(k=>[k,f[k]])),is_oci:f.is_oci==='on',...(guestId?{id:guestId}:{})});guestId=g.id;if(!f.guest_id){const op=document.createElement('option');op.value=guestId;op.textContent=f.full_name;form.elements.guest_id.append(op)}form.elements.guest_id.value=guestId;persistDraft(form)}"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 410,
+          "excerpt": "  when p_action='guest_save' then 'guest_register'"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 651,
+          "excerpt": " elsif p_action='guest_save' then"
+        }
+      ],
+      "notes": "Guest profile differs from per-stay snapshot. Do not globally rewrite past register identity."
+    },
+    "guest_correction": {
+      "api": "BiteHospitality.command(front_desk_correct_guest,payload) → bite_front_desk_command",
+      "payload": [
+        "id: stay UUID",
+        "expected_snapshot",
+        "guest:{full_name,phone,address,country,email,id_type,id_last4}",
+        "reason"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261129083000_owner_front_desk_corrections.sql",
+          "line": 25,
+          "excerpt": " or (p_action='correct_guest' and not private.bite_staff_can(p_property,'guest_entry'))"
+        },
+        {
+          "file": "supabase/migrations/20261129083000_owner_front_desk_corrections.sql",
+          "line": 46,
+          "excerpt": " if p_action='correct_guest' then"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1136,
+          "excerpt": "     action='front_desk_correct_guest';"
+        }
+      ],
+      "notes": "Requires exact expected snapshot; preserves historic record and auditable correction. Reference guest-profile editing needs explicit profile vs selected-stay mapping."
+    },
+    "private_ids": {
+      "api": "BiteGuestDocuments.prepare/readCopy; bite_guest_document_command(begin/finish/forget); private Storage bucket; guest-document-copy Edge Function",
+      "payload": [
+        "p_property",
+        "p_guest",
+        "p_document",
+        "p_action",
+        "p_details"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-guest-documents.js",
+          "line": 29,
+          "excerpt": " async function prepare(file){"
+        },
+        {
+          "file": "assets/owner-guest-documents.js",
+          "line": 55,
+          "excerpt": " async function command(guest,id,action,details,scope,version){return call('bite_guest_document_command',guest,{p_document:id,p_action:action,p_details:details||{}},scope,version)}"
+        },
+        {
+          "file": "assets/owner-guest-documents.js",
+          "line": 56,
+          "excerpt": " async function readCopy(guest,id){"
+        },
+        {
+          "file": "assets/owner-guest-documents.js",
+          "line": 103,
+          "excerpt": "   const d=await command(guest,id,'begin',{kind,mime_type:mime,byte_size:file.size,redacted_confirmed:true},scope,version);"
+        }
+      ],
+      "notes": "Front AND back required at check-in. Validate bytes/MIME; safe upload/retry, scoped permissions, revoke object URLs on close/scope change. No base64 ID persistence in browser state. Existing extra guest/foreign/OCI data cannot be lost."
+    },
+    "reserve": {
+      "api": "BiteHospitality.command(reserve,payload); with deposit routes to bite_booking_with_deposit(single)",
+      "payload": [
+        "guest_id",
+        "room_id",
+        "arrival",
+        "departure",
+        "adults",
+        "children",
+        "booking_source",
+        "booking_reference",
+        "advance_amount",
+        "advance_method",
+        "advance_reference",
+        "advance_verified",
+        "booking_mode",
+        "quote_hash",
+        "registration",
+        "checkin_deposit?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1123,
+          "excerpt": "    if(!stayId){const s=await command('reserve',{guest_id:guestId,room_id:f.room_id,arrival:f.arrival,departure:f.departure,adults:Number(f.adults),children:Number(f.children),compliance_note:f.compliance_note,booking_source:f.booking_source||'walk_in',booking_reference:f.booking_reference||'',advance_amount:Number(f.advance_amount||0),advance_method:f.advance_method||'Cash',advance_reference:f.advance_reference||'',advance_verified:f.advance_verified==='on',booking_mode:f.mode,quote_hash:form.dataset.quoteHash,...(deposit?{checkin_deposit:deposit}:{}),...(root.BiteHotelAccounts?.registration(form,f,savedDocs)||{})});stayId=s.id;folioId=s.folio_id;checkinDone=s.checkin_completed===true;form.dataset.stayId=stayId;persistDraft(form)}"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 822,
+          "excerpt": "    await ctx.sb.rpc('bite_booking_with_deposit',{p_property:prop().id,p_booking_kind:'single',p_payload:payload,p_request:attempt.id}):"
+        }
+      ],
+      "notes": "Reuse server quote and reviewed terms. Receipt verification is separate from entering a claimed UPI/Card payment."
+    },
+    "family": {
+      "api": "BiteFamilyCheckin.commit → bite_family_booking OR bite_booking_with_deposit(family)",
+      "payload": [
+        "name",
+        "mode",
+        "arrival",
+        "departure",
+        "arrival_time",
+        "guest_id",
+        "registration",
+        "rooms:[room_id,adults,children,nightly_rate,note,registration]",
+        "advance_*",
+        "checkin_deposit?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-family-checkin.js",
+          "line": 156,
+          "excerpt": " async function commit(payload,propertyId,identity,sb){"
+        },
+        {
+          "file": "assets/owner-family-checkin.js",
+          "line": 136,
+          "excerpt": " function withRoomRegistrations(payload){"
+        },
+        {
+          "file": "assets/owner-family-checkin.js",
+          "line": 102,
+          "excerpt": "  if(selected.length>14)throw fail('family_room_ids','Maximum 15 rooms can share one booking.');"
+        },
+        {
+          "file": "assets/owner-family-checkin.js",
+          "line": 126,
+          "excerpt": "   if(copies<Math.min(2,adults)-1)throw fail('family_room_ids','This family needs 2 guest IDs in total. Add one additional guest ID; further IDs are optional.');"
+        }
+      ],
+      "notes": "Atomic all-room booking; existing max15 rooms/max40people and family minimum two guest IDs apply. Preview only one lead front/back pair must not weaken production identity requirements."
+    },
+    "reservation_quote": {
+      "api": "BiteOwnerOperations.reservationQuote(fields,stayId)",
+      "payload": [
+        "room_id",
+        "arrival",
+        "departure",
+        "adults",
+        "children",
+        "nightly_rate?",
+        "mode",
+        "stayId?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-operations.js",
+          "line": 66,
+          "excerpt": " async function reservationQuote(fields,stayId){return rpc('bite_reservation_quote',{p_details:{room_id:fields.room_id,arrival:fields.arrival,departure:fields.departure,adults:Number(fields.adults),children:Number(fields.children||0),mode:fields.mode,...(fields.nightly_rate!==undefined&&!stayId?{nightly_rate:Number(fields.nightly_rate),terms_at_checkin:true}:{}),...(stayId?{stay_id:stayId}:{})}})}"
+        },
+        {
+          "file": "assets/owner-operations.js",
+          "line": 152,
+          "excerpt": " root.BiteOwnerOperations={init,clear,tasks,decorateRooms,decorateFolio,registerFields,reservationQuote,settings,share};"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1151,
+          "excerpt": "     const oldQuote=await root.BiteOwnerOperations.reservationQuote(original,stay.id),newQuote=await root.BiteOwnerOperations.reservationQuote(proposed,stay.id);"
+        }
+      ],
+      "notes": "Use trusted totals/hash; preview multiplication is indicative only."
+    },
+    "reservation_edit": {
+      "api": "BiteHospitality.command(reservation_edit,payload)",
+      "payload": [
+        "id",
+        "room_id",
+        "arrival",
+        "departure",
+        "adults",
+        "children",
+        "arrival_time?",
+        "terms_at_checkin?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1158,
+          "excerpt": "     action='reservation_edit';payload={id:stay.id,room_id:proposed.room_id,arrival:proposed.arrival,departure:proposed.departure,adults:proposed.adults,children:proposed.children};"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 701,
+          "excerpt": "  if p_action='reservation_edit' then"
+        }
+      ],
+      "notes": "Current production retains agreed rate, reviews old/new server quote, and rechecks room availability."
+    },
+    "checkin": {
+      "api": "BiteHospitality.command(checkin,{id})",
+      "payload": [
+        "id: reserved stay UUID"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1125,
+          "excerpt": "    if(f.mode==='checkin'&&!checkinDone){const s=await command('checkin',{id:stayId});folioId=s.folio_id}"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 711,
+          "excerpt": "  elsif p_action='checkin' then"
+        }
+      ],
+      "notes": "Actual in-house occupants block immediate allocation even if planned departure has passed. Final atomic check required."
+    },
+    "move": {
+      "api": "BiteHospitality.command(move,{id,room_id})",
+      "payload": [
+        "id",
+        "room_id"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 729,
+          "excerpt": "  elsif p_action='move' then"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1161,
+          "excerpt": "     action=f.action;payload={id:form.dataset.stayId,...(action==='move'?{room_id:f.room_id}:action==='extend'?{departure:f.departure,...(f.nightly_rate!==undefined?{nightly_rate:Number(f.nightly_rate)}:{})}:{})};"
+        }
+      ],
+      "notes": "Existing move preserves stay/source lineage. Preview destination-rate choice and reason/history need verified amendment extension; never mutate totals only in browser."
+    },
+    "extend": {
+      "api": "BiteHospitality.command(extend,{id,departure,nightly_rate?})",
+      "payload": [
+        "id",
+        "departure",
+        "nightly_rate?"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 746,
+          "excerpt": "  elsif p_action='extend' then"
+        }
+      ],
+      "notes": "Existing only extends later and charges added nights. General date shortening/arrival correction/repricing in reference requires audited amendment contract."
+    },
+    "cancel": {
+      "api": "BiteHospitality.command(cancel|no_show,{id})",
+      "payload": [
+        "id"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 702,
+          "excerpt": "   if stay.status<>'reserved' then raise exception 'Only an unarrived reservation can be corrected'; end if;"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 758,
+          "excerpt": "   if stay.status<>'reserved' then raise exception 'Only an unarrived reservation can be cancelled/no-show'; end if;"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 761,
+          "excerpt": "   if (total->>'paid')::numeric<>0 or (total->>'deposit_held')::numeric<>0 or (total->>'pending')::numeric<>0 or (total->>'balance')::numeric<>0 then raise exception 'Resolve advance, deposit and balance before cancellation'; end if;"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1162,
+          "excerpt": "     if(['cancel','no_show'].includes(action)){"
+        }
+      ],
+      "notes": "Only reserved; advance, held deposit, pending receipts and balance must first be resolved. Preview retained cancellation fee + return needs atomic verified contract."
+    },
+    "cancel_checkin": {
+      "api": "BiteHospitality.command(front_desk_cancel_checkin,{id,reason})",
+      "payload": [
+        "id",
+        "reason"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261129083000_owner_front_desk_corrections.sql",
+          "line": 69,
+          "excerpt": "   raise exception 'Only a check-in made today can be cancelled here. Use early checkout for a stay that has started.';"
+        },
+        {
+          "file": "supabase/migrations/20261129083000_owner_front_desk_corrections.sql",
+          "line": 87,
+          "excerpt": "   raise exception 'This stay has bill activity. Review charges, payments and deposits under Guest Bill and use early checkout.';"
+        }
+      ],
+      "notes": "Same calendar-day mistake only, no non-room financial/service activity, open unissued bill, no locked day. Reverse charges; never delete originals. Use early checkout otherwise."
+    },
+    "charge": {
+      "api": "BiteHospitality.command(charge,payload)",
+      "payload": [
+        "folio_id",
+        "amount (rupees)",
+        "description",
+        "reference?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1143,
+          "excerpt": "    if(type==='entry'){action=form.dataset.action;payload={...f,folio_id:selectedFolio,...(f.amount?{amount:Number(f.amount)}:{}),...(form.dataset.entryId?{id:form.dataset.entryId}:{})}}"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 857,
+          "excerpt": "   if p_action='charge' then"
+        }
+      ],
+      "notes": "Canonical folio entry, server tax and audit. Preview payer selection requires split allocation contract."
+    },
+    "reverse": {
+      "api": "BiteHospitality.command(reverse,payload)",
+      "payload": [
+        "id: charge entry",
+        "folio_id",
+        "description: reason"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 837,
+          "excerpt": "  elsif p_action='reverse' then"
+        }
+      ],
+      "notes": "Immutable reversal. Source-linked POS cancellation must follow coordinated server rules. Amount edit should be atomic reversal+replacement, not client two-write sequence."
+    },
+    "payment": {
+      "api": "BiteHospitality.command(payment,payload), payment_confirm or payment_void afterwards where needed",
+      "payload": [
+        "folio_id",
+        "amount",
+        "description",
+        "method",
+        "reference",
+        "account_note?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 831,
+          "excerpt": "  if(action==='payment'){"
+        },
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 297,
+          "excerpt": "   if(type==='receipt'){if(!form.elements.received.checked)throw Error('Confirm the actual receipt.');const entry=(db().entries||[]).find(x=>x.id===id);await H().command('payment_confirm',{id,folio_id:entry.folio_id,reference:values.reference,account_note:values.account_note,description:'Receipt verified at checkout'});assertScope(scope,version);await H().reload();await checkout(form.dataset.return,form.dataset.group==='true',selectedIds(form.dataset.selection));return}"
+        },
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 260,
+          "excerpt": "   if(a==='receipt-no'&&entry){active++;b.disabled=true;await H().command('payment_void',{id,folio_id:entry.folio_id,description:'Pending receipt was not received'});assertScope(scope,version);await H().reload();await checkout(b.dataset.return,b.dataset.group==='true',selectedIds(b.dataset.selection));return}"
+        }
+      ],
+      "notes": "Noncash receipt pending until permitted verification. Preview all methods instant-confirmed behavior cannot be copied."
+    },
+    "refund": {
+      "api": "BiteHospitality.command(refund,payload); refund request/reconciliation source linkage where applicable",
+      "payload": [
+        "folio_id",
+        "amount",
+        "description",
+        "method",
+        "reference"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 875,
+          "excerpt": "   elsif p_action='refund' then"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 482,
+          "excerpt": " elsif p_action='refund_request' then"
+        }
+      ],
+      "notes": "Records actual returned credit under server limits; not gateway initiation. Reference receipt-linked partial refund needs explicit source relationship and no over-refund."
+    },
+    "deposits": {
+      "api": "BiteHospitality.command(deposit_hold|deposit_apply|deposit_return,payload)",
+      "payload": [
+        "folio_id",
+        "amount",
+        "description",
+        "method?",
+        "reference?"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 853,
+          "excerpt": "  elsif p_action in ('charge','discount','payment','refund','deposit_hold','deposit_return','deposit_apply') then"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 880,
+          "excerpt": "   values(p_property,folio.id,kind,case when kind in ('deposit_hold','deposit_return','deposit_apply') then 'deposit' when kind in ('payment','advance','refund') then 'payment' else case when kind='discount' and p_payload->>'category'='room' then 'room' else 'incidental' end end,desc_text,amount,tax,stat,p_payload->>'method',left(coalesce(p_payload->>'reference',''),100),auth.uid()) returning id into entity;"
+        },
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 261,
+          "excerpt": "   if(a==='deposit-apply'){active++;b.disabled=true;const f=getFolio(id);await H().command('deposit_apply',{folio_id:id,amount:Math.min(Number(f.totals.deposit_held),Number(f.totals.balance)),description:'Deposit applied to guest bill'});assertScope(scope,version);await H().reload();await checkout(b.dataset.return,b.dataset.group==='true',selectedIds(b.dataset.selection));return}"
+        },
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 305,
+          "excerpt": "    await H().command('deposit_return',payload);assertScope(scope,version);await H().reload();assertScope(scope,version);await checkout(form.dataset.return,form.dataset.group==='true',selectedIds(form.dataset.selection));return;"
+        }
+      ],
+      "notes": "Held deposit liability; application changes folio settlement, not new sale/cashflow. Verify pending noncash deposits before availability."
+    },
+    "split": {
+      "api": "BiteHospitality.command(split_bill,{folio_id,first_name,second_name,first_percent})",
+      "payload": [
+        "folio_id",
+        "first_name",
+        "second_name",
+        "first_percent"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 862,
+          "excerpt": "   else if(action==='split-bill'){"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1131,
+          "excerpt": "    if(type==='split-bill'){action='split_bill';payload={...f,folio_id:selectedFolio,first_percent:Number(f.first_percent)}}"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 776,
+          "excerpt": "  if p_action='split_bill' then"
+        }
+      ],
+      "notes": "Current two payer proportional statements retain original folio collections. Reference item selection and receipt allocation require new canonical allocation records; total sale and collection unchanged."
+    },
+    "checkout": {
+      "api": "BiteHospitality.command(checkout_collect|booking_checkout_collect,payload)",
+      "payload": [
+        "folio_id",
+        "group_id?",
+        "folio_ids?",
+        "selected_only?",
+        "amount",
+        "method",
+        "cash_amount?",
+        "upi_amount?",
+        "reference",
+        "account_note",
+        "verified"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 307,
+          "excerpt": "   if(type==='checkout'){if(values.method&&values.method!=='Cash'&&!form.elements.verified.checked)throw Error('Verify the online receipt first.');const tender=values.method==='Split'?(manager()?splitTender(values.amount,values.cash_amount,values.upi_amount):(()=>{throw Error('Owner or manager verification required.')})()):{};const f=getFolio(id),stay=(db().stays||[]).find(s=>s.id===f.stay_id);await H().command(form.dataset.group==='true'?'booking_checkout_collect':'checkout_collect',{folio_id:id,...(form.dataset.group==='true'?{group_id:stay.group_id,folio_ids:JSON.parse(values.folio_ids),...(form.dataset.selection?{selected_only:true}:{})}:{}),amount:Number(values.amount),...tender,method:values.method||'Cash',reference:values.reference||'',account_note:values.account_note||'',verified:values.verified==='on'});assertScope(scope,version)"
+        },
+        {
+          "file": "supabase/hotel_checkout_split_tender.sql",
+          "line": 11,
+          "excerpt": " array[$old$entity:=nullif(p_payload->>'id','')::uuid;$old$,$new$if p_action in ('checkout_collect','booking_checkout_collect') and p_payload->>'method'='Split' then"
+        },
+        {
+          "file": "supabase/hotel_family_selected_checkout.sql",
+          "line": 9,
+          "excerpt": "   and (not coalesce((p_payload->>'selected_only')::boolean,false) or (p_payload->'folio_ids') ? bf.id::text)$new$;"
+        },
+        {
+          "file": "supabase/hotel_family_selected_checkout.sql",
+          "line": 12,
+          "excerpt": "  if p_payload ? 'selected_only' and jsonb_typeof(p_payload->'selected_only') is distinct from 'boolean' then"
+        },
+        {
+          "file": "supabase/hotel_family_selected_checkout.sql",
+          "line": 15,
+          "excerpt": "  if coalesce((p_payload->>'selected_only')::boolean,false) and"
+        }
+      ],
+      "notes": "Settled canonical invoice snapshot, selected linked rooms only, atomic collection/status transition. Source SQL outside migrations must be verified applied before reliance."
+    },
+    "hotel_credit": {
+      "api": "BiteHospitality.command(hotel_credit_checkout|hotel_credit_list|hotel_credit_receipt,payload)",
+      "payload": [
+        "folio_id",
+        "balance",
+        "due_date",
+        "reason",
+        "amount?",
+        "method?",
+        "reference?",
+        "account_note?",
+        "verified?"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 278,
+          "excerpt": "    await H().command('hotel_credit_checkout',{folio_id:id,balance:Number(values.balance),due_date:values.due_date,reason:values.reason.trim()});assertScope(scope,version);await H().reload();assertScope(scope,version);H().redraw();return;"
+        },
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 287,
+          "excerpt": "    await H().command('hotel_credit_receipt',{folio_id:id,amount:cents/100,method:values.method,reference:online?values.reference.trim():'',account_note:online?values.account_note.trim():'',verified:online});assertScope(scope,version);await H().reload();assertScope(scope,version);H().redraw();await creditList();return;"
+        },
+        {
+          "file": "supabase/hotel_credit_atomic_checkout.sql",
+          "line": 31,
+          "excerpt": "create or replace function private.bite_hotel_credit_checkout("
+        },
+        {
+          "file": "supabase/hotel_credit_atomic_checkout.sql",
+          "line": 62,
+          "excerpt": "revoke all on function private.bite_hotel_credit_checkout(uuid,uuid,numeric,date,text,uuid) from public,anon,authenticated;"
+        }
+      ],
+      "notes": "Existing hotel Khata is canonical. Do not clone due into generic customer table without verified linkage. Preview partial collection+credit+multiroom atomic combination must be matched or extended."
+    },
+    "invoice": {
+      "api": "BiteHospitality.statement(folioId); BiteHotelAccounts.billHTML/invoicePDF; final invoice_snapshot only after settlement",
+      "payload": [
+        "folio_id",
+        "issued invoice snapshot"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hotel-billing.js",
+          "line": 149,
+          "excerpt": " function issuedInvoice(id){const f=getFolio(id);if(f?.status!=='settled'||!f.invoice_snapshot?.number||String(f.invoice_snapshot.number).startsWith('DRAFT'))throw Error('Final issued invoice unavailable. Refresh the bill.');return H().statement(id)}"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1200,
+          "excerpt": " function statement(id){"
+        },
+        {
+          "file": "assets/owner-hotel-accounts.js",
+          "line": 376,
+          "excerpt": " function billHTML(s){"
+        },
+        {
+          "file": "assets/owner-hotel-accounts.js",
+          "line": 399,
+          "excerpt": " function invoicePDF(s){"
+        }
+      ],
+      "notes": "Approved print/share visual can be rebuilt around canonical immutable numbers/tax/receipt allocation. No invented final invoice or public guest URL."
+    },
+    "task": {
+      "api": "BiteHospitality.command(task_update,{id,status,assigned_to?,note?})",
+      "payload": [
+        "id",
+        "status: assigned|in_progress|ready|completed",
+        "assigned_to?",
+        "note?"
+      ],
+      "evidence": [
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 413,
+          "excerpt": "  when p_action='task_update' then case when exists(select 1 from public.bite_service_tasks where property_id=p_property and id=(p_payload->>'id')::uuid and kind='room_service') then 'room_service' else 'housekeeping' end"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 463,
+          "excerpt": " elsif p_action='task_update' then"
+        }
+      ],
+      "notes": "Existing cleaning completion still requires supervisor readiness; room service sequence differs by kind. Preview free text staff, priority, arbitrary new task and checklist persistence need scoped extension."
+    },
+    "room_food": {
+      "api": "BiteHospitality.roomTargets(); command(room_pos|room_post,payload)",
+      "payload": [
+        "folio_id",
+        "restaurant_id",
+        "items",
+        "fulfilment",
+        "service_note",
+        "channel",
+        "discount",
+        "discount_reason"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 751,
+          "excerpt": "  const result=await command('room_pos',{folio_id:foodFolio,restaurant_id:ctx.getAccess().restaurantId,items,fulfilment:'served',service_note:'',channel:'POS - Counter',discount:0,discount_reason:''});"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1248,
+          "excerpt": "  return command('room_pos',{folio_id,restaurant_id:ctx.getAccess().restaurantId,items,fulfilment:$('orderForm').elements.bite_fulfilment?.value||'served',service_note:$('orderForm').elements.bite_service_note?.value||'',channel:$('orderChannel').value,discount,discount_reason:reason});"
+        },
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 1218,
+          "excerpt": " async function roomTargets(){const r=await ctx.sb.rpc('bite_room_charge_targets',{p_property:prop()?.id});if(r.error)throw r.error;return r.data||[]}"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 412,
+          "excerpt": "  when p_action in ('room_post','room_pos') then 'charge_to_room'"
+        },
+        {
+          "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+          "line": 807,
+          "excerpt": "  elsif p_action in ('room_post','room_pos') then"
+        }
+      ],
+      "notes": "Atomic POS order/source entry, verified restaurant-property association, no second sale or collection on hotel settlement. Use server targets, not guessed inhouse list."
+    },
+    "historical": {
+      "api": "bite_owner_historical_entries scoped immutable insert/read; bite_historical_room_period; guest register records",
+      "payload": [
+        "property_id",
+        "entry_kind:room",
+        "record_date",
+        "departure_date",
+        "room_number",
+        "customer_name",
+        "customer_phone",
+        "amount",
+        "received_amount",
+        "received_date",
+        "payment_method",
+        "request_id"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-historical-entries.js",
+          "line": 204,
+          "excerpt": "  let {data,error}=await ctx.sb.from('bite_owner_historical_entries').insert(values).select('id').single();"
+        },
+        {
+          "file": "assets/owner-guest-register.js",
+          "line": 26,
+          "excerpt": " function records(db){"
+        },
+        {
+          "file": "assets/owner-hotel-accounts.js",
+          "line": 662,
+          "excerpt": "   const r=await ctx.sb.rpc('bite_historical_room_period',{p_property:p().id,p_from:from,p_to:to});"
+        }
+      ],
+      "notes": "Historical register is not a new live stay/payment. Preserve payment received day and no occupancy/photo upload side effects."
+    },
+    "register": {
+      "api": "BiteGuestRegister.records + scoped workspace/historical queries; export from authorized records",
+      "payload": [
+        "status/date/query/selected columns"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-guest-register.js",
+          "line": 26,
+          "excerpt": " function records(db){"
+        },
+        {
+          "file": "assets/owner-guest-register.js",
+          "search": "function exportCSV",
+          "match_found": false
+        }
+      ],
+      "notes": "Preserve register numbers, snapshots, additional IDs, foreign/OCI and travel data; CSV injection protection, omit private ID files."
+    },
+    "business_day": {
+      "api": "Existing BiteOwner.day/property timezone/report bucket policy; new explicit 11AM bucket only after verified consistent backend contract",
+      "payload": [
+        "property timezone",
+        "transaction/stay timestamp"
+      ],
+      "evidence": [
+        {
+          "file": "assets/owner-hospitality.js",
+          "line": 14,
+          "excerpt": " const today=()=>root.BiteOwner.day();"
+        },
+        {
+          "file": "assets/owner-core.js",
+          "line": 6,
+          "excerpt": "  function day(value = new Date()) {"
+        }
+      ],
+      "notes": "Preview clock is an explanation simulator; never affects posting date. Existing checkout_time=11:00 does not prove every journal uses an 11AM business-day bucket."
+    }
+  },
+  "source_of_truth": "Existing canonical folio/order/receipt/deposit/credit/invoice records; immutable reference supplies presentation, not accounting persistence."
+}

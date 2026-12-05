@@ -55,6 +55,20 @@
   if(error||!Array.isArray(data)||data.some(e=>e.ticket_id!==ticketId))throw Error('Ticket history could not be verified.');
   return {events:data,count:count??data.length};
  }
+ // Read-only thread extension. Old deployments keep the original event history
+ // while the additive migration is pending; no fabricated replies or attachments.
+ async function readThread(client,ticketId){
+  const history=await readHistory(client,ticketId);
+  const sources=[['messages','owner_support_messages','id,ticket_id,actor_id,action,message,created_at,result_status'],['attachments','owner_support_attachments','id,ticket_id,object_path,filename,mime_type,size_bytes,actor_id,created_at']];
+  const out={...history,messages:[],attachments:[],messageCount:0,attachmentCount:0,warnings:[]};
+  const reads=await Promise.all(sources.map(async([key,table,columns])=>({key,result:await client.from(table).select(columns,{count:'exact'}).eq('ticket_id',ticketId).order('created_at',{ascending:false}).limit(100)})));
+  for(const {key,result}of reads){
+   if(result.error){if(['42P01','42703','PGRST204','PGRST205'].includes(result.error.code)){out.warnings.push(key+' history is unavailable until the support upgrade is applied.');continue;}throw Error('Support '+key+' could not be verified.');}
+   if(!Array.isArray(result.data)||result.data.some(x=>x.ticket_id!==ticketId))throw Error('Support '+key+' scope could not be verified.');
+   out[key]=result.data;out[key==='messages'?'messageCount':'attachmentCount']=result.count??result.data.length;
+  }
+  return out;
+ }
  async function updateTicket(client,row,status,response){
   const reply=String(response||'').trim();
   if(!statuses.includes(status)||reply.length>2000||!row.updated_at)throw Error('Invalid reply or ticket revision. Refresh first.');
@@ -73,7 +87,7 @@
   const panel=host;
   const valid=()=>version===epoch&&current()===key&&host===panel&&panel.isConnected;
   const info=node('p',''),list=node('div');info.setAttribute('role','status');list.style.cssText='display:grid;gap:12px;min-width:0';
-  panel.append(node('h3',admin?'Restaurant Owner support':'Help & Support'),node('p',admin?'Owner tickets are separate from customer requests.':'Send restaurant issues to Bite. Never include passwords, guest IDs, card or bank details.'));
+  panel.append(node('h3',admin?'Business Owner support':'Help & Support'),node('p',admin?'Owner tickets are separate from customer requests.':'Send restaurant issues to Bite. Never include passwords, guest IDs, card or bank details.'));
   const refresh=button('Refresh tickets',()=>void load());
   let form,controls,send;
   if(!admin){
@@ -107,9 +121,11 @@
    if(!keepNotice)info.textContent='Loading tickets…';
    list.replaceChildren();refresh.disabled=true;
    try{
-    let q=ctx.sb.from('owner_support_tickets').select(fields,{count:'exact'}).order('created_at',{ascending:false}).limit(100);
+    let q=ctx.sb.from('owner_support_tickets').select(fields+(admin?',property_id':''),{count:'exact'}).order('created_at',{ascending:false}).limit(100);
     if(!admin)q=q.eq('restaurant_id',rid).eq('owner_id',userId);
-    const {data,error,count}=await q;
+    let response=await q;
+    if(admin&&response.error&&['42703','PGRST204'].includes(response.error.code))response=await ctx.sb.from('owner_support_tickets').select(fields,{count:'exact'}).order('created_at',{ascending:false}).limit(100);
+    const {data,error,count}=response;
     if(!active())return;
     if(error||!Array.isArray(data)||(!admin&&data.some(t=>t.restaurant_id!==rid||t.owner_id!==userId)))throw Error('Ticket list unavailable.');
     for(const row of data){
@@ -126,7 +142,7 @@
       if(!live())return;
       timeline.replaceChildren(historyNotice);historyNotice.textContent='Loading case history…';
       try{
-       const {events,count}=await readHistory(ctx.sb,row.id);if(!live())return;
+       const thread=await readThread(ctx.sb,row.id);if(!live())return;const {events,count}=thread;
        historyNotice.textContent=events.length?'Showing '+events.length+' of '+count+' recorded events.':'No recorded history yet; earlier events may predate history tracking.';
        for(const event of events){
         const entry=node('div');entry.style.cssText='border-left:2px solid #ddd;padding-left:10px';
@@ -134,12 +150,29 @@
         if(event.response)entry.append(node('p',event.response));
         timeline.append(entry);
        }
+       if(thread.messages.length){
+        timeline.append(node('strong','Owner updates · '+thread.messages.length+' of '+thread.messageCount));
+        for(const message of thread.messages){const entry=node('div');entry.style.cssText='border-left:2px solid #e85b24;padding-left:10px';entry.append(node('strong',message.action==='reply'?'Owner reply':message.action==='resolve'?'Owner marked resolved':'Owner reopened'),node('small',' · '+new Date(message.created_at).toLocaleString('en-IN')),node('p',message.message));timeline.append(entry);}
+       }
+       if(thread.attachments.length){
+        timeline.append(node('strong','Private screenshots · '+thread.attachments.length+' of '+thread.attachmentCount));
+        for(const attachment of thread.attachments){
+         const entry=node('div'),notice=node('small');entry.append(node('strong',attachment.filename),node('small',' · '+new Date(attachment.created_at).toLocaleString('en-IN')));
+         const open=button('View private screenshot',async()=>{
+          if(!live())return;open.disabled=true;notice.textContent='Opening private screenshot…';
+          try{const result=await ctx.sb.storage.from('bite-support-screenshots').createSignedUrl(attachment.object_path,120);if(!live())return;if(result.error||!result.data?.signedUrl||!/^https:\/\//.test(result.data.signedUrl))throw Error('Screenshot URL could not be confirmed');
+           const img=node('img');img.src=result.data.signedUrl;img.alt='Support screenshot: '+attachment.filename;img.loading='lazy';img.referrerPolicy='no-referrer';img.style.cssText='display:block;max-width:100%;max-height:500px;object-fit:contain;margin-top:8px';img.onerror=()=>{if(live())notice.textContent='Screenshot expired or unavailable. Reopen the history to retry.';};entry.append(img);notice.textContent='Private preview; link expires shortly.';
+          }catch(error){if(live()){notice.textContent='Screenshot unavailable. Try again.';open.disabled=false;}}
+         });entry.append(open,notice);timeline.append(entry);
+        }
+       }
+       for(const warning of thread.warnings)timeline.append(node('small',warning));
       }catch(e){if(live())historyNotice.textContent='History unavailable. Close and reopen to retry.';}
      }
      history.ontoggle=()=>{if(history.open)void openHistory();else{historyVersion++;timeline.replaceChildren(historyNotice);historyNotice.textContent='';}};
      card.append(history);
      if(admin){
-      card.append(node('small','Restaurant '+row.restaurant_id));
+      card.append(node('small',row.restaurant_id?'Restaurant '+row.restaurant_id:'Hotel property '+(row.property_id||'scope unavailable')));
       const st=control('select','status','Status',statuses),reply=control('textarea','response','Bite response');
       reply.input.required=false;reply.input.maxLength=2000;reply.input.rows=3;reply.input.value=row.admin_response||'';st.input.value=row.status;
       const result=node('p');result.setAttribute('role','status');let saving=false;
@@ -161,5 +194,5 @@
   }
   void load();
  }
- return {init,mount,clear,sync,identity,normalize,matching,createOrRecover,updateTicket,readHistory};
+ return {init,mount,clear,sync,identity,normalize,matching,createOrRecover,updateTicket,readHistory,readThread};
 });

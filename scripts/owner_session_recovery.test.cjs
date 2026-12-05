@@ -94,3 +94,29 @@ test('recovery is installed before CDN dependencies; credentials/storage and rol
   const asset=fs.readFileSync('assets/owner-session-recovery.js','utf8');
   assert.doesNotMatch(asset,/signOut|localStorage|sessionStorage|service_role|activateSession/);
 });
+
+
+test('saved Owner session never reveals legacy dashboard before Professional selection',()=>{
+ const start=html.indexOf('async function activateSession(user)');
+ const end=html.indexOf('async function loadAccessContext()',start);
+ assert(start>=0&&end>start,'authenticated boot function found');
+ const body=html.slice(start,end);
+ const visible=body.indexOf("document.getElementById('mainApp').style.display=");
+ const loaded=body.indexOf('await loadCloudData()');
+ const mounted=body.indexOf('await window.BiteOwnerProfessional?.sync()');
+ const released=body.indexOf("document.body.classList.remove('bite-session-check');",mounted);
+ assert(visible>=0&&loaded>visible&&mounted>loaded&&released>mounted,'boot splash is released only after Owner workspace sync');
+ assert(!body.slice(loaded,mounted).includes("document.body.classList.remove('bite-session-check');"),'legacy dashboard remains covered during async loading');
+ assert(body.includes("document.getElementById('passwordSetupModal').classList.add('show');document.body.classList.remove('bite-session-check');return"),'required password change still reveals its screen');
+ assert(html.includes('body.bite-session-check #mainApp{display:none!important}'),'boot CSS prevents old dashboard paint');
+});
+
+test('P134 a new login watchdog resets the splash and ignores the previous deadline',()=>{
+ const scheduled=[],recovery={hidden:false},loading=[{hidden:true},{hidden:true}];
+ const doc={body:{classList:{contains:()=>true}},getElementById:()=>recovery,querySelectorAll:()=>loading};
+ const timer={setTimeout(fn){scheduled.push(fn);}};
+ watchBoot(doc,timer);watchBoot(doc,timer);
+ assert.equal(recovery.hidden,true);assert.ok(loading.every(x=>!x.hidden));
+ scheduled[0]();assert.equal(recovery.hidden,true);assert.ok(loading.every(x=>!x.hidden));
+ scheduled[1]();assert.equal(recovery.hidden,false);assert.ok(loading.every(x=>x.hidden));
+});
