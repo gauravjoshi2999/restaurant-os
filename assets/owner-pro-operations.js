@@ -110,7 +110,9 @@ window.BiteOwnerProfessional.register('operations', function(A){
     if(!O.ready||day!==(O.cashDay||BUSINESS_DAY)||O.cashClosings.some(x=>x.day===day&&x.status==='closed')||O.legacyCashLocks?.some(x=>x.day===day))throw Error('Cash closing changed. Review the current open day again.');
     const snapshot=O.cashSnapshots?.[day];
     if(!snapshot||typeof snapshot.sourceHash!=='string'||!/^[a-f0-9]{32}$/i.test(snapshot.sourceHash))throw Error('Cash source could not be verified. Reload and review.');
-    const rows=cashEntries(day),delta=sum(rows,x=>x.amountPaise*cashDirection(x));
+    const rows=cashEntries(day),ids=new Set();
+    for(const row of rows){if(typeof row.id!=='string'||!row.id.trim()||ids.has(row.id))throw Error('Cash source contains a missing or duplicate entry. Reload and review.');ids.add(row.id);}
+    const delta=sum(rows,x=>x.amountPaise*cashDirection(x));
     if(rows.some(x=>!Number.isSafeInteger(x.amountPaise)||x.amountPaise<0)||!Number.isSafeInteger(delta))throw Error('Cash source total is invalid. Review ledger.');
     const version=Number(snapshot.closingVersion??0);
     if(!Number.isSafeInteger(version)||version<0)throw Error('Cash closing version is invalid. Reload and review.');
