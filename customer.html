@@ -2372,7 +2372,9 @@ async function cancelPendingCustomerCheckout(options={}){
   syncCheckoutPaymentButton();renderCart();
   if(background){void refreshCheckoutPaymentReadiness();return true;}
   if(menuItems.length)renderMenuItems();
+  const resumeSequence=biteCheckoutOpenSequence;
   await refreshCheckoutPaymentReadiness();
+  if(accountSequence!==bitePaymentAccountSequence||resumeSequence!==biteCheckoutOpenSequence||pendingLiveCheckout||checkoutRequestKey)return false;
   if(startFresh&&activeRestaurant&&cartEntries().length){await openCheckout();return true;}
   const notice=document.createElement('div');
   notice.role='status';notice.textContent='Purana checkout cancel ho gaya. Aap naya order kar sakte hain.';
