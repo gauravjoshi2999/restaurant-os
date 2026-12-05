@@ -5,6 +5,39 @@ const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&v>='2000-01-01'
 const add=(a,b)=>{const n=a+b;if(!Number.isSafeInteger(n))throw Error('Monthly total exceeds safe bounds.');return n;};
 const integer=(v,negative=false)=>{if(!Number.isSafeInteger(v)||!negative&&v<0)throw Error('Invalid recorded amount.');return v;};
 const amount=v=>{const s=String(v??'');if(!/^\d{1,12}(?:\.\d{1,2})?$/.test(s))throw Error('Invalid historical amount.');const [a,b='']=s.split('.');return integer(Number(a)*100+Number(b.padEnd(2,'0')));};
+// A selected calendar month follows the hotel's 11 AM IST business-day boundary.
+async function onlineHotelReceipts({client,propertyId,month,isCurrent}){
+ const first=month+'-01';
+ if(!day(first)||!propertyId)throw Error('Invalid month or property.');
+ const next=new Date(first+'T05:30:00Z');next.setUTCMonth(next.getUTCMonth()+1);
+ const from=first+'T05:30:00Z',to=next.toISOString(),names=new Map(),ids=new Set();
+ const kinds=['payment','advance','deposit_hold'],methods=['UPI','Bank Transfer','Card'];
+ let expected;
+ for(let start=0;;start+=500){
+  if(!isCurrent())throw Error('Scope changed.');
+  const {data,error,count}=await client.from('bite_folio_entries')
+   .select('id,property_id,created_at,kind,status,method,account_note,amount',{count:'exact'})
+   .eq('property_id',propertyId).in('kind',kinds).in('method',methods).in('status',['confirmed','pending'])
+   .gte('created_at',from).lt('created_at',to).order('id').range(start,start+499);
+  if(!isCurrent())throw Error('Scope changed.');
+  if(error)throw error;
+  if(!Number.isSafeInteger(count)||count<0||(expected!==undefined&&count!==expected)||!Array.isArray(data)||
+    data.length!==Math.min(500,count-start))throw Error('Receipt list changed. Reopen the report.');
+  expected=count;
+  for(const row of data){
+   const at=Date.parse(row.created_at);
+   if(!row.id||ids.has(row.id)||row.property_id!==propertyId||!kinds.includes(row.kind)||!methods.includes(row.method)||
+     !['pending','confirmed'].includes(row.status)||!Number.isFinite(at)||at<Date.parse(from)||at>=next.getTime())throw Error('Incomplete receipt evidence.');
+   ids.add(row.id);
+   const label=String(row.account_note||'').trim().replace(/\s+/g,' ').normalize('NFC'),key=label.toLowerCase();
+   const group=names.get(key)||{label,received:0,pending:0,deposit:0,pendingDeposit:0};
+   const column=row.kind==='deposit_hold'?(row.status==='confirmed'?'deposit':'pendingDeposit'):(row.status==='confirmed'?'received':'pending');
+   group[column]=add(group[column],amount(row.amount));names.set(key,group);
+  }
+  if(ids.size===count)break;
+ }
+ return [...names.values()].sort((a,b)=>a.label.localeCompare(b.label));
+}
 function previousMonth(today){
  if(!day(today))throw Error('Invalid business date.');
  const d=new Date(today.slice(0,7)+'-01T00:00:00Z');d.setUTCMonth(d.getUTCMonth()-1);return d.toISOString().slice(0,7);
@@ -400,5 +433,5 @@ function closingPreflight(data,month,today){
  result.blockers=['No enforced property-wide monthly lock exists','Saved ID membership does not verify amounts, status, or current source hash','Legacy closures and reopened versions require reconciliation','Historical import/posting, account mapping, bank evidence, tax, payroll and inventory completeness require verification'];
  return result;
 }
-const api={previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview,pnlFields,pnlChecks,profitDraft,profitCsvRows,closingPreflight};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
+const api={onlineHotelReceipts,previousMonth,range,summarize,reference,payrollEvidence,settlementEvidence,stockEvidence,taxEvidence,openingEvidence,cashContinuity,bankTemplate,bankStatementPreview,pnlFields,pnlChecks,profitDraft,profitCsvRows,closingPreflight};if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteMonthReview=api;
 })(typeof window==='undefined'?globalThis:window);
