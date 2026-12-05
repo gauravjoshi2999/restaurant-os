@@ -78,11 +78,16 @@
   let lastAmount=amount.value,lastMethod=method.value;
   const invalidateAmount=()=>{if(amount.value!==lastAmount){lastAmount=amount.value;verified.checked=false;}};
   amount.addEventListener('input',invalidateAmount);amount.addEventListener('change',invalidateAmount);
+  const reference=form.elements.advance_reference;
+  let lastReference=reference?.value;
+  const invalidateReference=()=>{if(reference.value!==lastReference){lastReference=reference.value;verified.checked=false;}};
+  reference?.addEventListener('input',invalidateReference);reference?.addEventListener('change',invalidateReference);
   form.elements.advance_account?.addEventListener('input',()=>{verified.checked=false});
   method.addEventListener('change',()=>{
    if(method.value===lastMethod)return;
    lastMethod=method.value;verified.checked=false;
    for(const key of ['advance_reference','advance_account'])if(form.elements[key])form.elements[key].value='';
+   lastReference=reference?.value;
   });
  }
  function depositPayload(f){
