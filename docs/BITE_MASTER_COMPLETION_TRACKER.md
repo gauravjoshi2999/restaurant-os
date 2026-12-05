@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 5 December 2026 — P082 native notification session/scope regression
+
+- Existing #429 head `b185476fb2c2e69be8b66f5f37ff937f46a64615`: exact native Owner notification handler slice copied to local Node 22.16.0 VM (length 3609, FNV-1a UTF-16 2241340861; connector/local match). Same seven synthetic tests on old handler: 3 PASS, 4 FAIL (actor change at native retrieval, role change at refresh, stale post-RPC result, unpaid approval navigation after scope change). Corrected handler (length 4237, checksum 213449712) and new test append (length 3047, checksum 2021787567): 7/7 PASS. Tests cover expired/signed-out initial gate, existing one Accept RPC/no second prompt, Reject reason, scope checks after asynchronous native retrieval/refresh/RPC/navigation. No live FCM, Android, actual session expiry or production mutation. Prior durable order queue and server RPC remain canonical. Exact new-head GitHub CI and authenticated physical notification acceptance remain required; P082 stays BLOCKED / NOT RUN for full acceptance.
+- #433 invoice regression [5121b416](https://github.com/gauravjoshi2999/restaurant-os/commit/5121b416c9dca4a5b6075fd04542c894cb2090c1), [CI 47479414778](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479414778): latest observed 21/22 successful, static pending; no full result inferred. Main `c78a0bb2` prior [22/22 CI](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47467377982) and [2/2 exact Pages attestation](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47468383864) verified; no new deployment. All recovery/provider/operator gates retained. Documentation is scoped to this draft, not a replacement for any private tracker.
+
+
 
 ## 4 December 2026 — check-in UX and named receipt candidate integration (#458)
 

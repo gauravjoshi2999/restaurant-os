@@ -4682,19 +4682,23 @@ document.addEventListener('visibilitychange',()=>{
 });
 // Notification action requires authenticated Owner approval and server-side checks.
 let ownerNativeActionBusy=false;
+function nativeOwnerNotificationScope(){return access.role==='owner'&&currentUser?.id&&access.restaurantId?currentUser.id+':'+access.restaurantId:'';}
 async function handlePendingNativeOwnerAction(){
  const plugin=window.Capacitor?.Plugins?.BiteOwnerPush;
  if(ownerNativeActionBusy||!plugin?.consumeOrderAction||access.role!=='owner'||!currentUser||!access.restaurantId)return;
+ const scope=nativeOwnerNotificationScope();if(!scope)return;
+ const isCurrent=()=>nativeOwnerNotificationScope()===scope;
  ownerNativeActionBusy=true;
  try{
   const pending=await plugin.consumeOrderAction();
-  if(!pending?.order_id||!pending?.action)return;
+  if(!isCurrent()||!pending?.order_id||!pending?.action)return;
   const validId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   if(!validId.test(pending.order_id)||pending.restaurant_id!==access.restaurantId||
     !['Accepted','Rejected'].includes(pending.action)){
    showOrderLiveToast('Order action not available for this restaurant.');return;
   }
   await loadCloudData();
+  if(!isCurrent())return;
   const order=state.orders.find(o=>o.id===pending.order_id&&o.restaurant===access.restaurantId);
   if(!order){showOrderLiveToast('Order not found in your restaurant.');return;}
   if(order.status!=='Received'){showOrderLiveToast('Order already '+order.status+'.');return;}
@@ -4710,10 +4714,12 @@ async function handlePendingNativeOwnerAction(){
    note=input.trim();
    if(!note){showOrderLiveToast('Reject reason likhna zaroori hai.');return;}
   }
+  if(!isCurrent())return;
   const {data,error}=await sb.rpc('bite_owner_notification_order_action',{
    p_order_id:pending.order_id,p_restaurant_id:access.restaurantId,
    p_action:pending.action,p_reason:note
   });
+  if(!isCurrent())return;
   if(error)throw error;
   if(data?.ok===true)showOrderLiveToast('Order #'+label+' '+pending.action+' successfully.');
   else{
@@ -4723,11 +4729,13 @@ async function handlePendingNativeOwnerAction(){
    showOrderLiveToast(codes[data?.code]||'Order update failed. Please refresh.');
   }
   await loadCloudData();
-  showPage('orders');
+  if(!isCurrent())return;
+  await showPage('orders');
+  if(!isCurrent())return;
   // Accepted orders must be shown under Accepted, not hidden in New.
   // Reject requires a reason; otherwise leave the order untouched.
   setOrderStatus(data?.ok===true&&pending.action==='Accepted'?'Accepted':'all');
- }catch(err){console.warn('Bite notification action failed',err);showOrderLiveToast('Action verify nahi hua. Orders screen par status dekhein.');}
+ }catch(err){console.warn('Bite notification action failed',err);if(isCurrent())showOrderLiveToast('Action verify nahi hua. Orders screen par status dekhein.');}
  finally{ownerNativeActionBusy=false;}
 }
 // Notification taps for UNPAID confirmation requests only open Owner Orders.
@@ -4737,17 +4745,21 @@ async function handlePendingNativeApprovalOpen(){
  const native=window.Capacitor?.Plugins?.BiteOwnerPush;
  if(ownerApprovalOpenBusy||!native?.consumeApprovalOpen||
     access.role!=='owner'||!currentUser||!access.restaurantId)return;
+ const scope=nativeOwnerNotificationScope();if(!scope)return;
+ const isCurrent=()=>nativeOwnerNotificationScope()===scope;
  ownerApprovalOpenBusy=true;
  try{
   const request=await native.consumeApprovalOpen();
-  if(!request?.intent_id)return;
+  if(!isCurrent()||!request?.intent_id)return;
   if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(request.intent_id)||
      request.restaurant_id!==access.restaurantId){
    showOrderLiveToast('Confirmation request does not belong to this restaurant.');
    return;
   }
   await loadCloudData();
+  if(!isCurrent())return;
   await showPage('orders');
+  if(!isCurrent())return;
   setOrderStatus('new');
   await window.BiteOwnerConfirmations?.refresh?.();
  }catch(error){console.warn('Confirmation notification open failed',error);}
