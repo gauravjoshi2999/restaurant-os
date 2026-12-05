@@ -43,6 +43,16 @@ def configure(page,state):
    if '/rpc/' in path:
     if path.endswith('/bite_storefront'):data={'restaurants':restaurants,'categories':[]}
     elif path.endswith('/list_public_restaurants'):data=restaurants
+    elif path.endswith('/bite_public_menu_v1'):
+     arguments=json.loads(request.request.post_data or '{}')
+     restaurant_id=parse_qs(urlparse(page.url).query).get('restaurant',[None])[0]
+     if request.request.method!='POST' or restaurant_id not in (RID,MIX) or arguments!={'p_restaurant_id':restaurant_id,'p_channel':'qr'}:
+      raise AssertionError('Unexpected public QR menu request '+str(arguments))
+     state.setdefault('qr_menu_calls',[]).append(arguments)
+     public_fields=('id','category_id','name','description','price','image_url','dietary_type','is_vegetarian','is_kids_choice','sort_order','is_available')
+     data={'categories':[{'id':'c','name':'Main Course','sort_order':1}],
+      'items':[{key:r.get(key) for key in public_fields} for r in rows
+       if r['restaurant_id']==restaurant_id and r['is_available'] and (not state.get('onlyveg') or r['is_vegetarian'])]}
     else:raise AssertionError('Unexpected RPC '+path)
    elif path.endswith('/menu_items'):
     query=parse_qs(urlparse(url).query)
@@ -98,6 +108,7 @@ try:
    check(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),f'Customer has no horizontal overflow {width}px')
    page.goto(f'http://127.0.0.1:4493/menu-qr.html?restaurant={MIX}')
    page.locator('#menu .item').first.wait_for()
+   check(state.get('qr_menu_calls',[])[-1:]==[{'p_restaurant_id':MIX,'p_channel':'qr'}],f'QR loads the scoped public menu RPC {width}px')
    page.locator('#qrDiet').select_option('egg')
    check(page.locator('#menu .item').count()==1 and page.locator('#menu .mark.egg').count()==1,f'QR uses same Egg metadata {width}px')
    page.locator('#qrDiet').select_option('nonveg')

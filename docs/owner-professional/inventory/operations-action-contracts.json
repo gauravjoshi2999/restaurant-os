@@ -1,0 +1,1590 @@
+{
+  "actions": 66,
+  "forms": 35,
+  "legend": {
+    "A": "visual/view/draft only",
+    "B": "existing real backend",
+    "C": "needs new real backend contract",
+    "D": "prototype-only or unsupported until authorized semantics exist"
+  },
+  "rows": [
+    {
+      "kind": "action",
+      "id": "op-filter-expenses",
+      "reference_source": "operations.js:fn:9571",
+      "route": "expenses",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_expenses",
+        "bite_property_expenses"
+      ],
+      "backend_writes": [],
+      "permission": "Owner restaurant write; property expense_entry path where allowed",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs for hotel; restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id for outlet",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Paid-now tables have no expense payable/partial-payment ledger. Hotel expense lacks bill_path. Pay-later and partial payments need additive contracts.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-suppliers",
+      "reference_source": "operations.js:fn:9571",
+      "route": "suppliers",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_suppliers",
+        "restaurant_purchases",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Payable = total - initial paid - later payments. Supplier service-expense allocation is absent; supplier history lacks property restrictive read boundary.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-purchases",
+      "reference_source": "operations.js:fn:9571",
+      "route": "purchases",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-inventory",
+      "reference_source": "operations.js:fn:9571",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-staff",
+      "reference_source": "operations.js:fn:9571",
+      "route": "staff",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_management/staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "HR staff record is not an Auth account or property membership. Keep separate access-settings flow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-leave",
+      "reference_source": "operations.js:fn:9571",
+      "route": "leave",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_employee_leaves",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "No Cancelled status, overlap exclusion or automatic atomic attendance synchronization. Do not copy reference cancellation/sync behavior blindly.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-settlements",
+      "reference_source": "operations.js:fn:9571",
+      "route": "settlements",
+      "classification": "A",
+      "backend_reads": [
+        "order_financials",
+        "restaurant_settlements",
+        "bite_refund_jobs",
+        "bite_provider_checks"
+      ],
+      "backend_writes": [],
+      "permission": "Owner financial view; existing broad member SELECT needs hardening",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Reference manual matched/mismatch note has no Owner persistent reconciliation contract; actual payout status cannot be overwritten from UI.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-reports",
+      "reference_source": "operations.js:fn:9571",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-wastage",
+      "reference_source": "operations.js:fn:9571",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-filter-khata",
+      "reference_source": "operations.js:fn:9571",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-close",
+      "reference_source": "operations.js:fn:11668",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-search",
+      "reference_source": "operations.js:fn:11703",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-quick-period",
+      "reference_source": "operations.js:fn:11919",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-period",
+      "reference_source": "operations.js:fn:12061",
+      "route": "reports",
+      "classification": "A",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-ledger-detail",
+      "reference_source": "operations.js:fn:12472",
+      "route": "daily-book",
+      "classification": "A+B",
+      "backend_reads": [
+        "bite_daily_book",
+        "restaurant_cashbook_entries"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; daybook_entry for write",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Daily Book uses FINAL settled hotel bills, standalone non-online POS once; reference sale-posting basis differs. Display existing basis explicitly.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-ledger-export",
+      "reference_source": "operations.js:fn:12980",
+      "route": "daily-book",
+      "classification": "A+B",
+      "backend_reads": [
+        "bite_daily_book",
+        "restaurant_cashbook_entries"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; daybook_entry for write",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "contract": "Generate export from complete verified current scoped source rows; preserve CSV injection escaping. No business mutation.",
+      "gap": "Daily Book uses FINAL settled hotel bills, standalone non-online POS once; reference sale-posting basis differs. Display existing basis explicitly.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-expense-edit",
+      "reference_source": "operations.js:fn:17532",
+      "route": "expenses",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_expenses",
+        "bite_property_expenses"
+      ],
+      "backend_writes": [],
+      "permission": "Owner restaurant write; property expense_entry path where allowed",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs for hotel; restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id for outlet",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Paid-now tables have no expense payable/partial-payment ledger. Hotel expense lacks bill_path. Pay-later and partial payments need additive contracts.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-expense-detail",
+      "reference_source": "operations.js:fn:21092",
+      "route": "expenses",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_expenses",
+        "bite_property_expenses"
+      ],
+      "backend_writes": [],
+      "permission": "Owner restaurant write; property expense_entry path where allowed",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs for hotel; restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id for outlet",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Paid-now tables have no expense payable/partial-payment ledger. Hotel expense lacks bill_path. Pay-later and partial payments need additive contracts.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-expense-pay",
+      "reference_source": "operations.js:fn:21144",
+      "route": "expenses",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_expenses",
+        "bite_property_expenses"
+      ],
+      "backend_writes": [],
+      "permission": "Owner restaurant write; property expense_entry path where allowed",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs for hotel; restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id for outlet",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Paid-now tables have no expense payable/partial-payment ledger. Hotel expense lacks bill_path. Pay-later and partial payments need additive contracts.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-edit",
+      "reference_source": "operations.js:fn:26216",
+      "route": "customer-ledger",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_customer_ledger",
+        "restaurant_customer_balances"
+      ],
+      "backend_writes": [],
+      "permission": "Authorized customer read + payment_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Existing receipt request UUID, locked customer and due cap should be reused. No invoice allocation beyond current contract.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-due",
+      "reference_source": "operations.js:fn:27063",
+      "route": "customer-ledger",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_customer_ledger",
+        "restaurant_customer_balances"
+      ],
+      "backend_writes": [],
+      "permission": "Authorized customer read + payment_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Existing receipt request UUID, locked customer and due cap should be reused. No invoice allocation beyond current contract.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-collect",
+      "reference_source": "operations.js:fn:28035",
+      "route": "customer-ledger",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_customer_ledger",
+        "restaurant_customer_balances"
+      ],
+      "backend_writes": [],
+      "permission": "Authorized customer read + payment_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Existing receipt request UUID, locked customer and due cap should be reused. No invoice allocation beyond current contract.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-customer-export",
+      "reference_source": "operations.js:fn:29972",
+      "route": "customer-ledger",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_customer_ledger",
+        "restaurant_customer_balances"
+      ],
+      "backend_writes": [],
+      "permission": "Authorized customer read + payment_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Generate export from complete verified current scoped source rows; preserve CSV injection escaping. No business mutation.",
+      "gap": "Existing receipt request UUID, locked customer and due cap should be reused. No invoice allocation beyond current contract.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-day",
+      "reference_source": "operations.js:fn:34042",
+      "route": "cashbook",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_cashbook_entries",
+        "restaurant_cashbook_closings",
+        "bite_property_report",
+        "bite_property_shift_closings"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Snapshot/lock exists. Reopen does not; reference reopen needs audited additive contract or disabled state. Denominations can be UI review; snapshot must use fresh source_hash.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-count",
+      "reference_source": "operations.js:fn:34118",
+      "route": "cashbook",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_cashbook_entries",
+        "restaurant_cashbook_closings",
+        "bite_property_report",
+        "bite_property_shift_closings"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Snapshot/lock exists. Reopen does not; reference reopen needs audited additive contract or disabled state. Denominations can be UI review; snapshot must use fresh source_hash.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-live",
+      "reference_source": "operations.js:fn:34850",
+      "route": "cashbook",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_cashbook_entries",
+        "restaurant_cashbook_closings",
+        "bite_property_report",
+        "bite_property_shift_closings"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Snapshot/lock exists. Reopen does not; reference reopen needs audited additive contract or disabled state. Denominations can be UI review; snapshot must use fresh source_hash.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-view",
+      "reference_source": "operations.js:fn:36512",
+      "route": "cashbook",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_cashbook_entries",
+        "restaurant_cashbook_closings",
+        "bite_property_report",
+        "bite_property_shift_closings"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Snapshot/lock exists. Reopen does not; reference reopen needs audited additive contract or disabled state. Denominations can be UI review; snapshot must use fresh source_hash.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-cash-reopen",
+      "reference_source": "operations.js:fn:36974",
+      "route": "cashbook",
+      "classification": "C/D",
+      "backend_reads": [
+        "restaurant_cashbook_entries",
+        "restaurant_cashbook_closings",
+        "bite_property_report",
+        "bite_property_shift_closings"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "No existing audited reopen contract; OPS-05.",
+      "gap": "Snapshot/lock exists. Reopen does not; reference reopen needs audited additive contract or disabled state. Denominations can be UI review; snapshot must use fresh source_hash.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-settlement-detail",
+      "reference_source": "operations.js:fn:38884",
+      "route": "settlements",
+      "classification": "A+B",
+      "backend_reads": [
+        "order_financials",
+        "restaurant_settlements",
+        "bite_refund_jobs",
+        "bite_provider_checks"
+      ],
+      "backend_writes": [],
+      "permission": "Owner financial view; existing broad member SELECT needs hardening",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Reference manual matched/mismatch note has no Owner persistent reconciliation contract; actual payout status cannot be overwritten from UI.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-edit",
+      "reference_source": "operations.js:fn:41639",
+      "route": "suppliers",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_suppliers",
+        "restaurant_purchases",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Payable = total - initial paid - later payments. Supplier service-expense allocation is absent; supplier history lacks property restrictive read boundary.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-detail",
+      "reference_source": "operations.js:fn:43669",
+      "route": "suppliers",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_suppliers",
+        "restaurant_purchases",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Payable = total - initial paid - later payments. Supplier service-expense allocation is absent; supplier history lacks property restrictive read boundary.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-pay",
+      "reference_source": "operations.js:fn:43723",
+      "route": "suppliers",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_suppliers",
+        "restaurant_purchases",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Payable = total - initial paid - later payments. Supplier service-expense allocation is absent; supplier history lacks property restrictive read boundary.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-supplier-export",
+      "reference_source": "operations.js:fn:45715",
+      "route": "suppliers",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_suppliers",
+        "restaurant_purchases",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Generate export from complete verified current scoped source rows; preserve CSV injection escaping. No business mutation.",
+      "gap": "Payable = total - initial paid - later payments. Supplier service-expense allocation is absent; supplier history lacks property restrictive read boundary.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-edit",
+      "reference_source": "operations.js:fn:49787",
+      "route": "purchases",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-add-line",
+      "reference_source": "operations.js:fn:49846",
+      "route": "purchases",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-remove-line",
+      "reference_source": "operations.js:fn:50032",
+      "route": "purchases",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-detail",
+      "reference_source": "operations.js:fn:52396",
+      "route": "purchases",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-receive",
+      "reference_source": "operations.js:fn:52454",
+      "route": "purchases",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-purchase-cancel",
+      "reference_source": "operations.js:fn:53967",
+      "route": "purchases",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "backend_writes": [],
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-stock-edit",
+      "reference_source": "operations.js:fn:56854",
+      "route": "inventory",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_inventory_items",
+        "restaurant_inventory_balances"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + inventory/stock_entry boundary",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Nonnegative stock is row-locked server-side. Physical count needs expected quantity/version + request UUID and audit; current duplicate check is client-only.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-stock-count",
+      "reference_source": "operations.js:fn:58160",
+      "route": "inventory",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_inventory_items",
+        "restaurant_inventory_balances"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + inventory/stock_entry boundary",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Nonnegative stock is row-locked server-side. Physical count needs expected quantity/version + request UUID and audit; current duplicate check is client-only.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-stock-export",
+      "reference_source": "operations.js:fn:59546",
+      "route": "inventory",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_inventory_items",
+        "restaurant_inventory_balances"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + inventory/stock_entry boundary",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Generate export from complete verified current scoped source rows; preserve CSV injection escaping. No business mutation.",
+      "gap": "Nonnegative stock is row-locked server-side. Physical count needs expected quantity/version + request UUID and audit; current duplicate check is client-only.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-detail",
+      "reference_source": "operations.js:fn:62929",
+      "route": "recipes",
+      "classification": "A+B",
+      "backend_reads": [],
+      "backend_writes": [],
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "No recipe tables/functions or recipe movement type in live catalog. Need mappings, immutable usage source, idempotency, shortage handling and stock audit.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-edit",
+      "reference_source": "operations.js:fn:62980",
+      "route": "recipes",
+      "classification": "A+B",
+      "backend_reads": [],
+      "backend_writes": [],
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "No recipe tables/functions or recipe movement type in live catalog. Need mappings, immutable usage source, idempotency, shortage handling and stock audit.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-use",
+      "reference_source": "operations.js:fn:64352",
+      "route": "recipes",
+      "classification": "A+B",
+      "backend_reads": [],
+      "backend_writes": [],
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "No recipe tables/functions or recipe movement type in live catalog. Need mappings, immutable usage source, idempotency, shortage handling and stock audit.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-use-detail",
+      "reference_source": "operations.js:fn:65836",
+      "route": "recipes",
+      "classification": "A+B",
+      "backend_reads": [],
+      "backend_writes": [],
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "No recipe tables/functions or recipe movement type in live catalog. Need mappings, immutable usage source, idempotency, shortage handling and stock audit.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-recipe-retry",
+      "reference_source": "operations.js:fn:66282",
+      "route": "recipes",
+      "classification": "C",
+      "backend_reads": [],
+      "backend_writes": [],
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Requires persistent idempotent recipe-use source; OPS-03.",
+      "gap": "No recipe tables/functions or recipe movement type in live catalog. Need mappings, immutable usage source, idempotency, shortage handling and stock audit.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-waste-add",
+      "reference_source": "operations.js:fn:67708",
+      "route": "wastage",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_stock_movements movement_type=wastage"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + stock_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Positive quantity/nonnegative balance enforced; request-id retry, expected-balance review and unified audit are missing.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-waste-detail",
+      "reference_source": "operations.js:fn:69137",
+      "route": "wastage",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_stock_movements movement_type=wastage"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + stock_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Positive quantity/nonnegative balance enforced; request-id retry, expected-balance review and unified audit are missing.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-staff-edit",
+      "reference_source": "operations.js:fn:72495",
+      "route": "staff",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_management/staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "HR staff record is not an Auth account or property membership. Keep separate access-settings flow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-staff-status",
+      "reference_source": "operations.js:fn:73467",
+      "route": "staff",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_management/staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "HR staff record is not an Auth account or property membership. Keep separate access-settings flow.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-advance",
+      "reference_source": "operations.js:fn:73934",
+      "route": "payroll",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-attendance-day",
+      "reference_source": "operations.js:fn:76428",
+      "route": "attendance",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_employee_attendance",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Unique employee/day and in/out ordering exist. Correction-before/after/reason audit and concurrent leave conflict contract missing.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-attendance",
+      "reference_source": "operations.js:fn:76510",
+      "route": "attendance",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_attendance",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Unique employee/day and in/out ordering exist. Correction-before/after/reason audit and concurrent leave conflict contract missing.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-leave-add",
+      "reference_source": "operations.js:fn:79302",
+      "route": "leave",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_leaves",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "No Cancelled status, overlap exclusion or automatic atomic attendance synchronization. Do not copy reference cancellation/sync behavior blindly.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-leave-detail",
+      "reference_source": "operations.js:fn:80351",
+      "route": "leave",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_leaves",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "No Cancelled status, overlap exclusion or automatic atomic attendance synchronization. Do not copy reference cancellation/sync behavior blindly.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-month",
+      "reference_source": "operations.js:fn:84494",
+      "route": "payroll",
+      "classification": "A",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "View/draft interaction only; update filters or draft controls and load actual scoped sources. No business write or fake success.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-prepare",
+      "reference_source": "operations.js:fn:84581",
+      "route": "payroll",
+      "classification": "C",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Reference creates saved draft; no existing persistent prepare contract, OPS-08.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-line",
+      "reference_source": "operations.js:fn:85260",
+      "route": "payroll",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-approve",
+      "reference_source": "operations.js:fn:86648",
+      "route": "payroll",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-recall",
+      "reference_source": "operations.js:fn:87584",
+      "route": "payroll",
+      "classification": "C/D",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Permanent approval cannot be recalled by existing backend; OPS-08.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-salary-pay",
+      "reference_source": "operations.js:fn:88147",
+      "route": "payroll",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Render the reference dialog/detail using freshly scoped backend data; commits belong to the explicit form contract.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-payroll-export",
+      "reference_source": "operations.js:fn:89486",
+      "route": "payroll",
+      "classification": "A+B",
+      "backend_reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "backend_writes": [],
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Generate export from complete verified current scoped source rows; preserve CSV injection escaping. No business mutation.",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-report-preset",
+      "reference_source": "operations.js:fn:93691",
+      "route": "reports",
+      "classification": "C",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "No persistent report-preset backend verified.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-report-preset-load",
+      "reference_source": "operations.js:fn:94133",
+      "route": "reports",
+      "classification": "C",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "May load only a real saved preference after its backend exists.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "action",
+      "id": "op-export",
+      "reference_source": "operations.js:fn:94308",
+      "route": "reports",
+      "classification": "A+B",
+      "backend_reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "backend_writes": [],
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "Generate export from complete verified current scoped source rows; preserve CSV injection escaping. No business mutation.",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-period-save",
+      "reference_source": "operations.js:fn:12294",
+      "route": "reports",
+      "classification": "A",
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "Update current view date criteria and refetch scoped sources",
+      "gap": "No business data write; maximum supported RPC span 367 days.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-expense-save",
+      "reference_source": "operations.js:fn:17587",
+      "route": "expenses",
+      "classification": "B+C",
+      "permission": "Owner restaurant write; property expense_entry path where allowed",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs for hotel; restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id for outlet",
+      "contract": "Paid restaurant expense CRUD; property expense command; bill_path storage reference for restaurant",
+      "gap": "Pay-later, supplier service-expense allocation and property receipt need OPS-02.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-expense-payment",
+      "reference_source": "operations.js:fn:21693",
+      "route": "expenses",
+      "classification": "C",
+      "permission": "Owner restaurant write; property expense_entry path where allowed",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs for hotel; restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id for outlet",
+      "contract": "No unpaid/partial expense ledger in current paid-expense table",
+      "gap": "OPS-02 required; never insert the same paid expense again.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-customer-save",
+      "reference_source": "operations.js:fn:26657",
+      "route": "khata",
+      "classification": "B",
+      "permission": "restaurant role + payment_entry; hotel credit owner/manager",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id; hotel dues separately property/folio scoped",
+      "contract": "Scoped restaurant_customers insert/update",
+      "gap": "Identity and tenant guards; stable ID and expected update review.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-customer-due-save",
+      "reference_source": "operations.js:fn:27526",
+      "route": "khata",
+      "classification": "B",
+      "permission": "restaurant role + payment_entry; hotel credit owner/manager",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id; hotel dues separately property/folio scoped",
+      "contract": "Scoped restaurant_customer_ledger_entries debit insert with stable UUID",
+      "gap": "For hotel due use hotel_credit_checkout instead; never duplicate hotel obligation.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-customer-payment",
+      "reference_source": "operations.js:fn:28879",
+      "route": "customer-ledger",
+      "classification": "B",
+      "permission": "Authorized customer read + payment_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "record_restaurant_khata_receipt request UUID; hotel_credit_receipt for explicitly selected hotel folio",
+      "gap": "Preserve due cap, same-payload retry and closed-day guard.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-cash-review",
+      "reference_source": "operations.js:fn:35113",
+      "route": "cashbook",
+      "classification": "A+B",
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "Reload bite_property_report or restaurant_cashbook_entries and present counted/expected review",
+      "gap": "Review is UI-only, no closing write until confirmation.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-cash-save",
+      "reference_source": "operations.js:fn:35905",
+      "route": "cashbook",
+      "classification": "B",
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "bite_property_command close_shift with source_hash/request UUID; standalone close_restaurant_cashbook_day",
+      "gap": "Keep snapshot versus locked day distinction; no rewriting journals.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-cash-reopen-save",
+      "reference_source": "operations.js:fn:37167",
+      "route": "cashbook",
+      "classification": "C/D",
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "contract": "No existing reopen RPC",
+      "gap": "Disable until authorized audited reopen semantics; OPS-05.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-settlement-save",
+      "reference_source": "operations.js:fn:39737",
+      "route": "settlements",
+      "classification": "C",
+      "permission": "Owner financial view; existing broad member SELECT needs hardening",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "No owner match/mismatch annotation persistence",
+      "gap": "OPS-06; never mutate provider paid/refund status.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-supplier-save",
+      "reference_source": "operations.js:fn:42123",
+      "route": "suppliers",
+      "classification": "B",
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Scoped restaurant_suppliers CRUD",
+      "gap": "Retain tenant identity guards and role constraints.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-supplier-payment",
+      "reference_source": "operations.js:fn:44716",
+      "route": "suppliers",
+      "classification": "B",
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "record_restaurant_supplier_payment request UUID",
+      "gap": "One selected purchase per RPC; owner-only, cap and actual payment date.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-purchase-save",
+      "reference_source": "operations.js:fn:50145",
+      "route": "purchases",
+      "classification": "B+C",
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "save_restaurant_purchase for legacy immediate receipt semantics",
+      "gap": "Exact purchase-before-receiving mode and retry-safe create require OPS-01.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-purchase-received",
+      "reference_source": "operations.js:fn:53060",
+      "route": "purchases",
+      "classification": "C",
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "No partial receipt API; old purchase item immediately posts full stock",
+      "gap": "OPS-01 receipt schema/RPC required.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-purchase-cancelled",
+      "reference_source": "operations.js:fn:54163",
+      "route": "purchases",
+      "classification": "C",
+      "permission": "Owner/manager create; owner edit/pay",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Existing delete permitted only where current guards allow; no persistent cancellation state",
+      "gap": "Add cancel semantics preserving history; do not delete stock/paid purchase.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-stock-save",
+      "reference_source": "operations.js:fn:57720",
+      "route": "inventory",
+      "classification": "B",
+      "permission": "owner/manager + inventory/stock_entry boundary",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "restaurant_inventory_items guarded insert/update",
+      "gap": "Do not mutate base unit identity after history; opening stock is separate confirmed movement.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-stock-count-review",
+      "reference_source": "operations.js:fn:58675",
+      "route": "inventory",
+      "classification": "A+B",
+      "permission": "owner/manager + inventory/stock_entry boundary",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Reload restaurant_inventory_balances and show counted difference",
+      "gap": "Review alone changes nothing.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-stock-count-save",
+      "reference_source": "operations.js:fn:59092",
+      "route": "inventory",
+      "classification": "B+C",
+      "permission": "owner/manager + inventory/stock_entry boundary",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Adjustment movement exists; no stale-count/request-id RPC",
+      "gap": "OPS-04 for exact safe contract.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-recipe-save",
+      "reference_source": "operations.js:fn:63778",
+      "route": "recipes",
+      "classification": "C",
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "No recipe schema/RPC",
+      "gap": "OPS-03.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-recipe-use-review",
+      "reference_source": "operations.js:fn:64787",
+      "route": "recipes",
+      "classification": "A+C",
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Read recipe/stock for review after OPS-03 exists",
+      "gap": "Never consume on review.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-recipe-use-save",
+      "reference_source": "operations.js:fn:65376",
+      "route": "recipes",
+      "classification": "C",
+      "permission": "Proposed inventory/stock_entry authority",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "No idempotent recipe usage contract",
+      "gap": "OPS-03.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-waste-review",
+      "reference_source": "operations.js:fn:68238",
+      "route": "wastage",
+      "classification": "A+B",
+      "permission": "owner/manager + stock_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Read latest stock and show outward quantity/cost/reason",
+      "gap": "No movement on review.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-waste-save",
+      "reference_source": "operations.js:fn:68680",
+      "route": "wastage",
+      "classification": "B+C",
+      "permission": "owner/manager + stock_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "restaurant_stock_movements type wastage exists",
+      "gap": "Request, reason, expected balance and unified audit OPS-04.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-staff-save",
+      "reference_source": "operations.js:fn:73136",
+      "route": "staff",
+      "classification": "B",
+      "permission": "owner/manager + staff_management/staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Scoped restaurant_employees insert/update",
+      "gap": "HR person record is separate from Auth/property access.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-staff-status-save",
+      "reference_source": "operations.js:fn:73778",
+      "route": "staff-profile",
+      "classification": "B",
+      "permission": "staff_management; owner-only salary payment",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "restaurant_employees status update",
+      "gap": "Preserve all attendance/leave/payment history; use allowed status values.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-advance-save",
+      "reference_source": "operations.js:fn:74518",
+      "route": "payroll",
+      "classification": "B",
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Insert restaurant_employee_payments type Advance with fixed UUID; existing employee/day/role guards",
+      "gap": "Preserve current owner-only payment and refresh recovery gap OPS-08.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-attendance-save",
+      "reference_source": "operations.js:fn:77349",
+      "route": "attendance",
+      "classification": "B+C",
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Upsert restaurant_employee_attendance on employee/day",
+      "gap": "Existing register works; reviewed before/after, stale and leave-conflict audit requires OPS-07.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-leave-save",
+      "reference_source": "operations.js:fn:79910",
+      "route": "leave",
+      "classification": "B+C",
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Scoped restaurant_employee_leaves insert",
+      "gap": "Server overlap and duplicate-request checks require OPS-07.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-leave-review",
+      "reference_source": "operations.js:fn:81358",
+      "route": "leave",
+      "classification": "B+C",
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Existing scoped leave approval/rejection update",
+      "gap": "Conflict synchronization and reviewed audit require OPS-07.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-leave-cancel",
+      "reference_source": "operations.js:fn:81925",
+      "route": "leave",
+      "classification": "C",
+      "permission": "owner/manager + staff_entry",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "No Cancelled enum/RPC",
+      "gap": "OPS-07; retain immutable reviewed history.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-payroll-line-save",
+      "reference_source": "operations.js:fn:86106",
+      "route": "payroll",
+      "classification": "C",
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "No persistent prepare/draft table",
+      "gap": "OPS-08; input review can be transient until real approval but do not claim draft saved.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-payroll-approved",
+      "reference_source": "operations.js:fn:87294",
+      "route": "payroll",
+      "classification": "B",
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "owner_close_employee_salary_month with request UUID and expected snapshots",
+      "gap": "Completed months only; owner-only permanent approval, no payment.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-payroll-recalled",
+      "reference_source": "operations.js:fn:87868",
+      "route": "payroll",
+      "classification": "C/D",
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "No recall/reopen contract for permanent approved salary closing",
+      "gap": "OPS-08; do not delete approval to simulate recall.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-salary-payment",
+      "reference_source": "operations.js:fn:88771",
+      "route": "payroll",
+      "classification": "B+C",
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "contract": "Existing fixed-ID restaurant_employee_payments insert and due-cap trigger",
+      "gap": "Reuse BiteOwnerSafeStaffPayment; durable refresh-safe request recovery OPS-08.",
+      "status": "mapped; not implemented"
+    },
+    {
+      "kind": "form",
+      "id": "op-report-preset-save",
+      "reference_source": "operations.js:fn:93932",
+      "route": "reports",
+      "classification": "C",
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "contract": "No verified owner report-filter preset backend",
+      "gap": "Add scoped preference persistence or clearly show unsaved view criteria; no fake saved preset.",
+      "status": "mapped; not implemented"
+    }
+  ]
+}

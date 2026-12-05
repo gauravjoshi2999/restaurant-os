@@ -5,17 +5,20 @@
   const text=value=>String(value??'').trim().toLocaleLowerCase('en-IN');
   function isClosed(r,now=Date.now()){
     if(r.is_temporarily_closed&&(!r.temporary_closure_until||new Date(r.temporary_closure_until).getTime()>now))return true;
-    if(!r.opening_time||!r.closing_time||r.opening_time===r.closing_time)return false;
     const seconds=value=>{
       const m=String(value).match(/^(\d{2}):([0-5]\d)(?::([0-5]\d)(?:\.\d+)?)?$/);
       if(!m||Number(m[1])>24||(Number(m[1])===24&&(Number(m[2])||Number(m[3]||0))))return null;
       return Number(m[1])*3600+Number(m[2])*60+Number(m[3]||0);
     };
     const open=seconds(r.opening_time),close=seconds(r.closing_time);
-    if(open===null||close===null||open===close)return false;
     const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kolkata',hourCycle:'h23',hour:'2-digit',minute:'2-digit',second:'2-digit'}).formatToParts(new Date(now));
     const clock=Object.fromEntries(parts.map(p=>[p.type,p.value]));
     const current=Number(clock.hour)*3600+Number(clock.minute)*60+Number(clock.second);
+    const local=new Date(Number(now)+330*60*1000);
+    if(open!==null&&close!==null&&open>close&&current<close)local.setUTCDate(local.getUTCDate()-1);
+    const weekday=local.getUTCDay()||7,days=r.owner_open_weekdays;
+    if(days!==undefined&&(!Array.isArray(days)||!days.every(d=>Number.isInteger(d)&&d>=1&&d<=7)||!days.includes(weekday)))return true;
+    if(open===null||close===null||open===close)return false;
     return open<close?!(current>=open&&current<close):!(current>=open||current<close);
   }
   function safeImage(value,fallback){
@@ -45,7 +48,8 @@
           // Scheduling is for future deliveries; being closed *now* does not imply
           // unavailable future slots. Require owner opt-in and published hours.
           if(r.accepts_scheduled_delivery!==true||r.accepts_delivery!==true||r.delivery_paused===true
-             ||!r.opening_time||!r.closing_time||r.opening_time===r.closing_time)return false;
+             ||!r.opening_time||!r.closing_time||r.opening_time===r.closing_time
+             ||Array.isArray(r.owner_open_weekdays)&&r.owner_open_weekdays.length===0)return false;
           const horizon=Number(r.scheduled_horizon_days??3);
           const lead=Number(r.scheduled_lead_minutes??90);
           if(!Number.isInteger(horizon)||horizon<1||horizon>7

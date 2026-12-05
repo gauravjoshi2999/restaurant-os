@@ -1,0 +1,602 @@
+[
+  {
+    "kind": "action",
+    "id": "navigate",
+    "classification": "A",
+    "source_module": "core.js",
+    "source_ref": "core.js:fn:18773",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "back",
+    "classification": "A",
+    "source_module": "core.js",
+    "source_ref": "core.js:fn:18811",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "close-modal",
+    "classification": "A",
+    "source_module": "core.js",
+    "source_ref": "core.js:fn:18844",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "confirm-now",
+    "classification": "A",
+    "source_module": "core.js",
+    "source_ref": "core.js:fn:18948",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "more-search",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:9003",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "global-search",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:9108",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "search-results",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:10002",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "property-menu",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:10112",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "role-change",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:10858",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "switch-owner",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:10973",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "logo-preview",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:13233",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "mode-select",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:15171",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "zone-edit",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:17075",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "zone-remove",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:17878",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "test-printer",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:21476",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "preview-role",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:23396",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sample-alert",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:24593",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "notification-open",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:25303",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "notifications-read",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:25426",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "request-new",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:27172",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "request-detail",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:27832",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "request-reviewed",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:28282",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-tab",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:33422",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-period",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:33480",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-checkout",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:33582",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-recharge",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:34667",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-retry",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:36561",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-abandon",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:36649",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-renewal",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:36748",
+    "backend_note": "No automatic subscription renewal contract verified.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-receipt",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:37179",
+    "backend_note": "Paid receipts missing from existing frontend; verify backend receipt history before claiming.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-print",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:38086",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "sub-download",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:38173",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "usage-export",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:38393",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "connection-open",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:40749",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "connection-save",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:41446",
+    "backend_note": "Do not turn saved browser checklist into connected provider status.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "ticket-new",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:42749",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "ticket-open",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:43784",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "ticket-sample",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:44845",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "ticket-resolve",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:45143",
+    "backend_note": "Owner must not impersonate support or update admin status.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "audit-export",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:45922",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "backup-export",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:47015",
+    "backend_note": "Only scoped read-only records, excluding private IDs/secrets; not a full restorable backup.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "demo-reset",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:47843",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "comparison-search",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:54877",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "comparison-section",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:55002",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "screen-improvement",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:55074",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "explorer-search",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:57135",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "action",
+    "id": "retry-demo",
+    "classification": "A",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:58401",
+    "backend_note": "Local navigation, filter, print or explanatory UI; no business mutation.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-property",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:13615",
+    "backend_note": "Property config and restaurant profile approval boundaries; logo/vegetarian declaration absent.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-modules",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:15291",
+    "backend_note": "Use config command + housekeeping preferences; hotel-only room POS unsupported.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-hours",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:16815",
+    "backend_note": "Restaurant opening/closing and delivery_paused exist; weekdays not enforced.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-zone",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:17520",
+    "backend_note": "Named delivery zones exist; no PIN verification semantics.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-hotel-settings",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:19132",
+    "backend_note": "Policy command exists; same-day stay and business boundary changes not verified.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-billing",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:21114",
+    "backend_note": "Tax profile exists; invoice prefix/size/footer are unsupported persistent settings.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-permissions",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:23053",
+    "backend_note": "Replace simulated role matrix with actual named user bite_save_staff_access assignments.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "save-notifications",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:24320",
+    "backend_note": "Existing push device prefs and actual notices; no full persistent category inbox.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "request-create",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:27607",
+    "backend_note": "Exact reference presentation; read/write adapters use existing scoped backend contracts.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "sub-pay",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:35282",
+    "backend_note": "Production checkout/verify with server sales_available gate; no provider mutation during QA.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "ticket-create",
+    "classification": "B",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:43442",
+    "backend_note": "Owner ticket insert with UUID recovery supported; attachment storage absent.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "ticket-reply",
+    "classification": "C",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:44666",
+    "backend_note": "No Owner reply endpoint; admin_response is privileged.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  },
+  {
+    "kind": "form",
+    "id": "backup-import",
+    "classification": "D",
+    "source_module": "shell.js",
+    "source_ref": "shell.js:fn:47213",
+    "backend_note": "Preview-only privilege/success/reset behavior prohibited.",
+    "implementation_status": "not implemented",
+    "evidence": "Reference AST + current repo + live schema metadata; see IMPLEMENTATION_CONTRACT.md"
+  }
+]

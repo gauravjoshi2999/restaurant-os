@@ -1,0 +1,423 @@
+{
+  "roles": {
+    "reception": {
+      "guestEntry": true,
+      "expenseEntry": true,
+      "pos": false,
+      "orders": false,
+      "menu": false,
+      "finance": false,
+      "staff": false,
+      "settings": false
+    },
+    "accountant": {
+      "guestEntry": true,
+      "expenseEntry": true,
+      "pos": true,
+      "orders": false,
+      "menu": false,
+      "finance": true,
+      "staff": true,
+      "settings": false
+    }
+  },
+  "owner": "A.can returns true for owner",
+  "policies": [
+    {
+      "id": "core.js:fn:10675",
+      "name": "on",
+      "file": "src/core.js",
+      "line": 29,
+      "column": 59,
+      "end_line": 29,
+      "start_offset": 10675,
+      "end_offset": 10700,
+      "source": "(n,f){this.actions[n]=f;}",
+      "calls": [],
+      "writes": [
+        "this.actions[n]"
+      ]
+    },
+    {
+      "id": "core.js:fn:10705",
+      "name": "form",
+      "file": "src/core.js",
+      "line": 29,
+      "column": 89,
+      "end_line": 29,
+      "start_offset": 10705,
+      "end_offset": 10728,
+      "source": "(n,f){this.forms[n]=f;}",
+      "calls": [],
+      "writes": [
+        "this.forms[n]"
+      ]
+    },
+    {
+      "id": "core.js:fn:10732",
+      "name": "can",
+      "file": "src/core.js",
+      "line": 29,
+      "column": 116,
+      "end_line": 29,
+      "start_offset": 10732,
+      "end_offset": 10806,
+      "source": "(p){return this.s.role==='owner'||!!this.s.permissions[this.s.role]?.[p];}",
+      "calls": [],
+      "writes": []
+    },
+    {
+      "id": "core.js:fn:10810",
+      "name": "go",
+      "file": "src/core.js",
+      "line": 30,
+      "column": 2,
+      "end_line": 30,
+      "start_offset": 10810,
+      "end_offset": 11199,
+      "source": "(id,params={}){if(!this.routes[id]){this.issues.push('Missing route '+id);return this.toast('यह स्क्रीन अभी उपलब्ध नहीं है।');}if(this.view!==id||JSON.stringify(this.p)!==JSON.stringify(params))this.trail.push({id:this.view,p:this.p});this.view=id;this.p=params;this.close();try{history.pushState({id,params},'', '#'+id);}catch{}this.refresh();window.scrollTo({top:0,behavior:'instant'});}",
+      "calls": [
+        "core.js:call:10846",
+        "core.js:call:10891",
+        "core.js:call:10956",
+        "core.js:call:10981",
+        "core.js:call:11004",
+        "core.js:call:11072",
+        "core.js:call:11089",
+        "core.js:call:11139",
+        "core.js:call:11154"
+      ],
+      "writes": [
+        "this.view",
+        "this.p"
+      ]
+    },
+    {
+      "id": "core.js:fn:15167",
+      "name": "confirm",
+      "file": "src/core.js",
+      "line": 38,
+      "column": 7,
+      "end_line": 38,
+      "start_offset": 15167,
+      "end_offset": 15614,
+      "source": "(o){const role=this.s.role,permission=this.routes[this.view]?.permission;this._confirm=()=>{if(this.s.role!==role||(permission&&!this.can(permission)))return this.toast('Role बदल गया है। यह काम फिर से खोलकर जाँचें।');return o.onConfirm?.();};this.modal({title:o.title,body:typeof o.body==='string'?o.body:'',footer:this.btn('रद्द करें','close-modal',{},'secondary')+this.btn(o.label||'पुष्टि करें','confirm-now',{},o.danger?'danger':'primary')});}",
+      "calls": [
+        "core.js:call:15482",
+        "core.js:call:15533",
+        "core.js:call:15409"
+      ],
+      "writes": [
+        "this._confirm"
+      ]
+    },
+    {
+      "id": "core.js:fn:16194",
+      "name": "post",
+      "file": "src/core.js",
+      "line": 42,
+      "column": 4,
+      "end_line": 42,
+      "start_offset": 16194,
+      "end_offset": 16586,
+      "source": "(x){if(!x.id)throw new Error('Ledger entry requires stable id');if(this.s.ledger.some(y=>y.id===x.id))return false;const n=Number(x.amountPaise??Math.round(Number(x.amount||0)*100));if(!Number.isFinite(n)||!Number.isInteger(n)||(x.kind!=='sale-adjustment'&&n<0))throw new Error('Invalid preview amount');this.s.ledger.push({...x,amountPaise:n,day:x.day||this.today});this.save();return true;}",
+      "calls": [
+        "core.js:call:16261",
+        "core.js:call:16350",
+        "core.js:call:16339",
+        "core.js:call:16317",
+        "core.js:call:16380",
+        "core.js:call:16401",
+        "core.js:call:16498",
+        "core.js:call:16561"
+      ],
+      "writes": []
+    },
+    {
+      "id": "core.js:fn:16598",
+      "name": "recordSale",
+      "file": "src/core.js",
+      "line": 43,
+      "column": 10,
+      "end_line": 43,
+      "start_offset": 16598,
+      "end_offset": 17674,
+      "source": "(sale){if((sale.payments||[]).some(p=>p.method==='cash'&&this.ops?.cashAllowed&&!this.ops.cashAllowed(p.date||sale.day||this.today,'cash')))return false;const id=sale.sourceId;if(!id||this.s.sales.some(x=>x.sourceId===id))return false;const n=Math.round(Number(sale.amountPaise));if(!(n>=0))throw new Error('Invalid sale');this.s.sales.push(clone(sale));this.post({id:id+'/sale',kind:'sale',source:sale.source||'pos',day:sale.day||this.today,amountPaise:n,method:sale.roomId?'credit':sale.customerId&&!sale.payments?.length?'credit':sale.payments?.[0]?.method||'credit',account:sale.roomId?'Guest folio':'Business sales',ref:sale.ref||id,customerId:sale.customerId,roomId:sale.roomId,description:sale.description||'POS bill '+id});(sale.payments||[]).forEach((p,i)=>this.post({id:id+'/'+(p.id||'P'+i),kind:'collection',source:sale.source||'pos',day:p.date||sale.day||this.today,amountPaise:Math.round(p.amountPaise),method:p.method,account:p.account||p.method,ref:sale.ref||id,customerId:sale.customerId,description:p.reference||'Bill receipt '+id}));this.save();return true;}",
+      "calls": [
+        "core.js:call:16608",
+        "core.js:call:16782",
+        "core.js:call:16852",
+        "core.js:call:16841",
+        "core.js:call:16939",
+        "core.js:call:16921",
+        "core.js:call:16952",
+        "core.js:call:17329",
+        "core.js:call:17649"
+      ],
+      "writes": []
+    },
+    {
+      "id": "hotel.js:fn:9929",
+      "name": "post",
+      "file": "src/hotel.js",
+      "line": 40,
+      "column": 0,
+      "end_line": 40,
+      "start_offset": 9929,
+      "end_offset": 10224,
+      "source": "function post(kind,amountPaise,ref,description,method='credit',extra={}){return A.post({id:A.uid('H-'+kind),day,kind,source:'hotel',amountPaise,method,account:method==='cash'?'Cash drawer':method==='upi'?'UPI account':method==='card'?'Card settlement':'Guest ledger',ref,description,...extra});}",
+      "calls": [
+        "hotel.js:call:10020",
+        "hotel.js:call:10009"
+      ],
+      "writes": []
+    },
+    {
+      "id": "hotel.js:fn:62703",
+      "name": "permitted",
+      "file": "src/hotel.js",
+      "line": 109,
+      "column": 0,
+      "end_line": 109,
+      "start_offset": 62703,
+      "end_offset": 62810,
+      "source": "function permitted(permissions){return permissions.every(p=>p==='finance'?needFinance():needGuestEntry());}",
+      "calls": [
+        "hotel.js:call:62742"
+      ],
+      "writes": []
+    },
+    {
+      "id": "hotel.js:fn:62811",
+      "name": "confirmHotel",
+      "file": "src/hotel.js",
+      "line": 110,
+      "column": 0,
+      "end_line": 110,
+      "start_offset": 62811,
+      "end_offset": 63021,
+      "source": "function confirmHotel(options){const permissions=[...hotelDispatchPermissions],onConfirm=options.onConfirm;A.confirm({...options,onConfirm:()=>{if(!permitted(permissions))return false;return onConfirm?.();}});}",
+      "calls": [
+        "hotel.js:call:62918"
+      ],
+      "writes": []
+    },
+    {
+      "id": "hotel.js:fn:116998",
+      "name": "cashAllowed",
+      "file": "src/hotel.js",
+      "line": 243,
+      "column": 0,
+      "end_line": 243,
+      "start_offset": 116998,
+      "end_offset": 117109,
+      "source": "function cashAllowed(method){return typeof A.ops?.cashAllowed==='function'?A.ops.cashAllowed(day,method):true;}",
+      "calls": [
+        "hotel.js:call:117073"
+      ],
+      "writes": []
+    },
+    {
+      "id": "hotel.js:fn:118667",
+      "name": "handlerPermissions",
+      "file": "src/hotel.js",
+      "line": 257,
+      "column": 0,
+      "end_line": 257,
+      "start_offset": 118667,
+      "end_offset": 119122,
+      "source": "function handlerPermissions(name,args={}){if(financialHandlers.has(name))return ['finance'];if(name==='h-checkin'&&draft().step===3&&paise(draft().advance)+paise(draft().security)>0)return ['guestEntry','finance'];if(name==='h-booking-save'&&!args.id&&paise(args.advance)>0)return ['guestEntry','finance'];if((name==='h-cancel'||name==='h-cancel-save')&&(held(stay(args.id))>0||paise(args.retain)>0))return ['guestEntry','finance'];return ['guestEntry'];}",
+      "calls": [
+        "hotel.js:call:118712",
+        "hotel.js:call:118782",
+        "hotel.js:call:118806",
+        "hotel.js:call:118800",
+        "hotel.js:call:118829",
+        "hotel.js:call:118823",
+        "hotel.js:call:118919",
+        "hotel.js:call:119027",
+        "hotel.js:call:119022",
+        "hotel.js:call:119045"
+      ],
+      "writes": []
+    },
+    {
+      "id": "hotel.js:fn:119603",
+      "name": "stripFinanceControls",
+      "file": "src/hotel.js",
+      "line": 261,
+      "column": 0,
+      "end_line": 261,
+      "start_offset": 119603,
+      "end_offset": 119854,
+      "source": "function stripFinanceControls(html){if(A.can('finance'))return html;return html.replace(/<button\\b[^>]*data-act=\"(h-open-folio|h-amend|h-move|h-deposit|h-checkout-start|h-invoice|h-extra|h-payment|h-food|h-food-select)\"[^>]*>[\\s\\S]*?<\\/button>/g,'');}",
+      "calls": [
+        "hotel.js:call:119642",
+        "hotel.js:call:119678"
+      ],
+      "writes": []
+    },
+    {
+      "id": "restaurant.js:fn:5399",
+      "name": "permitted",
+      "file": "src/restaurant.js",
+      "line": 31,
+      "column": 0,
+      "end_line": 31,
+      "start_offset": 5399,
+      "end_offset": 5758,
+      "source": "function permitted(permission){if(!permission||A.can(permission))return true;A.modal({title:'इस काम की अनुमति नहीं है',body:A.note('वर्तमान role को '+({pos:'POS बिलिंग',orders:'ऑनलाइन ऑर्डर',menu:'मेन्यू बदलाव',finance:'हिसाब और रिपोर्ट'}[permission]||permission)+' की अनुमति नहीं है। Owner की permissions में यह काम अलग से दिया जा सकता है।')});return false;}",
+      "calls": [
+        "restaurant.js:call:5446",
+        "restaurant.js:call:5523",
+        "restaurant.js:call:5476"
+      ],
+      "writes": []
+    },
+    {
+      "id": "restaurant.js:fn:5759",
+      "name": "actionPermission",
+      "file": "src/restaurant.js",
+      "line": 32,
+      "column": 0,
+      "end_line": 32,
+      "start_offset": 5759,
+      "end_offset": 6475,
+      "source": "function actionPermission(id,args={}){if(id==='r-close'||id==='r-filter-qrCategory')return '';if(id==='r-search')return A.routes[A.view]?.permission||'';if(id.startsWith('r-menu-')||id.startsWith('r-addon-')||id.startsWith('r-variant-')||id.startsWith('r-photo-')||['r-filter-menuCategory','r-filter-menuChannel'].includes(id))return 'menu';if(id.startsWith('r-order-')||id.startsWith('r-review-')||['r-filter-orderStatus','r-filter-orderType','r-filter-reviewFilter'].includes(id))return 'orders';if(id.startsWith('r-report-')||id==='r-filter-reportSource')return 'finance';if(id.startsWith('r-refund')){const r=R.refunds.find(x=>x.id===args.id);return (args.type||r?.type)==='online'?'orders':'pos';}return 'pos';}",
+      "calls": [
+        "restaurant.js:call:5915",
+        "restaurant.js:call:5941",
+        "restaurant.js:call:5968",
+        "restaurant.js:call:5997",
+        "restaurant.js:call:6024",
+        "restaurant.js:call:6103",
+        "restaurant.js:call:6130",
+        "restaurant.js:call:6158",
+        "restaurant.js:call:6260",
+        "restaurant.js:call:6337",
+        "restaurant.js:call:6372"
+      ],
+      "writes": []
+    },
+    {
+      "id": "restaurant.js:fn:6485",
+      "name": "on",
+      "file": "src/restaurant.js",
+      "line": 33,
+      "column": 9,
+      "end_line": 33,
+      "start_offset": 6485,
+      "end_offset": 6614,
+      "source": "(id,fn)=>{actions.push(id);A.on(id,(args,el,ev)=>{if(permitted(actionPermission(id,args)))return fn(args,el,ev);return false;});}",
+      "calls": [
+        "restaurant.js:call:6495",
+        "restaurant.js:call:6512"
+      ],
+      "writes": []
+    },
+    {
+      "id": "restaurant.js:fn:6626",
+      "name": "form",
+      "file": "src/restaurant.js",
+      "line": 33,
+      "column": 150,
+      "end_line": 33,
+      "start_offset": 6626,
+      "end_offset": 6746,
+      "source": "(id,fn)=>{forms.push(id);A.form(id,(v,el,ev)=>{if(permitted(actionPermission(id,v)))return fn(v,el,ev);return false;});}",
+      "calls": [
+        "restaurant.js:call:6636",
+        "restaurant.js:call:6651"
+      ],
+      "writes": []
+    },
+    {
+      "id": "operations.js:fn:6568",
+      "name": "form",
+      "file": "src/operations.js",
+      "line": 34,
+      "column": 13,
+      "end_line": 34,
+      "start_offset": 6568,
+      "end_offset": 6874,
+      "source": "(name,body,label,hidden={})=>`<form data-form=\"${name}\">${Object.entries(hidden).map(([k,v])=>`<input type=\"hidden\" name=\"${E(k)}\" value=\"${E(v)}\">`).join('')}${body}<div class=\"form-actions\">${B('वापस','op-close',{},'secondary')}<button class=\"btn primary\" type=\"submit\">${E(label)}</button></div></form>`",
+      "calls": [
+        "operations.js:call:6626",
+        "operations.js:call:6626",
+        "operations.js:call:6626",
+        "operations.js:call:6762",
+        "operations.js:call:6842"
+      ],
+      "writes": []
+    },
+    {
+      "id": "operations.js:fn:31412",
+      "name": "cashAllowed",
+      "file": "src/operations.js",
+      "line": 114,
+      "column": 2,
+      "end_line": 114,
+      "start_offset": 31412,
+      "end_offset": 31725,
+      "source": "function cashAllowed(day,method){if(method==='cash'&&O.cashClosings.some(x=>x.day===day&&x.status==='closed')){A.modal({title:'इस दिन का Cash closing सेव है',body:A.note('पहले closing को कारण के साथ दोबारा खोलें, फिर इस दिन का नया नकद रिकॉर्ड जोड़ें।')+N('Cashbook खोलें','cashbook')});return false;}return true;}",
+      "calls": [
+        "operations.js:call:31465",
+        "operations.js:call:31575",
+        "operations.js:call:31665",
+        "operations.js:call:31523"
+      ],
+      "writes": []
+    },
+    {
+      "id": "operations.js:fn:98014",
+      "name": "inventoryWrite",
+      "file": "src/operations.js",
+      "line": 232,
+      "column": 2,
+      "end_line": 232,
+      "start_offset": 98014,
+      "end_offset": 98281,
+      "source": "function inventoryWrite(name){return /^(op-stock-|op-recipe-|op-waste-)/.test(name)&&!/(detail|export)$/.test(name)||['op-purchase-edit','op-purchase-add-line','op-purchase-remove-line','op-purchase-save','op-purchase-receive','op-purchase-received'].includes(name);}",
+      "calls": [
+        "operations.js:call:98051",
+        "operations.js:call:98100",
+        "operations.js:call:98131"
+      ],
+      "writes": []
+    },
+    {
+      "id": "operations.js:fn:98721",
+      "name": "operationPermission",
+      "file": "src/operations.js",
+      "line": 234,
+      "column": 2,
+      "end_line": 242,
+      "start_offset": 98721,
+      "end_offset": 99259,
+      "source": "function operationPermission(name,args={}){\n    if(name==='op-close'||name==='op-cash-live')return '';\n    if(name==='op-expense-edit'||name==='op-expense-save')return args.id?'finance':'expenseEntry';\n    if(/^op-(staff|advance|attendance|leave|payroll|salary)/.test(name))return 'staff';\n    if(name==='op-export'&&args.kind==='attendance')return 'staff';\n    if(name==='op-search'&&['staff','attendance','leave'].includes(args.key))return 'staff';\n    if(/^op-filter-(staff|leave)$/.test(name))return 'staff';\n    return 'finance';\n  }",
+      "calls": [
+        "operations.js:call:98930",
+        "operations.js:call:99106",
+        "operations.js:call:99179"
+      ],
+      "writes": []
+    },
+    {
+      "id": "operations.js:fn:99262",
+      "name": "permissionDenied",
+      "file": "src/operations.js",
+      "line": 243,
+      "column": 2,
+      "end_line": 243,
+      "start_offset": 99262,
+      "end_offset": 99492,
+      "source": "function permissionDenied(){A.modal({title:'इस काम की अनुमति चाहिए',body:A.note('आपकी चुनी हुई demo role को यह जानकारी या बदलाव करने की अनुमति नहीं है। Owner Settings में अनुमति बदल सकते हैं।')+N('सभी काम','more')});return false;}",
+      "calls": [
+        "operations.js:call:99335",
+        "operations.js:call:99456",
+        "operations.js:call:99290"
+      ],
+      "writes": []
+    }
+  ]
+}

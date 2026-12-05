@@ -1,5 +1,5 @@
 'use strict';
-const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs');
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const html=fs.readFileSync('index.html','utf8');
 const workflow=fs.readFileSync('.github/workflows/bite-android-signed-manual.yml','utf8');
 const register=fs.readFileSync('supabase/functions/bite-owner-push-register/index.ts','utf8');
@@ -35,7 +35,9 @@ test('Push dispatcher requires private secret and checks live paid-platform orde
 test('Partner token registration is voluntary, refreshes only for owner and revokes on logout',()=>{
  assert.match(html,/async function syncOwnerPushToken\(force=false\)/);
  assert.match(html,/access\.role!=='owner'/);
- assert.match(html,/auth\.session\.user\.id!==currentUser\.id/);
+ assert.match(html,/auth\.session\.user\.id!==userId/);
+ assert.match(html,/if\(!isCurrent\(\)\|\|authError/);
+ assert.match(html,/body:\{restaurant_id:restaurantId,fcm_token:token/);
  assert.match(html,/bite-owner-push-register/);
  const logout=html.slice(html.indexOf('async function logout(){'),html.indexOf('async function loadCloudData()',html.indexOf('async function logout(){')));
  assert.match(logout,/action:'unregister'/);
@@ -104,4 +106,32 @@ test('Real order push uses the actual orders.order_code field (not nonexistent c
  assert.match(dispatch,/\.eq\("id",ev\.order_id\)\.eq\("restaurant_id",ev\.restaurant_id\)/);
  assert.match(dispatch,/order\.status!=="Received"/,'Older completed orders must never fire again');
  assert.match(dispatch,/finance\?\.payment_status!=="paid"/,'Unpaid orders cannot trigger owner push');
+});
+
+function pushSyncHarness(){
+ const start=html.indexOf('let ownerPushToken=null'),end=html.indexOf("document.addEventListener('visibilitychange'",start);
+ assert(start>0&&end>start,'Actual native token-sync function remains extractable');
+ let session=async()=>({data:{session:{user:{id:'owner-a'}}},error:null}),enable=async()=>({token:'synthetic-fcm-token-'.repeat(3),supports_order_actions:true}),register=async()=>({data:{registered:true},error:null});
+ const calls=[],context={currentUser:{id:'owner-a'},access:{role:'owner',restaurantId:'restaurant-a',property:{id:'property-a'}},Date,console:{warn(){}},window:{Capacitor:{Plugins:{BiteOwnerPush:{enable:async()=>{calls.push({kind:'enable'});return enable();}}}}},sb:{auth:{getSession:async()=>{calls.push({kind:'session'});return session();}},functions:{invoke:async(name,args)=>{calls.push({kind:'register',name,args:JSON.parse(JSON.stringify(args))});return register();}}}};
+ vm.runInNewContext(html.slice(start,end)+'\n;globalThis.readPushSyncState=()=>({token:ownerPushToken,restaurantId:ownerPushRestaurantId,busy:ownerPushSyncBusy,lastSync:lastOwnerPushSync});',context);
+ return{context,calls,setSession:fn=>session=fn,setEnable:fn=>enable=fn,setRegister:fn=>register=fn};
+}
+function pushDeferred(){let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};}
+test('actual native sync cannot register after user, restaurant, property or Owner-role changes during session/enable await',async()=>{
+ const changes=[c=>{c.currentUser={id:'owner-b'};},c=>{c.access.restaurantId='restaurant-b';},c=>{c.access.property.id='property-b';},c=>{c.access.role='manager';}];
+ for(const stage of ['session','enable'])for(const change of changes){
+  const h=pushSyncHarness(),wait=pushDeferred();if(stage==='session')h.setSession(()=>wait.promise);else h.setEnable(()=>wait.promise);
+  const pending=h.context.syncOwnerPushToken(true);await Promise.resolve();await Promise.resolve();change(h.context);
+  wait.resolve(stage==='session'?{data:{session:{user:{id:'owner-a'}}},error:null}:{token:'synthetic-fcm-token-'.repeat(3),supports_order_actions:true});
+  assert.equal(await pending,false,stage);assert.equal(h.calls.filter(c=>c.kind==='register').length,0,stage+' must not send register');
+  if(stage==='session')assert.equal(h.calls.filter(c=>c.kind==='enable').length,0,'stale session must not enable native push');
+  assert.equal(h.context.readPushSyncState().token,null);assert.equal(h.context.readPushSyncState().busy,false);
+ }
+});
+test('actual native sync uses captured outlet and never records token state from a stale registration response',async()=>{
+ const h=pushSyncHarness(),wait=pushDeferred();h.setRegister(()=>wait.promise);const pending=h.context.syncOwnerPushToken(true);
+ for(let i=0;i<8&&!h.calls.some(c=>c.kind==='register');i++)await Promise.resolve();
+ const call=h.calls.find(c=>c.kind==='register');assert(call);assert.equal(call.args.body.restaurant_id,'restaurant-a');h.context.access.restaurantId='restaurant-b';wait.resolve({data:{registered:true},error:null});
+ assert.equal(await pending,false);assert.equal(h.context.readPushSyncState().token,null);assert.equal(h.context.readPushSyncState().restaurantId,null);assert.equal(h.context.readPushSyncState().lastSync,0);
+ const ok=pushSyncHarness();assert.equal(await ok.context.syncOwnerPushToken(true),true);assert.equal(ok.context.readPushSyncState().restaurantId,'restaurant-a');assert.equal(ok.calls.filter(c=>c.kind==='register').length,1);
 });

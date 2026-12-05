@@ -1,0 +1,5786 @@
+[
+  {
+    "id": "hotel",
+    "title": "होटल के कमरे",
+    "subtitle": "Front desk · कमरे, arrivals और departures",
+    "section": "hotel",
+    "icon": "hotel",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "rooms",
+    "backend_source": [
+      "room_save",
+      "room_status",
+      "room_privacy"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "hotel::default",
+      "hotel::grid",
+      "hotel::list",
+      "hotel::timeline",
+      "hotel::reception",
+      "hotel::housekeeping-off"
+    ],
+    "observed_instances": [
+      "hotel::default::control:1",
+      "hotel::default::control:3",
+      "hotel::default::control:5",
+      "hotel::default::control:7",
+      "hotel::default::control:9",
+      "hotel::default::control:11",
+      "hotel::default::control:13",
+      "hotel::default::control:21",
+      "hotel::default::control:25",
+      "hotel::default::control:30",
+      "hotel::default::control:55",
+      "hotel::default::control:58",
+      "hotel::default::control:64",
+      "hotel::default::control:66",
+      "hotel::default::control:70",
+      "hotel::default::control:78",
+      "hotel::default::control:80",
+      "hotel::default::control:81",
+      "hotel::default::control:82",
+      "hotel::default::control:83",
+      "hotel::default::control:84",
+      "hotel::default::control:87",
+      "hotel::default::control:88",
+      "hotel::default::control:89",
+      "hotel::default::control:108",
+      "hotel::default::control:110",
+      "hotel::default::control:129",
+      "hotel::default::control:131",
+      "hotel::default::control:152",
+      "hotel::default::control:154",
+      "hotel::default::control:173",
+      "hotel::default::control:175",
+      "hotel::default::control:196",
+      "hotel::default::control:198",
+      "hotel::default::control:219",
+      "hotel::default::control:221",
+      "hotel::default::control:242",
+      "hotel::default::control:244",
+      "hotel::default::control:255",
+      "hotel::default::control:265",
+      "hotel::grid::control:1",
+      "hotel::grid::control:3",
+      "hotel::grid::control:5",
+      "hotel::grid::control:7",
+      "hotel::grid::control:9",
+      "hotel::grid::control:11",
+      "hotel::grid::control:13",
+      "hotel::grid::control:21",
+      "hotel::grid::control:25",
+      "hotel::grid::control:30",
+      "hotel::grid::control:55",
+      "hotel::grid::control:58",
+      "hotel::grid::control:64",
+      "hotel::grid::control:66",
+      "hotel::grid::control:70",
+      "hotel::grid::control:78",
+      "hotel::grid::control:80",
+      "hotel::grid::control:81",
+      "hotel::grid::control:82",
+      "hotel::grid::control:83",
+      "hotel::grid::control:84",
+      "hotel::grid::control:87",
+      "hotel::grid::control:88",
+      "hotel::grid::control:89",
+      "hotel::grid::control:108",
+      "hotel::grid::control:110",
+      "hotel::grid::control:129",
+      "hotel::grid::control:131",
+      "hotel::grid::control:152",
+      "hotel::grid::control:154",
+      "hotel::grid::control:173",
+      "hotel::grid::control:175",
+      "hotel::grid::control:196",
+      "hotel::grid::control:198",
+      "hotel::grid::control:219",
+      "hotel::grid::control:221",
+      "hotel::grid::control:242",
+      "hotel::grid::control:244",
+      "hotel::grid::control:255",
+      "hotel::grid::control:265",
+      "hotel::list::control:1",
+      "hotel::list::control:3",
+      "hotel::list::control:5",
+      "hotel::list::control:7",
+      "hotel::list::control:9",
+      "hotel::list::control:11",
+      "hotel::list::control:13",
+      "hotel::list::control:21",
+      "hotel::list::control:25",
+      "hotel::list::control:30",
+      "hotel::list::control:55",
+      "hotel::list::control:58",
+      "hotel::list::control:64",
+      "hotel::list::control:66",
+      "hotel::list::control:70",
+      "hotel::list::control:78",
+      "hotel::list::control:80",
+      "hotel::list::control:81",
+      "hotel::list::control:82",
+      "hotel::list::control:83",
+      "hotel::list::control:84",
+      "hotel::list::control:87",
+      "hotel::list::control:88",
+      "hotel::list::control:89",
+      "hotel::list::control:108",
+      "hotel::list::control:110",
+      "hotel::list::control:129",
+      "hotel::list::control:131",
+      "hotel::list::control:152",
+      "hotel::list::control:154",
+      "hotel::list::control:173",
+      "hotel::list::control:175",
+      "hotel::list::control:196",
+      "hotel::list::control:198",
+      "hotel::list::control:219",
+      "hotel::list::control:221",
+      "hotel::list::control:242",
+      "hotel::list::control:244",
+      "hotel::list::control:255",
+      "hotel::list::control:265",
+      "hotel::timeline::control:1",
+      "hotel::timeline::control:3",
+      "hotel::timeline::control:5",
+      "hotel::timeline::control:7",
+      "hotel::timeline::control:9",
+      "hotel::timeline::control:11",
+      "hotel::timeline::control:13",
+      "hotel::timeline::control:21",
+      "hotel::timeline::control:25",
+      "hotel::timeline::control:30",
+      "hotel::timeline::control:55",
+      "hotel::timeline::control:58",
+      "hotel::timeline::control:64",
+      "hotel::timeline::control:66",
+      "hotel::timeline::control:70",
+      "hotel::timeline::control:78",
+      "hotel::timeline::control:80",
+      "hotel::timeline::control:81",
+      "hotel::timeline::control:82",
+      "hotel::timeline::control:83",
+      "hotel::timeline::control:84",
+      "hotel::timeline::control:87",
+      "hotel::timeline::control:88",
+      "hotel::timeline::control:89",
+      "hotel::timeline::control:108",
+      "hotel::timeline::control:118",
+      "hotel::timeline::control:128",
+      "hotel::timeline::control:138",
+      "hotel::timeline::control:148",
+      "hotel::timeline::control:158",
+      "hotel::timeline::control:168",
+      "hotel::timeline::control:178",
+      "hotel::timeline::control:188",
+      "hotel::reception::control:1",
+      "hotel::reception::control:3",
+      "hotel::reception::control:5",
+      "hotel::reception::control:7",
+      "hotel::reception::control:9",
+      "hotel::reception::control:11",
+      "hotel::reception::control:19",
+      "hotel::reception::control:23",
+      "hotel::reception::control:28",
+      "hotel::reception::control:53",
+      "hotel::reception::control:56",
+      "hotel::reception::control:62",
+      "hotel::reception::control:64",
+      "hotel::reception::control:68",
+      "hotel::reception::control:76",
+      "hotel::reception::control:78",
+      "hotel::reception::control:79",
+      "hotel::reception::control:80",
+      "hotel::reception::control:81",
+      "hotel::reception::control:82",
+      "hotel::reception::control:85",
+      "hotel::reception::control:86",
+      "hotel::reception::control:87",
+      "hotel::reception::control:106",
+      "hotel::reception::control:125",
+      "hotel::reception::control:146",
+      "hotel::reception::control:148",
+      "hotel::reception::control:167",
+      "hotel::reception::control:169",
+      "hotel::reception::control:190",
+      "hotel::reception::control:192",
+      "hotel::reception::control:213",
+      "hotel::reception::control:215",
+      "hotel::reception::control:236",
+      "hotel::reception::control:238",
+      "hotel::reception::control:249",
+      "hotel::housekeeping-off::control:1",
+      "hotel::housekeeping-off::control:3",
+      "hotel::housekeeping-off::control:5",
+      "hotel::housekeeping-off::control:7",
+      "hotel::housekeeping-off::control:9",
+      "hotel::housekeeping-off::control:11",
+      "hotel::housekeeping-off::control:19",
+      "hotel::housekeeping-off::control:23",
+      "hotel::housekeeping-off::control:28",
+      "hotel::housekeeping-off::control:53",
+      "hotel::housekeeping-off::control:56",
+      "hotel::housekeeping-off::control:62",
+      "hotel::housekeeping-off::control:64",
+      "hotel::housekeeping-off::control:68",
+      "hotel::housekeeping-off::control:76",
+      "hotel::housekeeping-off::control:78",
+      "hotel::housekeeping-off::control:79",
+      "hotel::housekeeping-off::control:80",
+      "hotel::housekeeping-off::control:81",
+      "hotel::housekeeping-off::control:84",
+      "hotel::housekeeping-off::control:85",
+      "hotel::housekeeping-off::control:86",
+      "hotel::housekeeping-off::control:105",
+      "hotel::housekeeping-off::control:107",
+      "hotel::housekeeping-off::control:126",
+      "hotel::housekeeping-off::control:128",
+      "hotel::housekeeping-off::control:149",
+      "hotel::housekeeping-off::control:151",
+      "hotel::housekeeping-off::control:170",
+      "hotel::housekeeping-off::control:172",
+      "hotel::housekeeping-off::control:193",
+      "hotel::housekeeping-off::control:195",
+      "hotel::housekeeping-off::control:216",
+      "hotel::housekeeping-off::control:218",
+      "hotel::housekeeping-off::control:239",
+      "hotel::housekeeping-off::control:241",
+      "hotel::housekeeping-off::control:252",
+      "hotel::housekeeping-off::control:262"
+    ],
+    "observed_states": [
+      "hotel::default",
+      "hotel::grid",
+      "hotel::housekeeping-off",
+      "hotel::list",
+      "hotel::reception",
+      "hotel::timeline"
+    ],
+    "default_actions": [
+      "h-board-date",
+      "h-board-floor",
+      "h-board-search",
+      "h-board-status",
+      "h-board-view",
+      "h-booking-new",
+      "h-business-day",
+      "h-open-booking",
+      "h-open-folio",
+      "h-open-hk",
+      "h-open-room",
+      "h-open-stay",
+      "h-room-edit",
+      "h-room-status",
+      "h-start",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:hotel"
+  },
+  {
+    "id": "room-detail",
+    "title": "कमरे की जानकारी",
+    "subtitle": "कमरा, ठहराव और अगला काम",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "rooms (room-details editor)",
+    "backend_source": [
+      "room_save",
+      "room_status",
+      "room_privacy"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "room-detail::default"
+    ],
+    "observed_instances": [
+      "room-detail::default::control:11",
+      "room-detail::default::control:39",
+      "room-detail::default::control:41",
+      "room-detail::default::control:48",
+      "room-detail::default::control:55",
+      "room-detail::default::control:61",
+      "room-detail::default::control:67",
+      "room-detail::default::control:82",
+      "room-detail::default::control:108",
+      "room-detail::default::control:112"
+    ],
+    "observed_states": [
+      "room-detail::default"
+    ],
+    "default_actions": [
+      "h-amend",
+      "h-booking-new",
+      "h-checkout-start",
+      "h-deposit",
+      "h-dnd",
+      "h-guest-profile",
+      "h-move",
+      "h-open-stay",
+      "h-payment",
+      "h-room-edit"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:room-detail"
+  },
+  {
+    "id": "hotel-stay",
+    "title": "ठहराव का पूरा रिकॉर्ड",
+    "subtitle": "Guest, room history और folio एक जगह",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "C: new audited persistent contract required for reference semantics",
+    "production_route": "rooms / folios / stay-options",
+    "backend_source": [
+      "extend",
+      "reservation_edit",
+      "reverse",
+      "charge"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "hotel-stay::default",
+      "hotel-stay::reception"
+    ],
+    "observed_instances": [
+      "hotel-stay::default::control:9",
+      "hotel-stay::default::control:41",
+      "hotel-stay::default::control:47",
+      "hotel-stay::default::control:54",
+      "hotel-stay::default::control:61",
+      "hotel-stay::default::control:67",
+      "hotel-stay::default::control:73",
+      "hotel-stay::default::control:112",
+      "hotel-stay::default::control:116",
+      "hotel-stay::reception::control:9",
+      "hotel-stay::reception::control:41"
+    ],
+    "observed_states": [
+      "hotel-stay::default",
+      "hotel-stay::reception"
+    ],
+    "default_actions": [
+      "h-amend",
+      "h-checkout-start",
+      "h-guest-profile",
+      "h-invoice",
+      "h-move",
+      "h-open-folio",
+      "h-payment"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:hotel-stay"
+  },
+  {
+    "id": "checkin",
+    "title": "नया चेक-इन",
+    "subtitle": "दोनों ID, agreed rent और अंतिम review",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "hotel-register",
+    "backend_source": [
+      "guest_save",
+      "private_ids",
+      "reservation_quote",
+      "reserve",
+      "family",
+      "checkin"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "checkin::default",
+      "checkin::step1",
+      "checkin::step2",
+      "checkin::step3",
+      "checkin::reception"
+    ],
+    "observed_instances": [
+      "checkin::default::control:10",
+      "checkin::default::control:32",
+      "checkin::default::control:49",
+      "checkin::default::control:50",
+      "checkin::default::control:60",
+      "checkin::default::control:61",
+      "checkin::default::control:65",
+      "checkin::default::control:67",
+      "checkin::step1::control:10",
+      "checkin::step1::control:32",
+      "checkin::step1::control:47",
+      "checkin::step1::control:48",
+      "checkin::step1::control:55",
+      "checkin::step1::control:56",
+      "checkin::step1::control:60",
+      "checkin::step1::control:62",
+      "checkin::step2::control:14",
+      "checkin::step2::control:19",
+      "checkin::step2::control:27",
+      "checkin::step2::control:31",
+      "checkin::step2::control:35",
+      "checkin::step2::control:39",
+      "checkin::step2::control:46",
+      "checkin::step2::control:51",
+      "checkin::step2::control:64",
+      "checkin::step2::control:68",
+      "checkin::step2::control:72",
+      "checkin::step2::control:75",
+      "checkin::step2::control:81",
+      "checkin::step2::control:84",
+      "checkin::step2::control:87",
+      "checkin::step2::control:94",
+      "checkin::step2::control:101",
+      "checkin::step2::control:103",
+      "checkin::step3::control:47",
+      "checkin::step3::control:49",
+      "checkin::reception::control:10",
+      "checkin::reception::control:32",
+      "checkin::reception::control:49",
+      "checkin::reception::control:50",
+      "checkin::reception::control:60",
+      "checkin::reception::control:61",
+      "checkin::reception::control:65",
+      "checkin::reception::control:67"
+    ],
+    "observed_states": [
+      "checkin::default",
+      "checkin::reception",
+      "checkin::step1",
+      "checkin::step2",
+      "checkin::step3"
+    ],
+    "default_actions": [
+      "h-checkin-back",
+      "h-demo-guest",
+      "h-demo-id",
+      "h-draft-change",
+      "h-draft-room",
+      "h-id-file",
+      "h-repeat-guest",
+      "navigate"
+    ],
+    "default_form_handlers": [
+      "h-checkin"
+    ],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:checkin"
+  },
+  {
+    "id": "family-checkin",
+    "title": "परिवार / ग्रुप चेक-इन",
+    "subtitle": "हर कमरे का rent और occupancy अलग तय करें",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "hotel-register (Family / Multiple Rooms)",
+    "backend_source": [
+      "guest_save",
+      "private_ids",
+      "reservation_quote",
+      "reserve",
+      "family",
+      "checkin"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "family-checkin::default",
+      "family-checkin::step1",
+      "family-checkin::step2",
+      "family-checkin::step3"
+    ],
+    "observed_instances": [
+      "family-checkin::default::control:10",
+      "family-checkin::default::control:32",
+      "family-checkin::default::control:49",
+      "family-checkin::default::control:50",
+      "family-checkin::default::control:60",
+      "family-checkin::default::control:61",
+      "family-checkin::default::control:65",
+      "family-checkin::default::control:67",
+      "family-checkin::step1::control:10",
+      "family-checkin::step1::control:32",
+      "family-checkin::step1::control:47",
+      "family-checkin::step1::control:48",
+      "family-checkin::step1::control:55",
+      "family-checkin::step1::control:56",
+      "family-checkin::step1::control:60",
+      "family-checkin::step1::control:62",
+      "family-checkin::step2::control:14",
+      "family-checkin::step2::control:19",
+      "family-checkin::step2::control:27",
+      "family-checkin::step2::control:31",
+      "family-checkin::step2::control:35",
+      "family-checkin::step2::control:39",
+      "family-checkin::step2::control:46",
+      "family-checkin::step2::control:51",
+      "family-checkin::step2::control:64",
+      "family-checkin::step2::control:68",
+      "family-checkin::step2::control:72",
+      "family-checkin::step2::control:75",
+      "family-checkin::step2::control:84",
+      "family-checkin::step2::control:88",
+      "family-checkin::step2::control:92",
+      "family-checkin::step2::control:95",
+      "family-checkin::step2::control:101",
+      "family-checkin::step2::control:104",
+      "family-checkin::step2::control:107",
+      "family-checkin::step2::control:114",
+      "family-checkin::step2::control:121",
+      "family-checkin::step2::control:123",
+      "family-checkin::step3::control:52",
+      "family-checkin::step3::control:54"
+    ],
+    "observed_states": [
+      "family-checkin::default",
+      "family-checkin::step1",
+      "family-checkin::step2",
+      "family-checkin::step3"
+    ],
+    "default_actions": [
+      "h-checkin-back",
+      "h-demo-guest",
+      "h-demo-id",
+      "h-draft-change",
+      "h-draft-room",
+      "h-id-file",
+      "h-repeat-guest",
+      "navigate"
+    ],
+    "default_form_handlers": [
+      "h-checkin"
+    ],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:family-checkin"
+  },
+  {
+    "id": "reservations",
+    "title": "बुकिंग",
+    "subtitle": "आने वाले मेहमान और उपलब्ध तारीखें",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "reservations",
+    "backend_source": [
+      "reserve",
+      "reservation_edit",
+      "reservation_quote",
+      "deposits"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "reservations::default"
+    ],
+    "observed_instances": [
+      "reservations::default::control:1",
+      "reservations::default::control:3",
+      "reservations::default::control:5",
+      "reservations::default::control:7",
+      "reservations::default::control:9",
+      "reservations::default::control:11",
+      "reservations::default::control:13",
+      "reservations::default::control:21",
+      "reservations::default::control:25",
+      "reservations::default::control:33",
+      "reservations::default::control:36",
+      "reservations::default::control:39",
+      "reservations::default::control:42",
+      "reservations::default::control:43",
+      "reservations::default::control:44",
+      "reservations::default::control:45",
+      "reservations::default::control:57",
+      "reservations::default::control:59"
+    ],
+    "observed_states": [
+      "reservations::default"
+    ],
+    "default_actions": [
+      "h-booking-edit",
+      "h-booking-new",
+      "h-filter-change",
+      "h-filter-input",
+      "h-open-booking",
+      "h-res-status",
+      "h-start",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:reservations"
+  },
+  {
+    "id": "reservation-detail",
+    "title": "बुकिंग की जानकारी",
+    "subtitle": "Advance, dates, edits और cancellation",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "reservations (modify/checkin/stay-options)",
+    "backend_source": [
+      "reserve",
+      "reservation_edit",
+      "reservation_quote",
+      "deposits"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "reservation-detail::default"
+    ],
+    "observed_instances": [
+      "reservation-detail::default::control:9",
+      "reservation-detail::default::control:50",
+      "reservation-detail::default::control:56",
+      "reservation-detail::default::control:62",
+      "reservation-detail::default::control:68",
+      "reservation-detail::default::control:96",
+      "reservation-detail::default::control:98"
+    ],
+    "observed_states": [
+      "reservation-detail::default"
+    ],
+    "default_actions": [
+      "h-booking-edit",
+      "h-booking-summary",
+      "h-cancel",
+      "h-deposit",
+      "h-guest-profile",
+      "h-start"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:reservation-detail"
+  },
+  {
+    "id": "guest-register",
+    "title": "मेहमान रजिस्टर",
+    "subtitle": "फ़िल्टर किया हुआ stay register और CSV",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "guests",
+    "backend_source": [
+      "register",
+      "invoice"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "guest-register::default"
+    ],
+    "observed_instances": [
+      "guest-register::default::control:1",
+      "guest-register::default::control:3",
+      "guest-register::default::control:5",
+      "guest-register::default::control:7",
+      "guest-register::default::control:9",
+      "guest-register::default::control:11",
+      "guest-register::default::control:13",
+      "guest-register::default::control:18",
+      "guest-register::default::control:21",
+      "guest-register::default::control:24",
+      "guest-register::default::control:26",
+      "guest-register::default::control:32",
+      "guest-register::default::control:33",
+      "guest-register::default::control:34",
+      "guest-register::default::control:46",
+      "guest-register::default::control:48",
+      "guest-register::default::control:60",
+      "guest-register::default::control:62",
+      "guest-register::default::control:74",
+      "guest-register::default::control:76"
+    ],
+    "observed_states": [
+      "guest-register::default"
+    ],
+    "default_actions": [
+      "h-filter-change",
+      "h-filter-input",
+      "h-guest-profile",
+      "h-open-stay",
+      "h-register-export",
+      "h-register-status",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:guest-register"
+  },
+  {
+    "id": "guest-profile",
+    "title": "मेहमान का रिकॉर्ड",
+    "subtitle": "पहचान, notes और पिछले ठहराव",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "guests / guest editor",
+    "backend_source": [
+      "guest_save",
+      "guest_correction"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "guest-profile::default"
+    ],
+    "observed_instances": [
+      "guest-profile::default::control:8",
+      "guest-profile::default::control:10",
+      "guest-profile::default::control:38",
+      "guest-profile::default::control:50",
+      "guest-profile::default::control:56",
+      "guest-profile::default::control:60"
+    ],
+    "observed_states": [
+      "guest-profile::default"
+    ],
+    "default_actions": [
+      "h-booking-new",
+      "h-guest-edit",
+      "h-guest-id",
+      "h-guest-note",
+      "h-open-folio",
+      "h-use-guest-checkin"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:guest-profile"
+  },
+  {
+    "id": "guest-id",
+    "title": "पहचान के फोटो",
+    "subtitle": "स्थानीय दस्तावेज़ preview · front और back",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "guest private copies",
+    "backend_source": [
+      "private_ids"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "guest-id::default",
+      "guest-id::front",
+      "guest-id::back"
+    ],
+    "observed_instances": [
+      "guest-id::default::control:5",
+      "guest-id::default::control:13",
+      "guest-id::default::control:15",
+      "guest-id::front::control:5",
+      "guest-id::front::control:13",
+      "guest-id::front::control:15",
+      "guest-id::back::control:5",
+      "guest-id::back::control:13",
+      "guest-id::back::control:15"
+    ],
+    "observed_states": [
+      "guest-id::back",
+      "guest-id::default",
+      "guest-id::front"
+    ],
+    "default_actions": [
+      "h-guest-profile",
+      "h-id-side"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:guest-id"
+  },
+  {
+    "id": "guest-bills",
+    "title": "मेहमान के bills",
+    "subtitle": "Charges, receipts, deposits और settlement",
+    "section": "hotel",
+    "icon": "receipt",
+    "permission": "finance",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "folios",
+    "backend_source": [
+      "payment",
+      "hotel_credit"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "guest-bills::default"
+    ],
+    "observed_instances": [
+      "guest-bills::default::control:1",
+      "guest-bills::default::control:3",
+      "guest-bills::default::control:5",
+      "guest-bills::default::control:7",
+      "guest-bills::default::control:9",
+      "guest-bills::default::control:11",
+      "guest-bills::default::control:13",
+      "guest-bills::default::control:35",
+      "guest-bills::default::control:39",
+      "guest-bills::default::control:53",
+      "guest-bills::default::control:55",
+      "guest-bills::default::control:68",
+      "guest-bills::default::control:70"
+    ],
+    "observed_states": [
+      "guest-bills::default"
+    ],
+    "default_actions": [
+      "h-checkout-start",
+      "h-invoice",
+      "h-open-folio",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:guest-bills"
+  },
+  {
+    "id": "hotel-folio",
+    "title": "Guest folio",
+    "subtitle": "हर charge और payment का साफ़ हिसाब",
+    "section": "hotel",
+    "icon": "receipt",
+    "permission": "finance",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "folios (selected folio)",
+    "backend_source": [
+      "charge",
+      "reverse"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "hotel-folio::default"
+    ],
+    "observed_instances": [
+      "hotel-folio::default::control:1",
+      "hotel-folio::default::control:3",
+      "hotel-folio::default::control:5",
+      "hotel-folio::default::control:7",
+      "hotel-folio::default::control:9",
+      "hotel-folio::default::control:11",
+      "hotel-folio::default::control:13",
+      "hotel-folio::default::control:24",
+      "hotel-folio::default::control:31",
+      "hotel-folio::default::control:32",
+      "hotel-folio::default::control:34",
+      "hotel-folio::default::control:38",
+      "hotel-folio::default::control:42",
+      "hotel-folio::default::control:51",
+      "hotel-folio::default::control:67",
+      "hotel-folio::default::control:73",
+      "hotel-folio::default::control:80",
+      "hotel-folio::default::control:86",
+      "hotel-folio::default::control:120",
+      "hotel-folio::default::control:124"
+    ],
+    "observed_states": [
+      "hotel-folio::default"
+    ],
+    "default_actions": [
+      "h-checkout-start",
+      "h-deposit",
+      "h-extra",
+      "h-folio-export",
+      "h-folio-payer",
+      "h-food",
+      "h-guest-profile",
+      "h-payment",
+      "h-receipt",
+      "h-split",
+      "h-tx-detail",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:hotel-folio"
+  },
+  {
+    "id": "checkout",
+    "title": "चेकआउट",
+    "subtitle": "Payment, security और Guest Khata की अंतिम जाँच",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "finance",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "checkouts / folios checkout editor",
+    "backend_source": [
+      "checkout",
+      "deposits",
+      "hotel_credit",
+      "invoice"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "checkout::default",
+      "checkout::multiple-rooms"
+    ],
+    "observed_instances": [
+      "checkout::default::control:9",
+      "checkout::default::control:15",
+      "checkout::default::control:26",
+      "checkout::default::control:31",
+      "checkout::default::control:42",
+      "checkout::default::control:84",
+      "checkout::default::control:85",
+      "checkout::multiple-rooms::control:9",
+      "checkout::multiple-rooms::control:15",
+      "checkout::multiple-rooms::control:26",
+      "checkout::multiple-rooms::control:31",
+      "checkout::multiple-rooms::control:42",
+      "checkout::multiple-rooms::control:91",
+      "checkout::multiple-rooms::control:92"
+    ],
+    "observed_states": [
+      "checkout::default",
+      "checkout::multiple-rooms"
+    ],
+    "default_actions": [
+      "h-checkout-deposit",
+      "h-checkout-method",
+      "h-checkout-pick",
+      "navigate"
+    ],
+    "default_form_handlers": [
+      "h-checkout"
+    ],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:checkout"
+  },
+  {
+    "id": "hotel-invoice",
+    "title": "मेहमान का bill",
+    "subtitle": "प्रिंट, summary और स्थानीय डाउनलोड",
+    "section": "hotel",
+    "icon": "receipt",
+    "permission": "finance",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "folios canonical statement",
+    "backend_source": [
+      "invoice"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "hotel-invoice::default",
+      "hotel-invoice::populated"
+    ],
+    "observed_instances": [
+      "hotel-invoice::default::control:5",
+      "hotel-invoice::populated::control:3",
+      "hotel-invoice::populated::control:7",
+      "hotel-invoice::populated::control:11",
+      "hotel-invoice::populated::control:15"
+    ],
+    "observed_states": [
+      "hotel-invoice::default",
+      "hotel-invoice::populated"
+    ],
+    "default_actions": [
+      "h-invoice-download",
+      "h-invoice-print",
+      "h-invoice-share",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:hotel-invoice"
+  },
+  {
+    "id": "hotel-group",
+    "title": "ग्रुप का ठहराव",
+    "subtitle": "जुड़े हुए कमरे और अलग room details",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "reservations/folios linked booking",
+    "backend_source": [
+      "guest_save",
+      "private_ids",
+      "reservation_quote",
+      "reserve",
+      "family",
+      "checkin"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "hotel-group::default"
+    ],
+    "observed_instances": [
+      "hotel-group::default::control:5"
+    ],
+    "observed_states": [
+      "hotel-group::default"
+    ],
+    "default_actions": [
+      "h-start"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:hotel-group"
+  },
+  {
+    "id": "housekeeping",
+    "title": "हाउसकीपिंग",
+    "subtitle": "Room readiness, assignment और DND",
+    "section": "hotel",
+    "icon": "cleaning",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "housekeeping",
+    "backend_source": [
+      "task",
+      "room_status",
+      "room_privacy"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "housekeeping::default",
+      "housekeeping::disabled"
+    ],
+    "observed_instances": [
+      "housekeeping::default::control:1",
+      "housekeeping::default::control:3",
+      "housekeeping::default::control:5",
+      "housekeeping::default::control:7",
+      "housekeeping::default::control:9",
+      "housekeeping::default::control:11",
+      "housekeeping::default::control:13",
+      "housekeeping::default::control:35",
+      "housekeeping::default::control:36",
+      "housekeeping::default::control:37",
+      "housekeeping::default::control:38",
+      "housekeeping::default::control:61",
+      "housekeeping::default::control:63",
+      "housekeeping::disabled::control:5"
+    ],
+    "observed_states": [
+      "housekeeping::default",
+      "housekeeping::disabled"
+    ],
+    "default_actions": [
+      "h-hk-edit",
+      "h-hk-filter",
+      "h-hk-next",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:housekeeping"
+  },
+  {
+    "id": "room-service",
+    "title": "रूम सर्विस",
+    "subtitle": "POS से जुड़ी कमरे की delivery queue",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "room-service",
+    "backend_source": [
+      "task",
+      "room_food"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "room-service::default"
+    ],
+    "observed_instances": [
+      "room-service::default::control:1",
+      "room-service::default::control:3",
+      "room-service::default::control:5",
+      "room-service::default::control:7",
+      "room-service::default::control:9",
+      "room-service::default::control:11",
+      "room-service::default::control:13",
+      "room-service::default::control:21",
+      "room-service::default::control:27",
+      "room-service::default::control:28",
+      "room-service::default::control:29",
+      "room-service::default::control:48",
+      "room-service::default::control:50",
+      "room-service::default::control:52"
+    ],
+    "observed_states": [
+      "room-service::default"
+    ],
+    "default_actions": [
+      "h-food-select",
+      "h-open-folio",
+      "h-service-detail",
+      "h-service-filter",
+      "h-service-next",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:room-service"
+  },
+  {
+    "id": "hotel-history",
+    "title": "पुराने ठहराव",
+    "subtitle": "Room / guest history और सहेजा bill",
+    "section": "hotel",
+    "icon": "bed",
+    "permission": "guestEntry",
+    "wide": false,
+    "module": "hotel.js",
+    "source_ref": "hotel.js:fn:122066",
+    "registration_stack": [
+      "    at hotel.js:283:59",
+      "    at hotel.js:283:8",
+      "    at hotel.js:284:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "B: reuse existing backend with approved UI; named extension gaps remain",
+    "production_route": "guests history + past-room form",
+    "backend_source": [
+      "register",
+      "invoice"
+    ],
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "hotel-history::default"
+    ],
+    "observed_instances": [
+      "hotel-history::default::control:1",
+      "hotel-history::default::control:3",
+      "hotel-history::default::control:5",
+      "hotel-history::default::control:7",
+      "hotel-history::default::control:9",
+      "hotel-history::default::control:11",
+      "hotel-history::default::control:13",
+      "hotel-history::default::control:18",
+      "hotel-history::default::control:21",
+      "hotel-history::default::control:24",
+      "hotel-history::default::control:26",
+      "hotel-history::default::control:41",
+      "hotel-history::default::control:43"
+    ],
+    "observed_states": [
+      "hotel-history::default"
+    ],
+    "default_actions": [
+      "h-filter-change",
+      "h-filter-input",
+      "h-guest-profile",
+      "h-open-stay",
+      "h-register-export",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false,
+    "production_mapping_ref": "hotel-implementation-matrix.json#route:hotel-history"
+  },
+  {
+    "id": "pos",
+    "title": "काउंटर बिलिंग",
+    "subtitle": "एक ही POS से टेबल, पैकिंग और कमरे के बिल संभालें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "pos",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:13090",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:70:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "pos::default"
+    ],
+    "observed_instances": [
+      "pos::default::control:1",
+      "pos::default::control:3",
+      "pos::default::control:5",
+      "pos::default::control:7",
+      "pos::default::control:33",
+      "pos::default::control:37",
+      "pos::default::control:39",
+      "pos::default::control:45",
+      "pos::default::control:57",
+      "pos::default::control:69",
+      "pos::default::control:79",
+      "pos::default::control:89"
+    ],
+    "observed_states": [
+      "pos::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-start"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "new-bill",
+    "title": "नया POS बिल",
+    "subtitle": "व्यंजन चुनें, बिल जाँचें, फिर नमूना भुगतान दर्ज करें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "pos",
+    "wide": true,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:14876",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:72:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "new-bill::default"
+    ],
+    "observed_instances": [
+      "new-bill::default::control:5",
+      "new-bill::default::control:7",
+      "new-bill::default::control:11",
+      "new-bill::default::control:12",
+      "new-bill::default::control:13",
+      "new-bill::default::control:14",
+      "new-bill::default::control:15",
+      "new-bill::default::control:16",
+      "new-bill::default::control:17",
+      "new-bill::default::control:18",
+      "new-bill::default::control:24",
+      "new-bill::default::control:27",
+      "new-bill::default::control:42",
+      "new-bill::default::control:57",
+      "new-bill::default::control:72",
+      "new-bill::default::control:87",
+      "new-bill::default::control:102",
+      "new-bill::default::control:117",
+      "new-bill::default::control:132",
+      "new-bill::default::control:147",
+      "new-bill::default::control:162",
+      "new-bill::default::control:180"
+    ],
+    "observed_states": [
+      "new-bill::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-context",
+      "r-filter-category",
+      "r-item",
+      "r-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "held-bills",
+    "title": "खुले और Held बिल",
+    "subtitle": "कई अधूरे बिल सुरक्षित रखें और सही बिल वापस खोलें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "pos",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:25890",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:94:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "held-bills::default"
+    ],
+    "observed_instances": [
+      "held-bills::default::control:1",
+      "held-bills::default::control:3",
+      "held-bills::default::control:5",
+      "held-bills::default::control:7",
+      "held-bills::default::control:14",
+      "held-bills::default::control:15",
+      "held-bills::default::control:31",
+      "held-bills::default::control:33",
+      "held-bills::default::control:45",
+      "held-bills::default::control:47"
+    ],
+    "observed_states": [
+      "held-bills::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-resume",
+      "r-search",
+      "r-start",
+      "r-void-held"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "bill-detail",
+    "title": "बिल और रसीद",
+    "subtitle": "मूल बिल, भुगतान के हिस्से और बाद के बदलाव साथ देखें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "pos",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:38663",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:109:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "bill-detail::default"
+    ],
+    "observed_instances": [
+      "bill-detail::default::control:5",
+      "bill-detail::default::control:9",
+      "bill-detail::default::control:13",
+      "bill-detail::default::control:83"
+    ],
+    "observed_states": [
+      "bill-detail::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-download-receipt",
+      "r-print",
+      "r-refund"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "pos-history",
+    "title": "काउंटर की रसीदें",
+    "subtitle": "तारीख, भुगतान स्थिति और मेहमान के अनुसार सही बिल खोजें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "pos",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:41717",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:112:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "pos-history::default"
+    ],
+    "observed_instances": [
+      "pos-history::default::control:1",
+      "pos-history::default::control:3",
+      "pos-history::default::control:5",
+      "pos-history::default::control:7",
+      "pos-history::default::control:18",
+      "pos-history::default::control:19",
+      "pos-history::default::control:23",
+      "pos-history::default::control:24",
+      "pos-history::default::control:25",
+      "pos-history::default::control:26",
+      "pos-history::default::control:27",
+      "pos-history::default::control:28",
+      "pos-history::default::control:33",
+      "pos-history::default::control:38",
+      "pos-history::default::control:50",
+      "pos-history::default::control:60",
+      "pos-history::default::control:70"
+    ],
+    "observed_states": [
+      "pos-history::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-export-bills",
+      "r-filter-billStatus",
+      "r-search"
+    ],
+    "default_form_handlers": [
+      "r-bill-range"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "pos-historical",
+    "title": "पुराने काउंटर रिकॉर्ड",
+    "subtitle": "पहले के रिकॉर्ड अलग रहें; आज की बिक्री या वसूली दोबारा न बने।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "pos",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:43049",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:115:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "pos-historical::default"
+    ],
+    "observed_instances": [
+      "pos-historical::default::control:10",
+      "pos-historical::default::control:12",
+      "pos-historical::default::control:13",
+      "pos-historical::default::control:14",
+      "pos-historical::default::control:19",
+      "pos-historical::default::control:28",
+      "pos-historical::default::control:35"
+    ],
+    "observed_states": [
+      "pos-historical::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-archive-view",
+      "r-filter-archiveMonth",
+      "r-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "menu",
+    "title": "मेन्यू और उपलब्धता",
+    "subtitle": "कीमत, साइज़ और सही बिक्री चैनल अलग-अलग संभालें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "menu",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:48906",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:128:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "menu::default"
+    ],
+    "observed_instances": [
+      "menu::default::control:1",
+      "menu::default::control:3",
+      "menu::default::control:5",
+      "menu::default::control:29",
+      "menu::default::control:30",
+      "menu::default::control:37",
+      "menu::default::control:47",
+      "menu::default::control:48",
+      "menu::default::control:49",
+      "menu::default::control:50",
+      "menu::default::control:51",
+      "menu::default::control:52",
+      "menu::default::control:75",
+      "menu::default::control:79",
+      "menu::default::control:102",
+      "menu::default::control:106",
+      "menu::default::control:129",
+      "menu::default::control:133",
+      "menu::default::control:156",
+      "menu::default::control:160",
+      "menu::default::control:183",
+      "menu::default::control:187",
+      "menu::default::control:210",
+      "menu::default::control:214",
+      "menu::default::control:237",
+      "menu::default::control:241",
+      "menu::default::control:264",
+      "menu::default::control:268",
+      "menu::default::control:291",
+      "menu::default::control:295",
+      "menu::default::control:318",
+      "menu::default::control:322",
+      "menu::default::control:342",
+      "menu::default::control:346",
+      "menu::default::control:366",
+      "menu::default::control:370",
+      "menu::default::control:390",
+      "menu::default::control:394"
+    ],
+    "observed_states": [
+      "menu::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-filter-menuChannel",
+      "r-menu-availability",
+      "r-menu-category",
+      "r-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "menu-item",
+    "title": "व्यंजन की जानकारी",
+    "subtitle": "नाम से लेकर चैनल और साइज़ तक पूरा रिकॉर्ड बदलें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "menu",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:52217",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:139:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "menu-item::default"
+    ],
+    "observed_instances": [
+      "menu-item::default::control:1",
+      "menu-item::default::control:50",
+      "menu-item::default::control:52",
+      "menu-item::default::control:60",
+      "menu-item::default::control:112",
+      "menu-item::default::control:114",
+      "menu-item::default::control:122",
+      "menu-item::default::control:124"
+    ],
+    "observed_states": [
+      "menu-item::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-photo-file",
+      "r-photo-remove",
+      "r-variant-add",
+      "r-variant-remove"
+    ],
+    "default_form_handlers": [
+      "r-menu-save"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "addons",
+    "title": "अतिरिक्त चीज़ें",
+    "subtitle": "एक ही add-on कई व्यंजनों से जुड़ सकता है।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "menu",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:57059",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:145:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "addons::default"
+    ],
+    "observed_instances": [
+      "addons::default::control:1",
+      "addons::default::control:3",
+      "addons::default::control:5",
+      "addons::default::control:11",
+      "addons::default::control:23",
+      "addons::default::control:25",
+      "addons::default::control:33",
+      "addons::default::control:35",
+      "addons::default::control:43",
+      "addons::default::control:45",
+      "addons::default::control:53",
+      "addons::default::control:55"
+    ],
+    "observed_states": [
+      "addons::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-addon-edit",
+      "r-addon-toggle"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "tables",
+    "title": "टेबल और खुले बिल",
+    "subtitle": "कौन बैठा है, कितना बिल बना है और किस टेबल पर ले जाना है।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "pos",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:59215",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:154:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "tables::default"
+    ],
+    "observed_instances": [
+      "tables::default::control:2",
+      "tables::default::control:3",
+      "tables::default::control:4",
+      "tables::default::control:5",
+      "tables::default::control:14",
+      "tables::default::control:22",
+      "tables::default::control:30",
+      "tables::default::control:38",
+      "tables::default::control:46",
+      "tables::default::control:54"
+    ],
+    "observed_states": [
+      "tables::default"
+    ],
+    "default_actions": [
+      "r-filter-tableArea",
+      "r-table-edit",
+      "r-table-open"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "orders",
+    "title": "Bite ऑनलाइन ऑर्डर",
+    "subtitle": "स्वीकार करने से लेकर तैयार होने और हैंडओवर तक साफ़ क्रम।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "orders",
+    "wide": true,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:65922",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:168:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "orders::default"
+    ],
+    "observed_instances": [
+      "orders::default::control:10",
+      "orders::default::control:11",
+      "orders::default::control:17",
+      "orders::default::control:19",
+      "orders::default::control:20",
+      "orders::default::control:21",
+      "orders::default::control:23",
+      "orders::default::control:24",
+      "orders::default::control:25",
+      "orders::default::control:44",
+      "orders::default::control:46",
+      "orders::default::control:66",
+      "orders::default::control:68",
+      "orders::default::control:86",
+      "orders::default::control:88"
+    ],
+    "observed_states": [
+      "orders::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-filter-orderStatus",
+      "r-filter-orderType",
+      "r-order-create",
+      "r-order-next",
+      "r-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "order-detail",
+    "title": "ऑर्डर का पूरा विवरण",
+    "subtitle": "तैयारी, भुगतान और हैंडओवर की जानकारी साथ रखें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "orders",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:67609",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:172:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "order-detail::default"
+    ],
+    "observed_instances": [
+      "order-detail::default::control:5",
+      "order-detail::default::control:7",
+      "order-detail::default::control:9",
+      "order-detail::default::control:53",
+      "order-detail::default::control:80"
+    ],
+    "observed_states": [
+      "order-detail::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-order-cancel",
+      "r-order-export",
+      "r-order-next",
+      "r-refund"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "qr-menu",
+    "title": "ग्राहक मेन्यू प्रीव्यू",
+    "subtitle": "सार्वजनिक मेन्यू में वही आइटम दिखें जो आपने चुने हैं।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": null,
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:76036",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:184:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "qr-menu::default"
+    ],
+    "observed_instances": [
+      "qr-menu::default::control:1",
+      "qr-menu::default::control:3",
+      "qr-menu::default::control:5",
+      "qr-menu::default::control:23",
+      "qr-menu::default::control:26",
+      "qr-menu::default::control:27",
+      "qr-menu::default::control:28",
+      "qr-menu::default::control:29",
+      "qr-menu::default::control:30",
+      "qr-menu::default::control:31",
+      "qr-menu::default::control:32"
+    ],
+    "observed_states": [
+      "qr-menu::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-filter-qrCategory",
+      "r-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "reviews",
+    "title": "ग्राहकों की राय",
+    "subtitle": "नमूना प्रतिक्रिया पढ़ें और उत्तर का ड्राफ्ट बनाएँ।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "orders",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:77453",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:185:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "reviews::default"
+    ],
+    "observed_instances": [
+      "reviews::default::control:14",
+      "reviews::default::control:15",
+      "reviews::default::control:16",
+      "reviews::default::control:22",
+      "reviews::default::control:38"
+    ],
+    "observed_states": [
+      "reviews::default"
+    ],
+    "default_actions": [
+      "r-filter-reviewFilter",
+      "r-review-reply"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "restaurant-reports",
+    "title": "रेस्टोरेंट बिक्री रिपोर्ट",
+    "subtitle": "बिक्री, मिले पैसे, रिफंड और कमरे में भेजी राशि अलग देखें।",
+    "section": "restaurant",
+    "icon": "food",
+    "permission": "finance",
+    "wide": false,
+    "module": "restaurant.js",
+    "source_ref": "restaurant.js:fn:80118",
+    "registration_stack": [
+      "    at route (restaurant.js:34:68)",
+      "    at restaurant.js:192:1",
+      "    at restaurant.js:197:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "restaurant-reports::default"
+    ],
+    "observed_instances": [
+      "restaurant-reports::default::control:1",
+      "restaurant-reports::default::control:3",
+      "restaurant-reports::default::control:5",
+      "restaurant-reports::default::control:7",
+      "restaurant-reports::default::control:18",
+      "restaurant-reports::default::control:19",
+      "restaurant-reports::default::control:24",
+      "restaurant-reports::default::control:25",
+      "restaurant-reports::default::control:26",
+      "restaurant-reports::default::control:111",
+      "restaurant-reports::default::control:158",
+      "restaurant-reports::default::control:168",
+      "restaurant-reports::default::control:178",
+      "restaurant-reports::default::control:188",
+      "restaurant-reports::default::control:198",
+      "restaurant-reports::default::control:208",
+      "restaurant-reports::default::control:218",
+      "restaurant-reports::default::control:228",
+      "restaurant-reports::default::control:238",
+      "restaurant-reports::default::control:248",
+      "restaurant-reports::default::control:258"
+    ],
+    "observed_states": [
+      "restaurant-reports::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "r-filter-reportSource",
+      "r-report-export"
+    ],
+    "default_form_handlers": [
+      "r-report-range"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "daily-book",
+    "title": "दिन का हिसाब",
+    "subtitle": "बिक्री, मिली रकम और किए गए भुगतान का साफ़ हिसाब।",
+    "section": "accounts",
+    "icon": "book",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:13422",
+    "registration_stack": [
+      "    at operations.js:77:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "daily-book::default"
+    ],
+    "observed_instances": [
+      "daily-book::default::control:1",
+      "daily-book::default::control:3",
+      "daily-book::default::control:5",
+      "daily-book::default::control:7",
+      "daily-book::default::control:9",
+      "daily-book::default::control:13",
+      "daily-book::default::control:15",
+      "daily-book::default::control:17",
+      "daily-book::default::control:19",
+      "daily-book::default::control:51",
+      "daily-book::default::control:52",
+      "daily-book::default::control:75",
+      "daily-book::default::control:85",
+      "daily-book::default::control:95",
+      "daily-book::default::control:105",
+      "daily-book::default::control:115",
+      "daily-book::default::control:125",
+      "daily-book::default::control:135",
+      "daily-book::default::control:145",
+      "daily-book::default::control:155",
+      "daily-book::default::control:165",
+      "daily-book::default::control:175",
+      "daily-book::default::control:185",
+      "daily-book::default::control:195",
+      "daily-book::default::control:205",
+      "daily-book::default::control:215",
+      "daily-book::default::control:225",
+      "daily-book::default::control:235"
+    ],
+    "observed_states": [
+      "daily-book::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-export",
+      "op-ledger-detail",
+      "op-period",
+      "op-quick-period",
+      "op-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "expenses",
+    "title": "खर्च और भुगतान",
+    "subtitle": "बिल, उसकी रसीद और बाकी भुगतान एक जगह।",
+    "section": "accounts",
+    "icon": "receipt",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:14733",
+    "registration_stack": [
+      "    at operations.js:81:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "expenses::default"
+    ],
+    "observed_instances": [
+      "expenses::default::control:1",
+      "expenses::default::control:3",
+      "expenses::default::control:5",
+      "expenses::default::control:7",
+      "expenses::default::control:9",
+      "expenses::default::control:13",
+      "expenses::default::control:15",
+      "expenses::default::control:17",
+      "expenses::default::control:19",
+      "expenses::default::control:47",
+      "expenses::default::control:51",
+      "expenses::default::control:59",
+      "expenses::default::control:61",
+      "expenses::default::control:62",
+      "expenses::default::control:63",
+      "expenses::default::control:64",
+      "expenses::default::control:65",
+      "expenses::default::control:86",
+      "expenses::default::control:98"
+    ],
+    "observed_states": [
+      "expenses::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-expense-detail",
+      "op-expense-edit",
+      "op-export",
+      "op-filter-expenses",
+      "op-period",
+      "op-quick-period",
+      "op-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "khata",
+    "title": "ग्राहक खाता",
+    "subtitle": "किसका कितना बाकी है, और किस बिल से आया है।",
+    "section": "accounts",
+    "icon": "users",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:23892",
+    "registration_stack": [
+      "    at operations.js:98:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "khata::default"
+    ],
+    "observed_instances": [
+      "khata::default::control:1",
+      "khata::default::control:3",
+      "khata::default::control:5",
+      "khata::default::control:7",
+      "khata::default::control:9",
+      "khata::default::control:28",
+      "khata::default::control:36",
+      "khata::default::control:38",
+      "khata::default::control:39",
+      "khata::default::control:56"
+    ],
+    "observed_states": [
+      "khata::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-customer-edit",
+      "op-filter-khata",
+      "op-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "customer-ledger",
+    "title": "ग्राहक का स्टेटमेंट",
+    "subtitle": "हर जमा और बाकी का मूल रेफ़रेंस।",
+    "section": "accounts",
+    "icon": "book",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:24926",
+    "registration_stack": [
+      "    at operations.js:99:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "customer-ledger::default"
+    ],
+    "observed_instances": [
+      "customer-ledger::default::control:0",
+      "customer-ledger::default::control:7",
+      "customer-ledger::default::control:9",
+      "customer-ledger::default::control:11",
+      "customer-ledger::default::control:15",
+      "customer-ledger::default::control:17",
+      "customer-ledger::default::control:19",
+      "customer-ledger::default::control:21",
+      "customer-ledger::default::control:44"
+    ],
+    "observed_states": [
+      "customer-ledger::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-customer-collect",
+      "op-customer-due",
+      "op-customer-edit",
+      "op-customer-export",
+      "op-period",
+      "op-quick-period"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "cashbook",
+    "title": "Cashbook और दिन बंद",
+    "subtitle": "पूरी property का नकद: होना चाहिए कितना, गिना कितना, अंतर क्यों है।",
+    "section": "accounts",
+    "icon": "wallet",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:31909",
+    "registration_stack": [
+      "    at operations.js:115:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "cashbook::default"
+    ],
+    "observed_instances": [
+      "cashbook::default::control:1",
+      "cashbook::default::control:3",
+      "cashbook::default::control:5",
+      "cashbook::default::control:7",
+      "cashbook::default::control:9",
+      "cashbook::default::control:14",
+      "cashbook::default::control:43",
+      "cashbook::default::control:65",
+      "cashbook::default::control:86",
+      "cashbook::default::control:96",
+      "cashbook::default::control:106",
+      "cashbook::default::control:116"
+    ],
+    "observed_states": [
+      "cashbook::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-cash-count",
+      "op-cash-day",
+      "op-export",
+      "op-ledger-detail"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "settlements",
+    "title": "Settlement और refunds",
+    "subtitle": "मिली रकम, payout और refund की अलग स्थिति।",
+    "section": "accounts",
+    "icon": "bank",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:37518",
+    "registration_stack": [
+      "    at operations.js:125:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "settlements::default"
+    ],
+    "observed_instances": [
+      "settlements::default::control:1",
+      "settlements::default::control:3",
+      "settlements::default::control:5",
+      "settlements::default::control:7",
+      "settlements::default::control:9",
+      "settlements::default::control:13",
+      "settlements::default::control:15",
+      "settlements::default::control:17",
+      "settlements::default::control:19",
+      "settlements::default::control:42",
+      "settlements::default::control:46",
+      "settlements::default::control:47",
+      "settlements::default::control:48",
+      "settlements::default::control:67"
+    ],
+    "observed_states": [
+      "settlements::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-export",
+      "op-filter-settlements",
+      "op-period",
+      "op-quick-period",
+      "op-settlement-detail"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "suppliers",
+    "title": "सप्लायर खाते",
+    "subtitle": "खरीद बिल और भुगतान का मिलान, सप्लायर के अनुसार।",
+    "section": "business",
+    "icon": "truck",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:40653",
+    "registration_stack": [
+      "    at operations.js:130:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "suppliers::default"
+    ],
+    "observed_instances": [
+      "suppliers::default::control:1",
+      "suppliers::default::control:3",
+      "suppliers::default::control:5",
+      "suppliers::default::control:7",
+      "suppliers::default::control:9",
+      "suppliers::default::control:28",
+      "suppliers::default::control:36",
+      "suppliers::default::control:38",
+      "suppliers::default::control:39",
+      "suppliers::default::control:56",
+      "suppliers::default::control:65",
+      "suppliers::default::control:74"
+    ],
+    "observed_states": [
+      "suppliers::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-filter-suppliers",
+      "op-search",
+      "op-supplier-detail",
+      "op-supplier-edit"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "purchases",
+    "title": "खरीद और माल की प्राप्ति",
+    "subtitle": "खरीद बिल बनाएँ, आया माल प्राप्त करें, भुगतान अलग रखें।",
+    "section": "business",
+    "icon": "box",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:46290",
+    "registration_stack": [
+      "    at operations.js:138:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "purchases::default"
+    ],
+    "observed_instances": [
+      "purchases::default::control:1",
+      "purchases::default::control:3",
+      "purchases::default::control:5",
+      "purchases::default::control:7",
+      "purchases::default::control:9",
+      "purchases::default::control:13",
+      "purchases::default::control:15",
+      "purchases::default::control:17",
+      "purchases::default::control:19",
+      "purchases::default::control:47",
+      "purchases::default::control:49",
+      "purchases::default::control:57",
+      "purchases::default::control:59",
+      "purchases::default::control:60",
+      "purchases::default::control:61",
+      "purchases::default::control:62",
+      "purchases::default::control:63",
+      "purchases::default::control:84"
+    ],
+    "observed_states": [
+      "purchases::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-export",
+      "op-filter-purchases",
+      "op-period",
+      "op-purchase-detail",
+      "op-purchase-edit",
+      "op-quick-period",
+      "op-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "inventory",
+    "title": "स्टॉक का नियंत्रण",
+    "subtitle": "मौजूदा मात्रा, reorder level और हर बदलाव का स्रोत।",
+    "section": "business",
+    "icon": "box",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:54583",
+    "registration_stack": [
+      "    at operations.js:153:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "inventory::default"
+    ],
+    "observed_instances": [
+      "inventory::default::control:1",
+      "inventory::default::control:3",
+      "inventory::default::control:5",
+      "inventory::default::control:7",
+      "inventory::default::control:9",
+      "inventory::default::control:29",
+      "inventory::default::control:31",
+      "inventory::default::control:39",
+      "inventory::default::control:41",
+      "inventory::default::control:42",
+      "inventory::default::control:62",
+      "inventory::default::control:73",
+      "inventory::default::control:84",
+      "inventory::default::control:95"
+    ],
+    "observed_states": [
+      "inventory::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-export",
+      "op-filter-inventory",
+      "op-search",
+      "op-stock-edit"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "stock-ledger",
+    "title": "स्टॉक लेजर",
+    "subtitle": "Opening, receive, recipe, waste और count अलग दिखते हैं।",
+    "section": "business",
+    "icon": "box",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:55747",
+    "registration_stack": [
+      "    at operations.js:154:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "stock-ledger::default"
+    ],
+    "observed_instances": [
+      "stock-ledger::default::control:0",
+      "stock-ledger::default::control:7",
+      "stock-ledger::default::control:9",
+      "stock-ledger::default::control:11",
+      "stock-ledger::default::control:28",
+      "stock-ledger::default::control:30",
+      "stock-ledger::default::control:32",
+      "stock-ledger::default::control:34",
+      "stock-ledger::default::control:44"
+    ],
+    "observed_states": [
+      "stock-ledger::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-period",
+      "op-quick-period",
+      "op-stock-count",
+      "op-stock-edit",
+      "op-stock-export",
+      "op-waste-add"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "recipes",
+    "title": "Recipes और ingredient use",
+    "subtitle": "हर portion की मात्रा, दर्ज लागत और stock का असर।",
+    "section": "business",
+    "icon": "utensils",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:61677",
+    "registration_stack": [
+      "    at operations.js:165:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "recipes::default"
+    ],
+    "observed_instances": [
+      "recipes::default::control:1",
+      "recipes::default::control:3",
+      "recipes::default::control:5",
+      "recipes::default::control:7",
+      "recipes::default::control:9",
+      "recipes::default::control:20",
+      "recipes::default::control:40",
+      "recipes::default::control:42",
+      "recipes::default::control:52",
+      "recipes::default::control:54",
+      "recipes::default::control:64",
+      "recipes::default::control:66"
+    ],
+    "observed_states": [
+      "recipes::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-recipe-detail",
+      "op-recipe-edit",
+      "op-recipe-use"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "wastage",
+    "title": "Wastage और नुकसान",
+    "subtitle": "मात्रा, कारण और लागत का स्पष्ट रिकॉर्ड।",
+    "section": "business",
+    "icon": "trash",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:66962",
+    "registration_stack": [
+      "    at operations.js:175:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "wastage::default"
+    ],
+    "observed_instances": [
+      "wastage::default::control:1",
+      "wastage::default::control:3",
+      "wastage::default::control:5",
+      "wastage::default::control:7",
+      "wastage::default::control:9",
+      "wastage::default::control:13",
+      "wastage::default::control:15",
+      "wastage::default::control:17",
+      "wastage::default::control:19",
+      "wastage::default::control:39",
+      "wastage::default::control:41",
+      "wastage::default::control:49"
+    ],
+    "observed_states": [
+      "wastage::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-export",
+      "op-period",
+      "op-quick-period",
+      "op-search",
+      "op-waste-add"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "staff",
+    "title": "कर्मचारी और टीम",
+    "subtitle": "Profile, हाजिरी, छुट्टी और वेतन का एक रिकॉर्ड।",
+    "section": "business",
+    "icon": "users",
+    "permission": "staff",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:70045",
+    "registration_stack": [
+      "    at operations.js:186:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "staff::default"
+    ],
+    "observed_instances": [
+      "staff::default::control:1",
+      "staff::default::control:3",
+      "staff::default::control:5",
+      "staff::default::control:7",
+      "staff::default::control:26",
+      "staff::default::control:34",
+      "staff::default::control:36",
+      "staff::default::control:37",
+      "staff::default::control:38",
+      "staff::default::control:59",
+      "staff::default::control:71",
+      "staff::default::control:83",
+      "staff::default::control:95"
+    ],
+    "observed_states": [
+      "staff::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-filter-staff",
+      "op-search",
+      "op-staff-edit"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "staff-profile",
+    "title": "कर्मचारी प्रोफ़ाइल",
+    "subtitle": "काम की जानकारी और ऐतिहासिक रिकॉर्ड साथ रखें।",
+    "section": "business",
+    "icon": "user",
+    "permission": "staff",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:71252",
+    "registration_stack": [
+      "    at operations.js:187:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "staff-profile::default"
+    ],
+    "observed_instances": [
+      "staff-profile::default::control:0",
+      "staff-profile::default::control:7",
+      "staff-profile::default::control:9",
+      "staff-profile::default::control:11",
+      "staff-profile::default::control:37",
+      "staff-profile::default::control:63"
+    ],
+    "observed_states": [
+      "staff-profile::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-advance",
+      "op-attendance",
+      "op-staff-edit",
+      "op-staff-status"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "attendance",
+    "title": "हाजिरी और समय",
+    "subtitle": "चुनी हुई तारीख की हाजिरी और reason सहित सुधार।",
+    "section": "business",
+    "icon": "calendar",
+    "permission": "staff",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:75422",
+    "registration_stack": [
+      "    at operations.js:194:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "attendance::default"
+    ],
+    "observed_instances": [
+      "attendance::default::control:1",
+      "attendance::default::control:3",
+      "attendance::default::control:5",
+      "attendance::default::control:7",
+      "attendance::default::control:12",
+      "attendance::default::control:17",
+      "attendance::default::control:18",
+      "attendance::default::control:43",
+      "attendance::default::control:54",
+      "attendance::default::control:65",
+      "attendance::default::control:76"
+    ],
+    "observed_states": [
+      "attendance::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-attendance",
+      "op-attendance-day",
+      "op-export",
+      "op-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "leave",
+    "title": "छुट्टी का रजिस्टर",
+    "subtitle": "तारीख, overlap और निर्णय जाँचकर request का जवाब दें।",
+    "section": "business",
+    "icon": "calendar",
+    "permission": "staff",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:78376",
+    "registration_stack": [
+      "    at operations.js:198:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "leave::default"
+    ],
+    "observed_instances": [
+      "leave::default::control:1",
+      "leave::default::control:3",
+      "leave::default::control:5",
+      "leave::default::control:7",
+      "leave::default::control:22",
+      "leave::default::control:30",
+      "leave::default::control:32",
+      "leave::default::control:33",
+      "leave::default::control:34",
+      "leave::default::control:35",
+      "leave::default::control:36",
+      "leave::default::control:54",
+      "leave::default::control:63"
+    ],
+    "observed_states": [
+      "leave::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-filter-leave",
+      "op-leave-add",
+      "op-leave-detail",
+      "op-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "payroll",
+    "title": "वेतन, Advance और भुगतान",
+    "subtitle": "पहले माह का हिसाब जाँचें, फिर मंज़ूर करें, भुगतान अलग दर्ज करें।",
+    "section": "business",
+    "icon": "wallet",
+    "permission": "staff",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:82475",
+    "registration_stack": [
+      "    at operations.js:207:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "payroll::default"
+    ],
+    "observed_instances": [
+      "payroll::default::control:1",
+      "payroll::default::control:3",
+      "payroll::default::control:5",
+      "payroll::default::control:7",
+      "payroll::default::control:12",
+      "payroll::default::control:24"
+    ],
+    "observed_states": [
+      "payroll::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-payroll-month",
+      "op-payroll-prepare"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "reports",
+    "title": "Business reports",
+    "subtitle": "रिपोर्ट बदलें, स्रोत तक जाएँ और वही rows डाउनलोड करें।",
+    "section": "business",
+    "icon": "chart",
+    "permission": "finance",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:91258",
+    "registration_stack": [
+      "    at operations.js:224:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "reports::default"
+    ],
+    "observed_instances": [
+      "reports::default::control:2",
+      "reports::default::control:4",
+      "reports::default::control:6",
+      "reports::default::control:8",
+      "reports::default::control:16",
+      "reports::default::control:17",
+      "reports::default::control:18",
+      "reports::default::control:19",
+      "reports::default::control:20",
+      "reports::default::control:21",
+      "reports::default::control:23",
+      "reports::default::control:71",
+      "reports::default::control:81",
+      "reports::default::control:102",
+      "reports::default::control:114",
+      "reports::default::control:126",
+      "reports::default::control:138",
+      "reports::default::control:150",
+      "reports::default::control:162",
+      "reports::default::control:174",
+      "reports::default::control:186"
+    ],
+    "observed_states": [
+      "reports::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "op-export",
+      "op-filter-reports",
+      "op-ledger-detail",
+      "op-period",
+      "op-quick-period",
+      "op-report-preset",
+      "op-search"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "expense-entry",
+    "title": "खर्च दर्ज करें",
+    "subtitle": "नया खर्च, payment status और रसीद दर्ज करने की अलग जगह।",
+    "section": "accounts",
+    "icon": "receipt",
+    "permission": "expenseEntry",
+    "wide": false,
+    "module": "operations.js",
+    "source_ref": "operations.js:fn:97403",
+    "registration_stack": [
+      "    at operations.js:229:5",
+      "    at operations.js:247:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "expense-entry::default"
+    ],
+    "observed_instances": [
+      "expense-entry::default::control:9"
+    ],
+    "observed_states": [
+      "expense-entry::default"
+    ],
+    "default_actions": [
+      "op-expense-edit"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "home",
+    "title": "Owner workspace",
+    "subtitle": "",
+    "section": "home",
+    "icon": "home",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:5807",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:20:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "home::default"
+    ],
+    "observed_instances": [
+      "home::default::control:15",
+      "home::default::control:25",
+      "home::default::control:38",
+      "home::default::control:50",
+      "home::default::control:67",
+      "home::default::control:75"
+    ],
+    "observed_states": [
+      "home::default"
+    ],
+    "default_actions": [
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "more",
+    "title": "सभी काम एक जगह",
+    "subtitle": "जिस काम की ज़रूरत है, उसी workspace को खोलें।",
+    "section": "home",
+    "icon": "more",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:8164",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:30:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "more::default"
+    ],
+    "observed_instances": [
+      "more::default::control:3",
+      "more::default::control:4",
+      "more::default::control:14",
+      "more::default::control:22",
+      "more::default::control:31",
+      "more::default::control:40",
+      "more::default::control:48",
+      "more::default::control:56",
+      "more::default::control:64",
+      "more::default::control:72",
+      "more::default::control:82",
+      "more::default::control:91",
+      "more::default::control:100",
+      "more::default::control:108",
+      "more::default::control:116",
+      "more::default::control:124",
+      "more::default::control:133",
+      "more::default::control:143",
+      "more::default::control:153",
+      "more::default::control:161",
+      "more::default::control:169",
+      "more::default::control:177",
+      "more::default::control:185",
+      "more::default::control:194",
+      "more::default::control:203",
+      "more::default::control:213",
+      "more::default::control:223",
+      "more::default::control:231",
+      "more::default::control:239",
+      "more::default::control:247",
+      "more::default::control:255",
+      "more::default::control:264",
+      "more::default::control:273",
+      "more::default::control:282",
+      "more::default::control:290",
+      "more::default::control:300",
+      "more::default::control:309",
+      "more::default::control:317",
+      "more::default::control:325",
+      "more::default::control:333",
+      "more::default::control:341",
+      "more::default::control:349",
+      "more::default::control:360",
+      "more::default::control:368",
+      "more::default::control:376",
+      "more::default::control:387"
+    ],
+    "observed_states": [
+      "more::default"
+    ],
+    "default_actions": [
+      "more-search",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "settings",
+    "title": "Settings",
+    "subtitle": "Owner के लिए छोटे, साफ़ और जुड़े हुए controls।",
+    "section": "settings",
+    "icon": "settings",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:11122",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:39:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "settings::default"
+    ],
+    "observed_instances": [
+      "settings::default::control:2",
+      "settings::default::control:10",
+      "settings::default::control:21",
+      "settings::default::control:30",
+      "settings::default::control:38",
+      "settings::default::control:47",
+      "settings::default::control:55",
+      "settings::default::control:63",
+      "settings::default::control:71",
+      "settings::default::control:79"
+    ],
+    "observed_states": [
+      "settings::default"
+    ],
+    "default_actions": [
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "property-profile",
+    "title": "प्रॉपर्टी की जानकारी",
+    "subtitle": "अपनी पहचान और contact details एक जगह रखें।",
+    "section": "settings",
+    "icon": "hotel",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:12299",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:40:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "property-profile::default"
+    ],
+    "observed_instances": [
+      "property-profile::default::control:25",
+      "property-profile::default::control:33"
+    ],
+    "observed_states": [
+      "property-profile::default"
+    ],
+    "default_actions": [
+      "logo-preview"
+    ],
+    "default_form_handlers": [
+      "save-property"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "business-modules",
+    "title": "कारोबार के अनुसार workspace",
+    "subtitle": "जो काम आप करते हैं, वही navigation और options दिखें।",
+    "section": "settings",
+    "icon": "more",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:14043",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:43:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "business-modules::default"
+    ],
+    "observed_instances": [
+      "business-modules::default::control:5",
+      "business-modules::default::control:10",
+      "business-modules::default::control:15",
+      "business-modules::default::control:45"
+    ],
+    "observed_states": [
+      "business-modules::default"
+    ],
+    "default_actions": [
+      "mode-select"
+    ],
+    "default_form_handlers": [
+      "save-modules"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "operating-hours",
+    "title": "खुलने का समय और delivery",
+    "subtitle": "खुले रहने का समय, online order pause और PIN coverage।",
+    "section": "settings",
+    "icon": "clock",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:15624",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:46:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "operating-hours::default"
+    ],
+    "observed_instances": [
+      "operating-hours::default::control:36",
+      "operating-hours::default::control:41",
+      "operating-hours::default::control:51",
+      "operating-hours::default::control:55"
+    ],
+    "observed_states": [
+      "operating-hours::default"
+    ],
+    "default_actions": [
+      "zone-edit",
+      "zone-remove"
+    ],
+    "default_form_handlers": [
+      "save-hours"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "hotel-settings",
+    "title": "होटल के नियम",
+    "subtitle": "समय और room-readiness का एक साझा नियम रखें।",
+    "section": "settings",
+    "icon": "bed",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:18254",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:51:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "hotel-settings::default"
+    ],
+    "observed_instances": [
+      "hotel-settings::default::control:34"
+    ],
+    "observed_states": [
+      "hotel-settings::default"
+    ],
+    "default_actions": [],
+    "default_form_handlers": [
+      "save-hotel-settings"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "billing-settings",
+    "title": "Billing और receipt",
+    "subtitle": "Tax, bill numbering और print का रूप एक ही जगह।",
+    "section": "settings",
+    "icon": "receipt",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:19543",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:53:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "billing-settings::default"
+    ],
+    "observed_instances": [
+      "billing-settings::default::control:34",
+      "billing-settings::default::control:52"
+    ],
+    "observed_states": [
+      "billing-settings::default"
+    ],
+    "default_actions": [
+      "test-printer"
+    ],
+    "default_form_handlers": [
+      "save-billing"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "access-settings",
+    "title": "कर्मचारी की अनुमति",
+    "subtitle": "Guest entry, expense entry और financial reports के अलग controls।",
+    "section": "settings",
+    "icon": "shield",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:21890",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:56:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "access-settings::default"
+    ],
+    "observed_instances": [
+      "access-settings::default::control:79",
+      "access-settings::default::control:81"
+    ],
+    "observed_states": [
+      "access-settings::default"
+    ],
+    "default_actions": [
+      "preview-role"
+    ],
+    "default_form_handlers": [
+      "save-permissions"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "notification-settings",
+    "title": "सूचनाएँ",
+    "subtitle": "जो ज़रूरी है उसी की सूचना मिले।",
+    "section": "settings",
+    "icon": "bell",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:23542",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:59:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "notification-settings::default"
+    ],
+    "observed_instances": [
+      "notification-settings::default::control:30",
+      "notification-settings::default::control:34"
+    ],
+    "observed_states": [
+      "notification-settings::default"
+    ],
+    "default_actions": [
+      "sample-alert"
+    ],
+    "default_form_handlers": [
+      "save-notifications"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "notifications",
+    "title": "Notifications",
+    "subtitle": "हर सूचना से उसके सही record तक पहुँचें।",
+    "section": "settings",
+    "icon": "bell",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:24877",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:62:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "notifications::default"
+    ],
+    "observed_instances": [
+      "notifications::default::control:4",
+      "notifications::default::control:14",
+      "notifications::default::control:22",
+      "notifications::default::control:30"
+    ],
+    "observed_states": [
+      "notifications::default"
+    ],
+    "default_actions": [
+      "notification-open",
+      "notifications-read"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "account-settings",
+    "title": "Account और data",
+    "subtitle": "Language, demo role और आपकी preview file के records।",
+    "section": "settings",
+    "icon": "user",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:25609",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:64:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "account-settings::default"
+    ],
+    "observed_instances": [
+      "account-settings::default::control:27",
+      "account-settings::default::control:35",
+      "account-settings::default::control:43"
+    ],
+    "observed_states": [
+      "account-settings::default"
+    ],
+    "default_actions": [
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "change-requests",
+    "title": "Business change requests",
+    "subtitle": "महत्त्वपूर्ण बदलाव को request, review और history के साथ देखें।",
+    "section": "settings",
+    "icon": "document",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:26595",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:65:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "change-requests::default"
+    ],
+    "observed_instances": [
+      "change-requests::default::control:4",
+      "change-requests::default::control:14"
+    ],
+    "observed_states": [
+      "change-requests::default"
+    ],
+    "default_actions": [
+      "request-new"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "subscription",
+    "title": "Plan और usage",
+    "subtitle": "क्या शामिल है, कितना इस्तेमाल हुआ और भुगतान का पूरा record।",
+    "section": "settings",
+    "icon": "spark",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:29109",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:72:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "subscription::default"
+    ],
+    "observed_instances": [
+      "subscription::default::control:1",
+      "subscription::default::control:2",
+      "subscription::default::control:3",
+      "subscription::default::control:4",
+      "subscription::default::control:25"
+    ],
+    "observed_states": [
+      "subscription::default"
+    ],
+    "default_actions": [
+      "sub-tab"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "integrations",
+    "title": "Connections",
+    "subtitle": "Channels और hardware के setup को step-by-step देखें।",
+    "section": "settings",
+    "icon": "link",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:40122",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:90:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "integrations::default"
+    ],
+    "observed_instances": [
+      "integrations::default::control:9",
+      "integrations::default::control:22",
+      "integrations::default::control:35",
+      "integrations::default::control:48",
+      "integrations::default::control:61",
+      "integrations::default::control:74"
+    ],
+    "observed_states": [
+      "integrations::default"
+    ],
+    "default_actions": [
+      "connection-open"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "support",
+    "title": "Help & Support",
+    "subtitle": "समस्या लिखें, उसके steps जोड़ें और ticket की स्थिति देखें।",
+    "section": "settings",
+    "icon": "help",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:41781",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:93:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "support::default"
+    ],
+    "observed_instances": [
+      "support::default::control:5",
+      "support::default::control:20",
+      "support::default::control:28",
+      "support::default::control:37",
+      "support::default::control:45"
+    ],
+    "observed_states": [
+      "support::default"
+    ],
+    "default_actions": [
+      "navigate",
+      "ticket-new"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "audit-log",
+    "title": "Activity history",
+    "subtitle": "बदलाव, actor और कारण का क्रम।",
+    "section": "settings",
+    "icon": "history",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:45408",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:100:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "A: exact visual/interaction contract; backend mapping required",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "audit-log::default"
+    ],
+    "observed_instances": [
+      "audit-log::default::control:4"
+    ],
+    "observed_states": [
+      "audit-log::default"
+    ],
+    "default_actions": [
+      "audit-export"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "data-tools",
+    "title": "Demo data और backup",
+    "subtitle": "अपना trial work export करें या नए सिरे से आज़माएँ।",
+    "section": "settings",
+    "icon": "download",
+    "permission": "settings",
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:46205",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:102:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": false,
+      "accountant": false
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "data-tools::default"
+    ],
+    "observed_instances": [
+      "data-tools::default::control:7",
+      "data-tools::default::control:18",
+      "data-tools::default::control:25"
+    ],
+    "observed_states": [
+      "data-tools::default"
+    ],
+    "default_actions": [
+      "backup-export",
+      "demo-reset"
+    ],
+    "default_form_handlers": [
+      "backup-import"
+    ],
+    "browser_verified": false
+  },
+  {
+    "id": "preview-guide",
+    "title": "पूरे flows खुद आज़माएँ",
+    "subtitle": "एक route चुनें और उसके सभी अंदरूनी steps चलाएँ।",
+    "section": "guide",
+    "icon": "spark",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:51149",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:120:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "preview-guide::default"
+    ],
+    "observed_instances": [
+      "preview-guide::default::control:5",
+      "preview-guide::default::control:9",
+      "preview-guide::default::control:28",
+      "preview-guide::default::control:40",
+      "preview-guide::default::control:52",
+      "preview-guide::default::control:63",
+      "preview-guide::default::control:75",
+      "preview-guide::default::control:88",
+      "preview-guide::default::control:99",
+      "preview-guide::default::control:110",
+      "preview-guide::default::control:122",
+      "preview-guide::default::control:133",
+      "preview-guide::default::control:144",
+      "preview-guide::default::control:155"
+    ],
+    "observed_states": [
+      "preview-guide::default"
+    ],
+    "default_actions": [
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "market-comparison",
+    "title": "Market comparison और सुधार",
+    "subtitle": "Official software workflows से सीखे patterns, BITE के लिए चुने गए बदलाव।",
+    "section": "guide",
+    "icon": "chart",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:53730",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:124:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "market-comparison::default"
+    ],
+    "observed_instances": [
+      "market-comparison::default::control:26",
+      "market-comparison::default::control:28",
+      "market-comparison::default::control:29",
+      "market-comparison::default::control:30",
+      "market-comparison::default::control:31",
+      "market-comparison::default::control:32",
+      "market-comparison::default::control:48",
+      "market-comparison::default::control:49",
+      "market-comparison::default::control:65",
+      "market-comparison::default::control:66",
+      "market-comparison::default::control:82",
+      "market-comparison::default::control:83",
+      "market-comparison::default::control:99",
+      "market-comparison::default::control:100",
+      "market-comparison::default::control:116",
+      "market-comparison::default::control:117",
+      "market-comparison::default::control:133",
+      "market-comparison::default::control:134",
+      "market-comparison::default::control:150",
+      "market-comparison::default::control:151",
+      "market-comparison::default::control:167",
+      "market-comparison::default::control:168",
+      "market-comparison::default::control:184",
+      "market-comparison::default::control:185",
+      "market-comparison::default::control:201",
+      "market-comparison::default::control:202",
+      "market-comparison::default::control:218",
+      "market-comparison::default::control:219",
+      "market-comparison::default::control:235",
+      "market-comparison::default::control:236",
+      "market-comparison::default::control:252",
+      "market-comparison::default::control:253",
+      "market-comparison::default::control:269",
+      "market-comparison::default::control:270",
+      "market-comparison::default::control:286",
+      "market-comparison::default::control:287",
+      "market-comparison::default::control:303",
+      "market-comparison::default::control:304",
+      "market-comparison::default::control:320",
+      "market-comparison::default::control:321",
+      "market-comparison::default::control:337",
+      "market-comparison::default::control:338",
+      "market-comparison::default::control:354",
+      "market-comparison::default::control:355",
+      "market-comparison::default::control:371",
+      "market-comparison::default::control:372",
+      "market-comparison::default::control:388",
+      "market-comparison::default::control:389",
+      "market-comparison::default::control:405",
+      "market-comparison::default::control:406",
+      "market-comparison::default::control:422",
+      "market-comparison::default::control:423",
+      "market-comparison::default::control:439",
+      "market-comparison::default::control:440",
+      "market-comparison::default::control:456",
+      "market-comparison::default::control:457",
+      "market-comparison::default::control:473",
+      "market-comparison::default::control:474",
+      "market-comparison::default::control:490",
+      "market-comparison::default::control:491",
+      "market-comparison::default::control:507",
+      "market-comparison::default::control:508",
+      "market-comparison::default::control:524",
+      "market-comparison::default::control:525",
+      "market-comparison::default::control:541",
+      "market-comparison::default::control:542",
+      "market-comparison::default::control:558",
+      "market-comparison::default::control:559",
+      "market-comparison::default::control:575",
+      "market-comparison::default::control:576",
+      "market-comparison::default::control:592",
+      "market-comparison::default::control:593",
+      "market-comparison::default::control:609",
+      "market-comparison::default::control:610",
+      "market-comparison::default::control:626",
+      "market-comparison::default::control:627",
+      "market-comparison::default::control:643",
+      "market-comparison::default::control:644",
+      "market-comparison::default::control:660",
+      "market-comparison::default::control:661",
+      "market-comparison::default::control:677",
+      "market-comparison::default::control:678",
+      "market-comparison::default::control:694",
+      "market-comparison::default::control:695",
+      "market-comparison::default::control:711",
+      "market-comparison::default::control:712",
+      "market-comparison::default::control:728",
+      "market-comparison::default::control:729",
+      "market-comparison::default::control:745",
+      "market-comparison::default::control:746",
+      "market-comparison::default::control:762",
+      "market-comparison::default::control:763",
+      "market-comparison::default::control:779",
+      "market-comparison::default::control:780",
+      "market-comparison::default::control:796",
+      "market-comparison::default::control:797",
+      "market-comparison::default::control:813",
+      "market-comparison::default::control:814",
+      "market-comparison::default::control:830",
+      "market-comparison::default::control:831",
+      "market-comparison::default::control:847",
+      "market-comparison::default::control:848",
+      "market-comparison::default::control:864",
+      "market-comparison::default::control:865",
+      "market-comparison::default::control:881",
+      "market-comparison::default::control:882",
+      "market-comparison::default::control:898",
+      "market-comparison::default::control:899",
+      "market-comparison::default::control:915",
+      "market-comparison::default::control:916",
+      "market-comparison::default::control:932",
+      "market-comparison::default::control:933",
+      "market-comparison::default::control:949",
+      "market-comparison::default::control:950",
+      "market-comparison::default::control:966",
+      "market-comparison::default::control:982"
+    ],
+    "observed_states": [
+      "market-comparison::default"
+    ],
+    "default_actions": [
+      "comparison-search",
+      "comparison-section",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "function-explorer",
+    "title": "सभी screens और functions",
+    "subtitle": "हर workspace, detail और form तक जाने का रास्ता।",
+    "section": "guide",
+    "icon": "more",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:56834",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:129:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "function-explorer::default"
+    ],
+    "observed_instances": [
+      "function-explorer::default::control:3",
+      "function-explorer::default::control:4",
+      "function-explorer::default::control:11",
+      "function-explorer::default::control:22",
+      "function-explorer::default::control:28",
+      "function-explorer::default::control:34",
+      "function-explorer::default::control:40",
+      "function-explorer::default::control:46",
+      "function-explorer::default::control:52",
+      "function-explorer::default::control:58",
+      "function-explorer::default::control:64",
+      "function-explorer::default::control:70",
+      "function-explorer::default::control:76",
+      "function-explorer::default::control:82",
+      "function-explorer::default::control:88",
+      "function-explorer::default::control:94",
+      "function-explorer::default::control:100",
+      "function-explorer::default::control:106",
+      "function-explorer::default::control:112",
+      "function-explorer::default::control:118",
+      "function-explorer::default::control:124",
+      "function-explorer::default::control:132",
+      "function-explorer::default::control:138",
+      "function-explorer::default::control:144",
+      "function-explorer::default::control:150",
+      "function-explorer::default::control:156",
+      "function-explorer::default::control:162",
+      "function-explorer::default::control:168",
+      "function-explorer::default::control:174",
+      "function-explorer::default::control:180",
+      "function-explorer::default::control:186",
+      "function-explorer::default::control:192",
+      "function-explorer::default::control:198",
+      "function-explorer::default::control:204",
+      "function-explorer::default::control:210",
+      "function-explorer::default::control:216",
+      "function-explorer::default::control:224",
+      "function-explorer::default::control:230",
+      "function-explorer::default::control:236",
+      "function-explorer::default::control:243",
+      "function-explorer::default::control:249",
+      "function-explorer::default::control:255",
+      "function-explorer::default::control:261",
+      "function-explorer::default::control:269",
+      "function-explorer::default::control:277",
+      "function-explorer::default::control:283",
+      "function-explorer::default::control:289",
+      "function-explorer::default::control:295",
+      "function-explorer::default::control:301",
+      "function-explorer::default::control:307",
+      "function-explorer::default::control:314",
+      "function-explorer::default::control:321",
+      "function-explorer::default::control:328",
+      "function-explorer::default::control:335",
+      "function-explorer::default::control:341",
+      "function-explorer::default::control:349",
+      "function-explorer::default::control:356",
+      "function-explorer::default::control:362",
+      "function-explorer::default::control:371",
+      "function-explorer::default::control:378",
+      "function-explorer::default::control:384",
+      "function-explorer::default::control:390",
+      "function-explorer::default::control:396",
+      "function-explorer::default::control:402",
+      "function-explorer::default::control:408",
+      "function-explorer::default::control:415",
+      "function-explorer::default::control:421",
+      "function-explorer::default::control:427",
+      "function-explorer::default::control:433",
+      "function-explorer::default::control:440",
+      "function-explorer::default::control:446",
+      "function-explorer::default::control:454",
+      "function-explorer::default::control:460",
+      "function-explorer::default::control:466",
+      "function-explorer::default::control:472",
+      "function-explorer::default::control:479"
+    ],
+    "observed_states": [
+      "function-explorer::default"
+    ],
+    "default_actions": [
+      "explorer-search",
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "layout-guide",
+    "title": "Layout overview",
+    "subtitle": "पूरे workflow और screens का रास्ता।",
+    "section": "guide",
+    "icon": "more",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:57332",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:131:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "layout-guide::default"
+    ],
+    "observed_instances": [
+      "layout-guide::default::control:5",
+      "layout-guide::default::control:9",
+      "layout-guide::default::control:28",
+      "layout-guide::default::control:40",
+      "layout-guide::default::control:52",
+      "layout-guide::default::control:63",
+      "layout-guide::default::control:75",
+      "layout-guide::default::control:88",
+      "layout-guide::default::control:99",
+      "layout-guide::default::control:110",
+      "layout-guide::default::control:122",
+      "layout-guide::default::control:133",
+      "layout-guide::default::control:144",
+      "layout-guide::default::control:155"
+    ],
+    "observed_states": [
+      "layout-guide::default"
+    ],
+    "default_actions": [
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "empty-state",
+    "title": "नई शुरुआत की screen",
+    "subtitle": "Data न होने पर पहला सही कदम स्पष्ट रहे।",
+    "section": "guide",
+    "icon": "document",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:57479",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:132:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "empty-state::default"
+    ],
+    "observed_instances": [
+      "empty-state::default::control:9"
+    ],
+    "observed_states": [
+      "empty-state::default"
+    ],
+    "default_actions": [
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "loading-state",
+    "title": "Loading state preview",
+    "subtitle": "काम चल रहा हो तो स्क्रीन का ढाँचा दिखाई दे।",
+    "section": "guide",
+    "icon": "clock",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:57757",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:133:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "loading-state::default"
+    ],
+    "observed_instances": [
+      "loading-state::default::control:9"
+    ],
+    "observed_states": [
+      "loading-state::default"
+    ],
+    "default_actions": [
+      "navigate"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  },
+  {
+    "id": "offline-state",
+    "title": "Connection / retry preview",
+    "subtitle": "Failed action के बाद record और अगला कदम स्पष्ट रहे।",
+    "section": "guide",
+    "icon": "refresh",
+    "permission": null,
+    "wide": false,
+    "module": "shell.js",
+    "source_ref": "shell.js:fn:58173",
+    "registration_stack": [
+      "    at register (shell.js:7:71)",
+      "    at shell.js:134:1",
+      "    at shell.js:153:3"
+    ],
+    "roles": {
+      "owner": true,
+      "reception": true,
+      "accountant": true
+    },
+    "classification": "D: preview-only page; production reuse only for approved guidance/state components",
+    "production_route": null,
+    "backend_source": null,
+    "tests": {
+      "visual_widths": [
+        320,
+        360,
+        390,
+        430,
+        768,
+        820,
+        1024,
+        1280,
+        1440,
+        1600
+      ],
+      "screenshots_status": "not captured in read-only inventory phase",
+      "e2e_status": "production mapping pending"
+    },
+    "implementation_status": "reference-extracted; not implemented",
+    "rendered_state_ids": [
+      "offline-state::default"
+    ],
+    "observed_instances": [
+      "offline-state::default::control:9"
+    ],
+    "observed_states": [
+      "offline-state::default"
+    ],
+    "default_actions": [
+      "retry-demo"
+    ],
+    "default_form_handlers": [],
+    "browser_verified": false
+  }
+]

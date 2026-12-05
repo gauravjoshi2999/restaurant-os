@@ -17,6 +17,9 @@
   const opening=parseClock(restaurant.opening_time),closing=parseClock(restaurant.closing_time);
   if(opening===null||closing===null||opening===closing)return false;
   const local=new Date(Number(instant)+IST_MS),at=local.getUTCHours()*60+local.getUTCMinutes();
+  if(opening>closing&&at<closing)local.setUTCDate(local.getUTCDate()-1);
+  const days=restaurant.owner_open_weekdays,weekday=local.getUTCDay()||7;
+  if(days!==undefined&&(!Array.isArray(days)||!days.every(d=>Number.isInteger(d)&&d>=1&&d<=7)||!days.includes(weekday)))return false;
   if(opening<closing)return at>=opening&&at+30<=closing;
   return at>=opening&&at+30<=1440+closing||at<closing&&at+30<=closing;
  }

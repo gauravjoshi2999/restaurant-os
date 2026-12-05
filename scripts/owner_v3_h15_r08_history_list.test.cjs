@@ -88,3 +88,22 @@ test('H15 original guest receipt date is independent of bill date and requires a
  assert.equal(h(0,'','', '2026-11-20').received_date,null);
  for(const [date,method] of [['','Cash'],['2026-11-21','Cash'],['2026-02-30','Cash'],['2026-10-05','']])assert.throws(()=>h(3000,date,method,'2026-11-20'));
 });
+
+test('H15 completed historical same-day requires exact increasing original times',()=>{
+ const valid=setup().api.validCompletedStay,day='2026-10-02',now='2026-11-20';
+ assert.equal(valid(day,day,now,'08:30','11:00'),true);
+ assert.equal(valid(day,day,now,'11:00','11:00'),false);
+ assert.equal(valid(day,day,now,'12:00','11:00'),false);
+ assert.equal(valid(day,day,now,'','11:00'),false);
+ assert.equal(valid(day,day,now,'24:00','23:59'),false);
+ assert.equal(valid(day,day,now,'8:00','11:00'),false);
+ assert.equal(valid(now,now,now,'08:30','11:00'),false);
+ assert.equal(valid(day,'2026-10-03',now),true);
+});
+
+test('same-day entry paths check server capability before writing and keep original dates unchanged',()=>{
+ const legacy=source.slice(source.indexOf('async function save(form,kind)'),source.indexOf("const pendingKey='bite_historical_request:"));
+ const hotel=fs.readFileSync('assets/owner-pro-hotel.js','utf8');const action=hotel.slice(hotel.indexOf("formHotel('h-history-save'"),hotel.indexOf("actionHotel('h-history-export'"));
+ assert.match(legacy,/if\(date===departure\)/);assert.match(legacy,/bite_historical_same_day_ready/);assert.match(legacy,/ready\.property_id!==id/);assert.match(legacy,/Keep the original dates unchanged/);
+ assert.match(action,/bite_historical_same_day_ready/);assert.match(action,/professional_ready!==true/);assert.match(action,/A\.assertCurrent\(scope\)/);assert.match(action,/A\._modalSequence!==sequence/);assert.ok(action.indexOf('bite_historical_same_day_ready')<action.indexOf('confirmHotel('));
+});

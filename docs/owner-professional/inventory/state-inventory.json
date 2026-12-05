@@ -1,0 +1,3463 @@
+[
+  {
+    "state_id": "hotel::default",
+    "route": "hotel",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel::default::control:1",
+      "hotel::default::control:3",
+      "hotel::default::control:5",
+      "hotel::default::control:7",
+      "hotel::default::control:9",
+      "hotel::default::control:11",
+      "hotel::default::control:13",
+      "hotel::default::control:21",
+      "hotel::default::control:25",
+      "hotel::default::control:30",
+      "hotel::default::control:55",
+      "hotel::default::control:58",
+      "hotel::default::control:64",
+      "hotel::default::control:66",
+      "hotel::default::control:70",
+      "hotel::default::control:78",
+      "hotel::default::control:80",
+      "hotel::default::control:81",
+      "hotel::default::control:82",
+      "hotel::default::control:83",
+      "hotel::default::control:84",
+      "hotel::default::control:87",
+      "hotel::default::control:88",
+      "hotel::default::control:89",
+      "hotel::default::control:108",
+      "hotel::default::control:110",
+      "hotel::default::control:129",
+      "hotel::default::control:131",
+      "hotel::default::control:152",
+      "hotel::default::control:154",
+      "hotel::default::control:173",
+      "hotel::default::control:175",
+      "hotel::default::control:196",
+      "hotel::default::control:198",
+      "hotel::default::control:219",
+      "hotel::default::control:221",
+      "hotel::default::control:242",
+      "hotel::default::control:244",
+      "hotel::default::control:255",
+      "hotel::default::control:265"
+    ],
+    "field_instances": [
+      "hotel::default::field:55",
+      "hotel::default::field:58",
+      "hotel::default::field:64"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "room-detail::default",
+    "route": "room-detail",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "room-detail::default::control:11",
+      "room-detail::default::control:39",
+      "room-detail::default::control:41",
+      "room-detail::default::control:48",
+      "room-detail::default::control:55",
+      "room-detail::default::control:61",
+      "room-detail::default::control:67",
+      "room-detail::default::control:82",
+      "room-detail::default::control:108",
+      "room-detail::default::control:112"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel-stay::default",
+    "route": "hotel-stay",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-stay::default::control:9",
+      "hotel-stay::default::control:41",
+      "hotel-stay::default::control:47",
+      "hotel-stay::default::control:54",
+      "hotel-stay::default::control:61",
+      "hotel-stay::default::control:67",
+      "hotel-stay::default::control:73",
+      "hotel-stay::default::control:112",
+      "hotel-stay::default::control:116"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "checkin::default",
+    "route": "checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "checkin::default::control:10",
+      "checkin::default::control:32",
+      "checkin::default::control:49",
+      "checkin::default::control:50",
+      "checkin::default::control:60",
+      "checkin::default::control:61",
+      "checkin::default::control:65",
+      "checkin::default::control:67"
+    ],
+    "field_instances": [
+      "checkin::default::field:16",
+      "checkin::default::field:19",
+      "checkin::default::field:22",
+      "checkin::default::field:25",
+      "checkin::default::field:49",
+      "checkin::default::field:60"
+    ],
+    "form_instances": [
+      "checkin::default::form:5"
+    ]
+  },
+  {
+    "state_id": "family-checkin::default",
+    "route": "family-checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "family-checkin::default::control:10",
+      "family-checkin::default::control:32",
+      "family-checkin::default::control:49",
+      "family-checkin::default::control:50",
+      "family-checkin::default::control:60",
+      "family-checkin::default::control:61",
+      "family-checkin::default::control:65",
+      "family-checkin::default::control:67"
+    ],
+    "field_instances": [
+      "family-checkin::default::field:16",
+      "family-checkin::default::field:19",
+      "family-checkin::default::field:22",
+      "family-checkin::default::field:25",
+      "family-checkin::default::field:49",
+      "family-checkin::default::field:60"
+    ],
+    "form_instances": [
+      "family-checkin::default::form:5"
+    ]
+  },
+  {
+    "state_id": "reservations::default",
+    "route": "reservations",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "reservations::default::control:1",
+      "reservations::default::control:3",
+      "reservations::default::control:5",
+      "reservations::default::control:7",
+      "reservations::default::control:9",
+      "reservations::default::control:11",
+      "reservations::default::control:13",
+      "reservations::default::control:21",
+      "reservations::default::control:25",
+      "reservations::default::control:33",
+      "reservations::default::control:36",
+      "reservations::default::control:39",
+      "reservations::default::control:42",
+      "reservations::default::control:43",
+      "reservations::default::control:44",
+      "reservations::default::control:45",
+      "reservations::default::control:57",
+      "reservations::default::control:59"
+    ],
+    "field_instances": [
+      "reservations::default::field:33",
+      "reservations::default::field:36",
+      "reservations::default::field:39"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "reservation-detail::default",
+    "route": "reservation-detail",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "reservation-detail::default::control:9",
+      "reservation-detail::default::control:50",
+      "reservation-detail::default::control:56",
+      "reservation-detail::default::control:62",
+      "reservation-detail::default::control:68",
+      "reservation-detail::default::control:96",
+      "reservation-detail::default::control:98"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "guest-register::default",
+    "route": "guest-register",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "guest-register::default::control:1",
+      "guest-register::default::control:3",
+      "guest-register::default::control:5",
+      "guest-register::default::control:7",
+      "guest-register::default::control:9",
+      "guest-register::default::control:11",
+      "guest-register::default::control:13",
+      "guest-register::default::control:18",
+      "guest-register::default::control:21",
+      "guest-register::default::control:24",
+      "guest-register::default::control:26",
+      "guest-register::default::control:32",
+      "guest-register::default::control:33",
+      "guest-register::default::control:34",
+      "guest-register::default::control:46",
+      "guest-register::default::control:48",
+      "guest-register::default::control:60",
+      "guest-register::default::control:62",
+      "guest-register::default::control:74",
+      "guest-register::default::control:76"
+    ],
+    "field_instances": [
+      "guest-register::default::field:18",
+      "guest-register::default::field:21",
+      "guest-register::default::field:24"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "guest-profile::default",
+    "route": "guest-profile",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "guest-profile::default::control:8",
+      "guest-profile::default::control:10",
+      "guest-profile::default::control:38",
+      "guest-profile::default::control:50",
+      "guest-profile::default::control:56",
+      "guest-profile::default::control:60"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "guest-id::default",
+    "route": "guest-id",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "guest-id::default::control:5",
+      "guest-id::default::control:13",
+      "guest-id::default::control:15"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "guest-bills::default",
+    "route": "guest-bills",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "guest-bills::default::control:1",
+      "guest-bills::default::control:3",
+      "guest-bills::default::control:5",
+      "guest-bills::default::control:7",
+      "guest-bills::default::control:9",
+      "guest-bills::default::control:11",
+      "guest-bills::default::control:13",
+      "guest-bills::default::control:35",
+      "guest-bills::default::control:39",
+      "guest-bills::default::control:53",
+      "guest-bills::default::control:55",
+      "guest-bills::default::control:68",
+      "guest-bills::default::control:70"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel-folio::default",
+    "route": "hotel-folio",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-folio::default::control:1",
+      "hotel-folio::default::control:3",
+      "hotel-folio::default::control:5",
+      "hotel-folio::default::control:7",
+      "hotel-folio::default::control:9",
+      "hotel-folio::default::control:11",
+      "hotel-folio::default::control:13",
+      "hotel-folio::default::control:24",
+      "hotel-folio::default::control:31",
+      "hotel-folio::default::control:32",
+      "hotel-folio::default::control:34",
+      "hotel-folio::default::control:38",
+      "hotel-folio::default::control:42",
+      "hotel-folio::default::control:51",
+      "hotel-folio::default::control:67",
+      "hotel-folio::default::control:73",
+      "hotel-folio::default::control:80",
+      "hotel-folio::default::control:86",
+      "hotel-folio::default::control:120",
+      "hotel-folio::default::control:124"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "checkout::default",
+    "route": "checkout",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "checkout::default::control:9",
+      "checkout::default::control:15",
+      "checkout::default::control:26",
+      "checkout::default::control:31",
+      "checkout::default::control:42",
+      "checkout::default::control:84",
+      "checkout::default::control:85"
+    ],
+    "field_instances": [
+      "checkout::default::field:9",
+      "checkout::default::field:15",
+      "checkout::default::field:26",
+      "checkout::default::field:31",
+      "checkout::default::field:42",
+      "checkout::default::field:51",
+      "checkout::default::field:54",
+      "checkout::default::field:56"
+    ],
+    "form_instances": [
+      "checkout::default::form:0"
+    ]
+  },
+  {
+    "state_id": "hotel-invoice::default",
+    "route": "hotel-invoice",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-invoice::default::control:5"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel-group::default",
+    "route": "hotel-group",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-group::default::control:5"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "housekeeping::default",
+    "route": "housekeeping",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "housekeeping::default::control:1",
+      "housekeeping::default::control:3",
+      "housekeeping::default::control:5",
+      "housekeeping::default::control:7",
+      "housekeeping::default::control:9",
+      "housekeeping::default::control:11",
+      "housekeeping::default::control:13",
+      "housekeeping::default::control:35",
+      "housekeeping::default::control:36",
+      "housekeeping::default::control:37",
+      "housekeeping::default::control:38",
+      "housekeeping::default::control:61",
+      "housekeeping::default::control:63"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "room-service::default",
+    "route": "room-service",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "room-service::default::control:1",
+      "room-service::default::control:3",
+      "room-service::default::control:5",
+      "room-service::default::control:7",
+      "room-service::default::control:9",
+      "room-service::default::control:11",
+      "room-service::default::control:13",
+      "room-service::default::control:21",
+      "room-service::default::control:27",
+      "room-service::default::control:28",
+      "room-service::default::control:29",
+      "room-service::default::control:48",
+      "room-service::default::control:50",
+      "room-service::default::control:52"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel-history::default",
+    "route": "hotel-history",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-history::default::control:1",
+      "hotel-history::default::control:3",
+      "hotel-history::default::control:5",
+      "hotel-history::default::control:7",
+      "hotel-history::default::control:9",
+      "hotel-history::default::control:11",
+      "hotel-history::default::control:13",
+      "hotel-history::default::control:18",
+      "hotel-history::default::control:21",
+      "hotel-history::default::control:24",
+      "hotel-history::default::control:26",
+      "hotel-history::default::control:41",
+      "hotel-history::default::control:43"
+    ],
+    "field_instances": [
+      "hotel-history::default::field:18",
+      "hotel-history::default::field:21",
+      "hotel-history::default::field:24"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "pos::default",
+    "route": "pos",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "pos::default::control:1",
+      "pos::default::control:3",
+      "pos::default::control:5",
+      "pos::default::control:7",
+      "pos::default::control:33",
+      "pos::default::control:37",
+      "pos::default::control:39",
+      "pos::default::control:45",
+      "pos::default::control:57",
+      "pos::default::control:69",
+      "pos::default::control:79",
+      "pos::default::control:89"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "new-bill::default",
+    "route": "new-bill",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "new-bill::default::control:5",
+      "new-bill::default::control:7",
+      "new-bill::default::control:11",
+      "new-bill::default::control:12",
+      "new-bill::default::control:13",
+      "new-bill::default::control:14",
+      "new-bill::default::control:15",
+      "new-bill::default::control:16",
+      "new-bill::default::control:17",
+      "new-bill::default::control:18",
+      "new-bill::default::control:24",
+      "new-bill::default::control:27",
+      "new-bill::default::control:42",
+      "new-bill::default::control:57",
+      "new-bill::default::control:72",
+      "new-bill::default::control:87",
+      "new-bill::default::control:102",
+      "new-bill::default::control:117",
+      "new-bill::default::control:132",
+      "new-bill::default::control:147",
+      "new-bill::default::control:162",
+      "new-bill::default::control:180"
+    ],
+    "field_instances": [
+      "new-bill::default::field:24"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "held-bills::default",
+    "route": "held-bills",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "held-bills::default::control:1",
+      "held-bills::default::control:3",
+      "held-bills::default::control:5",
+      "held-bills::default::control:7",
+      "held-bills::default::control:14",
+      "held-bills::default::control:15",
+      "held-bills::default::control:31",
+      "held-bills::default::control:33",
+      "held-bills::default::control:45",
+      "held-bills::default::control:47"
+    ],
+    "field_instances": [
+      "held-bills::default::field:14"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "bill-detail::default",
+    "route": "bill-detail",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "bill-detail::default::control:5",
+      "bill-detail::default::control:9",
+      "bill-detail::default::control:13",
+      "bill-detail::default::control:83"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "pos-history::default",
+    "route": "pos-history",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "pos-history::default::control:1",
+      "pos-history::default::control:3",
+      "pos-history::default::control:5",
+      "pos-history::default::control:7",
+      "pos-history::default::control:18",
+      "pos-history::default::control:19",
+      "pos-history::default::control:23",
+      "pos-history::default::control:24",
+      "pos-history::default::control:25",
+      "pos-history::default::control:26",
+      "pos-history::default::control:27",
+      "pos-history::default::control:28",
+      "pos-history::default::control:33",
+      "pos-history::default::control:38",
+      "pos-history::default::control:50",
+      "pos-history::default::control:60",
+      "pos-history::default::control:70"
+    ],
+    "field_instances": [
+      "pos-history::default::field:13",
+      "pos-history::default::field:17",
+      "pos-history::default::field:33"
+    ],
+    "form_instances": [
+      "pos-history::default::form:9"
+    ]
+  },
+  {
+    "state_id": "pos-historical::default",
+    "route": "pos-historical",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "pos-historical::default::control:10",
+      "pos-historical::default::control:12",
+      "pos-historical::default::control:13",
+      "pos-historical::default::control:14",
+      "pos-historical::default::control:19",
+      "pos-historical::default::control:28",
+      "pos-historical::default::control:35"
+    ],
+    "field_instances": [
+      "pos-historical::default::field:10"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "menu::default",
+    "route": "menu",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "menu::default::control:1",
+      "menu::default::control:3",
+      "menu::default::control:5",
+      "menu::default::control:29",
+      "menu::default::control:30",
+      "menu::default::control:37",
+      "menu::default::control:47",
+      "menu::default::control:48",
+      "menu::default::control:49",
+      "menu::default::control:50",
+      "menu::default::control:51",
+      "menu::default::control:52",
+      "menu::default::control:75",
+      "menu::default::control:79",
+      "menu::default::control:102",
+      "menu::default::control:106",
+      "menu::default::control:129",
+      "menu::default::control:133",
+      "menu::default::control:156",
+      "menu::default::control:160",
+      "menu::default::control:183",
+      "menu::default::control:187",
+      "menu::default::control:210",
+      "menu::default::control:214",
+      "menu::default::control:237",
+      "menu::default::control:241",
+      "menu::default::control:264",
+      "menu::default::control:268",
+      "menu::default::control:291",
+      "menu::default::control:295",
+      "menu::default::control:318",
+      "menu::default::control:322",
+      "menu::default::control:342",
+      "menu::default::control:346",
+      "menu::default::control:366",
+      "menu::default::control:370",
+      "menu::default::control:390",
+      "menu::default::control:394"
+    ],
+    "field_instances": [
+      "menu::default::field:29",
+      "menu::default::field:37"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "menu-item::default",
+    "route": "menu-item",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "menu-item::default::control:1",
+      "menu-item::default::control:50",
+      "menu-item::default::control:52",
+      "menu-item::default::control:60",
+      "menu-item::default::control:112",
+      "menu-item::default::control:114",
+      "menu-item::default::control:122",
+      "menu-item::default::control:124"
+    ],
+    "field_instances": [
+      "menu-item::default::field:5",
+      "menu-item::default::field:16",
+      "menu-item::default::field:20",
+      "menu-item::default::field:24",
+      "menu-item::default::field:27",
+      "menu-item::default::field:29",
+      "menu-item::default::field:32",
+      "menu-item::default::field:41",
+      "menu-item::default::field:45",
+      "menu-item::default::field:49",
+      "menu-item::default::field:64",
+      "menu-item::default::field:67",
+      "menu-item::default::field:70",
+      "menu-item::default::field:73",
+      "menu-item::default::field:82",
+      "menu-item::default::field:85",
+      "menu-item::default::field:88",
+      "menu-item::default::field:91",
+      "menu-item::default::field:112"
+    ],
+    "form_instances": [
+      "menu-item::default::form:4"
+    ]
+  },
+  {
+    "state_id": "addons::default",
+    "route": "addons",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "addons::default::control:1",
+      "addons::default::control:3",
+      "addons::default::control:5",
+      "addons::default::control:11",
+      "addons::default::control:23",
+      "addons::default::control:25",
+      "addons::default::control:33",
+      "addons::default::control:35",
+      "addons::default::control:43",
+      "addons::default::control:45",
+      "addons::default::control:53",
+      "addons::default::control:55"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "tables::default",
+    "route": "tables",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "tables::default::control:2",
+      "tables::default::control:3",
+      "tables::default::control:4",
+      "tables::default::control:5",
+      "tables::default::control:14",
+      "tables::default::control:22",
+      "tables::default::control:30",
+      "tables::default::control:38",
+      "tables::default::control:46",
+      "tables::default::control:54"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "orders::default",
+    "route": "orders",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "orders::default::control:10",
+      "orders::default::control:11",
+      "orders::default::control:17",
+      "orders::default::control:19",
+      "orders::default::control:20",
+      "orders::default::control:21",
+      "orders::default::control:23",
+      "orders::default::control:24",
+      "orders::default::control:25",
+      "orders::default::control:44",
+      "orders::default::control:46",
+      "orders::default::control:66",
+      "orders::default::control:68",
+      "orders::default::control:86",
+      "orders::default::control:88"
+    ],
+    "field_instances": [
+      "orders::default::field:10"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "order-detail::default",
+    "route": "order-detail",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "order-detail::default::control:5",
+      "order-detail::default::control:7",
+      "order-detail::default::control:9",
+      "order-detail::default::control:53",
+      "order-detail::default::control:80"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "qr-menu::default",
+    "route": "qr-menu",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "qr-menu::default::control:1",
+      "qr-menu::default::control:3",
+      "qr-menu::default::control:5",
+      "qr-menu::default::control:23",
+      "qr-menu::default::control:26",
+      "qr-menu::default::control:27",
+      "qr-menu::default::control:28",
+      "qr-menu::default::control:29",
+      "qr-menu::default::control:30",
+      "qr-menu::default::control:31",
+      "qr-menu::default::control:32"
+    ],
+    "field_instances": [
+      "qr-menu::default::field:23"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "reviews::default",
+    "route": "reviews",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "reviews::default::control:14",
+      "reviews::default::control:15",
+      "reviews::default::control:16",
+      "reviews::default::control:22",
+      "reviews::default::control:38"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "restaurant-reports::default",
+    "route": "restaurant-reports",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "restaurant-reports::default::control:1",
+      "restaurant-reports::default::control:3",
+      "restaurant-reports::default::control:5",
+      "restaurant-reports::default::control:7",
+      "restaurant-reports::default::control:18",
+      "restaurant-reports::default::control:19",
+      "restaurant-reports::default::control:24",
+      "restaurant-reports::default::control:25",
+      "restaurant-reports::default::control:26",
+      "restaurant-reports::default::control:111",
+      "restaurant-reports::default::control:158",
+      "restaurant-reports::default::control:168",
+      "restaurant-reports::default::control:178",
+      "restaurant-reports::default::control:188",
+      "restaurant-reports::default::control:198",
+      "restaurant-reports::default::control:208",
+      "restaurant-reports::default::control:218",
+      "restaurant-reports::default::control:228",
+      "restaurant-reports::default::control:238",
+      "restaurant-reports::default::control:248",
+      "restaurant-reports::default::control:258"
+    ],
+    "field_instances": [
+      "restaurant-reports::default::field:13",
+      "restaurant-reports::default::field:17"
+    ],
+    "form_instances": [
+      "restaurant-reports::default::form:9"
+    ]
+  },
+  {
+    "state_id": "daily-book::default",
+    "route": "daily-book",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "daily-book::default::control:1",
+      "daily-book::default::control:3",
+      "daily-book::default::control:5",
+      "daily-book::default::control:7",
+      "daily-book::default::control:9",
+      "daily-book::default::control:13",
+      "daily-book::default::control:15",
+      "daily-book::default::control:17",
+      "daily-book::default::control:19",
+      "daily-book::default::control:51",
+      "daily-book::default::control:52",
+      "daily-book::default::control:75",
+      "daily-book::default::control:85",
+      "daily-book::default::control:95",
+      "daily-book::default::control:105",
+      "daily-book::default::control:115",
+      "daily-book::default::control:125",
+      "daily-book::default::control:135",
+      "daily-book::default::control:145",
+      "daily-book::default::control:155",
+      "daily-book::default::control:165",
+      "daily-book::default::control:175",
+      "daily-book::default::control:185",
+      "daily-book::default::control:195",
+      "daily-book::default::control:205",
+      "daily-book::default::control:215",
+      "daily-book::default::control:225",
+      "daily-book::default::control:235"
+    ],
+    "field_instances": [
+      "daily-book::default::field:51"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "expenses::default",
+    "route": "expenses",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "expenses::default::control:1",
+      "expenses::default::control:3",
+      "expenses::default::control:5",
+      "expenses::default::control:7",
+      "expenses::default::control:9",
+      "expenses::default::control:13",
+      "expenses::default::control:15",
+      "expenses::default::control:17",
+      "expenses::default::control:19",
+      "expenses::default::control:47",
+      "expenses::default::control:51",
+      "expenses::default::control:59",
+      "expenses::default::control:61",
+      "expenses::default::control:62",
+      "expenses::default::control:63",
+      "expenses::default::control:64",
+      "expenses::default::control:65",
+      "expenses::default::control:86",
+      "expenses::default::control:98"
+    ],
+    "field_instances": [
+      "expenses::default::field:59"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "khata::default",
+    "route": "khata",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "khata::default::control:1",
+      "khata::default::control:3",
+      "khata::default::control:5",
+      "khata::default::control:7",
+      "khata::default::control:9",
+      "khata::default::control:28",
+      "khata::default::control:36",
+      "khata::default::control:38",
+      "khata::default::control:39",
+      "khata::default::control:56"
+    ],
+    "field_instances": [
+      "khata::default::field:36"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "customer-ledger::default",
+    "route": "customer-ledger",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "customer-ledger::default::control:0",
+      "customer-ledger::default::control:7",
+      "customer-ledger::default::control:9",
+      "customer-ledger::default::control:11",
+      "customer-ledger::default::control:15",
+      "customer-ledger::default::control:17",
+      "customer-ledger::default::control:19",
+      "customer-ledger::default::control:21",
+      "customer-ledger::default::control:44"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "cashbook::default",
+    "route": "cashbook",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "cashbook::default::control:1",
+      "cashbook::default::control:3",
+      "cashbook::default::control:5",
+      "cashbook::default::control:7",
+      "cashbook::default::control:9",
+      "cashbook::default::control:14",
+      "cashbook::default::control:43",
+      "cashbook::default::control:65",
+      "cashbook::default::control:86",
+      "cashbook::default::control:96",
+      "cashbook::default::control:106",
+      "cashbook::default::control:116"
+    ],
+    "field_instances": [
+      "cashbook::default::field:14"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "settlements::default",
+    "route": "settlements",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "settlements::default::control:1",
+      "settlements::default::control:3",
+      "settlements::default::control:5",
+      "settlements::default::control:7",
+      "settlements::default::control:9",
+      "settlements::default::control:13",
+      "settlements::default::control:15",
+      "settlements::default::control:17",
+      "settlements::default::control:19",
+      "settlements::default::control:42",
+      "settlements::default::control:46",
+      "settlements::default::control:47",
+      "settlements::default::control:48",
+      "settlements::default::control:67"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "suppliers::default",
+    "route": "suppliers",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "suppliers::default::control:1",
+      "suppliers::default::control:3",
+      "suppliers::default::control:5",
+      "suppliers::default::control:7",
+      "suppliers::default::control:9",
+      "suppliers::default::control:28",
+      "suppliers::default::control:36",
+      "suppliers::default::control:38",
+      "suppliers::default::control:39",
+      "suppliers::default::control:56",
+      "suppliers::default::control:65",
+      "suppliers::default::control:74"
+    ],
+    "field_instances": [
+      "suppliers::default::field:36"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "purchases::default",
+    "route": "purchases",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "purchases::default::control:1",
+      "purchases::default::control:3",
+      "purchases::default::control:5",
+      "purchases::default::control:7",
+      "purchases::default::control:9",
+      "purchases::default::control:13",
+      "purchases::default::control:15",
+      "purchases::default::control:17",
+      "purchases::default::control:19",
+      "purchases::default::control:47",
+      "purchases::default::control:49",
+      "purchases::default::control:57",
+      "purchases::default::control:59",
+      "purchases::default::control:60",
+      "purchases::default::control:61",
+      "purchases::default::control:62",
+      "purchases::default::control:63",
+      "purchases::default::control:84"
+    ],
+    "field_instances": [
+      "purchases::default::field:57"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "inventory::default",
+    "route": "inventory",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "inventory::default::control:1",
+      "inventory::default::control:3",
+      "inventory::default::control:5",
+      "inventory::default::control:7",
+      "inventory::default::control:9",
+      "inventory::default::control:29",
+      "inventory::default::control:31",
+      "inventory::default::control:39",
+      "inventory::default::control:41",
+      "inventory::default::control:42",
+      "inventory::default::control:62",
+      "inventory::default::control:73",
+      "inventory::default::control:84",
+      "inventory::default::control:95"
+    ],
+    "field_instances": [
+      "inventory::default::field:39"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "stock-ledger::default",
+    "route": "stock-ledger",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "stock-ledger::default::control:0",
+      "stock-ledger::default::control:7",
+      "stock-ledger::default::control:9",
+      "stock-ledger::default::control:11",
+      "stock-ledger::default::control:28",
+      "stock-ledger::default::control:30",
+      "stock-ledger::default::control:32",
+      "stock-ledger::default::control:34",
+      "stock-ledger::default::control:44"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "recipes::default",
+    "route": "recipes",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "recipes::default::control:1",
+      "recipes::default::control:3",
+      "recipes::default::control:5",
+      "recipes::default::control:7",
+      "recipes::default::control:9",
+      "recipes::default::control:20",
+      "recipes::default::control:40",
+      "recipes::default::control:42",
+      "recipes::default::control:52",
+      "recipes::default::control:54",
+      "recipes::default::control:64",
+      "recipes::default::control:66"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "wastage::default",
+    "route": "wastage",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "wastage::default::control:1",
+      "wastage::default::control:3",
+      "wastage::default::control:5",
+      "wastage::default::control:7",
+      "wastage::default::control:9",
+      "wastage::default::control:13",
+      "wastage::default::control:15",
+      "wastage::default::control:17",
+      "wastage::default::control:19",
+      "wastage::default::control:39",
+      "wastage::default::control:41",
+      "wastage::default::control:49"
+    ],
+    "field_instances": [
+      "wastage::default::field:49"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "staff::default",
+    "route": "staff",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "staff::default::control:1",
+      "staff::default::control:3",
+      "staff::default::control:5",
+      "staff::default::control:7",
+      "staff::default::control:26",
+      "staff::default::control:34",
+      "staff::default::control:36",
+      "staff::default::control:37",
+      "staff::default::control:38",
+      "staff::default::control:59",
+      "staff::default::control:71",
+      "staff::default::control:83",
+      "staff::default::control:95"
+    ],
+    "field_instances": [
+      "staff::default::field:34"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "staff-profile::default",
+    "route": "staff-profile",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "staff-profile::default::control:0",
+      "staff-profile::default::control:7",
+      "staff-profile::default::control:9",
+      "staff-profile::default::control:11",
+      "staff-profile::default::control:37",
+      "staff-profile::default::control:63"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "attendance::default",
+    "route": "attendance",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "attendance::default::control:1",
+      "attendance::default::control:3",
+      "attendance::default::control:5",
+      "attendance::default::control:7",
+      "attendance::default::control:12",
+      "attendance::default::control:17",
+      "attendance::default::control:18",
+      "attendance::default::control:43",
+      "attendance::default::control:54",
+      "attendance::default::control:65",
+      "attendance::default::control:76"
+    ],
+    "field_instances": [
+      "attendance::default::field:12",
+      "attendance::default::field:17"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "leave::default",
+    "route": "leave",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "leave::default::control:1",
+      "leave::default::control:3",
+      "leave::default::control:5",
+      "leave::default::control:7",
+      "leave::default::control:22",
+      "leave::default::control:30",
+      "leave::default::control:32",
+      "leave::default::control:33",
+      "leave::default::control:34",
+      "leave::default::control:35",
+      "leave::default::control:36",
+      "leave::default::control:54",
+      "leave::default::control:63"
+    ],
+    "field_instances": [
+      "leave::default::field:30"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "payroll::default",
+    "route": "payroll",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "payroll::default::control:1",
+      "payroll::default::control:3",
+      "payroll::default::control:5",
+      "payroll::default::control:7",
+      "payroll::default::control:12",
+      "payroll::default::control:24"
+    ],
+    "field_instances": [
+      "payroll::default::field:12"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "reports::default",
+    "route": "reports",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "reports::default::control:2",
+      "reports::default::control:4",
+      "reports::default::control:6",
+      "reports::default::control:8",
+      "reports::default::control:16",
+      "reports::default::control:17",
+      "reports::default::control:18",
+      "reports::default::control:19",
+      "reports::default::control:20",
+      "reports::default::control:21",
+      "reports::default::control:23",
+      "reports::default::control:71",
+      "reports::default::control:81",
+      "reports::default::control:102",
+      "reports::default::control:114",
+      "reports::default::control:126",
+      "reports::default::control:138",
+      "reports::default::control:150",
+      "reports::default::control:162",
+      "reports::default::control:174",
+      "reports::default::control:186"
+    ],
+    "field_instances": [
+      "reports::default::field:81"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "expense-entry::default",
+    "route": "expense-entry",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "expense-entry::default::control:9"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "home::default",
+    "route": "home",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "home::default::control:15",
+      "home::default::control:25",
+      "home::default::control:38",
+      "home::default::control:50",
+      "home::default::control:67",
+      "home::default::control:75"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "more::default",
+    "route": "more",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "more::default::control:3",
+      "more::default::control:4",
+      "more::default::control:14",
+      "more::default::control:22",
+      "more::default::control:31",
+      "more::default::control:40",
+      "more::default::control:48",
+      "more::default::control:56",
+      "more::default::control:64",
+      "more::default::control:72",
+      "more::default::control:82",
+      "more::default::control:91",
+      "more::default::control:100",
+      "more::default::control:108",
+      "more::default::control:116",
+      "more::default::control:124",
+      "more::default::control:133",
+      "more::default::control:143",
+      "more::default::control:153",
+      "more::default::control:161",
+      "more::default::control:169",
+      "more::default::control:177",
+      "more::default::control:185",
+      "more::default::control:194",
+      "more::default::control:203",
+      "more::default::control:213",
+      "more::default::control:223",
+      "more::default::control:231",
+      "more::default::control:239",
+      "more::default::control:247",
+      "more::default::control:255",
+      "more::default::control:264",
+      "more::default::control:273",
+      "more::default::control:282",
+      "more::default::control:290",
+      "more::default::control:300",
+      "more::default::control:309",
+      "more::default::control:317",
+      "more::default::control:325",
+      "more::default::control:333",
+      "more::default::control:341",
+      "more::default::control:349",
+      "more::default::control:360",
+      "more::default::control:368",
+      "more::default::control:376",
+      "more::default::control:387"
+    ],
+    "field_instances": [
+      "more::default::field:3"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "settings::default",
+    "route": "settings",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "settings::default::control:2",
+      "settings::default::control:10",
+      "settings::default::control:21",
+      "settings::default::control:30",
+      "settings::default::control:38",
+      "settings::default::control:47",
+      "settings::default::control:55",
+      "settings::default::control:63",
+      "settings::default::control:71",
+      "settings::default::control:79"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "property-profile::default",
+    "route": "property-profile",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "property-profile::default::control:25",
+      "property-profile::default::control:33"
+    ],
+    "field_instances": [
+      "property-profile::default::field:9",
+      "property-profile::default::field:13",
+      "property-profile::default::field:16",
+      "property-profile::default::field:19",
+      "property-profile::default::field:22",
+      "property-profile::default::field:25",
+      "property-profile::default::field:28"
+    ],
+    "form_instances": [
+      "property-profile::default::form:4"
+    ]
+  },
+  {
+    "state_id": "business-modules::default",
+    "route": "business-modules",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "business-modules::default::control:5",
+      "business-modules::default::control:10",
+      "business-modules::default::control:15",
+      "business-modules::default::control:45"
+    ],
+    "field_instances": [
+      "business-modules::default::field:27",
+      "business-modules::default::field:32",
+      "business-modules::default::field:37",
+      "business-modules::default::field:41"
+    ],
+    "form_instances": [
+      "business-modules::default::form:25"
+    ]
+  },
+  {
+    "state_id": "operating-hours::default",
+    "route": "operating-hours",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "operating-hours::default::control:36",
+      "operating-hours::default::control:41",
+      "operating-hours::default::control:51",
+      "operating-hours::default::control:55"
+    ],
+    "field_instances": [
+      "operating-hours::default::field:10",
+      "operating-hours::default::field:14",
+      "operating-hours::default::field:17",
+      "operating-hours::default::field:19",
+      "operating-hours::default::field:21",
+      "operating-hours::default::field:23",
+      "operating-hours::default::field:25",
+      "operating-hours::default::field:27",
+      "operating-hours::default::field:29",
+      "operating-hours::default::field:31"
+    ],
+    "form_instances": [
+      "operating-hours::default::form:5"
+    ]
+  },
+  {
+    "state_id": "hotel-settings::default",
+    "route": "hotel-settings",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-settings::default::control:34"
+    ],
+    "field_instances": [
+      "hotel-settings::default::field:9",
+      "hotel-settings::default::field:13",
+      "hotel-settings::default::field:17",
+      "hotel-settings::default::field:20",
+      "hotel-settings::default::field:25"
+    ],
+    "form_instances": [
+      "hotel-settings::default::form:4"
+    ]
+  },
+  {
+    "state_id": "billing-settings::default",
+    "route": "billing-settings",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "billing-settings::default::control:34",
+      "billing-settings::default::control:52"
+    ],
+    "field_instances": [
+      "billing-settings::default::field:10",
+      "billing-settings::default::field:13",
+      "billing-settings::default::field:15",
+      "billing-settings::default::field:21",
+      "billing-settings::default::field:24",
+      "billing-settings::default::field:27",
+      "billing-settings::default::field:32"
+    ],
+    "form_instances": [
+      "billing-settings::default::form:5"
+    ]
+  },
+  {
+    "state_id": "access-settings::default",
+    "route": "access-settings",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "access-settings::default::control:79",
+      "access-settings::default::control:81"
+    ],
+    "field_instances": [
+      "access-settings::default::field:19",
+      "access-settings::default::field:21",
+      "access-settings::default::field:27",
+      "access-settings::default::field:29",
+      "access-settings::default::field:35",
+      "access-settings::default::field:37",
+      "access-settings::default::field:43",
+      "access-settings::default::field:45",
+      "access-settings::default::field:51",
+      "access-settings::default::field:53",
+      "access-settings::default::field:59",
+      "access-settings::default::field:61",
+      "access-settings::default::field:67",
+      "access-settings::default::field:69",
+      "access-settings::default::field:75",
+      "access-settings::default::field:77"
+    ],
+    "form_instances": [
+      "access-settings::default::form:4"
+    ]
+  },
+  {
+    "state_id": "notification-settings::default",
+    "route": "notification-settings",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "notification-settings::default::control:30",
+      "notification-settings::default::control:34"
+    ],
+    "field_instances": [
+      "notification-settings::default::field:6",
+      "notification-settings::default::field:10",
+      "notification-settings::default::field:14",
+      "notification-settings::default::field:18",
+      "notification-settings::default::field:22",
+      "notification-settings::default::field:26"
+    ],
+    "form_instances": [
+      "notification-settings::default::form:4"
+    ]
+  },
+  {
+    "state_id": "notifications::default",
+    "route": "notifications",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "notifications::default::control:4",
+      "notifications::default::control:14",
+      "notifications::default::control:22",
+      "notifications::default::control:30"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "account-settings::default",
+    "route": "account-settings",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "account-settings::default::control:27",
+      "account-settings::default::control:35",
+      "account-settings::default::control:43"
+    ],
+    "field_instances": [
+      "account-settings::default::field:15"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "change-requests::default",
+    "route": "change-requests",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "change-requests::default::control:4",
+      "change-requests::default::control:14"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "subscription::default",
+    "route": "subscription",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "subscription::default::control:1",
+      "subscription::default::control:2",
+      "subscription::default::control:3",
+      "subscription::default::control:4",
+      "subscription::default::control:25"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "integrations::default",
+    "route": "integrations",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "integrations::default::control:9",
+      "integrations::default::control:22",
+      "integrations::default::control:35",
+      "integrations::default::control:48",
+      "integrations::default::control:61",
+      "integrations::default::control:74"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "support::default",
+    "route": "support",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "support::default::control:5",
+      "support::default::control:20",
+      "support::default::control:28",
+      "support::default::control:37",
+      "support::default::control:45"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "audit-log::default",
+    "route": "audit-log",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "audit-log::default::control:4"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "data-tools::default",
+    "route": "data-tools",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "data-tools::default::control:7",
+      "data-tools::default::control:18",
+      "data-tools::default::control:25"
+    ],
+    "field_instances": [
+      "data-tools::default::field:16"
+    ],
+    "form_instances": [
+      "data-tools::default::form:12"
+    ]
+  },
+  {
+    "state_id": "preview-guide::default",
+    "route": "preview-guide",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "preview-guide::default::control:5",
+      "preview-guide::default::control:9",
+      "preview-guide::default::control:28",
+      "preview-guide::default::control:40",
+      "preview-guide::default::control:52",
+      "preview-guide::default::control:63",
+      "preview-guide::default::control:75",
+      "preview-guide::default::control:88",
+      "preview-guide::default::control:99",
+      "preview-guide::default::control:110",
+      "preview-guide::default::control:122",
+      "preview-guide::default::control:133",
+      "preview-guide::default::control:144",
+      "preview-guide::default::control:155"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "market-comparison::default",
+    "route": "market-comparison",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "market-comparison::default::control:26",
+      "market-comparison::default::control:28",
+      "market-comparison::default::control:29",
+      "market-comparison::default::control:30",
+      "market-comparison::default::control:31",
+      "market-comparison::default::control:32",
+      "market-comparison::default::control:48",
+      "market-comparison::default::control:49",
+      "market-comparison::default::control:65",
+      "market-comparison::default::control:66",
+      "market-comparison::default::control:82",
+      "market-comparison::default::control:83",
+      "market-comparison::default::control:99",
+      "market-comparison::default::control:100",
+      "market-comparison::default::control:116",
+      "market-comparison::default::control:117",
+      "market-comparison::default::control:133",
+      "market-comparison::default::control:134",
+      "market-comparison::default::control:150",
+      "market-comparison::default::control:151",
+      "market-comparison::default::control:167",
+      "market-comparison::default::control:168",
+      "market-comparison::default::control:184",
+      "market-comparison::default::control:185",
+      "market-comparison::default::control:201",
+      "market-comparison::default::control:202",
+      "market-comparison::default::control:218",
+      "market-comparison::default::control:219",
+      "market-comparison::default::control:235",
+      "market-comparison::default::control:236",
+      "market-comparison::default::control:252",
+      "market-comparison::default::control:253",
+      "market-comparison::default::control:269",
+      "market-comparison::default::control:270",
+      "market-comparison::default::control:286",
+      "market-comparison::default::control:287",
+      "market-comparison::default::control:303",
+      "market-comparison::default::control:304",
+      "market-comparison::default::control:320",
+      "market-comparison::default::control:321",
+      "market-comparison::default::control:337",
+      "market-comparison::default::control:338",
+      "market-comparison::default::control:354",
+      "market-comparison::default::control:355",
+      "market-comparison::default::control:371",
+      "market-comparison::default::control:372",
+      "market-comparison::default::control:388",
+      "market-comparison::default::control:389",
+      "market-comparison::default::control:405",
+      "market-comparison::default::control:406",
+      "market-comparison::default::control:422",
+      "market-comparison::default::control:423",
+      "market-comparison::default::control:439",
+      "market-comparison::default::control:440",
+      "market-comparison::default::control:456",
+      "market-comparison::default::control:457",
+      "market-comparison::default::control:473",
+      "market-comparison::default::control:474",
+      "market-comparison::default::control:490",
+      "market-comparison::default::control:491",
+      "market-comparison::default::control:507",
+      "market-comparison::default::control:508",
+      "market-comparison::default::control:524",
+      "market-comparison::default::control:525",
+      "market-comparison::default::control:541",
+      "market-comparison::default::control:542",
+      "market-comparison::default::control:558",
+      "market-comparison::default::control:559",
+      "market-comparison::default::control:575",
+      "market-comparison::default::control:576",
+      "market-comparison::default::control:592",
+      "market-comparison::default::control:593",
+      "market-comparison::default::control:609",
+      "market-comparison::default::control:610",
+      "market-comparison::default::control:626",
+      "market-comparison::default::control:627",
+      "market-comparison::default::control:643",
+      "market-comparison::default::control:644",
+      "market-comparison::default::control:660",
+      "market-comparison::default::control:661",
+      "market-comparison::default::control:677",
+      "market-comparison::default::control:678",
+      "market-comparison::default::control:694",
+      "market-comparison::default::control:695",
+      "market-comparison::default::control:711",
+      "market-comparison::default::control:712",
+      "market-comparison::default::control:728",
+      "market-comparison::default::control:729",
+      "market-comparison::default::control:745",
+      "market-comparison::default::control:746",
+      "market-comparison::default::control:762",
+      "market-comparison::default::control:763",
+      "market-comparison::default::control:779",
+      "market-comparison::default::control:780",
+      "market-comparison::default::control:796",
+      "market-comparison::default::control:797",
+      "market-comparison::default::control:813",
+      "market-comparison::default::control:814",
+      "market-comparison::default::control:830",
+      "market-comparison::default::control:831",
+      "market-comparison::default::control:847",
+      "market-comparison::default::control:848",
+      "market-comparison::default::control:864",
+      "market-comparison::default::control:865",
+      "market-comparison::default::control:881",
+      "market-comparison::default::control:882",
+      "market-comparison::default::control:898",
+      "market-comparison::default::control:899",
+      "market-comparison::default::control:915",
+      "market-comparison::default::control:916",
+      "market-comparison::default::control:932",
+      "market-comparison::default::control:933",
+      "market-comparison::default::control:949",
+      "market-comparison::default::control:950",
+      "market-comparison::default::control:966",
+      "market-comparison::default::control:982"
+    ],
+    "field_instances": [
+      "market-comparison::default::field:26"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "function-explorer::default",
+    "route": "function-explorer",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "function-explorer::default::control:3",
+      "function-explorer::default::control:4",
+      "function-explorer::default::control:11",
+      "function-explorer::default::control:22",
+      "function-explorer::default::control:28",
+      "function-explorer::default::control:34",
+      "function-explorer::default::control:40",
+      "function-explorer::default::control:46",
+      "function-explorer::default::control:52",
+      "function-explorer::default::control:58",
+      "function-explorer::default::control:64",
+      "function-explorer::default::control:70",
+      "function-explorer::default::control:76",
+      "function-explorer::default::control:82",
+      "function-explorer::default::control:88",
+      "function-explorer::default::control:94",
+      "function-explorer::default::control:100",
+      "function-explorer::default::control:106",
+      "function-explorer::default::control:112",
+      "function-explorer::default::control:118",
+      "function-explorer::default::control:124",
+      "function-explorer::default::control:132",
+      "function-explorer::default::control:138",
+      "function-explorer::default::control:144",
+      "function-explorer::default::control:150",
+      "function-explorer::default::control:156",
+      "function-explorer::default::control:162",
+      "function-explorer::default::control:168",
+      "function-explorer::default::control:174",
+      "function-explorer::default::control:180",
+      "function-explorer::default::control:186",
+      "function-explorer::default::control:192",
+      "function-explorer::default::control:198",
+      "function-explorer::default::control:204",
+      "function-explorer::default::control:210",
+      "function-explorer::default::control:216",
+      "function-explorer::default::control:224",
+      "function-explorer::default::control:230",
+      "function-explorer::default::control:236",
+      "function-explorer::default::control:243",
+      "function-explorer::default::control:249",
+      "function-explorer::default::control:255",
+      "function-explorer::default::control:261",
+      "function-explorer::default::control:269",
+      "function-explorer::default::control:277",
+      "function-explorer::default::control:283",
+      "function-explorer::default::control:289",
+      "function-explorer::default::control:295",
+      "function-explorer::default::control:301",
+      "function-explorer::default::control:307",
+      "function-explorer::default::control:314",
+      "function-explorer::default::control:321",
+      "function-explorer::default::control:328",
+      "function-explorer::default::control:335",
+      "function-explorer::default::control:341",
+      "function-explorer::default::control:349",
+      "function-explorer::default::control:356",
+      "function-explorer::default::control:362",
+      "function-explorer::default::control:371",
+      "function-explorer::default::control:378",
+      "function-explorer::default::control:384",
+      "function-explorer::default::control:390",
+      "function-explorer::default::control:396",
+      "function-explorer::default::control:402",
+      "function-explorer::default::control:408",
+      "function-explorer::default::control:415",
+      "function-explorer::default::control:421",
+      "function-explorer::default::control:427",
+      "function-explorer::default::control:433",
+      "function-explorer::default::control:440",
+      "function-explorer::default::control:446",
+      "function-explorer::default::control:454",
+      "function-explorer::default::control:460",
+      "function-explorer::default::control:466",
+      "function-explorer::default::control:472",
+      "function-explorer::default::control:479"
+    ],
+    "field_instances": [
+      "function-explorer::default::field:3"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "layout-guide::default",
+    "route": "layout-guide",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "layout-guide::default::control:5",
+      "layout-guide::default::control:9",
+      "layout-guide::default::control:28",
+      "layout-guide::default::control:40",
+      "layout-guide::default::control:52",
+      "layout-guide::default::control:63",
+      "layout-guide::default::control:75",
+      "layout-guide::default::control:88",
+      "layout-guide::default::control:99",
+      "layout-guide::default::control:110",
+      "layout-guide::default::control:122",
+      "layout-guide::default::control:133",
+      "layout-guide::default::control:144",
+      "layout-guide::default::control:155"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "empty-state::default",
+    "route": "empty-state",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "empty-state::default::control:9"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "loading-state::default",
+    "route": "loading-state",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "loading-state::default::control:9"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "offline-state::default",
+    "route": "offline-state",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "offline-state::default::control:9"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "checkin::step1",
+    "route": "checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "checkin::step1::control:10",
+      "checkin::step1::control:32",
+      "checkin::step1::control:47",
+      "checkin::step1::control:48",
+      "checkin::step1::control:55",
+      "checkin::step1::control:56",
+      "checkin::step1::control:60",
+      "checkin::step1::control:62"
+    ],
+    "field_instances": [
+      "checkin::step1::field:16",
+      "checkin::step1::field:19",
+      "checkin::step1::field:22",
+      "checkin::step1::field:25",
+      "checkin::step1::field:47",
+      "checkin::step1::field:55"
+    ],
+    "form_instances": [
+      "checkin::step1::form:5"
+    ]
+  },
+  {
+    "state_id": "checkin::step2",
+    "route": "checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "checkin::step2::control:14",
+      "checkin::step2::control:19",
+      "checkin::step2::control:27",
+      "checkin::step2::control:31",
+      "checkin::step2::control:35",
+      "checkin::step2::control:39",
+      "checkin::step2::control:46",
+      "checkin::step2::control:51",
+      "checkin::step2::control:64",
+      "checkin::step2::control:68",
+      "checkin::step2::control:72",
+      "checkin::step2::control:75",
+      "checkin::step2::control:81",
+      "checkin::step2::control:84",
+      "checkin::step2::control:87",
+      "checkin::step2::control:94",
+      "checkin::step2::control:101",
+      "checkin::step2::control:103"
+    ],
+    "field_instances": [
+      "checkin::step2::field:14",
+      "checkin::step2::field:19",
+      "checkin::step2::field:27",
+      "checkin::step2::field:31",
+      "checkin::step2::field:35",
+      "checkin::step2::field:39",
+      "checkin::step2::field:46",
+      "checkin::step2::field:51",
+      "checkin::step2::field:64",
+      "checkin::step2::field:68",
+      "checkin::step2::field:72",
+      "checkin::step2::field:75",
+      "checkin::step2::field:81",
+      "checkin::step2::field:84",
+      "checkin::step2::field:87",
+      "checkin::step2::field:94"
+    ],
+    "form_instances": [
+      "checkin::step2::form:5"
+    ]
+  },
+  {
+    "state_id": "checkin::step3",
+    "route": "checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "checkin::step3::control:47",
+      "checkin::step3::control:49"
+    ],
+    "field_instances": [],
+    "form_instances": [
+      "checkin::step3::form:5"
+    ]
+  },
+  {
+    "state_id": "family-checkin::step1",
+    "route": "family-checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "family-checkin::step1::control:10",
+      "family-checkin::step1::control:32",
+      "family-checkin::step1::control:47",
+      "family-checkin::step1::control:48",
+      "family-checkin::step1::control:55",
+      "family-checkin::step1::control:56",
+      "family-checkin::step1::control:60",
+      "family-checkin::step1::control:62"
+    ],
+    "field_instances": [
+      "family-checkin::step1::field:16",
+      "family-checkin::step1::field:19",
+      "family-checkin::step1::field:22",
+      "family-checkin::step1::field:25",
+      "family-checkin::step1::field:47",
+      "family-checkin::step1::field:55"
+    ],
+    "form_instances": [
+      "family-checkin::step1::form:5"
+    ]
+  },
+  {
+    "state_id": "family-checkin::step2",
+    "route": "family-checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "family-checkin::step2::control:14",
+      "family-checkin::step2::control:19",
+      "family-checkin::step2::control:27",
+      "family-checkin::step2::control:31",
+      "family-checkin::step2::control:35",
+      "family-checkin::step2::control:39",
+      "family-checkin::step2::control:46",
+      "family-checkin::step2::control:51",
+      "family-checkin::step2::control:64",
+      "family-checkin::step2::control:68",
+      "family-checkin::step2::control:72",
+      "family-checkin::step2::control:75",
+      "family-checkin::step2::control:84",
+      "family-checkin::step2::control:88",
+      "family-checkin::step2::control:92",
+      "family-checkin::step2::control:95",
+      "family-checkin::step2::control:101",
+      "family-checkin::step2::control:104",
+      "family-checkin::step2::control:107",
+      "family-checkin::step2::control:114",
+      "family-checkin::step2::control:121",
+      "family-checkin::step2::control:123"
+    ],
+    "field_instances": [
+      "family-checkin::step2::field:14",
+      "family-checkin::step2::field:19",
+      "family-checkin::step2::field:27",
+      "family-checkin::step2::field:31",
+      "family-checkin::step2::field:35",
+      "family-checkin::step2::field:39",
+      "family-checkin::step2::field:46",
+      "family-checkin::step2::field:51",
+      "family-checkin::step2::field:64",
+      "family-checkin::step2::field:68",
+      "family-checkin::step2::field:72",
+      "family-checkin::step2::field:75",
+      "family-checkin::step2::field:84",
+      "family-checkin::step2::field:88",
+      "family-checkin::step2::field:92",
+      "family-checkin::step2::field:95",
+      "family-checkin::step2::field:101",
+      "family-checkin::step2::field:104",
+      "family-checkin::step2::field:107",
+      "family-checkin::step2::field:114"
+    ],
+    "form_instances": [
+      "family-checkin::step2::form:5"
+    ]
+  },
+  {
+    "state_id": "family-checkin::step3",
+    "route": "family-checkin",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "family-checkin::step3::control:52",
+      "family-checkin::step3::control:54"
+    ],
+    "field_instances": [],
+    "form_instances": [
+      "family-checkin::step3::form:5"
+    ]
+  },
+  {
+    "state_id": "hotel::grid",
+    "route": "hotel",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel::grid::control:1",
+      "hotel::grid::control:3",
+      "hotel::grid::control:5",
+      "hotel::grid::control:7",
+      "hotel::grid::control:9",
+      "hotel::grid::control:11",
+      "hotel::grid::control:13",
+      "hotel::grid::control:21",
+      "hotel::grid::control:25",
+      "hotel::grid::control:30",
+      "hotel::grid::control:55",
+      "hotel::grid::control:58",
+      "hotel::grid::control:64",
+      "hotel::grid::control:66",
+      "hotel::grid::control:70",
+      "hotel::grid::control:78",
+      "hotel::grid::control:80",
+      "hotel::grid::control:81",
+      "hotel::grid::control:82",
+      "hotel::grid::control:83",
+      "hotel::grid::control:84",
+      "hotel::grid::control:87",
+      "hotel::grid::control:88",
+      "hotel::grid::control:89",
+      "hotel::grid::control:108",
+      "hotel::grid::control:110",
+      "hotel::grid::control:129",
+      "hotel::grid::control:131",
+      "hotel::grid::control:152",
+      "hotel::grid::control:154",
+      "hotel::grid::control:173",
+      "hotel::grid::control:175",
+      "hotel::grid::control:196",
+      "hotel::grid::control:198",
+      "hotel::grid::control:219",
+      "hotel::grid::control:221",
+      "hotel::grid::control:242",
+      "hotel::grid::control:244",
+      "hotel::grid::control:255",
+      "hotel::grid::control:265"
+    ],
+    "field_instances": [
+      "hotel::grid::field:55",
+      "hotel::grid::field:58",
+      "hotel::grid::field:64"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel::list",
+    "route": "hotel",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel::list::control:1",
+      "hotel::list::control:3",
+      "hotel::list::control:5",
+      "hotel::list::control:7",
+      "hotel::list::control:9",
+      "hotel::list::control:11",
+      "hotel::list::control:13",
+      "hotel::list::control:21",
+      "hotel::list::control:25",
+      "hotel::list::control:30",
+      "hotel::list::control:55",
+      "hotel::list::control:58",
+      "hotel::list::control:64",
+      "hotel::list::control:66",
+      "hotel::list::control:70",
+      "hotel::list::control:78",
+      "hotel::list::control:80",
+      "hotel::list::control:81",
+      "hotel::list::control:82",
+      "hotel::list::control:83",
+      "hotel::list::control:84",
+      "hotel::list::control:87",
+      "hotel::list::control:88",
+      "hotel::list::control:89",
+      "hotel::list::control:108",
+      "hotel::list::control:110",
+      "hotel::list::control:129",
+      "hotel::list::control:131",
+      "hotel::list::control:152",
+      "hotel::list::control:154",
+      "hotel::list::control:173",
+      "hotel::list::control:175",
+      "hotel::list::control:196",
+      "hotel::list::control:198",
+      "hotel::list::control:219",
+      "hotel::list::control:221",
+      "hotel::list::control:242",
+      "hotel::list::control:244",
+      "hotel::list::control:255",
+      "hotel::list::control:265"
+    ],
+    "field_instances": [
+      "hotel::list::field:55",
+      "hotel::list::field:58",
+      "hotel::list::field:64"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel::timeline",
+    "route": "hotel",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel::timeline::control:1",
+      "hotel::timeline::control:3",
+      "hotel::timeline::control:5",
+      "hotel::timeline::control:7",
+      "hotel::timeline::control:9",
+      "hotel::timeline::control:11",
+      "hotel::timeline::control:13",
+      "hotel::timeline::control:21",
+      "hotel::timeline::control:25",
+      "hotel::timeline::control:30",
+      "hotel::timeline::control:55",
+      "hotel::timeline::control:58",
+      "hotel::timeline::control:64",
+      "hotel::timeline::control:66",
+      "hotel::timeline::control:70",
+      "hotel::timeline::control:78",
+      "hotel::timeline::control:80",
+      "hotel::timeline::control:81",
+      "hotel::timeline::control:82",
+      "hotel::timeline::control:83",
+      "hotel::timeline::control:84",
+      "hotel::timeline::control:87",
+      "hotel::timeline::control:88",
+      "hotel::timeline::control:89",
+      "hotel::timeline::control:108",
+      "hotel::timeline::control:118",
+      "hotel::timeline::control:128",
+      "hotel::timeline::control:138",
+      "hotel::timeline::control:148",
+      "hotel::timeline::control:158",
+      "hotel::timeline::control:168",
+      "hotel::timeline::control:178",
+      "hotel::timeline::control:188"
+    ],
+    "field_instances": [
+      "hotel::timeline::field:55",
+      "hotel::timeline::field:58",
+      "hotel::timeline::field:64"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "guest-id::front",
+    "route": "guest-id",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {
+      "id": "G-A",
+      "side": "front"
+    },
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "guest-id::front::control:5",
+      "guest-id::front::control:13",
+      "guest-id::front::control:15"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "guest-id::back",
+    "route": "guest-id",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {
+      "id": "G-A",
+      "side": "back"
+    },
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "guest-id::back::control:5",
+      "guest-id::back::control:13",
+      "guest-id::back::control:15"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel-invoice::populated",
+    "route": "hotel-invoice",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {
+      "id": "INV-mx2n1rcn-2xmdl"
+    },
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-invoice::populated::control:3",
+      "hotel-invoice::populated::control:7",
+      "hotel-invoice::populated::control:11",
+      "hotel-invoice::populated::control:15"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "checkout::multiple-rooms",
+    "route": "checkout",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "checkout::multiple-rooms::control:9",
+      "checkout::multiple-rooms::control:15",
+      "checkout::multiple-rooms::control:26",
+      "checkout::multiple-rooms::control:31",
+      "checkout::multiple-rooms::control:42",
+      "checkout::multiple-rooms::control:91",
+      "checkout::multiple-rooms::control:92"
+    ],
+    "field_instances": [
+      "checkout::multiple-rooms::field:9",
+      "checkout::multiple-rooms::field:15",
+      "checkout::multiple-rooms::field:26",
+      "checkout::multiple-rooms::field:31",
+      "checkout::multiple-rooms::field:42",
+      "checkout::multiple-rooms::field:51",
+      "checkout::multiple-rooms::field:54",
+      "checkout::multiple-rooms::field:57",
+      "checkout::multiple-rooms::field:63"
+    ],
+    "form_instances": [
+      "checkout::multiple-rooms::form:0"
+    ]
+  },
+  {
+    "state_id": "hotel::reception",
+    "route": "hotel",
+    "role": "reception",
+    "mode": "hybrid",
+    "params": {
+      "id": "S101"
+    },
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel::reception::control:1",
+      "hotel::reception::control:3",
+      "hotel::reception::control:5",
+      "hotel::reception::control:7",
+      "hotel::reception::control:9",
+      "hotel::reception::control:11",
+      "hotel::reception::control:19",
+      "hotel::reception::control:23",
+      "hotel::reception::control:28",
+      "hotel::reception::control:53",
+      "hotel::reception::control:56",
+      "hotel::reception::control:62",
+      "hotel::reception::control:64",
+      "hotel::reception::control:68",
+      "hotel::reception::control:76",
+      "hotel::reception::control:78",
+      "hotel::reception::control:79",
+      "hotel::reception::control:80",
+      "hotel::reception::control:81",
+      "hotel::reception::control:82",
+      "hotel::reception::control:85",
+      "hotel::reception::control:86",
+      "hotel::reception::control:87",
+      "hotel::reception::control:106",
+      "hotel::reception::control:125",
+      "hotel::reception::control:146",
+      "hotel::reception::control:148",
+      "hotel::reception::control:167",
+      "hotel::reception::control:169",
+      "hotel::reception::control:190",
+      "hotel::reception::control:192",
+      "hotel::reception::control:213",
+      "hotel::reception::control:215",
+      "hotel::reception::control:236",
+      "hotel::reception::control:238",
+      "hotel::reception::control:249"
+    ],
+    "field_instances": [
+      "hotel::reception::field:53",
+      "hotel::reception::field:56",
+      "hotel::reception::field:62"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "hotel-stay::reception",
+    "route": "hotel-stay",
+    "role": "reception",
+    "mode": "hybrid",
+    "params": {
+      "id": "S101"
+    },
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel-stay::reception::control:9",
+      "hotel-stay::reception::control:41"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "checkin::reception",
+    "route": "checkin",
+    "role": "reception",
+    "mode": "hybrid",
+    "params": {
+      "id": "S101"
+    },
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "checkin::reception::control:10",
+      "checkin::reception::control:32",
+      "checkin::reception::control:49",
+      "checkin::reception::control:50",
+      "checkin::reception::control:60",
+      "checkin::reception::control:61",
+      "checkin::reception::control:65",
+      "checkin::reception::control:67"
+    ],
+    "field_instances": [
+      "checkin::reception::field:16",
+      "checkin::reception::field:19",
+      "checkin::reception::field:22",
+      "checkin::reception::field:25",
+      "checkin::reception::field:49",
+      "checkin::reception::field:60"
+    ],
+    "form_instances": [
+      "checkin::reception::form:5"
+    ]
+  },
+  {
+    "state_id": "hotel::housekeeping-off",
+    "route": "hotel",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "hotel::housekeeping-off::control:1",
+      "hotel::housekeeping-off::control:3",
+      "hotel::housekeeping-off::control:5",
+      "hotel::housekeeping-off::control:7",
+      "hotel::housekeeping-off::control:9",
+      "hotel::housekeeping-off::control:11",
+      "hotel::housekeeping-off::control:19",
+      "hotel::housekeeping-off::control:23",
+      "hotel::housekeeping-off::control:28",
+      "hotel::housekeeping-off::control:53",
+      "hotel::housekeeping-off::control:56",
+      "hotel::housekeeping-off::control:62",
+      "hotel::housekeeping-off::control:64",
+      "hotel::housekeeping-off::control:68",
+      "hotel::housekeeping-off::control:76",
+      "hotel::housekeeping-off::control:78",
+      "hotel::housekeeping-off::control:79",
+      "hotel::housekeeping-off::control:80",
+      "hotel::housekeeping-off::control:81",
+      "hotel::housekeeping-off::control:84",
+      "hotel::housekeeping-off::control:85",
+      "hotel::housekeeping-off::control:86",
+      "hotel::housekeeping-off::control:105",
+      "hotel::housekeeping-off::control:107",
+      "hotel::housekeeping-off::control:126",
+      "hotel::housekeeping-off::control:128",
+      "hotel::housekeeping-off::control:149",
+      "hotel::housekeeping-off::control:151",
+      "hotel::housekeeping-off::control:170",
+      "hotel::housekeeping-off::control:172",
+      "hotel::housekeeping-off::control:193",
+      "hotel::housekeeping-off::control:195",
+      "hotel::housekeeping-off::control:216",
+      "hotel::housekeeping-off::control:218",
+      "hotel::housekeeping-off::control:239",
+      "hotel::housekeeping-off::control:241",
+      "hotel::housekeeping-off::control:252",
+      "hotel::housekeeping-off::control:262"
+    ],
+    "field_instances": [
+      "hotel::housekeeping-off::field:53",
+      "hotel::housekeeping-off::field:56",
+      "hotel::housekeeping-off::field:62"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "housekeeping::disabled",
+    "route": "housekeeping",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated route render; not a browser screenshot",
+    "control_instances": [
+      "housekeeping::disabled::control:5"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-repeat-guest::{}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-repeat-guest",
+    "title": "पहले आए मेहमान",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-repeat-guest::{}::control:2",
+      "h-repeat-guest::{}::control:8",
+      "h-repeat-guest::{}::control:14",
+      "h-repeat-guest::{}::control:20",
+      "h-repeat-guest::{}::control:26"
+    ],
+    "field_instances": [
+      "h-repeat-guest::{}::field:2"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-charge-edit",
+    "title": "Charge की राशि सुधारें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::control:13",
+      "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::control:15"
+    ],
+    "field_instances": [
+      "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::field:1",
+      "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::field:2",
+      "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::field:7",
+      "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::field:11"
+    ],
+    "form_instances": [
+      "h-charge-edit::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-charge-void::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-charge-void",
+    "title": "Charge void करें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-charge-void::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::control:14",
+      "h-charge-void::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::control:16"
+    ],
+    "field_instances": [
+      "h-charge-void::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::field:1",
+      "h-charge-void::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::field:2",
+      "h-charge-void::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::field:12"
+    ],
+    "form_instances": [
+      "h-charge-void::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-room-edit::{}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-room-edit",
+    "title": "नया कमरा जोड़ें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-room-edit::{}::control:36",
+      "h-room-edit::{}::control:38"
+    ],
+    "field_instances": [
+      "h-room-edit::{}::field:1",
+      "h-room-edit::{}::field:7",
+      "h-room-edit::{}::field:10",
+      "h-room-edit::{}::field:18",
+      "h-room-edit::{}::field:22",
+      "h-room-edit::{}::field:26",
+      "h-room-edit::{}::field:29"
+    ],
+    "form_instances": [
+      "h-room-edit::{}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-room-edit::{\"id\":\"103\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-room-edit",
+    "title": "कमरा 103 बदलें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-room-edit::{\"id\":\"103\"}::control:36",
+      "h-room-edit::{\"id\":\"103\"}::control:38"
+    ],
+    "field_instances": [
+      "h-room-edit::{\"id\":\"103\"}::field:1",
+      "h-room-edit::{\"id\":\"103\"}::field:7",
+      "h-room-edit::{\"id\":\"103\"}::field:10",
+      "h-room-edit::{\"id\":\"103\"}::field:18",
+      "h-room-edit::{\"id\":\"103\"}::field:22",
+      "h-room-edit::{\"id\":\"103\"}::field:26",
+      "h-room-edit::{\"id\":\"103\"}::field:29"
+    ],
+    "form_instances": [
+      "h-room-edit::{\"id\":\"103\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-room-status::{\"id\":\"203\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-room-status",
+    "title": "कमरा 203 की स्थिति",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-room-status::{\"id\":\"203\"}::control:14",
+      "h-room-status::{\"id\":\"203\"}::control:16"
+    ],
+    "field_instances": [
+      "h-room-status::{\"id\":\"203\"}::field:1",
+      "h-room-status::{\"id\":\"203\"}::field:5",
+      "h-room-status::{\"id\":\"203\"}::field:12"
+    ],
+    "form_instances": [
+      "h-room-status::{\"id\":\"203\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-room-note::{\"id\":\"203\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-room-note",
+    "title": "कमरे का नोट",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-room-note::{\"id\":\"203\"}::control:7",
+      "h-room-note::{\"id\":\"203\"}::control:9"
+    ],
+    "field_instances": [
+      "h-room-note::{\"id\":\"203\"}::field:1",
+      "h-room-note::{\"id\":\"203\"}::field:5"
+    ],
+    "form_instances": [
+      "h-room-note::{\"id\":\"203\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-room-delete::{\"id\":\"203\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-room-delete",
+    "title": "नमूना कमरा हटाएँ",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-room-delete::{\"id\":\"203\"}::control:13",
+      "h-room-delete::{\"id\":\"203\"}::control:15"
+    ],
+    "field_instances": [
+      "h-room-delete::{\"id\":\"203\"}::field:1",
+      "h-room-delete::{\"id\":\"203\"}::field:11"
+    ],
+    "form_instances": [
+      "h-room-delete::{\"id\":\"203\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-booking-new::{}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-booking-new",
+    "title": "नई बुकिंग",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-booking-new::{}::control:77",
+      "h-booking-new::{}::control:79"
+    ],
+    "field_instances": [
+      "h-booking-new::{}::field:1",
+      "h-booking-new::{}::field:2",
+      "h-booking-new::{}::field:8",
+      "h-booking-new::{}::field:11",
+      "h-booking-new::{}::field:14",
+      "h-booking-new::{}::field:17",
+      "h-booking-new::{}::field:27",
+      "h-booking-new::{}::field:31",
+      "h-booking-new::{}::field:35",
+      "h-booking-new::{}::field:39",
+      "h-booking-new::{}::field:43",
+      "h-booking-new::{}::field:47",
+      "h-booking-new::{}::field:50",
+      "h-booking-new::{}::field:53",
+      "h-booking-new::{}::field:60",
+      "h-booking-new::{}::field:63",
+      "h-booking-new::{}::field:70"
+    ],
+    "form_instances": [
+      "h-booking-new::{}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-booking-edit::{\"id\":\"R104\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-booking-edit",
+    "title": "बुकिंग बदलें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-booking-edit::{\"id\":\"R104\"}::control:71",
+      "h-booking-edit::{\"id\":\"R104\"}::control:73"
+    ],
+    "field_instances": [
+      "h-booking-edit::{\"id\":\"R104\"}::field:1",
+      "h-booking-edit::{\"id\":\"R104\"}::field:2",
+      "h-booking-edit::{\"id\":\"R104\"}::field:8",
+      "h-booking-edit::{\"id\":\"R104\"}::field:11",
+      "h-booking-edit::{\"id\":\"R104\"}::field:14",
+      "h-booking-edit::{\"id\":\"R104\"}::field:17",
+      "h-booking-edit::{\"id\":\"R104\"}::field:27",
+      "h-booking-edit::{\"id\":\"R104\"}::field:31",
+      "h-booking-edit::{\"id\":\"R104\"}::field:35",
+      "h-booking-edit::{\"id\":\"R104\"}::field:39",
+      "h-booking-edit::{\"id\":\"R104\"}::field:43",
+      "h-booking-edit::{\"id\":\"R104\"}::field:47",
+      "h-booking-edit::{\"id\":\"R104\"}::field:50",
+      "h-booking-edit::{\"id\":\"R104\"}::field:53",
+      "h-booking-edit::{\"id\":\"R104\"}::field:60",
+      "h-booking-edit::{\"id\":\"R104\"}::field:64"
+    ],
+    "form_instances": [
+      "h-booking-edit::{\"id\":\"R104\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-cancel",
+    "title": "बुकिंग रद्द करें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::control:26",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::control:28"
+    ],
+    "field_instances": [
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::field:1",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::field:2",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::field:12",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::field:16",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::field:20"
+    ],
+    "form_instances": [
+      "h-cancel::{\"id\":\"R104\",\"status\":\"cancelled\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-cancel",
+    "title": "मेहमान नहीं आए",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::control:26",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::control:28"
+    ],
+    "field_instances": [
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::field:1",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::field:2",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::field:12",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::field:16",
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::field:20"
+    ],
+    "form_instances": [
+      "h-cancel::{\"id\":\"R104\",\"status\":\"noshow\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-booking-summary::{\"id\":\"R104\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-booking-summary",
+    "title": "बुकिंग का सारांश",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-booking-summary::{\"id\":\"R104\"}::control:19",
+      "h-booking-summary::{\"id\":\"R104\"}::control:21"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-amend::{\"id\":\"S101\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-amend",
+    "title": "तारीख और agreed rent बदलें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-amend::{\"id\":\"S101\"}::control:34",
+      "h-amend::{\"id\":\"S101\"}::control:36"
+    ],
+    "field_instances": [
+      "h-amend::{\"id\":\"S101\"}::field:1",
+      "h-amend::{\"id\":\"S101\"}::field:7",
+      "h-amend::{\"id\":\"S101\"}::field:11",
+      "h-amend::{\"id\":\"S101\"}::field:15",
+      "h-amend::{\"id\":\"S101\"}::field:19",
+      "h-amend::{\"id\":\"S101\"}::field:23",
+      "h-amend::{\"id\":\"S101\"}::field:27"
+    ],
+    "form_instances": [
+      "h-amend::{\"id\":\"S101\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-move::{\"id\":\"S102\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-move",
+    "title": "कमरा बदलें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-move::{\"id\":\"S102\"}::control:35",
+      "h-move::{\"id\":\"S102\"}::control:37"
+    ],
+    "field_instances": [
+      "h-move::{\"id\":\"S102\"}::field:1",
+      "h-move::{\"id\":\"S102\"}::field:13",
+      "h-move::{\"id\":\"S102\"}::field:18",
+      "h-move::{\"id\":\"S102\"}::field:24",
+      "h-move::{\"id\":\"S102\"}::field:28"
+    ],
+    "form_instances": [
+      "h-move::{\"id\":\"S102\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-extra::{\"id\":\"S101\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-extra",
+    "title": "अतिरिक्त charge जोड़ें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-extra::{\"id\":\"S101\"}::control:21",
+      "h-extra::{\"id\":\"S101\"}::control:23"
+    ],
+    "field_instances": [
+      "h-extra::{\"id\":\"S101\"}::field:1",
+      "h-extra::{\"id\":\"S101\"}::field:7",
+      "h-extra::{\"id\":\"S101\"}::field:11",
+      "h-extra::{\"id\":\"S101\"}::field:14",
+      "h-extra::{\"id\":\"S101\"}::field:19"
+    ],
+    "form_instances": [
+      "h-extra::{\"id\":\"S101\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-tx-detail::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-tx-detail",
+    "title": "Charge की जानकारी",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-tx-detail::{\"id\":\"S101\",\"tx\":\"SAMPLE-H101-SALE\"}::control:16"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-payment::{\"id\":\"S101\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-payment",
+    "title": "मेहमान का payment दर्ज करें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-payment::{\"id\":\"S101\"}::control:35",
+      "h-payment::{\"id\":\"S101\"}::control:37"
+    ],
+    "field_instances": [
+      "h-payment::{\"id\":\"S101\"}::field:1",
+      "h-payment::{\"id\":\"S101\"}::field:14",
+      "h-payment::{\"id\":\"S101\"}::field:17",
+      "h-payment::{\"id\":\"S101\"}::field:24",
+      "h-payment::{\"id\":\"S101\"}::field:28"
+    ],
+    "form_instances": [
+      "h-payment::{\"id\":\"S101\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-receipt::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-receipt",
+    "title": "नमूना receipt · SAMPLE-H101-RECEIPT",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-receipt::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::control:24",
+      "h-receipt::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::control:26"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-refund",
+    "title": "मिली रकम की वापसी दर्ज करें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::control:18",
+      "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::control:20"
+    ],
+    "field_instances": [
+      "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::field:1",
+      "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::field:2",
+      "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::field:12",
+      "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::field:16"
+    ],
+    "form_instances": [
+      "h-refund::{\"id\":\"S101\",\"payment\":\"SAMPLE-H101-RECEIPT\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-deposit::{\"id\":\"S101\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-deposit",
+    "title": "Security / deposit का हिसाब",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-deposit::{\"id\":\"S101\"}::control:33",
+      "h-deposit::{\"id\":\"S101\"}::control:35"
+    ],
+    "field_instances": [
+      "h-deposit::{\"id\":\"S101\"}::field:1",
+      "h-deposit::{\"id\":\"S101\"}::field:13",
+      "h-deposit::{\"id\":\"S101\"}::field:20",
+      "h-deposit::{\"id\":\"S101\"}::field:23",
+      "h-deposit::{\"id\":\"S101\"}::field:31"
+    ],
+    "form_instances": [
+      "h-deposit::{\"id\":\"S101\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-split::{\"id\":\"S101\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-split",
+    "title": "Folio / bill बाँटें",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-split::{\"id\":\"S101\"}::control:22",
+      "h-split::{\"id\":\"S101\"}::control:24"
+    ],
+    "field_instances": [
+      "h-split::{\"id\":\"S101\"}::field:1",
+      "h-split::{\"id\":\"S101\"}::field:11",
+      "h-split::{\"id\":\"S101\"}::field:14",
+      "h-split::{\"id\":\"S101\"}::field:19"
+    ],
+    "form_instances": [
+      "h-split::{\"id\":\"S101\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-guest-edit::{\"id\":\"G-A\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-guest-edit",
+    "title": "मेहमान की जानकारी",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-guest-edit::{\"id\":\"G-A\"}::control:27",
+      "h-guest-edit::{\"id\":\"G-A\"}::control:29"
+    ],
+    "field_instances": [
+      "h-guest-edit::{\"id\":\"G-A\"}::field:1",
+      "h-guest-edit::{\"id\":\"G-A\"}::field:7",
+      "h-guest-edit::{\"id\":\"G-A\"}::field:10",
+      "h-guest-edit::{\"id\":\"G-A\"}::field:13",
+      "h-guest-edit::{\"id\":\"G-A\"}::field:16",
+      "h-guest-edit::{\"id\":\"G-A\"}::field:25"
+    ],
+    "form_instances": [
+      "h-guest-edit::{\"id\":\"G-A\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-guest-note::{\"id\":\"G-A\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-guest-note",
+    "title": "मेहमान का नोट",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-guest-note::{\"id\":\"G-A\"}::control:8",
+      "h-guest-note::{\"id\":\"G-A\"}::control:10"
+    ],
+    "field_instances": [
+      "h-guest-note::{\"id\":\"G-A\"}::field:1",
+      "h-guest-note::{\"id\":\"G-A\"}::field:5"
+    ],
+    "form_instances": [
+      "h-guest-note::{\"id\":\"G-A\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-register-export::{}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-register-export",
+    "title": "Guest register export",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-register-export::{}::control:37",
+      "h-register-export::{}::control:39"
+    ],
+    "field_instances": [
+      "h-register-export::{}::field:1",
+      "h-register-export::{}::field:10",
+      "h-register-export::{}::field:13",
+      "h-register-export::{}::field:16",
+      "h-register-export::{}::field:19",
+      "h-register-export::{}::field:22",
+      "h-register-export::{}::field:25",
+      "h-register-export::{}::field:28",
+      "h-register-export::{}::field:31",
+      "h-register-export::{}::field:34"
+    ],
+    "form_instances": [
+      "h-register-export::{}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-hk-edit::{\"id\":\"HK201\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-hk-edit",
+    "title": "Housekeeping assignment",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-hk-edit::{\"id\":\"HK201\"}::control:35",
+      "h-hk-edit::{\"id\":\"HK201\"}::control:37"
+    ],
+    "field_instances": [
+      "h-hk-edit::{\"id\":\"HK201\"}::field:1",
+      "h-hk-edit::{\"id\":\"HK201\"}::field:6",
+      "h-hk-edit::{\"id\":\"HK201\"}::field:17",
+      "h-hk-edit::{\"id\":\"HK201\"}::field:20",
+      "h-hk-edit::{\"id\":\"HK201\"}::field:27",
+      "h-hk-edit::{\"id\":\"HK201\"}::field:33"
+    ],
+    "form_instances": [
+      "h-hk-edit::{\"id\":\"HK201\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "h-food-select::{}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-food-select",
+    "title": "किस कमरे का order?",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-food-select::{}::control:4",
+      "h-food-select::{}::control:10"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-service-detail::{\"id\":\"RS-COMPLIMENTARY\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-service-detail",
+    "title": "Room service order · 101",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-service-detail::{\"id\":\"RS-COMPLIMENTARY\"}::control:18"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-invoice-share::{\"id\":\"INV-mx2n1rcn-2xmdl\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-invoice-share",
+    "title": "मेहमान को दिखने वाला bill summary",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-invoice-share::{\"id\":\"INV-mx2n1rcn-2xmdl\"}::control:16",
+      "h-invoice-share::{\"id\":\"INV-mx2n1rcn-2xmdl\"}::control:21",
+      "h-invoice-share::{\"id\":\"INV-mx2n1rcn-2xmdl\"}::control:25"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-business-day::{}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-business-day",
+    "title": "11AM business day",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-business-day::{}::control:7",
+      "h-business-day::{}::control:14",
+      "h-business-day::{}::control:16"
+    ],
+    "field_instances": [
+      "h-business-day::{}::field:7"
+    ],
+    "form_instances": []
+  },
+  {
+    "state_id": "h-hk-next::{\"id\":\"HK201\"}",
+    "route": "modal",
+    "role": "owner",
+    "mode": "hybrid",
+    "trigger_action": "h-hk-next",
+    "title": "कमरा तैयार होने की जाँच",
+    "params": {},
+    "method": "isolated handler dispatch to modal; no business submission and no browser",
+    "control_instances": [
+      "h-hk-next::{\"id\":\"HK201\"}::control:13",
+      "h-hk-next::{\"id\":\"HK201\"}::control:15"
+    ],
+    "field_instances": [
+      "h-hk-next::{\"id\":\"HK201\"}::field:1",
+      "h-hk-next::{\"id\":\"HK201\"}::field:4",
+      "h-hk-next::{\"id\":\"HK201\"}::field:7",
+      "h-hk-next::{\"id\":\"HK201\"}::field:10"
+    ],
+    "form_instances": [
+      "h-hk-next::{\"id\":\"HK201\"}::form:0"
+    ]
+  },
+  {
+    "state_id": "global-shell",
+    "route": "global-shell",
+    "role": "owner",
+    "mode": "hybrid",
+    "params": {},
+    "method": "isolated shell markup",
+    "control_instances": [
+      "global-shell::control:2",
+      "global-shell::control:5",
+      "global-shell::control:12",
+      "global-shell::control:16",
+      "global-shell::control:20",
+      "global-shell::control:24",
+      "global-shell::control:28",
+      "global-shell::control:29",
+      "global-shell::control:31",
+      "global-shell::control:35",
+      "global-shell::control:39",
+      "global-shell::control:44",
+      "global-shell::control:49",
+      "global-shell::control:72",
+      "global-shell::control:82",
+      "global-shell::control:95",
+      "global-shell::control:107",
+      "global-shell::control:124",
+      "global-shell::control:132",
+      "global-shell::control:138",
+      "global-shell::control:142",
+      "global-shell::control:146",
+      "global-shell::control:151",
+      "global-shell::control:156"
+    ],
+    "field_instances": [],
+    "form_instances": []
+  }
+]

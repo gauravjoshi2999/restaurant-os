@@ -1,0 +1,59 @@
+{
+  "date": "2026-11-30",
+  "syntheticOnly": true,
+  "productionMutations": false,
+  "node": {
+    "status": "passed",
+    "tests": 66,
+    "restaurantRuntimeTests": 15,
+    "weekdayTests": 5,
+    "command": "node --test scripts/owner_pro_restaurant.test.cjs scripts/owner_pro_weekday_hours.test.cjs scripts/customer_restaurant_hours_live.test.cjs scripts/customer_scheduled_delivery.test.cjs scripts/customer_restaurant_experience.test.cjs scripts/menu_qr_view_only.test.cjs scripts/customer_refund_cancellation_alerts.test.cjs scripts/owner_cancellation_fcm.test.cjs",
+    "customerRequestRuntimeTests": 6
+  },
+  "postgres": {
+    "status": "passed",
+    "version": "17.11",
+    "groupCount": 21,
+    "runner": "scripts/owner_pro_restaurant_pg_test.cjs",
+    "checks": [
+      "Migration applies over synthetic canonical tables + current real guards on PostgreSQL",
+      "Atomic menu/variant creation and exact request replay",
+      "Atomic exact split tender, discount, immutable selected-options snapshot and replay create one sale / two receipts",
+      "Changed replay payload, wrong property and stale server price rejected",
+      "Two concurrent retrying connections produce exactly one canonical order and one tender set",
+      "Anonymous/wrong-tenant/unauthorized menu and held writes denied; permitted cashier issue retains canonical Received status",
+      "Exact partial tender preserves original customer debt; missing debtor, excess and fractional-paise tender rejected",
+      "Recipe hook shares issue transaction: exactly once on replay; hook failure rolls back sale, receipts and request",
+      "Issued selected-option snapshot rejects mutation and survives later menu label edits",
+      "Held save/split/move/merge/void persists with revisions, source audit and exact discount/quantity conservation",
+      "Shared addon save/toggle uses actual group/choice rows and rejects stale revision",
+      "Full existing menu/serving edit and table reservation update use canonical rows and reject stale revisions",
+      "Anonymous direct menu/options and online quote hide room/QR-only data; explicit QR read and authorized room quote remain correct",
+      "Refund request/Owner approval records bounded actual returned money and separate sale cancellation exactly once",
+      "Online actions enforce verified paid gate, exact expected status, persistent ETA and actual delivery handoff requirement",
+      "Order staff receive only scoped paid signals while full finance remains RLS-denied; revoked scope and existing Owner-only status guard remain enforced",
+      "Review draft persists privately and does not call or simulate public publication",
+      "Concurrent real cashbook closing wins the shared lock; late split issue rolls back order, receipts and request",
+      "All five new property-bearing read policies and prior-command replay reject revoked property membership even while restaurant Owner remains",
+      "Weekly schedule validates ISO weekdays and overnight previous-opening-day semantics, including Sunday/Monday rollover",
+      "Closed-all weekdays block actual ASAP, delivery, scheduled and priced-candidate guards before intent creation; Owner ACL, unchanged daily guard and public data verified"
+    ]
+  },
+  "combinedRoom": {
+    "status": "passed",
+    "groupCount": 9,
+    "runner": "scripts/owner_pro_room_integration_pg_test.cjs",
+    "verifiedBy": "hotel module agent",
+    "actualContracts": [
+      "canonical hospitality chain",
+      "live create_pos_order_with_payment and financial snapshot",
+      "actual recipe consumer"
+    ]
+  },
+  "fixtureBoundaries": [
+    "Restaurant suite uses synthetic minimal supporting tables and minimal financial snapshot helper; exact deployed guards are loaded",
+    "Recipe probe in restaurant suite verifies transaction atomicity; operations suite tests actual stock behavior",
+    "Combined room suite tests real hospitality/POS/recipe contracts separately",
+    "Provider money transfers, real messages, real public publications and Storage writes are not exercised"
+  ]
+}
