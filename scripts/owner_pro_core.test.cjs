@@ -308,3 +308,30 @@ test('P135 damaged retry journal fails closed without sending or replacing the o
   assert.equal(sent,0);assert.equal(storage.get(key),raw);assert.equal(app.hasPendingRequest(action),true);
  }
 });
+
+
+test('P135 confirmed POS receipt or server rejection survives local retry cleanup failure',async()=>{
+ for(const method of ['getItem','removeItem']){
+  for(const rejected of [false,true]){
+   const {app,context,storage}=setup(),action='restaurant.bite_owner_pos_issue_v1',payload={amount:100};
+   const original=context.localStorage[method],serverError=Object.assign(Error('Server denied'),{code:'42501'});
+   let originalId;
+   const request=app.idempotent(action,payload,async id=>{
+    originalId=id;context.localStorage[method]=()=>{throw Error('Synthetic local storage cleanup denied');};
+    if(rejected)throw serverError;
+    return {id:'canonical-receipt'};
+   });
+   if(rejected)await assert.rejects(request,error=>error===serverError);
+   else assert.equal((await request).id,'canonical-receipt');
+   assert.equal(storage.size,1);
+   assert.equal(JSON.parse([...storage.values()][0]).id,originalId);
+   context.localStorage[method]=original;
+   if(!rejected){
+    const receipt=await app.idempotent(action,payload,async id=>{
+     assert.equal(id,originalId);return {id:'canonical-receipt'};
+    });
+    assert.equal(receipt.id,'canonical-receipt');assert.equal(storage.size,0);
+   }
+  }
+ }
+});
