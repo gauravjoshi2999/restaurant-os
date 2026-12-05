@@ -94,7 +94,17 @@ async function refresh({initial=false}={}){
   if(initial||!state.storageKey||state.recoveryBlocked)await restoreAttempt(seq,token);
   if(!current(seq,token))return;
   if(!state.recoveryBlocked&&state.attempt&&(state.attempt.kind==='service'?assistance:requests).some(x=>x.request_key===state.attempt.key)){const food=state.attempt.kind!=='service';state.attempt=null;if(food){state.lines=[];state.quote=null;}persist();}
-  render();status.textContent=state.recoveryBlocked?recoveryWarning:'Hotel access verified.';
+  // Refresh authorization and request status without erasing an unsent service
+  // draft. Never carry it across an initial open, a completed submission,
+  // revoked access or a service removed by the latest authoritative view.
+  const serviceSelect=content.querySelector('#biteSRService'),serviceNote=content.querySelector('#biteSRServiceNote');
+  const serviceDraft=!initial&&!state.busy&&!state.recoveryBlocked&&!state.attempt&&serviceSelect&&serviceNote?{service:serviceSelect.value,note:serviceNote.value}:null;
+  render();
+  if(serviceDraft){
+   const select=content.querySelector('#biteSRService'),note=content.querySelector('#biteSRServiceNote');
+   if(select&&note&&Array.from(select.options).some(o=>o.value===serviceDraft.service)){select.value=serviceDraft.service;note.value=serviceDraft.note;}
+  }
+  status.textContent=state.recoveryBlocked?recoveryWarning:'Hotel access verified.';
  }catch(e){if(!current(seq,token))return;clearView();status.textContent=e.code==='42501'?'Guest access expired or revoked. Ask reception for a new link.':safeError();content.innerHTML='<button type="button" data-sr="refresh">Retry access</button>';}
 }
 async function mutate(action,serviceDetails){

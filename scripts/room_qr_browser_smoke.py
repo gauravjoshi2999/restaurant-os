@@ -98,6 +98,13 @@ try:
             check("Current room bill" in page.locator("#biteSmartRoomDialog").inner_text() and "900.00" in page.locator("#biteSmartRoomDialog").inner_text(),f"canonical balance shown at {width}px")
             check(page.evaluate("window.__roomCalls.every(n=>['bite_room_guest_view_v1','bite_guest_food_list_v1','bite_guest_assistance_list_v1'].includes(n))"), f"guest view uses only read RPCs at {width}px")
             check(page.locator("#biteSRRestaurant").count()==0 and page.get_by_role("heading",name="My food requests").count()==0, f"P092 hotel-only guest has no empty food section at {width}px")
+            # Refresh must keep the unsubmitted service details without sending a request.
+            page.locator("#biteSRService").select_option("checkout")
+            page.locator("#biteSRServiceNote").fill("Unsent draft")
+            page.get_by_role("button",name="Refresh status").click()
+            page.wait_for_function("document.querySelector('[data-sr-status]').textContent==='Hotel access verified.'")
+            check(page.locator("#biteSRService").input_value()=="checkout" and page.locator("#biteSRServiceNote").input_value()=="Unsent draft", f"P098/P101 refresh preserves unsent service selection and note at {width}px")
+            check(page.evaluate("window.__serviceAttempts.length===0 && window.__serviceRows.length===0"), f"P098/P101 refresh sends no service request at {width}px")
             page.locator("#biteSRService").select_option("water")
             page.locator("#biteSRServiceNote").fill("Two bottles")
             page.get_by_role("button",name="Send service request").click()
