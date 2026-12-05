@@ -83,3 +83,12 @@ test('P140 rejects connection without verified TLS and password environment', ()
   failed(capture('ok', undefined, { PGSSLMODE: 'require' }));
   failed(capture('ok', undefined, { PGPASSWORD: 'synthetic-not-a-secret' }));
 });
+
+for (const mode of [0o755, 0o770]) {
+  test('P140 rejects shared output directory mode ' + mode.toString(8) + ' without chmod or publication', () => {
+    const c = capture('ok', out => fs.chmodSync(out, mode));
+    failed(c);
+    assert.match(c.result.stderr, /private.*permissions/i);
+    assert.equal(fs.statSync(c.out).mode & 0o777, mode);
+  });
+}

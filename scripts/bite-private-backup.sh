@@ -4,12 +4,15 @@ set -euo pipefail
 umask 077
 fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 [[ $# -eq 2 ]] || fail 'Usage: bite-private-backup.sh PRIVATE_OUTPUT_DIRECTORY VERIFIED_GPG_FINGERPRINT'
-for cmd in pg_dump pg_restore gpg sha256sum mktemp; do command -v "$cmd" >/dev/null || fail "$cmd is required"; done
+for cmd in pg_dump pg_restore gpg sha256sum mktemp stat; do command -v "$cmd" >/dev/null || fail "$cmd is required"; done
 [[ -n ${PGHOST:-} && -n ${PGUSER:-} && -n ${PGDATABASE:-} ]] || fail 'Configure PGHOST, PGUSER and PGDATABASE in your private terminal.'
 [[ ${PGSSLMODE:-} == verify-full ]] || fail 'Set PGSSLMODE=verify-full and configure the trusted server certificate.'
 [[ -z ${PGPASSWORD:-} ]] || fail 'Use a private .pgpass/PGPASSFILE rather than PGPASSWORD.'
 [[ -d "$1" && ! -L "$1" ]] || fail 'Create a private output directory outside your Git repository.'
 out=$(cd -- "$1" && pwd -P)
+[[ -O "$out" ]] || fail 'Private output directory must be owned by the current user.'
+mode=$(stat -c '%a' -- "$out") || fail 'Cannot verify private output directory permissions.'
+[[ "$mode" =~ ^[0-7]{3,4}$ ]] && (( (8#$mode & 077) == 0 )) || fail 'Private output directory permissions must exclude group and other access (chmod 700).'
 if command -v git >/dev/null && git -C "$out" rev-parse --is-inside-work-tree >/dev/null 2>&1; then fail 'Output must be outside any Git working tree.'; fi
 fingerprint=$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')
 [[ "$fingerprint" =~ ^([A-F0-9]{40}|[A-F0-9]{64})$ ]] || fail 'Provide the full, independently verified OpenPGP fingerprint.'
