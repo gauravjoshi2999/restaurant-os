@@ -524,7 +524,7 @@
    ['POS - Counter','POS - Dine-in','POS - Takeaway'].includes(o.channel)&&!o.roomLinked&&!String(o.code||'').startsWith('POS-ROOM-')&&
    !o.isDemo&&!['Cancelled','Rejected'].includes(o.status));
   const payment=paymentMatches.find(x=>x.id===paymentId&&x.order_id===orderId&&
-   x.restaurant_id===restaurantId&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0&&Number.isSafeInteger(Math.round(Number(x.amount)*100))&&Math.abs(Number(x.amount)*100-Math.round(Number(x.amount)*100))<0.00001);
+   x.restaurant_id===restaurantId&&(billAmountCents(x.amount)??0)>0);
   const day=String(payment?.payment_date||'');
   if(!order||!payment||!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
   const parsed=new Date(day+'T00:00:00Z');
