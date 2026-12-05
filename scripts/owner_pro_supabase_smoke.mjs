@@ -545,6 +545,36 @@ try {
   done('Native reserved-to-check-in transition retains the reservation and requires the private front/back identity pair');
 
 
+  // P087-P090: real anonymous HTTP guest calls on the same native stay.
+  // Keep the final active token for the existing real checkout below.
+  const roomAccessScope={p_property:property,p_stay:arrivalStay.id};
+  for(const actor of [null,other,cashier,admin])
+    await deniedRpc(config,actor,'bite_room_guest_issue_v1',roomAccessScope,['42501','PGRST202']);
+  const issuedRoomAccess=await rpc(config,owner,'bite_room_guest_issue_v1',roomAccessScope);
+  assert.match(issuedRoomAccess.token,/^[a-f0-9]{64}$/);
+  const qrEntry={p_room:checkedInStay.room_id,p_token:issuedRoomAccess.token};
+  assert.equal(qrEntry.p_room,room);
+  assert.equal(await rpc(config,null,'bite_room_guest_entry_v1',qrEntry),true);
+  for(const invalid of [{...qrEntry,p_token:null},{...qrEntry,p_token:room},{...qrEntry,p_room:otherRoom}])
+    await deniedRpc(config,null,'bite_room_guest_entry_v1',invalid);
+  await deniedRpc(config,null,'bite_room_guest_view_v1',{p_token:room});
+  const nativeGuestView=await rpc(config,null,'bite_room_guest_view_v1',{p_token:issuedRoomAccess.token});
+  const nativeFolioTotals=(await db.query('select private.bite_folio_totals($1) as totals',[arrivalStay.folio_id])).rows[0].totals;
+  assert.deepEqual(nativeGuestView.bill,Object.fromEntries(['charges','paid','balance','deposit_held'].map(k=>[k,nativeFolioTotals[k]])));
+  assert.deepEqual(nativeGuestView.outlets.map(x=>x.id),[restaurant]);
+  const guestProjection=JSON.stringify(nativeGuestView);
+  for(const privateValue of [arrivalStay.folio_id,hotelGuest,owner.id,issuedRoomAccess.token,'fixture-bank-receipt'])
+    assert.ok(!guestProjection.includes(privateValue),'Guest view exposes a private identity/reference');
+  const nextRoomAccess=await rpc(config,owner,'bite_room_guest_issue_v1',roomAccessScope);
+  assert.notEqual(nextRoomAccess.token,issuedRoomAccess.token);
+  await deniedRpc(config,null,'bite_room_guest_view_v1',{p_token:issuedRoomAccess.token});
+  await deniedRpc(config,null,'bite_room_guest_entry_v1',qrEntry);
+  assert.equal(await rpc(config,owner,'bite_room_guest_revoke_v1',roomAccessScope),true);
+  await deniedRpc(config,null,'bite_room_guest_view_v1',{p_token:nextRoomAccess.token});
+  const checkoutRoomAccess=await rpc(config,owner,'bite_room_guest_issue_v1',roomAccessScope);
+  assert.equal(await rpc(config,null,'bite_room_guest_entry_v1',{p_room:room,p_token:checkoutRoomAccess.token}),true);
+  done('P087/P090 real native anonymous HTTP room entry and own canonical bill, invalid/substituted credentials, rotation and revocation denied, owner-only issuance');
+
   // P102: use real Auth JWTs and PostgREST, not set_config impersonation or
   // browser RPC mocks. This is synthetic isolated integration, not operator signoff.
   {
@@ -742,6 +772,9 @@ try {
   assert.deepEqual(await hotelCmd(owner,'checkout',expiryCheckout,expiryRequest),expiryResult);
   const afterExpiry=await hotelWorkspace();
   assert.equal(afterExpiry.stays.find(x=>x.id===arrivalStay.id).status,'checked_out');
+  await deniedRpc(config,null,'bite_room_guest_entry_v1',{p_room:room,p_token:checkoutRoomAccess.token});
+  await deniedRpc(config,null,'bite_room_guest_view_v1',{p_token:checkoutRoomAccess.token});
+  done('P088 native HTTP checkout revokes previously authorized Smart Room entry and bill');
   assert.equal(Number(afterExpiry.folios.find(x=>x.id===arrivalStay.folio_id).totals.balance),0);
   const closedInvoice=(await db.query('select invoice_number,invoice_snapshot from public.bite_folios where id=$1',[arrivalStay.folio_id])).rows[0];
   assert.ok(closedInvoice.invoice_number&&closedInvoice.invoice_snapshot);
