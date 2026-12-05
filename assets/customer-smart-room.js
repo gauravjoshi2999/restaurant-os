@@ -36,7 +36,7 @@ const current=(seq,token)=>seq===state.sequence&&token===state.token&&dialog?.op
 const money=x=>'₹'+Number(x).toFixed(2);
 const label=s=>({requested:'Requested',in_progress:'Preparing',ready:'Ready',completed:'Delivered',cancelled:'Rejected / cancelled'}[s]||'Checking');
 function safeError(){return 'Unable to verify the latest hotel request. Check your connection or contact reception.';}
-async function rpc(name,args){const r=await sb.rpc(name,args);if(r.error){const e=Error(safeError());e.code=r.error.code;throw e;}return r.data;}
+async function rpc(name,args){let timer;try{const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error(safeError())),15000);});const r=await Promise.race([sb.rpc(name,args),deadline]);if(r.error){const e=Error(safeError());e.code=r.error.code;throw e;}return r.data;}finally{clearTimeout(timer);}}
 function persist(){
  if(!state.storageKey||state.recoveryBlocked)return false;
  try{if(state.attempt)root.sessionStorage.setItem(state.storageKey,JSON.stringify(state.attempt));else root.sessionStorage.removeItem(state.storageKey);return true;}catch{return false;}
