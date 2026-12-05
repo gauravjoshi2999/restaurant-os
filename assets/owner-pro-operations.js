@@ -40,7 +40,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const filter=(key,items)=>A.tabs(items.map(x=>({value:x[0],label:x[1]})),state(key).status,'op-filter-'+key);
   const defineFilter=key=>A.on('op-filter-'+key,({value})=>{state(key).status=value;A.refresh();});
   ['expenses','suppliers','purchases','inventory','staff','leave','settlements','reports','wastage','khata'].forEach(defineFilter);
-  const dates=()=>`<div class="toolbar op-dates"><div class="actions">${B('आज','op-quick-period',{value:'today'},'ghost')}${B('7 दिन','op-quick-period',{value:'week'},'ghost')}${B('इस महीने','op-quick-period',{value:'month'},'ghost')}${B('तारीख चुनें','op-period',{},'secondary','calendar')}</div><strong class="small">${E(A.date(period().from))} — ${E(A.date(period().to))}</strong></div>`;
+  const dates=()=>`<div class="toolbar op-dates"><div class="actions">${B('आज','op-quick-period',{value:'today'},'ghost')}${B('7 दिन','op-quick-period',{value:'week'},'ghost')}${B('इस महीने','op-quick-period',{value:'month'},'ghost')}${B(CT('पिछला महीना','Last month'),'op-quick-period',{value:'last-month'},'ghost')}${B('तारीख चुनें','op-period',{},'secondary','calendar')}</div><strong class="small">${E(A.date(period().from))} — ${E(A.date(period().to))}</strong></div>`;
   const csv=(filename,headers,rows)=>A.download(filename,A.csv([headers,...rows]));
   const salesAmount=xs=>sum(xs.filter(x=>x.kind==='sale'||x.kind==='sale-adjustment'),'amountPaise');
   const collectionAmount=xs=>sum(xs.filter(x=>x.kind==='collection'),'amountPaise');
@@ -68,7 +68,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   // ACCOUNTS: all totals follow posted source events, not independent counters.
   A.route('daily-book',{title:'दिन का हिसाब',subtitle:'बिक्री, मिली रकम और किए गए भुगतान का साफ़ हिसाब।',section:'accounts',icon:'book',permission:'finance'},()=>{
     const rows=ledger(),sales=salesAmount(rows),collections=collectionAmount(rows),payments=sum(rows.filter(x=>x.kind==='expense'||x.kind==='refund'),'amountPaise');
-    return tabs('accounts')+dates()+metrics([['बिक्री',M(sales),CT('अंतिम होटल बिल, अलग POS और ऑनलाइन फूड','Final hotel bills, standalone POS and online food')],[CT('दर्ज जमा (जाँच बाकी)','Recorded inflows (review)'),M(collections),CT('शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं','Opening balances and manual entries may be included'),'orange'],['भुगतान / refund',M(payments),'Actual outflows'],['जमा सुरक्षा राशि',M(O.depositHeldPaise),'चुनी हुई अंतिम तारीख तक held']])+A.panel('हर स्रोत का हिसाब',table(['रेफ़रेंस','प्रकार','तरीका','राशि','विवरण'],searchRows(rows,'daily',['ref','description','source']).map(x=>[cell(x.ref||x.id,x.description),E(kindLabel(x.kind)),E(methodLabel(x.method||'—')),M(x.amountPaise),B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),rowActions(search('daily')+B('CSV डाउनलोड','op-export',{kind:'daily'},'secondary','download')))+A.note('बिक्री: अंतिम hotel bill और standalone POS एक बार। Timestamp वाले records का दिन सुबह 11 बजे बदलता है; चुनी हुई accounting dates अपने दिन पर रहती हैं। जमा राशि बिक्री नहीं है।')+A.note(CT('दर्ज जमा का कुल सत्यापित ग्राहक भुगतान नहीं है। मूल स्रोत और बैंक मिलान अलग जाँचें।','Recorded inflows are not verified customer receipts. Review original sources and bank reconciliation separately.'));
+    return tabs('accounts')+dates()+accountingReviewButton()+metrics([['बिक्री',M(sales),CT('अंतिम होटल बिल, अलग POS और ऑनलाइन फूड','Final hotel bills, standalone POS and online food')],[CT('दर्ज जमा (जाँच बाकी)','Recorded inflows (review)'),M(collections),CT('शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं','Opening balances and manual entries may be included'),'orange'],['भुगतान / refund',M(payments),'Actual outflows'],['जमा सुरक्षा राशि',M(O.depositHeldPaise),'चुनी हुई अंतिम तारीख तक held']])+A.panel('हर स्रोत का हिसाब',table(['रेफ़रेंस','प्रकार','तरीका','राशि','विवरण'],searchRows(rows,'daily',['ref','description','source']).map(x=>[cell(x.ref||x.id,x.description),E(kindLabel(x.kind)),E(methodLabel(x.method||'—')),M(x.amountPaise),B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),rowActions(search('daily')+B('CSV डाउनलोड','op-export',{kind:'daily'},'secondary','download')))+A.note('बिक्री: अंतिम hotel bill और standalone POS एक बार। Timestamp वाले records का दिन सुबह 11 बजे बदलता है; चुनी हुई accounting dates अपने दिन पर रहती हैं। जमा राशि बिक्री नहीं है।')+A.note(CT('दर्ज जमा का कुल सत्यापित ग्राहक भुगतान नहीं है। मूल स्रोत और बैंक मिलान अलग जाँचें।','Recorded inflows are not verified customer receipts. Review original sources and bank reconciliation separately.'));
   });
   A.route('expenses',{title:'खर्च और भुगतान',subtitle:'बिल, उसकी रसीद और बाकी भुगतान एक जगह।',section:'accounts',icon:'receipt',permission:'finance'},()=>{
     const all=O.expenses.filter(inRange).filter(x=>workspace({workspace:x.workspace})),f=state('expenses');let rows=searchRows(all,'expenses',['title','id','category']);if(f.status!=='all')rows=rows.filter(x=>f.status==='missing'?!x.receipt:expenseStatus(x)===f.status);
@@ -77,7 +77,8 @@ window.BiteOwnerProfessional.register('operations', function(A){
   function expenseEditor(id){const x=O.expenses.find(y=>y.id===id)||{id:'',title:'',day:DAY,category:'Kitchen',workspace:A.s.mode==='hotel'?'hotel':'restaurant',amountPaise:0,note:'',supplierId:''};A.modal({title:x.id?'खर्च बदलें':'नया खर्च',body:form('op-expense-save',grid(F('खर्च का नाम','title',x.title,{required:true})+moneyField('कुल बिल (₹)','amount',x.amountPaise,{min:.01})+F('बिल की तारीख','day',x.day,{type:'date',required:true})+F('Category','category',x.category,{type:'select',options:['Kitchen','Utilities','Housekeeping','Repairs','Travel','Other']})+F('Workspace','workspace',x.workspace,{type:'select',options:[{value:'hotel',label:'Hotel'},{value:'restaurant',label:'Restaurant'},{value:'shared',label:'Shared'}]})+F('सप्लायर (वैकल्पिक)','supplierId',x.supplierId,{type:'select',disabled:!!x.payments?.length,options:[{value:'',label:'कोई नहीं'},...options(O.suppliers)]})+F('नोट','note',x.note,{type:'textarea',rows:2})+(!x.id?F('Payment status','initialMethod','unpaid',{type:'select',options:[{value:'unpaid',label:'Pay later · अभी बाकी'},{value:'cash',label:'Paid now · Cash'},{value:'upi',label:'Paid now · UPI'},{value:'bank',label:'Paid now · Bank'}]}):'')+F('रसीद की तस्वीर','receipt','',{type:'file',accept:'image/png,image/jpeg,image/webp,application/pdf',hint:'निजी receipt storage में सेव; अधिकतम 2 MB.'}))+A.note('Pay later में केवल बिल बनता है। Paid now चुनने पर खर्च और वास्तविक payment की अलग entries बनती हैं।'),'खर्च सेव करें',{id:x.id,token:token()})});}
   A.on('op-expense-edit',({id})=>expenseEditor(id));
   const paymentCorrection=(id,paymentId)=>O.ready&&O.rights.financeWrite===true&&O.expensePaymentCorrectionVersion===1&&Array.isArray(O.expensePaymentCorrectionRows)?O.expensePaymentCorrectionRows.find(x=>x.billId===id&&x.id===paymentId&&typeof x.version==='string'):null;
-  async function expenseDetail(id){const x=O.expenses.find(y=>y.id===id);if(!x)return;if(x.receipt?.path){const scope=A.scope();const r=await A.ctx.sb.storage.from(x.receipt.bucket||'bite-owner-receipts').createSignedUrl(x.receipt.path,120);A.assertCurrent(scope);if(r.error)throw r.error;x.receipt.data=r.data.signedUrl;}A.modal({title:x.title,subtitle:x.id,body:detail([['बिल की तारीख',E(A.date(x.day))],['कुल रकम',M(x.amountPaise)],['दर्ज भुगतान',M(expenseAmount(x))],['बाकी',M(expenseDue(x))]])+`<p class="muted">${E(x.note||'कोई अतिरिक्त नोट नहीं')}</p>`+(x.receipt?`<div class="op-receipt">${x.receipt.type==='application/pdf'?`<a class="btn secondary" href="${E(x.receipt.data)}" target="_blank" rel="noopener noreferrer">PDF रसीद खोलें</a>`:`<img src="${E(x.receipt.data)}" alt="खर्च की सुरक्षित रसीद">`}<span>${E(x.receipt.name)}</span></div>`:A.note('इस खर्च में रसीद की तस्वीर अभी नहीं जोड़ी गई है।'))+A.panel('भुगतान इतिहास',table(['तारीख','तरीका','रेफ़रेंस','राशि',CT('सुधार','Correction')],x.payments.map(p=>[E(A.date(p.day)),E(methodLabel(p.method)),E(p.reference),M(p.amountPaise),paymentCorrection(x.id,p.id)?rowActions(B(CT('बदलें','Edit'),'op-payment-correct',{id:x.id,paymentId:p.id,kind:'edit'},'secondary')+B(CT('हटाएँ','Void'),'op-payment-correct',{id:x.id,paymentId:p.id,kind:'void'},'danger')):'—'])))+(x.history?.length?A.panel('बदलाव का इतिहास',table(['समय','क्या बदला'],x.history.map(v=>[E(v.at.slice(0,16).replace('T',' ')),E(v.changes)]))):'')+rowActions(B('बदलें / रसीद जोड़ें','op-expense-edit',{id},'secondary')+(canDeleteExpense(x)?B('हटाएँ / Delete','op-expense-delete',{id},'danger','trash'):'')+(expenseDue(x)>0?B('भुगतान दर्ज करें','op-expense-pay',{id}):A.badge('पूरा भुगतान दर्ज','green')))});}
+  let expenseDetailSequence=0;
+  async function expenseDetail(id){const sequence=++expenseDetailSequence,scope=A.scope(),modalSequence=A._modalSequence,navigation=A._navigationSequence,view=A.view;const x=O.expenses.find(y=>y.id===id);if(!x)return;let receiptData=x.receipt?.data;if(x.receipt?.path){const r=await A.ctx.sb.storage.from(x.receipt.bucket||'bite-owner-receipts').createSignedUrl(x.receipt.path,120);A.assertCurrent(scope);if(sequence!==expenseDetailSequence||modalSequence!==A._modalSequence||navigation!==A._navigationSequence||view!==A.view||O.expenses.find(y=>y.id===id)!==x)return;if(r.error)throw r.error;receiptData=r.data.signedUrl;}A.modal({title:x.title,subtitle:x.id,body:detail([['बिल की तारीख',E(A.date(x.day))],['कुल रकम',M(x.amountPaise)],['दर्ज भुगतान',M(expenseAmount(x))],['बाकी',M(expenseDue(x))]])+`<p class="muted">${E(x.note||'कोई अतिरिक्त नोट नहीं')}</p>`+(x.receipt?`<div class="op-receipt">${x.receipt.type==='application/pdf'?`<a class="btn secondary" href="${E(receiptData)}" target="_blank" rel="noopener noreferrer">PDF रसीद खोलें</a>`:`<img src="${E(receiptData)}" alt="खर्च की सुरक्षित रसीद">`}<span>${E(x.receipt.name)}</span></div>`:A.note('इस खर्च में रसीद की तस्वीर अभी नहीं जोड़ी गई है।'))+A.panel('भुगतान इतिहास',table(['तारीख','तरीका','रेफ़रेंस','राशि',CT('सुधार','Correction')],x.payments.map(p=>[E(A.date(p.day)),E(methodLabel(p.method)),E(p.reference),M(p.amountPaise),paymentCorrection(x.id,p.id)?rowActions(B(CT('बदलें','Edit'),'op-payment-correct',{id:x.id,paymentId:p.id,kind:'edit'},'secondary')+B(CT('हटाएँ','Void'),'op-payment-correct',{id:x.id,paymentId:p.id,kind:'void'},'danger')):'—'])))+(x.history?.length?A.panel('बदलाव का इतिहास',table(['समय','क्या बदला'],x.history.map(v=>[E(v.at.slice(0,16).replace('T',' ')),E(v.changes)]))):'')+rowActions(B('बदलें / रसीद जोड़ें','op-expense-edit',{id},'secondary')+(canDeleteExpense(x)?B('हटाएँ / Delete','op-expense-delete',{id},'danger','trash'):'')+(expenseDue(x)>0?B('भुगतान दर्ज करें','op-expense-pay',{id}):A.badge('पूरा भुगतान दर्ज','green')))});}
   A.on('op-payment-correct',({id,paymentId,kind})=>{const x=paymentCorrection(id,paymentId),bill=I.expenses.get(id);if(!x||!bill||!['edit','void'].includes(kind))throw Error('Current expense payment correction unavailable');const max=(expenseDue(bill)+x.amountPaise)/100,method=({'Cash':'cash','UPI':'upi','Card':'card','Bank Transfer':'bank'})[x.method];A.modal({title:kind==='edit'?CT('गलत भुगतान रिकॉर्ड सुधारें','Correct mistaken payment record'):CT('गलत दर्ज भुगतान हटाएँ','Void mistaken payment record'),subtitle:bill.title,body:form('op-payment-correct-save',A.note(CT('केवल गलत दर्ज भुगतान का रिकॉर्ड बदलें। यदि वास्तविक पैसा दिया गया था और अब वापस मिला है, यह विकल्प इस्तेमाल न करें। कोई पैसा ट्रांसफर नहीं होगा।','Only correct a mistakenly recorded payment. Do not use for a genuine payment that was later refunded. No money will be transferred.'))+detail([[CT('मूल रकम','Original amount'),M(x.amountPaise)],[CT('मूल तारीख','Original date'),E(A.date(x.day))],[CT('मूल तरीका','Original method'),E(x.method)]])+(kind==='edit'?grid(moneyField(CT('सही रकम (₹)','Correct amount (₹)'),'amount',x.amountPaise,{min:.01,max})+F(CT('सही तारीख','Actual date'),'day',x.day,{type:'date',required:true,min:bill.day,max:BUSINESS_DAY})+methodField(method)+F(CT('सही रेफ़रेंस','Correct reference'),'reference',x.reference||'',{required:true,maxlength:250})):A.note(CT('गलत भुगतान हटने पर खर्च की बाकी राशि बढ़ेगी।','The unpaid bill balance will increase when this mistaken payment is removed.')))+F(CT('सुधार का कारण','Correction reason'),'reason','',{type:'textarea',required:true,minlength:8,maxlength:500})+F(CT('मूल भुगतान रिकॉर्ड गलत था','The original recorded payment was incorrect'),'mistakenRecord','',{type:'checkbox',required:true})+F(CT('मैं सुधार की पुष्टि करता हूँ','Confirm correction'),'reviewed','',{type:'checkbox',required:true}),kind==='edit'?CT('सुधार सहेजें','Save correction'):CT('गलत भुगतान हटाएँ','Void mistaken payment'),{id,paymentId,correctionKind:kind,expectedVersion:x.version,token:token()})});});
   function canDeleteExpense(x){return !!x&&O.ready&&O.expenseDeleteVersion===1&&O.rights.financeWrite===true&&Array.isArray(O.expenseDeleteIds)&&O.expenseDeleteIds.includes(x.id)&&typeof x.updatedAt==='string'&&x.updatedAt.length>0;}
   A.on('op-expense-detail',({id})=>expenseDetail(id));
@@ -211,11 +212,264 @@ window.BiteOwnerProfessional.register('operations', function(A){
   A.on('op-salary-pay',({staffId})=>{const p=payrun(),l=p.lines.find(l=>l.staffId===staffId),due=payLineNet(l)-payLinePaid(p,staffId);if(p.status!=='approved'||due<=0)return;A.modal({title:'वेतन का किया हुआ भुगतान',subtitle:staff(staffId)?.name+' · '+p.month,body:form('op-salary-payment',grid(moneyField('दी गई रकम (₹)','amount',due,{min:.01,max:due/100})+F('वास्तविक payment date','day',DAY,{type:'date',required:true})+methodField()+F('Payment reference','reference','',{required:true}))+A.note('Salary month और cash movement की तारीख अलग रहती हैं।'),'भुगतान दर्ज करें',{staffId,month:p.month,token:token()})});});
   A.on('op-payroll-export',({type})=>{const p=payrun();if(!p)return;type==='payments'?csv('bite-salary-payments.csv',['Salary month','Employee','Payment date','Method','Reference','Amount INR'],p.payments.map(x=>[p.month,staff(x.staffId)?.name,x.day,x.method,x.reference,x.amountPaise/100])):csv('bite-salary-calculation.csv',['Month','Employee','Earned INR','Bonus INR','Deduction INR','Advance INR','Net INR','Paid INR','Balance INR'],p.lines.map(l=>[p.month,staff(l.staffId)?.name,l.earnedPaise/100,l.bonusPaise/100,l.deductionPaise/100,l.advancePaise/100,payLineNet(l)/100,payLinePaid(p,l.staffId)/100,(payLineNet(l)-payLinePaid(p,l.staffId))/100]));});
 
+  // Read-only source classification; never a second ledger or verified profit.
+  const T=(hi,en)=>A.s.uiLanguage==='en'?en:hi;
+  const reviewLabels={
+   recorded_billed_sale:['दर्ज बिक्री','Recorded billed sales'],
+   customer_receipt:['ग्राहकों से मिली रकम','Recorded customer receipts'],
+   other_recorded_income:['अन्य दर्ज आय','Other recorded income'],
+   guest_advance_received:['मेहमान का एडवांस','Guest advances received'],
+   deposit_received:['सुरक्षा जमा प्राप्त','Security deposits received'],
+   deposit_returned:['सुरक्षा जमा वापस','Security deposits returned'],
+   deposit_applied_noncash:['बिल में जमा का समायोजन','Deposit applied (non-cash)'],
+   opening_balance:['शुरुआती शेष','Opening balance'],
+   transfer_in:['खाते में ट्रांसफर','Transfers in'],
+   transfer_out:['खाते से ट्रांसफर','Transfers out'],
+   expense_paid:['खर्च का भुगतान','Expense payments'],
+   supplier_paid:['सप्लायर भुगतान','Supplier payments'],
+   refund_paid:['रिफंड भुगतान','Refunds paid'],
+   staff_advance_paid:['स्टाफ एडवांस','Staff advances paid'],
+   salary_accrued:['दर्ज वेतन खर्च','Salary accrued'],
+   salary_paid:['वेतन भुगतान','Salary paid'],
+   bonus_paid:['बोनस भुगतान','Bonus paid'],
+   staff_payment_review:['स्टाफ भुगतान की जाँच बाकी','Staff payments requiring review'],
+   manual_in_review:['अन्य जमा की जाँच बाकी','Manual inflows requiring review'],
+   manual_out_review:['अन्य निकासी की जाँच बाकी','Manual outflows requiring review'],
+   unverified_receipt_method:['भुगतान तरीके की जाँच बाकी','Unverified receipt method'],
+   unclassified:['वर्गीकरण बाकी','Unclassified records']
+  };
+  const needsReview=new Set(['staff_payment_review','manual_in_review','manual_out_review','unverified_receipt_method','unclassified']);
+  function reviewGroups(data,from,to){
+   if(!data||data.version!==1||data.basis!=='source_classification_review_only'||data.from!==from||data.to!==to||
+    data.ledger_posted!==false||data.profit_verified!==false||data.bank_reconciled!==false||
+    !Number.isSafeInteger(data.record_count)||data.record_count<0||data.record_count>25000||
+    data.classified_count!==data.record_count||!Array.isArray(data.groups)||data.groups.length>Object.keys(reviewLabels).length)
+    throw Error('Accounting review response could not be verified.');
+   let count=0,unknown=0;const seen=new Set(),groups=[];
+   for(const g of data.groups){
+    if(!g||!Object.hasOwn(reviewLabels,g.classification)||seen.has(g.classification)||
+     !Number.isSafeInteger(g.count)||g.count<1||typeof g.amount_paise!=='string'||!/^(0|[1-9]\d*)$/.test(g.amount_paise))
+     throw Error('Accounting review group could not be verified.');
+    const amount=Number(g.amount_paise);
+    if(!Number.isSafeInteger(amount))throw Error('Accounting review amount exceeds supported precision.');
+    seen.add(g.classification);count+=g.count;
+    if(needsReview.has(g.classification))unknown+=g.count;
+    groups.push({classification:g.classification,count:g.count,amount});
+   }
+   if(count!==data.record_count||unknown!==data.manual_or_unclassified_count)
+    throw Error('Accounting review record counts do not reconcile.');
+   return {groups,unknown,count};
+  }
+
+  const componentLabels={
+   hotel_billed:['अंतिम होटल बिल','Final hotel bills (recorded)'],
+   pos_billed:['अलग POS बिल','Standalone POS bills (recorded)'],
+   online_food_billed:['ऑनलाइन फूड बिक्री','Online food value (recorded)'],
+   expense_bills_incurred:['इस अवधि के खर्च के बिल','Expense bills incurred in period'],
+   selected_bills_paid_asof:['इन बिलों पर अवधि के अंत तक भुगतान','Paid against these bills by period end'],
+   selected_bills_due_asof:['इन बिलों का अवधि के अंत तक बकाया','Outstanding on these bills at period end'],
+   legacy_restaurant_expense:['पुराने रेस्टोरेंट खर्च','Unlinked legacy restaurant expenses'],
+   legacy_hotel_expense:['पुराने होटल खर्च','Unlinked legacy hotel expenses'],
+   manual_expense:['मैन्युअल खर्च','Manual expense records'],
+   manual_salary_accrued:['मैन्युअल दर्ज वेतन','Manual accrued salary records'],
+   approved_salary_gross:['स्वीकृत सकल वेतन','Approved gross salary'],
+   approved_salary_bonus:['स्वीकृत बोनस','Approved salary bonus'],
+   approved_salary_deductions:['स्वीकृत कटौतियाँ','Approved salary deductions']
+  };
+  const payrollKeys=new Set(['approved_salary_gross','approved_salary_bonus','approved_salary_deductions']);
+  function componentRows(data){
+   if(!data||data.basis!=='period_source_evidence_only'||data.scope!=='combined_property'||
+    typeof data.full_payroll_months!=='boolean'||data.invalid_expense_allocations!==0||
+    data.net_profit!==null||data.profit_verified!==false||!Array.isArray(data.rows))throw Error('Period accounting components unavailable.');
+   const keys=Object.keys(componentLabels).filter(k=>data.full_payroll_months||!payrollKeys.has(k));
+   if(data.rows.length!==keys.length)throw Error('Incomplete period accounting components.');
+   const rows=new Map();
+   for(const g of data.rows){
+    if(!g||!keys.includes(g.key)||rows.has(g.key)||!Number.isSafeInteger(g.count)||g.count<0||
+     typeof g.amount_paise!=='string'||!/^(0|[1-9]\d*)$/.test(g.amount_paise))throw Error('Invalid period accounting component.');
+    const amount=Number(g.amount_paise);
+    if(!Number.isSafeInteger(amount)||(g.count===0&&amount!==0))throw Error('Invalid period amount.');
+    rows.set(g.key,{key:g.key,count:g.count,amount});
+   }
+   const value=k=>rows.get(k).amount;
+   const expenseTotal=value('expense_bills_incurred'),paid=value('selected_bills_paid_asof'),due=value('selected_bills_due_asof');
+   if(!Number.isSafeInteger(paid+due)||paid+due!==expenseTotal)throw Error('Expense balances do not reconcile.');
+   return {rows:keys.map(k=>rows.get(k)),wholeMonths:data.full_payroll_months};
+  }
+  function periodEvidence(data){
+   const c=componentRows(data);
+   return A.panel(T('आय और खर्च के दर्ज स्रोत','Income and cost evidence'),
+    A.note(T('पूरे होटल व जुड़े रेस्टोरेंट के स्रोत। ये अलग-अलग आधार की रकम हैं, इन्हें जोड़कर या घटाकर मुनाफा न निकालें।','Combined property and linked outlets. These are different accounting bases; do not add or subtract them to infer profit.'))+
+    table([T('स्रोत','Source'),T('रिकॉर्ड','Records'),T('रकम','Amount')],c.rows.map(g=>[E(T(...componentLabels[g.key])),E(g.count),M(g.amount)]))+
+    (!c.wholeMonths?A.note(T('स्वीकृत मासिक वेतन के लिए पूरा कैलेंडर महीना चुनें।','Choose complete calendar months to include approved monthly payroll.'),'warning'):'')+
+    A.note(T('लाभ-हानि अभी सत्यापित नहीं है। कर, वास्तविक स्टॉक लागत, प्लेटफॉर्म फीस, ऐतिहासिक डेटा और वेतन/मैन्युअल खर्च का मिलान बाकी है।','Profit and loss is not verified. Tax treatment, actual inventory cost, platform fees, historical records, and overlap between payroll and manual expenses still need reconciliation.'),'warning'));
+  }
+
+
+  const supplementalLabels={
+   hotel_invoice_gst:['होटल चालान में दर्ज GST','Hotel invoice recorded GST'],
+   standalone_pos_tax_missing:['अलग POS बिल का टैक्स मिलान बाकी','Standalone POS tax review needed'],
+   online_recorded_tax:['ऑनलाइन ऑर्डर में दर्ज टैक्स','Online recorded tax'],
+   online_recorded_commission:['ऑनलाइन ऑर्डर कमीशन','Online order commission'],
+   online_provider_fee:['दर्ज वास्तविक पेमेंट फीस','Recorded actual provider fees'],
+   online_provider_refund:['दर्ज वास्तविक रिफंड','Recorded provider refunds'],
+   recipe_recorded_cost:['रेसिपी स्टॉक की दर्ज लागत','Recipe usage recorded movement cost'],
+   waste_recorded_cost:['खराब स्टॉक की दर्ज लागत','Wastage recorded movement cost'],
+   other_stock_out_cost:['अन्य स्टॉक निकासी की दर्ज लागत','Other outward stock recorded cost'],
+   settlement_recorded_commission:['सेटलमेंट में दर्ज कमीशन','Settlement recorded commission'],
+   settlement_recorded_provider_fee:['सेटलमेंट में दर्ज पेमेंट फीस','Settlement recorded provider fee'],
+   settlement_expected_net:['सेटलमेंट की अपेक्षित रकम','Settlement expected net'],
+   settlement_owner_matched_receipt:['मालिक द्वारा मिलान की गई रकम','Owner-matched settlement receipt']
+  };
+  function supplementalEvidence(data){
+   const keys=Object.keys(supplementalLabels),seen=new Map();
+   if(!data||data.basis!=='recorded_source_evidence_only'||data.external_ota_reconciled!==false||
+    data.inventory_valuation_verified!==false||data.statutory_tax_verified!==false||
+    data.settlement_historical_asof_verified!==false||data.profit_verified!==false||
+    !Array.isArray(data.rows)||data.rows.length!==keys.length)throw Error('Supplemental source evidence unavailable.');
+   for(const g of data.rows){
+    if(!g||!keys.includes(g.key)||seen.has(g.key)||!Number.isSafeInteger(g.count)||g.count<0||
+     !Number.isSafeInteger(g.known_count)||g.known_count<0||g.known_count>g.count)throw Error('Invalid source evidence coverage.');
+    let amount=null;
+    if(g.known_count===0){if(g.amount_paise!==null)throw Error('Unknown source amount must not be guessed.');}
+    else{
+     if(typeof g.amount_paise!=='string'||!/^(0|[1-9]\d*)$/.test(g.amount_paise))throw Error('Invalid recorded amount.');
+     amount=Number(g.amount_paise);if(!Number.isSafeInteger(amount))throw Error('Recorded amount exceeds supported precision.');
+    }
+    seen.set(g.key,{...g,amount});
+   }
+   return A.panel(T('टैक्स, स्टॉक और प्लेटफॉर्म मिलान','Tax, stock and settlement evidence'),
+    A.note(T('केवल दर्ज मूल रकम। ऑर्डर और सेटलमेंट में वही कमीशन दो बार दिख सकता है; इन रकम को जोड़ें नहीं।','Recorded source amounts only. Order and settlement commissions can overlap; never add these amounts together.'))+
+    table([T('स्रोत','Source'),T('उपलब्ध रिकॉर्ड','Known / total'),T('दर्ज रकम','Known amount')],keys.map(key=>{
+     const g=seen.get(key),coverage=g.count===0?T('कोई रिकॉर्ड नहीं','No records'):g.known_count+' / '+g.count;
+     return [E(T(...supplementalLabels[key])),E(coverage),g.amount===null?E(T('उपलब्ध नहीं','Not available')):M(g.amount)+(g.known_count<g.count?' · '+E(T('आंशिक','Partial')):'')];
+    }))+
+    A.note(T('स्टॉक लागत movement में दर्ज दर पर है, अंतिम COGS नहीं। FabHotels/Zomato का स्वतंत्र स्टेटमेंट, पुराने GST बिल और बैंक मिलान अभी सत्यापित नहीं हैं।','Movement costs are not final COGS. FabHotels/Zomato statements, historical GST bills and bank reconciliation are not verified.'),'warning'));
+  }
+
+
+  function monthlyPreparation(data,from,to){
+   if(!data||data.basis!=='monthly_preparation_only'||data.from!==from||data.to!==to||
+    typeof data.single_calendar_month!=='boolean'||typeof data.period_ended!=='boolean'||
+    data.bank_reconciled!==false||data.historical_postings_verified!==false||data.profit_verified!==false||
+    data.month_locked!==false||data.final_close_available!==false||!Array.isArray(data.review_days))throw Error('Monthly preparation unavailable.');
+   const dayCount=(Date.parse(to+'T00:00:00Z')-Date.parse(from+'T00:00:00Z'))/86400000+1;
+   const counts=['cash_activity_days','locked_days','cash_days_without_current_close','changed_locked_days','variance_days','reopened_days','legacy_record_days','pending_receipts','history_room_bills','history_pos_bills','history_dated_receipts','history_undated_receipts'];
+   if(!Number.isInteger(dayCount)||dayCount<1||dayCount>367||data.days!==dayCount||
+    counts.some(k=>!Number.isSafeInteger(data[k])||data[k]<0)||counts.slice(0,7).some(k=>data[k]>dayCount)||
+    data.cash_days_without_current_close>data.cash_activity_days||data.cash_days_without_current_close>dayCount-data.locked_days||data.changed_locked_days>data.locked_days||data.variance_days>data.locked_days)throw Error('Invalid monthly readiness counts.');
+   const historicalFields=[['history_room_bills','history_room_billed_paise',T('पुराने होटल बिल · सेवा तारीख','Historical hotel bills · service date')],['history_pos_bills','history_pos_billed_paise',T('पुराने POS बिल · बिल तारीख','Historical POS bills · bill date')],['history_dated_receipts','history_dated_received_paise',T('पुरानी प्राप्ति · वास्तविक प्राप्ति तारीख','Historical receipts · actual receipt date')],['history_undated_receipts','history_undated_received_paise',T('बिना तारीख की प्राप्ति · केवल मूल बिल तारीख से खोज','Undated receipts · selected original bill date only')]];
+   const historicalRows=historicalFields.map(([count,key,label])=>{
+    const value=data[key];
+    if(typeof value!=='string'||!/^(0|[1-9]\d*)$/.test(value)||!Number.isSafeInteger(Number(value))||(data[count]===0&&value!=='0')||(key.includes('received')&&data[count]>0&&Number(value)<=0))throw Error('Invalid historical register amount.');
+    return [E(label),E(data[count]),M(Number(value))];
+   });
+   const missingClosings=dayCount-data.locked_days;
+   const keys=['missing_close','changed_source','variance','reopened','legacy_record'];
+   const totals=Object.fromEntries(keys.map(k=>[k,0]));let previous='',pending=0;
+   const rows=[];
+   for(const d of data.review_days){
+    if(!d||typeof d.day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.day)||d.day<from||d.day>to||d.day<=previous||
+     !Number.isFinite(Date.parse(d.day+'T00:00:00Z'))||new Date(d.day+'T00:00:00Z').toISOString().slice(0,10)!==d.day||
+     keys.some(k=>typeof d[k]!=='boolean')||!Number.isSafeInteger(d.pending_receipts)||d.pending_receipts<0||
+     (!keys.some(k=>d[k])&&d.pending_receipts===0))throw Error('Invalid monthly review day.');
+    previous=d.day;pending+=d.pending_receipts;
+    keys.forEach(k=>totals[k]+=Number(d[k]));
+    const labels={missing_close:T('Cash closing बाकी','Cash closing missing'),changed_source:T('Closing का रिकॉर्ड या गणना मेल नहीं खाती','Closing evidence mismatch'),variance:T('नकद अंतर','Cash variance'),reopened:T('पहले दोबारा खोला गया','Closing was reopened'),legacy_record:T('पुरानी closing का मिलान','Legacy closing review')};
+    rows.push([E(d.day),E(keys.filter(k=>d[k]).map(k=>labels[k]).concat(d.pending_receipts?[T('Pending receipt','Pending receipts')+' '+d.pending_receipts]:[]).join(' · '))]);
+   }
+   if(!Number.isSafeInteger(pending)||pending!==data.pending_receipts||
+    totals.missing_close!==data.cash_days_without_current_close||totals.changed_source!==data.changed_locked_days||
+    totals.variance!==data.variance_days||totals.reopened!==data.reopened_days||totals.legacy_record!==data.legacy_record_days||
+    data.review_days.length>dayCount)throw Error('Monthly daily evidence does not reconcile.');
+   return A.panel(T('महीने का हिसाब बंद करने की तैयारी','Monthly closing preparation'),
+    A.note(!data.single_calendar_month?T('पूरा एक कैलेंडर महीना चुनें।','Select one complete calendar month.'):!data.period_ended?T('अंतिम कारोबारी दिन अभी समाप्त नहीं हुआ है।','The final business day has not ended.'):T('महीने की तारीखें पूरी हैं। बाकी मिलान नीचे देखें।','The month has ended. Review the remaining checks below.'),'warning')+
+    table([T('जाँच','Check'),T('गिनती','Count')],[
+     [E(T('नकद गतिविधि वाले दिन','Days with cash movements')),E(data.cash_activity_days)],
+     [E(T('वर्तमान Daily Closing','Current locked daily closings')),E(data.locked_days)],
+     [E(T('बिना वर्तमान closing के सभी दिन','All days without current closing')),E(missingClosings)],
+     [E(T('Closing बाकी','Cash movement days without current closing')),E(data.cash_days_without_current_close)],
+     [E(T('Closing रिकॉर्ड या गणना में अंतर','Closing evidence mismatches')),E(data.changed_locked_days)],
+     [E(T('नकद अंतर वाले दिन','Days with cash variance')),E(data.variance_days)],
+     [E(T('पहले खोले गए दिन','Previously reopened days')),E(data.reopened_days)],
+     [E(T('पुरानी closing के रिकॉर्ड','Days with legacy closing records')),E(data.legacy_record_days)],
+     [E(T('Pending receipts','Pending receipts')),E(data.pending_receipts)]
+    ])+
+    A.panel(T('पुराना रजिस्टर · केवल दर्ज संदर्भ','Historical register · recorded references only'),
+     table([T('आधार','Basis'),T('रिकॉर्ड','Records'),T('रकम','Amount')],historicalRows)+
+     A.note(T('बिल और प्राप्ति अलग तारीखों से गिने गए हैं। बिना तारीख की प्राप्ति नकद या बैंक की इस अवधि की रकम नहीं है। ये रकम वर्तमान बिक्री, Daily Book या Closing में नहीं जोड़ी गई हैं।','Bills and receipts use separate date bases. Undated receipts are not cash or bank collections for this period. These register-only amounts are not added to current sales, Daily Book or closing.')))+
+    (missingClosings?A.note(T('कुछ दिनों की वर्तमान closing नहीं है। जिन दिनों नकद गतिविधि दर्ज नहीं है, उनके लिए भी यह शून्य नकद या मिलान का प्रमाण नहीं है।','Current closing evidence is missing for some days. No recorded cash movement does not prove zero cash or reconciliation.'),'warning'):'')+
+    (data.history_undated_receipts?A.note(T('पुराने बिलों की बिना तारीख वाली प्राप्ति के लिए मूल रसीद या बैंक रिकॉर्ड जाँचें। भुगतान की तारीख बिल की तारीख से अपने आप न भरें।','Verify original receipts or bank records for undated historical receipts. Do not substitute the bill date for the payment date.'),'warning'):'')+
+    (rows.length?table([T('तारीख','Date'),T('बाकी जाँच','Review required')],rows):A.note(T('इन सीमित दैनिक जाँचों के लिए कोई exception row नहीं मिली। यह खाते के मिलान या closing का प्रमाण नहीं है।','No exception rows returned by these limited daily checks. This does not establish closing or account reconciliation.')))+
+    A.note(T('अंतिम मासिक closing अभी उपलब्ध नहीं है। बैंक/UPI, पुराना हिसाब, टैक्स, COGS और देनदारियों का सत्यापन बाकी है। कोई period lock या net profit नहीं बनाया गया।','Final monthly closing is not available. Bank/UPI, historical postings, tax, COGS and liabilities need verification. No period lock or net profit has been created.'),'warning'));
+  }
+
+  // Export only the exact, validated on-screen review. Keep each financial
+  // basis separate; blank means unknown, never zero. No persistent draft.
+  let accountingReviewExport=null;
+  function accountingReviewRows(data){
+   const m=data.monthly_preparation,rows=[
+    ['BITE Accounting Review','Reference only; not bank reconciliation, posting, certified profit or final closing'],
+    ['From',data.from,'To',data.to],['Scope','Combined property and linked outlets'],['Currency','INR'],[],
+    ['Section','Source / basis','Records','Known records','Amount (integer paise)','Status']];
+   for(const g of data.groups)rows.push(['Source classification',g.classification,g.count,g.count,g.amount_paise,needsReview.has(g.classification)?'Review required':'Recorded only']);
+   for(const g of data.period_components.rows)rows.push(['Income and cost evidence',g.key,g.count,g.count,g.amount_paise,'Different bases; do not sum as profit']);
+   for(const g of data.supplemental_evidence.rows)rows.push(['Tax, stock and settlement evidence',g.key,g.count,g.known_count,g.amount_paise??'',g.known_count===0?'Unknown / no evidence':g.known_count<g.count?'Partial':'Recorded only']);
+   for(const [count,amount,label] of [['history_room_bills','history_room_billed_paise','Room bills by original service date'],['history_pos_bills','history_pos_billed_paise','POS bills by original bill date'],['history_dated_receipts','history_dated_received_paise','Receipts by actual receipt date'],['history_undated_receipts','history_undated_received_paise','Undated receipts by original bill date only']]){
+    rows.push(['Historical register reference only',label,m[count],m[count],m[amount],'Not posted to current ledger']);
+   }
+   rows.push([],['Monthly preparation','Count'],['Calendar days',m.days],['Current locked closings',m.locked_days],['All days without current closing',m.days-m.locked_days]);
+   for(const k of ['cash_activity_days','cash_days_without_current_close','changed_locked_days','variance_days','reopened_days','legacy_record_days','pending_receipts'])rows.push([k,m[k]]);
+   rows.push([],['Daily exception date','Missing cash close','Closing evidence mismatch','Cash variance','Reopened','Legacy closing','Pending receipts']);
+   for(const d of m.review_days)rows.push([d.day,Number(d.missing_close),Number(d.changed_source),Number(d.variance),Number(d.reopened),Number(d.legacy_record),d.pending_receipts]);
+   rows.push([],['Final monthly closing','Unavailable'],['Bank reconciliation','Not verified'],['Historical posting','Not verified'],['Profit','Not verified']);
+   return rows;
+  }
+  function accountingReviewAvailable(){
+   return O.ready&&O.accountingReviewVersion===1&&O.rights.finance===true&&A.can('finance');
+  }
+  function accountingReviewButton(){
+   return accountingReviewAvailable()?A.panel(T('रकम का वर्गीकरण','Accounting review'),
+    A.note(T('बिक्री, दर्ज ग्राहक भुगतान, एडवांस, जमा, ट्रांसफर और शुरुआती शेष अलग-अलग देखें।','Review income and cost evidence, recorded receipts, advances, deposits, transfers and opening balances separately.'))+
+    B(T('हिसाब की जाँच खोलें','Open accounting review'),'op-accounting-review',{},'secondary','book')):'';
+  }
+  A.on('op-accounting-review',async()=>{
+   if(!accountingReviewAvailable()||!['daily-book','reports'].includes(A.view))return permissionDenied();
+   accountingReviewExport=null;
+   const scope=A.scope(),view=A.view,selected={...period()};
+   const title=T('रकम का वर्गीकरण','Accounting review');
+   A.modal({title,subtitle:selected.from+' — '+selected.to,body:A.note(T('चुनी हुई तारीखों के दर्ज हिसाब की जाँच हो रही है।','Checking recorded sources for the selected period.'))});
+   const modalSequence=A._modalSequence;
+   const current=()=>accountingReviewAvailable()&&A.current(scope)&&A.view===view&&A._modalSequence===modalSequence&&period().from===selected.from&&period().to===selected.to;
+   try{
+    const data=await A.rpc('owner_accounting_review',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:selected.from,p_to:selected.to});
+    if(!current())return;
+    const reviewed=reviewGroups(data,selected.from,selected.to);
+    const evidence=monthlyPreparation(data.monthly_preparation,selected.from,selected.to)+periodEvidence(data.period_components)+supplementalEvidence(data.supplemental_evidence);
+    const body=evidence+A.note(T('यह दर्ज स्रोतों की समीक्षा है, न कि प्रमाणित मुनाफा या बैंक मिलान। पुराने रजिस्टर और दर्ज न हुए शुरुआती शेष इसमें अपने आप नहीं जुड़ते।','This reviews recorded sources, not verified profit or bank reconciliation. Historical register-only entries and unposted opening balances are not automatically included.'))+
+     '<p>'+E(T('जाँचे गए रिकॉर्ड','Records reviewed')+': '+reviewed.count)+'</p>'+
+     (reviewed.unknown?A.note(T('कुछ रकम की जाँच बाकी है। इसे प्रमाणित बिक्री या खर्च न मानें।','Some movements need source review. Do not treat them as verified sales or expenses.')+' ('+reviewed.unknown+')','warning'):'')+
+     (reviewed.groups.length?table([T('रकम का प्रकार','Classification'),T('रिकॉर्ड','Records'),T('रकम','Amount')],reviewed.groups.map(g=>[E(T(...reviewLabels[g.classification])),E(g.count),M(g.amount)])):
+      A.note(T('चुनी अवधि में दर्ज स्रोत नहीं मिले। यह पूरे पुराने हिसाब का प्रमाण नहीं है।','No recorded sources for this period. This does not establish completeness of old registers or bank balances.')));
+    const snapshot={scope,view,selected,rows:accountingReviewRows(data),sequence:null};
+    A.modal({title,subtitle:selected.from+' — '+selected.to,body:body+rowActions(B(T('जाँची गई रकम CSV में डाउनलोड करें','Download reviewed amounts CSV'),'op-accounting-review-export',{},'secondary','download')),wide:true,onClose:()=>{if(accountingReviewExport===snapshot)accountingReviewExport=null;}});
+    snapshot.sequence=A._modalSequence;accountingReviewExport=snapshot;
+   }catch{
+    if(!current())return;
+    A.modal({title,subtitle:selected.from+' — '+selected.to,body:A.note(T('रकम का वर्गीकरण अभी सत्यापित नहीं हो सका। कोई अनुमानित शून्य या मुनाफा नहीं दिखाया गया है।','Accounting review is unavailable or could not be verified. No estimated zero or profit is displayed.'),'warning')+B(T('फिर जाँचें','Try again'),'op-accounting-review',{},'secondary')});
+   }
+  });
+
+  A.on('op-accounting-review-export',()=>{
+   const p=accountingReviewExport;
+   if(!accountingReviewAvailable()||!p||!A.current(p.scope)||A.view!==p.view||A._modalSequence!==p.sequence||period().from!==p.selected.from||period().to!==p.selected.to)throw Error('Open the current accounting review again.');
+   A.download('bite-accounting-REVIEW-'+p.selected.from+'-to-'+p.selected.to+'.csv',A.csv(p.rows));
+  });
   // REPORTS: the visible filtered row set is the exported dataset.
   if(state('reports').status==='all')state('reports').status='sales';
   const reportKind=()=>state('reports').status;
   function reportRows(){const key=reportKind();if(key==='stock')return searchRows(O.stock.flatMap(s=>s.movements.filter(inRange).map(m=>({id:m.id,day:m.day,ref:m.ref,description:`${s.name} · ${m.quantity} ${s.unit}`,source:'stock',kind:m.kind,amountPaise:Math.round(m.quantity*s.ratePaise),stockId:s.id}))), 'reports',['ref','description','kind']);if(key==='team')return searchRows(O.attendance.filter(inRange).map(x=>({...x,ref:x.id,description:`${staff(x.staffId)?.name} · ${x.status}`,source:'team',kind:x.status,amountPaise:0})), 'reports',['ref','description','kind']);const kinds=key==='sales'?['sale','sale-adjustment']:key==='collections'?['collection']:['expense','refund'];return searchRows(ledger().filter(l=>kinds.includes(l.kind)),'reports',['ref','description','source']);}
-  A.route('reports',{title:'Business reports',subtitle:'रिपोर्ट बदलें, स्रोत तक जाएँ और वही rows डाउनलोड करें।',section:'business',icon:'chart',permission:'finance'},()=>{const rows=reportRows(),kind=reportKind(),total=sum(rows,'amountPaise'),groups={};rows.forEach(x=>groups[x.source]=(groups[x.source]||0)+x.amountPaise);const max=Math.max(1,...Object.values(groups).map(Math.abs));return dates()+(canReadHotelReceipts()?rowActions(B(CT('मासिक ऑनलाइन भुगतान','Monthly online payments'),'op-hotel-receivers',{},'secondary','wallet')):'')+(A.can('settings')&&window.BiteMonthReview?rowActions(B('Monthly review · मासिक हिसाब','op-month-review',{},'secondary','calendar')+(window.BiteHistoricalCsv?B('Bank / UPI statement check','op-bank-review',{},'secondary','wallet'):'')+B('Profit & Loss draft','op-pnl-review',{},'secondary','chart')):'')+`<div class="toolbar">${filter('reports',[['sales','बिक्री'],['collections',CT('दर्ज जमा','Recorded inflows')],['payments','Payments'],['stock','Stock'],['team','Attendance']])}${B('Filter सेव करें','op-report-preset',{},'secondary')}${B('CSV डाउनलोड','op-export',{kind:'report'},'primary')}</div>`+(O.presets.length?`<div class="chips">${O.presets.map(p=>B(p.name,'op-report-preset-load',{id:p.id},'ghost')).join('')}</div>`:'')+metrics([['रिपोर्ट',({sales:'बिक्री',collections:CT('दर्ज जमा','Recorded inflows'),payments:'Payments',stock:'Stock movements',team:'Attendance'})[kind],'चुने हुए स्रोत'],['Records',String(rows.length),`${period().from} — ${period().to}`],...(kind!=='team'?[['कुल',M(total),kind==='stock'?'मौजूदा लागत पर movement value':'Visible rows का total']]:[])])+`<div class="grid cols-2">${A.panel('स्रोत के अनुसार',Object.entries(groups).length?`<div class="op-bars">${Object.entries(groups).map(([source,value])=>`<div><div class="spread"><strong>${E(sourceLabel(source))}</strong><span>${M(value)}</span></div><div class="op-bar-track"><span style="width:${Math.abs(value)/max*100}%"></span></div></div>`).join('')}</div>`:A.empty('कोई records नहीं','दूसरी तारीख या report चुनें।'))}${A.panel('रिपोर्ट का आधार',A.note(kind==='sales'?'Final hotel bills, standalone POS और online food value अलग स्रोत हैं। Online में restaurant discount के बाद food value है; delivery और provider refunds अलग हैं। कमरे का POS final hotel bill में एक बार आता है।':kind==='collections'?CT('दर्ज जमा में शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं; यह सत्यापित ग्राहक भुगतान नहीं है। Settlement और मूल स्रोत अलग जाँचें।','Recorded inflows may include opening balances and manual entries; these are not verified customer receipts. Review original sources and Settlement separately.'):kind==='payments'?'Paid expenses, supplier payments, staff payments और refund outflows शामिल हैं।':kind==='stock'?'Stock report में quantities की चाल है; यह profit या पूरी inventory valuation report नहीं है।':'Attendance records हैं; missing attendance को अपने आप absent नहीं मानते।')+N('दिन का हिसाब खोलें','daily-book'))}</div>`+A.panel('Contributing records',search('reports','स्रोत / reference खोजें')+table(['तारीख','स्रोत / प्रकार','विवरण','राशि','खोलें'],rows.map(x=>[E(A.date(x.day)),cell(sourceLabel(x.source),kindLabel(x.kind)),cell(x.ref,x.description),kind==='team'?'—':M(x.amountPaise),x.stockId?N('Stock ledger','stock-ledger',{id:x.stockId},'ghost'):x.staffId?N('Profile','staff-profile',{id:x.staffId},'ghost'):B('Source detail','op-ledger-detail',{id:x.id},'ghost')])));});
+  A.route('reports',{title:'Business reports',subtitle:'रिपोर्ट बदलें, स्रोत तक जाएँ और वही rows डाउनलोड करें।',section:'business',icon:'chart',permission:'finance'},()=>{const rows=reportRows(),kind=reportKind(),total=sum(rows,'amountPaise'),groups={};rows.forEach(x=>groups[x.source]=(groups[x.source]||0)+x.amountPaise);const max=Math.max(1,...Object.values(groups).map(Math.abs));return dates()+accountingReviewButton()+(canReadHotelReceipts()?rowActions(B(CT('मासिक ऑनलाइन भुगतान','Monthly online payments'),'op-hotel-receivers',{},'secondary','wallet')):'')+(A.can('settings')&&window.BiteMonthReview?rowActions(B('Monthly review · मासिक हिसाब','op-month-review',{},'secondary','calendar')+(window.BiteHistoricalCsv?B('Bank / UPI statement check','op-bank-review',{},'secondary','wallet'):'')+B('Profit & Loss draft','op-pnl-review',{},'secondary','chart')):'')+`<div class="toolbar">${filter('reports',[['sales','बिक्री'],['collections',CT('दर्ज जमा','Recorded inflows')],['payments','Payments'],['stock','Stock'],['team','Attendance']])}${B('Filter सेव करें','op-report-preset',{},'secondary')}${B('CSV डाउनलोड','op-export',{kind:'report'},'primary')}</div>`+(O.presets.length?`<div class="chips">${O.presets.map(p=>B(p.name,'op-report-preset-load',{id:p.id},'ghost')).join('')}</div>`:'')+metrics([['रिपोर्ट',({sales:'बिक्री',collections:CT('दर्ज जमा','Recorded inflows'),payments:'Payments',stock:'Stock movements',team:'Attendance'})[kind],'चुने हुए स्रोत'],['Records',String(rows.length),`${period().from} — ${period().to}`],...(kind!=='team'?[['कुल',M(total),kind==='stock'?'मौजूदा लागत पर movement value':'Visible rows का total']]:[])])+`<div class="grid cols-2">${A.panel('स्रोत के अनुसार',Object.entries(groups).length?`<div class="op-bars">${Object.entries(groups).map(([source,value])=>`<div><div class="spread"><strong>${E(sourceLabel(source))}</strong><span>${M(value)}</span></div><div class="op-bar-track"><span style="width:${Math.abs(value)/max*100}%"></span></div></div>`).join('')}</div>`:A.empty('कोई records नहीं','दूसरी तारीख या report चुनें।'))}${A.panel('रिपोर्ट का आधार',A.note(kind==='sales'?'Final hotel bills, standalone POS और online food value अलग स्रोत हैं। Online में restaurant discount के बाद food value है; delivery और provider refunds अलग हैं। कमरे का POS final hotel bill में एक बार आता है।':kind==='collections'?CT('दर्ज जमा में शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं; यह सत्यापित ग्राहक भुगतान नहीं है। Settlement और मूल स्रोत अलग जाँचें।','Recorded inflows may include opening balances and manual entries; these are not verified customer receipts. Review original sources and Settlement separately.'):kind==='payments'?'Paid expenses, supplier payments, staff payments और refund outflows शामिल हैं।':kind==='stock'?'Stock report में quantities की चाल है; यह profit या पूरी inventory valuation report नहीं है।':'Attendance records हैं; missing attendance को अपने आप absent नहीं मानते।')+N('दिन का हिसाब खोलें','daily-book'))}</div>`+A.panel('Contributing records',search('reports','स्रोत / reference खोजें')+table(['तारीख','स्रोत / प्रकार','विवरण','राशि','खोलें'],rows.map(x=>[E(A.date(x.day)),cell(sourceLabel(x.source),kindLabel(x.kind)),cell(x.ref,x.description),kind==='team'?'—':M(x.amountPaise),x.stockId?N('Stock ledger','stock-ledger',{id:x.stockId},'ghost'):x.staffId?N('Profile','staff-profile',{id:x.staffId},'ghost'):B('Source detail','op-ledger-detail',{id:x.id},'ghost')])));});
 
   function canReadHotelReceipts(){return A.can('finance')&&A.can('cap:hotel_rooms')&&A.can('cap:folios')&&A.can('perm:folios')&&!!window.BiteMonthReview;}
   function hotelReceiptReport(month,rows){
@@ -419,8 +673,8 @@ window.BiteOwnerProfessional.register('operations', function(A){
   }
   function permissionDenied(){A.modal({title:'इस काम की अनुमति चाहिए',body:A.note('आपकी असली account permissions को यह जानकारी या बदलाव करने की अनुमति नहीं है। Owner Settings में अनुमति बदल सकते हैं।')+N('सभी काम','more')});return false;}
   // Production boundary: only UI filters and open drafts live in this module.
-  function emptyState(){return {ready:false,rights:{},expenseDeleteVersion:0,expenseDeleteIds:[],manualCorrectionVersion:0,manualCorrectionRows:[],expensePaymentCorrectionVersion:0,expensePaymentCorrectionRows:[],staffPaymentCorrectionVersion:0,staffPaymentCorrectionRows:[],filters:{},legacyCashLocks:[],legacyCashReview:null,legacyCashReopens:[],cashClosings:[],cashSnapshots:{},expenses:[],suppliers:[],supplierPayments:[],purchases:[],stock:[],recipes:[],recipeUses:[],wastes:[],staff:[],attendance:[],leaves:[],advances:[],payrolls:[],settlements:[],presets:[],ledger:[],sales:[],customers:[],customerLedger:[],menu:[],depositHeldPaise:0,selectedMonth:new Date(new Date().getFullYear(),new Date().getMonth()-1,1,12).toISOString().slice(0,7),attendanceDay:DAY,cashDay:BUSINESS_DAY};}
-  const rightFor=name=>['op-cash-day','op-cash-view'].includes(name)?'finance':/^(op-payroll|op-salary|op-advance)/.test(name)?'payroll':/^(op-staff|op-attendance|op-leave)/.test(name)?'staff':/^op-(stock|recipe|waste|purchase)/.test(name)?'inventory':/^op-supplier-payment/.test(name)?'owner':/^op-supplier/.test(name)?'inventory':/^op-customer/.test(name)?'customers':/^op-expense-(save|edit)/.test(name)?'expenseEntry':/^(op-expense-(payment|delete|deleted)|op-manual-(edit|delete)(-save)?|op-payment-correct(-save)?)$/.test(name)?'financeWrite':/^op-cash/.test(name)?'closeDay':/^op-settlement-save/.test(name)?'owner':/^op-report-preset-save/.test(name)?'finance':null;
+  function emptyState(){return {ready:false,rights:{},accountingReviewVersion:0,expenseDeleteVersion:0,expenseDeleteIds:[],manualCorrectionVersion:0,manualCorrectionRows:[],expensePaymentCorrectionVersion:0,expensePaymentCorrectionRows:[],staffPaymentCorrectionVersion:0,staffPaymentCorrectionRows:[],filters:{},legacyCashLocks:[],legacyCashReview:null,legacyCashReopens:[],cashClosings:[],cashSnapshots:{},expenses:[],suppliers:[],supplierPayments:[],purchases:[],stock:[],recipes:[],recipeUses:[],wastes:[],staff:[],attendance:[],leaves:[],advances:[],payrolls:[],settlements:[],presets:[],ledger:[],sales:[],customers:[],customerLedger:[],menu:[],depositHeldPaise:0,selectedMonth:new Date(new Date().getFullYear(),new Date().getMonth()-1,1,12).toISOString().slice(0,7),attendanceDay:DAY,cashDay:BUSINESS_DAY};}
+  const rightFor=name=>['op-cash-day','op-cash-view','op-accounting-review','op-accounting-review-export'].includes(name)?'finance':/^(op-payroll|op-salary|op-advance)/.test(name)?'payroll':/^(op-staff|op-attendance|op-leave)/.test(name)?'staff':/^op-(stock|recipe|waste|purchase)/.test(name)?'inventory':/^op-supplier-payment/.test(name)?'owner':/^op-supplier/.test(name)?'inventory':/^op-customer/.test(name)?'customers':/^op-expense-(save|edit)/.test(name)?'expenseEntry':/^(op-expense-(payment|delete|deleted)|op-manual-(edit|delete)(-save)?|op-payment-correct(-save)?)$/.test(name)?'financeWrite':/^op-cash/.test(name)?'closeDay':/^op-settlement-save/.test(name)?'owner':/^op-report-preset-save/.test(name)?'finance':null;
   const commandNames={
     'op-expense-save':'expense_save','op-expense-payment':'expense_payment','op-expense-deleted':'expense_delete','op-payment-correct-save':'expense_payment_correct','op-manual-edit-save':'manual_cashbook_edit','op-manual-delete-save':'manual_cashbook_delete','op-customer-save':'customer_save','op-customer-due-save':'customer_due','op-customer-payment':'customer_receipt','op-supplier-save':'supplier_save','op-supplier-payment':'supplier_payment','op-purchase-save':'purchase_save','op-purchase-received':'purchase_receive','op-purchase-cancelled':'purchase_cancel','op-stock-save':'stock_save','op-stock-count-save':'stock_count','op-waste-save':'stock_waste','op-recipe-save':'recipe_save','op-recipe-use-save':'recipe_use','op-staff-save':'staff_save','op-staff-status-save':'staff_status','op-attendance-save':'attendance_save','op-leave-save':'leave_save','op-leave-review':'leave_review','op-leave-cancel':'leave_cancel','op-advance-save':'staff_advance','op-payroll-line-save':'payroll_line','op-payroll-approved':'payroll_approve','op-salary-payment':'salary_payment','op-salary-correct-save':'staff_payment_correct','op-cash-save':'cash_close','op-cash-reopen-save':'cash_reopen','op-payroll-recalled':'payroll_recall','op-settlement-save':'settlement_review','op-report-preset-save':'report_preset'
   };
@@ -428,6 +682,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
     if(!file)return null;
     if(file.size>2097152||!['image/png','image/jpeg','image/webp','application/pdf'].includes(file.type))throw Error('2 MB तक की PNG, JPG, WebP या PDF रसीद चुनें।');
     const scope=A.scope(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer()))).map(x=>x.toString(16).padStart(2,'0')).join('');
+    A.assertCurrent(scope);
     const path=scope.propertyId+'/'+scope.userId+'/'+hash+'.'+({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','application/pdf':'pdf'}[file.type]);
     const bucket=A.ctx.sb.storage.from('bite-owner-receipts');
     const result=await bucket.upload(path,file,{upsert:false,contentType:file.type,cacheControl:'3600'});A.assertCurrent(scope);
@@ -489,7 +744,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   A.on('op-payroll-prepare',()=>execute('payroll_prepare',{month:O.selectedMonth}));
   A.on('op-recipe-retry',({id})=>execute('recipe_retry',{id}));
   A.form('op-period-save',async d=>{if(!d.from||!d.to||d.to<d.from||new Date(d.to)-new Date(d.from)>366*86400000)throw Error('अधिकतम 367 दिन की सही अवधि चुनें।');A.s.period={from:d.from,to:d.to};A.close();await A.reload('operations');});
-  A.on('op-quick-period',async({value})=>{const d=new Date(BUSINESS_DAY+'T12:00:00');if(value==='week')d.setDate(d.getDate()-6);if(value==='month')d.setDate(1);A.s.period={from:d.toISOString().slice(0,10),to:BUSINESS_DAY};await A.reload('operations');});
+  A.on('op-quick-period',async({value})=>{const d=new Date(BUSINESS_DAY+'T12:00:00Z'),end=new Date(d);if(value==='week')d.setUTCDate(d.getUTCDate()-6);else if(value==='month')d.setUTCDate(1);else if(value==='last-month'){d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()-1);end.setUTCDate(0);}else if(value!=='today')throw Error('Choose a valid report period.');A.s.period={from:d.toISOString().slice(0,10),to:end.toISOString().slice(0,10)};await A.reload('operations');});
   A.on('op-cash-day',async(_,el)=>{cashReview=null;O.cashDay=el.value;await A.reload('operations');});
   A.on('op-attendance-day',async(_,el)=>{O.attendanceDay=el.value;await A.reload('operations');});
   A.on('op-payroll-month',async(_,el)=>{O.selectedMonth=el.value;await A.reload('operations');});
@@ -516,5 +771,5 @@ window.BiteOwnerProfessional.register('operations', function(A){
     if(!O.ready||!O.rights.inventory||!A.can('cap:inventory')||A.s.settings.inventory===false)return [];
     return O.stock.filter(x=>x.active!==false&&stockQty(x)<Number(x.min||0)).map(x=>({id:'ops-stock-low:'+x.id,title:x.name+' का stock कम है',body:`उपलब्ध ${stockQty(x)} ${x.unit} · चुनी हुई न्यूनतम मात्रा ${x.min} ${x.unit}`,route:'stock-ledger',params:{id:x.id},kind:'stock'}));
   }
-  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){cashReview=null;pnlResult=null;Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
+  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){cashReview=null;pnlResult=null;accountingReviewExport=null;Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
 });

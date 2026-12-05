@@ -171,6 +171,89 @@ try {
   const correctionArgs=(action,payload,request=randomUUID())=>({p_property:property,p_restaurant:restaurant,p_action:action,p_payload:payload,p_request:request});
   const operation=(actor,action,payload,request)=>rpc(config,actor,'owner_operations_command',correctionArgs(action,payload,request));
   const correctionWorkspace=(actor=owner)=>rpc(config,actor,'owner_operations_workspace',{p_property:property,p_restaurant:restaurant,p_from:monthStart,p_to:today,p_cash_day:correctionDay,p_attendance_day:today,p_month:monthStart});
+  // P106/P110/P124: test the real RPCs on a separate completed historical
+  // month in the synthetic property. No production records or bank claims.
+  const accountingArgs=(from,to)=>({p_property:property,p_restaurant:restaurant,p_from:from,p_to:to});
+  const accounting=(from,to,actor=owner)=>rpc(config,actor,'owner_accounting_review',accountingArgs(from,to));
+  const groups=review=>Object.fromEntries(review.groups.map(row=>[row.classification,Number(row.amount_paise)]));
+  const oldDay='2020-02-10',oldMonth='2020-02-01';
+  const oldWsArgs={p_property:property,p_restaurant:restaurant,p_from:oldDay,p_to:oldDay,p_cash_day:oldDay,p_attendance_day:oldDay,p_month:oldMonth};
+  const oldWs=()=>rpc(config,owner,'owner_operations_workspace',oldWsArgs);
+  assert.equal((await oldWs()).accountingReviewVersion,1,'Only backend capability enables accounting review');
+  for(const [kind,amount,method] of [['opening',500,'Cash'],['transfer_out',100,'Cash'],['transfer_in',100,'Bank Transfer']]){
+    const request=randomUUID(),payload={kind,amount,method,entry_date:oldDay,category:'Synthetic review',description:'Synthetic accounting '+kind,account_note:'Synthetic account',verified:true};
+    const posted=await propertyCommand(owner,property,'daybook_entry',payload,request);
+    assert.deepEqual(await propertyCommand(owner,property,'daybook_entry',payload,request),posted);
+  }
+  const oldBefore=await oldWs(),classified=await accounting(oldDay,oldDay),oldAfter=await oldWs();
+  const classifiedGroups=groups(classified);
+  assert.equal(classifiedGroups.opening_balance,50000);
+  assert.equal(classifiedGroups.transfer_out,10000);
+  assert.equal(classifiedGroups.transfer_in,10000);
+  assert.equal(classifiedGroups.recorded_billed_sale??0,0);
+  assert.equal(classifiedGroups.customer_receipt??0,0);
+  assert.equal(classified.record_count,3);
+  assert.equal(classified.classified_count,3);
+  assert.equal(classified.ledger_posted,false);
+  assert.equal(classified.bank_reconciled,false);
+  assert.equal(classified.profit_verified,false);
+  assert.equal(classified.period_components.net_profit,null);
+  assert.deepEqual(oldAfter.ledger,oldBefore.ledger);
+  assert.equal(oldAfter.cashSnapshots[oldDay].sourceHash,oldBefore.cashSnapshots[oldDay].sourceHash);
+  for(const actor of [other,reception,cashier,admin])await deniedRpc(config,actor,'owner_accounting_review',accountingArgs(oldDay,oldDay));
+  await deniedRpc(config,owner,'owner_accounting_review',accountingArgs(oldDay,'2099-01-01'),['22023']);
+  done('P106/P124 native accounting: opening and balanced transfer separate from receipts/sales, real role denial, no profit or bank claim, unchanged ledger/hash');
+
+  const integrityArgs={p_property:property,p_restaurant:restaurant,p_month:oldMonth};
+  const integrity=()=>rpc(config,owner,'owner_month_cash_integrity',integrityArgs);
+  const beforeClose=await integrity();
+  assert.equal(beforeClose.days,29);
+  assert.equal(beforeClose.missing_days,29);
+  assert.equal(beforeClose.month_lock_available,false);
+  const oldCash=oldBefore.ledger.filter(x=>x.day===oldDay&&x.method==='cash'&&!x.depositApplied).reduce((n,x)=>n+(x.direction==='in'?1:x.direction==='out'?-1:0)*x.amountPaise,0);
+  const closePayload={day:oldDay,opening:'0',countedPaise:oldCash,expectedPaise:oldCash,sourceHash:oldBefore.cashSnapshots[oldDay].sourceHash,reviewed:'on',note:'Synthetic native completed month'};
+  const closeRequest=randomUUID(),closing=await operation(owner,'cash_close',closePayload,closeRequest);
+  assert.deepEqual(await operation(owner,'cash_close',closePayload,closeRequest),closing);
+  const closedReview=await integrity();
+  assert.equal(closedReview.consistent_days,1);
+  assert.equal(closedReview.changed_days,0);
+  assert.equal(closedReview.rows.find(x=>x.day===oldDay).snapshot_matches,true);
+  const closedSnapshot=(await db.query('select snapshot,source_hash from private.owner_cash_closings where id=$1',[closing.id])).rows[0];
+  for(const actor of [other,reception,cashier,admin])await deniedRpc(config,actor,'owner_month_cash_integrity',integrityArgs);
+  await operation(owner,'cash_reopen',{id:closing.id,reason:'Synthetic reviewed reopen'});
+  assert.equal((await integrity()).reopened_days,1);
+  assert.deepEqual((await db.query('select snapshot,source_hash from private.owner_cash_closings where id=$1',[closing.id])).rows[0],closedSnapshot);
+  done('P110 native completed-month snapshot, exact replay, scope denial and audited reopen retain original snapshot/hash; no final month lock');
+
+  // P111/P125: historical receipts are reference metadata, not live postings.
+  const historyBase={entry_kind:'room',property_id:property,record_date:'2020-02-12',departure_date:'2020-02-13',customer_name:'Synthetic native history',guest_count:1,amount:100,received_amount:50,payment_method:'Cash'};
+  const billDay=historyBase.record_date,receiptDay='2020-02-14';
+  const historyBefore=await oldWs();
+  expectOK(await api(config,owner,'/rest/v1/bite_owner_historical_entries',{method:'POST',body:{...historyBase,request_id:randomUUID(),room_number:'QA-HIST-91',received_date:receiptDay}}),'Native dated historical receipt');
+  expectOK(await api(config,owner,'/rest/v1/bite_owner_historical_entries',{method:'POST',body:{...historyBase,request_id:randomUUID(),room_number:'QA-HIST-92',received_date:null}}),'Native undated historical reference');
+  const serviceBasis=(await accounting(billDay,billDay)).monthly_preparation,receiptBasis=(await accounting(receiptDay,receiptDay)).monthly_preparation;
+  assert.equal(serviceBasis.history_room_bills,2);
+  assert.equal(serviceBasis.history_dated_receipts,0);
+  assert.equal(serviceBasis.history_undated_receipts,1);
+  assert.equal(receiptBasis.history_room_bills,0);
+  assert.equal(receiptBasis.history_dated_receipts,1);
+  assert.equal(receiptBasis.history_undated_receipts,0);
+  assert.equal(serviceBasis.history_room_billed_paise,'20000');
+  assert.equal(serviceBasis.history_dated_received_paise,'0');assert.equal(serviceBasis.history_undated_received_paise,'5000');
+  assert.equal(receiptBasis.history_room_billed_paise,'0');
+  assert.equal(receiptBasis.history_dated_received_paise,'5000');assert.equal(receiptBasis.history_undated_received_paise,'0');
+  const historicalMonth=await accounting(oldMonth,'2020-02-29');
+  assert.equal(historicalMonth.monthly_preparation.history_room_bills,2);
+  assert.equal(historicalMonth.monthly_preparation.history_dated_receipts,1);
+  assert.equal(historicalMonth.monthly_preparation.history_undated_receipts,1);
+  assert.equal(historicalMonth.monthly_preparation.history_room_billed_paise,'20000');
+  assert.equal(historicalMonth.monthly_preparation.history_dated_received_paise,'5000');
+  assert.equal(historicalMonth.monthly_preparation.history_undated_received_paise,'5000');
+  assert.equal(historicalMonth.monthly_preparation.historical_postings_verified,false);
+  assert.equal(historicalMonth.monthly_preparation.final_close_available,false);
+  assert.deepEqual((await oldWs()).ledger,historyBefore.ledger);
+  done('P111/P125 native historical original service and receipt date scopes, unknown date retained, reference not posted or declared reconciled');
+
   const originalUnpaid=(await operation(owner,'expense_save',{title:'Synthetic mistaken unpaid expense',category:'Other',workspace:'restaurant',amount:'150.05',day:correctionDay,initialMethod:'unpaid'})).id;
   let correctionState=await correctionWorkspace();
   assert.equal(correctionState.expenseDeleteVersion,1);
@@ -366,6 +449,7 @@ try {
   const hotelArgs=(action,payload,request=randomUUID())=>({p_property:property,p_action:action,p_payload:payload,p_request:request});
   const hotelCmd=(actor,action,payload,request)=>rpc(config,actor,'bite_owner_pro_hotel_command',hotelArgs(action,payload,request));
   const bookPayload={quote:bookSpec,quote_hash:bookQuote.hash,guest_id:hotelGuest,advance:{amount:400,method:'Cash'}};
+  const beforeAdvance=groups(await accounting(correctionDay,today));
   const bookingRequest=randomUUID(),booking=await hotelCmd(owner,'book',bookPayload,bookingRequest);assert.deepEqual(await hotelCmd(owner,'book',bookPayload,bookingRequest),booking);
   assert.ok(booking.group_id);assert.deepEqual(booking.stays.map(x=>x.room_id),[room,adjacentRoom]);
   await deniedRpc(config,owner,'bite_owner_pro_hotel_quote',bookQuoteArgs,['P0001']);
@@ -375,6 +459,11 @@ try {
   )).rows[0];
   assert.deepEqual(bookingLedger,{n:1,paise:40000});
   done('Native two-room reservation blocks overlap and writes exactly one confirmed cashbook advance after replay');
+  const afterAdvance=groups(await accounting(correctionDay,today));
+  assert.equal((afterAdvance.guest_advance_received??0)-(beforeAdvance.guest_advance_received??0),40000);
+  assert.equal(afterAdvance.recorded_billed_sale??0,beforeAdvance.recorded_billed_sale??0);
+  assert.equal(afterAdvance.customer_receipt??0,beforeAdvance.customer_receipt??0);
+  done('P105 native reservation advance after replay separately classified, no premature billed sale or ordinary customer receipt; final application separate');
   const booked=booking.stays[0],hotelWorkspace=()=>rpc(config,owner,'bite_owner_pro_hotel_workspace',{p_property:property});
   const initialHotel=await hotelWorkspace(),bookedVersion=initialHotel.stays.find(x=>x.id===booked.id).owner_pro_version;
   const cancelPayload={id:booked.id,expected_version:bookedVersion,status:'cancelled',retain:100,method:'Cash',reason:'Synthetic reviewed reservation cancellation',refund_recorded:true};

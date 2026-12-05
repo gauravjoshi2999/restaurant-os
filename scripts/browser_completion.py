@@ -28,8 +28,14 @@ def nav(page,target):
   button=page.locator('#saNavigation [data-sa-route="'+target+'"]')
   if button.count():button.click()
   else:
-   page.locator('#saMore summary').click()
-   page.locator('#saMore [data-sa-route="'+target+'"]').click()
+   # The previous secondary route may leave native details open. Only expand
+   # when needed; a blind toggle can close the target before clicking.
+   more=page.locator('#saMore')
+   if not more.evaluate('(el) => el.open'):
+    more.locator('summary').click()
+   target_button=more.locator('[data-sa-route="'+target+'"]')
+   target_button.wait_for(state='visible')
+   target_button.click()
   return
  bottom=page.locator('#biteOwnerBottomNav [data-bite-page="'+target+'"]')
  if bottom.count() and bottom.is_visible():
