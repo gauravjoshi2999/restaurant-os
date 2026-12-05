@@ -39,7 +39,28 @@ async function book(sp,extra={}){const q=await quote(sp);return cmd('book',{quot
  }else await c.query(text);
  }catch(e){throw Error(file+': '+e.message+' '+(e.where||''));}}
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_noop_amendment_candidate.sql'),'utf8'));
+await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_checkin_receivers_candidate.sql'),'utf8'));
 await c.query('begin');await as();property=await api('bite_create_property',['Synthetic Owner Professional Hotel','hotel',crypto.randomUUID()]);day=(await sql("select (now() at time zone 'Asia/Kolkata')::date::text as business_date"))[0].business_date;guest=(await api('bite_property_command',[property,'guest_save',{full_name:'Synthetic Guest',phone:'7777777771',address:'Synthetic address',country:'India'},crypto.randomUUID()])).id;for(let n=1;n<=7;n++){rooms.push((await api('bite_property_command',[property,'room_save',{number:String(100+n),room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:3,children:2},crypto.randomUUID()])).id);}front=crypto.randomUUID();back=crypto.randomUUID();for(const id of [front,back])await admin("insert into public.bite_guest_documents(id,property_id,guest_id,kind,mime_type,byte_size,object_path,status,created_by,completed_at) values($1,$2,$3,'masked_id','image/png',20,$4,'ready',$5,now())",[id,property,guest,property+'/'+guest+'/'+id+'.png',owner]);
+await c.query('savepoint checkin_receivers');
+assert.equal((await api('bite_owner_pro_hotel_workspace',[property])).named_checkin_receipts,true);
+const nextDay=(await sql('select ($1::date+1)::text d',[day]))[0].d;
+for(const [index,transport] of ['Car','Bike'].entries()){
+ const roomSpec=spec(rooms[index],{departure:nextDay,departure_time:'11:00'});
+ const receipt={amount:125,method:'Bank Transfer',account_note:'Synthetic Receiver',verified:false};
+ const booking=await book(roomSpec,{registration:{...reg(),transport,vehicle_number:''},advance:receipt,security:{...receipt,amount:25}});
+ const rows=await admin("select kind,status,account_note,amount::int amount from public.bite_folio_entries where folio_id=$1 and kind in ('deposit_hold','payment') order by kind",[booking.stays[0].folio_id]);
+ assert.deepEqual(rows,[{kind:'deposit_hold',status:'pending',account_note:'Synthetic Receiver',amount:25},{kind:'payment',status:'pending',account_note:'Synthetic Receiver',amount:125}]);
+ ok(transport+' overnight check-in without plate records advance and refundable deposit separately for named receiver');
+}
+const splitSpec=spec(rooms[3],{mode:'reserve',departure:nextDay,rooms:[rooms[3],rooms[4]].map(room_id=>({room_id,nightly_rate:1000,adults:1,children:0}))});
+const splitQuote=await quote(splitSpec),splitRequest=crypto.randomUUID();
+const splitPayload={quote:splitSpec,quote_hash:splitQuote.hash,guest_id:guest,advance:{amount:1200,method:'Bank Transfer',account_note:'Group Receiver',verified:false}};
+const splitBooking=await cmd('book',splitPayload,splitRequest);
+assert.deepEqual(await cmd('book',splitPayload,splitRequest),splitBooking);
+const splitRows=await admin("select amount::int amount,account_note,status from public.bite_folio_entries where folio_id=any($1::uuid[]) and kind='advance' order by amount",[splitBooking.stays.map(x=>x.folio_id)]);
+assert.deepEqual(splitRows,[200,1000].map(amount=>({amount,account_note:'Group Receiver',status:'pending'})));
+ok('group amount allocated exactly once to its receiver across separate folios');
+await c.query('rollback to checkin_receivers');await c.query('release checkin_receivers');
 const sp=spec(rooms[0]),q=await quote(sp),payload={quote:sp,quote_hash:q.hash,guest_id:guest,registration:reg(),advance:{amount:300,method:'Cash'},security:{amount:100,method:'Cash'}},rid=crypto.randomUUID();const booked=await cmd('book',payload,rid),sid=booked.stays[0].id,fid=booked.stays[0].folio_id;ok('same-day check-in canonical stay/folio',!!sid&&!!fid);assert.deepEqual(await cmd('book',payload,rid),booked);ok('same request replay returns same result');await bad('changed-payload replay rejected',()=>cmd('book',{...payload,notes:'changed'},rid),/different details/);let ws=await api('bite_owner_pro_hotel_workspace',[property]);let fol=ws.folios.find(x=>x.id===fid);assert.equal(Number(fol.totals.charges),1000);assert.equal(Number(fol.totals.paid),300);assert.equal(Number(fol.totals.deposit_held),100);ok('rent, receipt, deposit remain separate');await bad('actual occupied immediate re-check-in rejected',()=>quote(spec(rooms[0],{arrival_time:'19:00',departure_time:'20:00'})),/occupied|not inspected/);await bad('overlapping same-day reservation rejected',()=>quote({...sp,mode:'reserve',arrival_time:'13:00',departure_time:'14:00'}),/unavailable|overlap/);await quote({...sp,mode:'reserve',arrival_time:'19:00',departure_time:'20:00'});ok('planned later turnover reservation remains quotable');
 await require('./owner_pro_stay_boundaries.cjs')({db:c,admin,api,cmd,quote,spec,book,property,rooms,day,stayId:sid,folioId:fid});
 await cmd('payment',{folio_id:fid,amount:100,method:'UPI',reference:'synthetic-ref',verified:false});ws=await api('bite_owner_pro_hotel_workspace',[property]);fol=ws.folios.find(x=>x.id===fid);assert.equal(Number(fol.totals.paid),300);assert.equal(Number(fol.totals.pending),100);ok('unverified UPI remains pending');await bad('pending receipt blocks checkout',()=>cmd('checkout',{stay_ids:[sid],expected_balance:700,cash:600,upi:0,card:0,apply_deposit:true}),/pending/);const pending=ws.entries.find(x=>x.folio_id===fid&&x.status==='pending');await api('bite_property_command',[property,'payment_confirm',{folio_id:fid,id:pending.id,reference:'verified-synthetic-bank-ref',description:'Synthetic verified receipt'},crypto.randomUUID()]);

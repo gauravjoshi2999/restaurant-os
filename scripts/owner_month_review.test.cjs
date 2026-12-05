@@ -153,3 +153,20 @@ test('month closing preflight does not post a closure or assume missing source I
  const d=base();d.cashClosings=[{id:'c',day:'2026-11-30',status:'closed',countedPaise:0,expectedPaise:0,variancePaise:0}];
  const v=api.closingPreflight(d,month,today);assert.equal(v.unverifiableIds,1);assert.equal(v.rows[29].savedCount,null);assert.equal(v.monthLockAvailable,false);
 });
+
+test('online hotel receipts group by receiving name and keep pending and deposit money separate',async()=>{
+ const rows=[
+  ['Gaurav','payment','confirmed','10.25'],[' gaurav ','advance','confirmed','2.10'],
+  ['Anchal','deposit_hold','confirmed','20'],['Partap','payment','pending','30'],
+  ['Anchal','deposit_hold','pending','5'],['','advance','confirmed','4']
+ ].map(([account_note,kind,status,amount],id)=>({id:String(id),property_id:'hotel',created_at:'2026-12-01T05:30:00Z',method:'Bank Transfer',account_note,kind,status,amount}));
+ const filters={},query={select(){return this;},eq(k,v){filters[k]=v;return this;},in(k,v){filters[k]=v;return this;},gte(k,v){filters.from=v;return this;},lt(k,v){filters.to=v;return this;},order(){return this;},range:async()=>({data:rows,count:rows.length})};
+ const args={client:{from(t){assert.equal(t,'bite_folio_entries');return query;}},month:'2026-12',propertyId:'hotel',isCurrent:()=>true};
+ const result=await api.onlineHotelReceipts(args);
+ assert.deepEqual(result.map(x=>[x.label,x.received,x.pending,x.deposit,x.pendingDeposit]),[
+  ['',400,0,0,0],['Anchal',0,0,2000,500],['Gaurav',1235,0,0,0],['Partap',0,3000,0,0]
+ ]);
+ assert.deepEqual(filters,{property_id:'hotel',kind:['payment','advance','deposit_hold'],method:['UPI','Bank Transfer','Card'],status:['confirmed','pending'],from:'2026-12-01T05:30:00Z',to:'2027-01-01T05:30:00.000Z'});
+ await assert.rejects(api.onlineHotelReceipts({...args,isCurrent:()=>false}),/Scope changed/);
+ rows[0].property_id='another';await assert.rejects(api.onlineHotelReceipts(args),/Incomplete/);
+});
