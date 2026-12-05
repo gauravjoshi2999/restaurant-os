@@ -2,7 +2,8 @@
 // shims, no direct auth.users inserts, no synthetic storage.objects metadata.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { recoverSyntheticArchive } from './owner_pro_recovery_archive.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadLocalConfig, connect, api, rpc, deniedRpc, expectOK, evidence, sha256 } from './owner_pro_supabase_lib.mjs';
@@ -875,24 +876,33 @@ try {
   done('P131 native support Admin/dual role and wrong-scope denial; authorized owner/reception download requests audited, denied requests no positive audit');
   done('Guest direct/public/signed URL denial and same-JWT receptionist revocation enforced by real Edge/Auth/RLS');
 
-  // P140: recover one actual private object from a separately saved byte
-  // backup. The existing application document record must remain immutable.
+  // P140: encrypted byte archive covering the two existing synthetic private
+  // buckets. Preserve canonical document and receipt records and permissions.
   // Only the existing disposable stack and synthetic PNG are permitted.
   const recoveryDir = await mkdtemp(join(tmpdir(), 'bite-synthetic-private-recovery-'));
   try {
-    const backupPath = join(recoveryDir, 'synthetic-guest.png');
     const snapshot = (await db.query('select to_jsonb(d) as row from public.bite_guest_documents d where id=$1', [documentId])).rows[0].row;
     const privileged = { token: config.SERVICE_ROLE_KEY };
     const backup = await download(privileged, 'bite-guest-documents', begun.object_path);
     assert.equal(backup.status, 200);
     assert.equal(sha256(backup.bytes), sha256(png));
-    await writeFile(backupPath, backup.bytes, { mode: 0o600, flag: 'wx' });
+    const receiptBackup = await download(privileged, 'bite-owner-receipts', receiptPath);
+    assert.equal(receiptBackup.status, 200);
+    assert.deepEqual(receiptBackup.bytes, png);
+    const receiptRecord = async () => (await db.query('select to_jsonb(a) row from private.owner_expense_attachments a where expense_id=$1', [expense.id])).rows;
+    const receiptBefore = await receiptRecord();
+    assert.equal(receiptBefore.length, 1);
+    const original = [{bucket:'bite-guest-documents',path:begun.object_path,bytes:backup.bytes},
+      {bucket:'bite-owner-receipts',path:receiptPath,bytes:receiptBackup.bytes}];
+    const recoveredEntries = recoverSyntheticArchive(recoveryDir, original);
+    assert.deepEqual(recoveredEntries, original);
+    done('P140 synthetic native two-private-bucket encrypted archive: identity, bytes, ciphertext copy and truncated archive denial');
     const expectedDigest = sha256(backup.bytes);
     const recoveryStart = performance.now();
     expectOK(await api(config, owner, '/storage/v1/object/bite-guest-documents', { method: 'DELETE', body: { prefixes: [begun.object_path] } }), 'Disposable loss of one synthetic private file');
     assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='bite-guest-documents' and name=$1", [begun.object_path])).rows[0].n, 0);
     assert.equal((await copy(owner)).status, 404, 'Missing original bytes must fail closed');
-    const saved = await readFile(backupPath);
+    const saved = recoveredEntries[0].bytes;
     assert.equal(sha256(saved), expectedDigest);
     expectOK(await upload(privileged, 'bite-guest-documents', begun.object_path, saved), 'Restore original synthetic bytes to same private key without upsert');
     const recovered = await copy(owner);
@@ -910,12 +920,23 @@ try {
     for (const actor of [other, cashier, admin, reception]) assert.equal((await copy(actor)).status, 403);
     assert.equal((await copy(null)).status, 401);
     assert.equal((await db.query("select count(*)::int n from public.bite_property_audit where entity_id=$1 and action='guest_document_complete'", [documentId])).rows[0].n, 1);
-    console.log('Synthetic single-object recovery elapsed ms: ' + Math.ceil(performance.now() - recoveryStart));
+    expectOK(await api(config, privileged, '/storage/v1/object/bite-owner-receipts', { method: 'DELETE', body: { prefixes: [receiptPath] } }), 'Disposable loss of one synthetic private expense receipt');
+    assert.equal((await db.query("select count(*)::int n from storage.objects where bucket_id='bite-owner-receipts' and name=$1",[receiptPath])).rows[0].n,0);
+    expectDeniedFile(await download(owner,'bite-owner-receipts',receiptPath),'Missing synthetic receipt bytes');
+    expectOK(await upload(privileged,'bite-owner-receipts',receiptPath,recoveredEntries[1].bytes),'Restore private receipt bytes without upsert');
+    const restoredReceipt = await download(owner,'bite-owner-receipts',receiptPath);
+    assert.equal(restoredReceipt.status,200);
+    assert.deepEqual(restoredReceipt.bytes,receiptBackup.bytes);
+    assert.deepEqual(await receiptRecord(),receiptBefore);
+    expectDeniedFile(await download(other,'bite-owner-receipts',receiptPath),'Restored foreign owner receipt denial');
+    expectDeniedFile(await download(null,'bite-owner-receipts',receiptPath,'public'),'Restored public receipt denial');
+    done('P140 synthetic native encrypted two-bucket byte restore: guest and receipt records unchanged, cross-property/public denial preserved');
+    console.log('Synthetic two-object recovery elapsed ms: ' + Math.ceil(performance.now() - recoveryStart));
     done('P140 actual synthetic private byte backup/loss/restore: digest parity, unchanged document record, no duplicate completion, original denial and revoked same-JWT access preserved');
   } finally {
     await rm(recoveryDir, { recursive: true, force: true });
   }
-  // Scope: single object in the same disposable stack; no whole-project
+  // Scope: two objects in the same disposable stack; no whole-project
   // recovery, original Storage owner_id/timestamps, actual customer data,
   // production RTO, provider secrets or hosted backup assertion.
 
