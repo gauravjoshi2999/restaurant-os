@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 5 December 2026 — CI failure follow-up and immutable subscription history scope
+
+- #429 exact aa8f79bf [47479726307](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479726307) final 22/22 PASS, [static 145547541375](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479726307/job/145547541375) 1694/1694 Node tests and all five P082 named regressions passed. #429 exact bbdec635 [47479943254](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479943254) final 22/22 PASS; [static 145548234880](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479943254/job/145548234880) 1696/1696 tests PASS, including P065 receipt retry and stale/unloaded/revoked receipt denial (1152/1153) and P082 tests 1456–1460. Physical device/printer acceptance still open.
+- #437 exact 4ee8a52 [CI 47481395057](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47481395057): at observation 20/22 success, native running, [static job 145552957587](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47481395057/job/145552957587) failed 1/1610 Node tests. P137/P138 full settings harness at line 125 reported Missing expected exception after property scope mutation. Inspection confirms the harness passes a mutable scope object into load, retained as S.historyScope; the core normally supplies a fresh scope snapshot. Harden load boundary with an explicit copy and immediate assertion rather than relaxing the regression. No hosted corrected-head result yet; no claim of full acceptance. Preserve production recovery/provider/expiry policy gates. No production writes, new PR or paid resources.
+
+
 ## 5 December 2026 — P137/P138 verified subscription receipt and usage export safety
 
 - #433 exact 5121b416 [CI 47479414778](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479414778) completed 22/22 successful. [Static job 145546544060](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47479414778/job/145546544060) 1624/1624 Node tests PASS, including test 1030 P048/P065 hotel issued invoice popup failure, exact original print/PDF retry and no new transaction. Physical reprint not certified.

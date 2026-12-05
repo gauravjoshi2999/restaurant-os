@@ -33,6 +33,8 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   });
   const settingsReadKey=request=>quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
   async function load(scope,request={view:A.view,params:A.p}){
+    // Retain the original immutable scope for deferred history and export actions.
+    scope={...scope};A.assertCurrent(scope);
     const p=property();A.s.mode=p.business_type;A.s.role=p.role;A.s.property.id=p.id;A.s.property.name=p.name;A.s.property.address=p.address||'';A.s.property.phone=p.phone||'';
     A.s.settings.checkinTime=String(p.checkin_time||'12:00').slice(0,5);A.s.settings.checkoutTime=String(p.checkout_time||'11:00').slice(0,5);
     A.s.settings.roomService=(p.capabilities||[]).includes('room_service');A.s.settings.tables=(p.capabilities||[]).includes('dine_in');A.s.settings.inventory=(p.capabilities||[]).includes('inventory');
