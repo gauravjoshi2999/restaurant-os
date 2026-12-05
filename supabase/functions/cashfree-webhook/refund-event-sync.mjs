@@ -61,7 +61,7 @@ export async function syncVerifiedRefund({event,db,providerFetch,appId,secret}){
  const headers={'x-api-version':'2023-08-01','x-client-id':appId,'x-client-secret':secret};
  const fetchExact=async path=>{
   const response=await providerFetch('https://api.cashfree.com/pg'+path,{
-   method:'GET',headers,signal:AbortSignal.timeout(12000)
+   method:'GET',headers,redirect:'error',signal:AbortSignal.timeout(12000)
   });
   if(!response.ok)throw Error('Cashfree verified lookup unavailable');
   return response.json();
