@@ -1,0 +1,313 @@
+{
+  "DAY_USE": {
+    "difference": "Reference allows arrival=departure with a later departure time. Existing guard/quote/family flows require departure>arrival and date-range occupancy.",
+    "decision": "Derivable from approved same-day requirement: add explicit trusted timestamp/day-use terms; minimum one charged day as approved reference. Recheck actual occupant and time overlap atomically. Do not bypass old date guard.",
+    "evidence": [
+      {
+        "file": "assets/owner-checkin-guard.js",
+        "line": 16,
+        "excerpt": "  if(!validDate(arrival)||!validDate(departure)||departure<=arrival)return'Choose valid dates';"
+      },
+      {
+        "file": "assets/owner-family-checkin.js",
+        "line": 20,
+        "excerpt": "  const from=date(arrival),to=date(departure),nights=from!==null&&to!==null&&to>from?(to-from)/86400000:null;"
+      }
+    ]
+  },
+  "FAMILY_ID_REQUIREMENTS": {
+    "difference": "Production family requires at least two guest identities for two+ adults and supports additional/foreign guest details; preview only demonstrates lead front/back.",
+    "decision": "Preserve production identity requirements within approved step layout. Both sides for each required identity remain private.",
+    "evidence": [
+      {
+        "file": "assets/owner-family-checkin.js",
+        "line": 126,
+        "excerpt": "   if(copies<Math.min(2,adults)-1)throw fail('family_room_ids','This family needs 2 guest IDs in total. Add one additional guest ID; further IDs are optional.');"
+      }
+    ]
+  },
+  "ATOMIC_STAY_AMENDMENT": {
+    "difference": "Reference edits arrival/departure/time/rent for an existing stay with signed sale correction; existing extend adds future nights only.",
+    "decision": "Implement reasoned expected-version atomic amendment that keeps original charge/reversal lineage, server totals/tax, occupancy, locked-day rules. Existing finalized invoice cannot be rewritten.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 746,
+        "excerpt": "  elsif p_action='extend' then"
+      }
+    ]
+  },
+  "REPRICE_AMENDMENT": {
+    "difference": "Reference reservation edit includes rate changes; current reservation modification retains original agreed rate.",
+    "decision": "Use same audited amendment service/quote for changed rate, preserve original audit and no implied cash refund.",
+    "evidence": [
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 1158,
+        "excerpt": "     action='reservation_edit';payload={id:stay.id,room_id:proposed.room_id,arrival:proposed.arrival,departure:proposed.departure,adults:proposed.adults,children:proposed.children};"
+      },
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 701,
+        "excerpt": "  if p_action='reservation_edit' then"
+      }
+    ]
+  },
+  "MOVE_RATE_REASON": {
+    "difference": "Reference move optionally adopts destination room rate and records reason/history. Existing command takes room only.",
+    "decision": "Keep no-rate-change move on existing RPC; changed rent needs atomic amendment+move and preserved room lineage.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 729,
+        "excerpt": "  elsif p_action='move' then"
+      },
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 1161,
+        "excerpt": "     action=f.action;payload={id:form.dataset.stayId,...(action==='move'?{room_id:f.room_id}:action==='extend'?{departure:f.departure,...(f.nightly_rate!==undefined?{nightly_rate:Number(f.nightly_rate)}:{})}:{})};"
+      }
+    ]
+  },
+  "ATOMIC_CHARGE_EDIT": {
+    "difference": "Reference edits charge amount in one reviewed step; production has reversal + new charge primitives.",
+    "decision": "New atomic reverse-and-replace operation, source-linked expected amount/version and reason; do not issue two independent frontend writes.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 837,
+        "excerpt": "  elsif p_action='reverse' then"
+      }
+    ]
+  },
+  "CANCELLATION_SETTLEMENT": {
+    "difference": "Reference review includes retained fee and deposit return. Existing cancel/no_show requires settled/zero folio and correct cutoff.",
+    "decision": "Implement atomic verified cancellation settlement or show real prerequisite flow; never claim a refund was sent. Preserve no-show timing and strict mistaken-checkin cancellation.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 702,
+        "excerpt": "   if stay.status<>'reserved' then raise exception 'Only an unarrived reservation can be corrected'; end if;"
+      },
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 758,
+        "excerpt": "   if stay.status<>'reserved' then raise exception 'Only an unarrived reservation can be cancelled/no-show'; end if;"
+      },
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 761,
+        "excerpt": "   if (total->>'paid')::numeric<>0 or (total->>'deposit_held')::numeric<>0 or (total->>'pending')::numeric<>0 or (total->>'balance')::numeric<>0 then raise exception 'Resolve advance, deposit and balance before cancellation'; end if;"
+      },
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 1162,
+        "excerpt": "     if(['cancel','no_show'].includes(action)){"
+      }
+    ]
+  },
+  "ITEM_PAYER_ALLOCATION": {
+    "difference": "Reference chooses individual charges and optional amount of existing payment for separate payer. Current backend splits percentage statements, collections remain original.",
+    "decision": "Derivable from reference: add audited item/payment allocations under original canonical folio, sum invariant, no new sale/collection. Clarify payer statement vs issued tax invoice; preserve existing canonical numbering.",
+    "evidence": [
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 862,
+        "excerpt": "   else if(action==='split-bill'){"
+      },
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 1131,
+        "excerpt": "    if(type==='split-bill'){action='split_bill';payload={...f,folio_id:selectedFolio,first_percent:Number(f.first_percent)}}"
+      },
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 776,
+        "excerpt": "  if p_action='split_bill' then"
+      }
+    ]
+  },
+  "VERIFIED_NONCASH_RECEIPT": {
+    "difference": "Reference simulates instant receipt for cash/UPI/card. Production bank receipt must be verified by authorized role.",
+    "decision": "Preserve approval/review UI but show pending/verified result from real backend; no payment success simulation.",
+    "evidence": [
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 831,
+        "excerpt": "  if(action==='payment'){"
+      },
+      {
+        "file": "assets/owner-hotel-billing.js",
+        "line": 297,
+        "excerpt": "   if(type==='receipt'){if(!form.elements.received.checked)throw Error('Confirm the actual receipt.');const entry=(db().entries||[]).find(x=>x.id===id);await H().command('payment_confirm',{id,folio_id:entry.folio_id,reference:values.reference,account_note:values.account_note,description:'Receipt verified at checkout'});assertScope(scope,version);await H().reload();await checkout(form.dataset.return,form.dataset.group==='true',selectedIds(form.dataset.selection));return}"
+      },
+      {
+        "file": "assets/owner-hotel-billing.js",
+        "line": 260,
+        "excerpt": "   if(a==='receipt-no'&&entry){active++;b.disabled=true;await H().command('payment_void',{id,folio_id:entry.folio_id,description:'Pending receipt was not received'});assertScope(scope,version);await H().reload();await checkout(b.dataset.return,b.dataset.group==='true',selectedIds(b.dataset.selection));return}"
+      }
+    ]
+  },
+  "SOURCE_LINKED_REFUND": {
+    "difference": "Reference ties partial refund to a specific receipt. Existing folio refund is credit constrained and separate gateway/refund workflows may apply.",
+    "decision": "Use exact source receipt link and refundable remaining amount; preserve actual cash outflow vs provider refund status.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 875,
+        "excerpt": "   elsif p_action='refund' then"
+      },
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 482,
+        "excerpt": " elsif p_action='refund_request' then"
+      }
+    ]
+  },
+  "COMBINED_CREDIT_CHECKOUT": {
+    "difference": "Reference supports selected multiple rooms, split payment, deposit apply/return and remaining credit in one review. Source has separate checkout_collect, selected group checkout and hotel_credit_checkout.",
+    "decision": "Verify latest live signatures; add combined atomic contract only where source lacks it. No partial multi-step UI success and no duplicate generic Khata due.",
+    "evidence": [
+      {
+        "file": "assets/owner-hotel-billing.js",
+        "line": 307,
+        "excerpt": "   if(type==='checkout'){if(values.method&&values.method!=='Cash'&&!form.elements.verified.checked)throw Error('Verify the online receipt first.');const tender=values.method==='Split'?(manager()?splitTender(values.amount,values.cash_amount,values.upi_amount):(()=>{throw Error('Owner or manager verification required.')})()):{};const f=getFolio(id),stay=(db().stays||[]).find(s=>s.id===f.stay_id);await H().command(form.dataset.group==='true'?'booking_checkout_collect':'checkout_collect',{folio_id:id,...(form.dataset.group==='true'?{group_id:stay.group_id,folio_ids:JSON.parse(values.folio_ids),...(form.dataset.selection?{selected_only:true}:{})}:{}),amount:Number(values.amount),...tender,method:values.method||'Cash',reference:values.reference||'',account_note:values.account_note||'',verified:values.verified==='on'});assertScope(scope,version)"
+      },
+      {
+        "file": "supabase/hotel_checkout_split_tender.sql",
+        "line": 11,
+        "excerpt": " array[$old$entity:=nullif(p_payload->>'id','')::uuid;$old$,$new$if p_action in ('checkout_collect','booking_checkout_collect') and p_payload->>'method'='Split' then"
+      },
+      {
+        "file": "supabase/hotel_family_selected_checkout.sql",
+        "line": 9,
+        "excerpt": "   and (not coalesce((p_payload->>'selected_only')::boolean,false) or (p_payload->'folio_ids') ? bf.id::text)$new$;"
+      },
+      {
+        "file": "supabase/hotel_family_selected_checkout.sql",
+        "line": 12,
+        "excerpt": "  if p_payload ? 'selected_only' and jsonb_typeof(p_payload->'selected_only') is distinct from 'boolean' then"
+      },
+      {
+        "file": "supabase/hotel_family_selected_checkout.sql",
+        "line": 15,
+        "excerpt": "  if coalesce((p_payload->>'selected_only')::boolean,false) and"
+      },
+      {
+        "file": "assets/owner-hotel-billing.js",
+        "line": 278,
+        "excerpt": "    await H().command('hotel_credit_checkout',{folio_id:id,balance:Number(values.balance),due_date:values.due_date,reason:values.reason.trim()});assertScope(scope,version);await H().reload();assertScope(scope,version);H().redraw();return;"
+      },
+      {
+        "file": "assets/owner-hotel-billing.js",
+        "line": 287,
+        "excerpt": "    await H().command('hotel_credit_receipt',{folio_id:id,amount:cents/100,method:values.method,reference:online?values.reference.trim():'',account_note:online?values.account_note.trim():'',verified:online});assertScope(scope,version);await H().reload();assertScope(scope,version);H().redraw();await creditList();return;"
+      },
+      {
+        "file": "supabase/hotel_credit_atomic_checkout.sql",
+        "line": 31,
+        "excerpt": "create or replace function private.bite_hotel_credit_checkout("
+      },
+      {
+        "file": "supabase/hotel_credit_atomic_checkout.sql",
+        "line": 62,
+        "excerpt": "revoke all on function private.bite_hotel_credit_checkout(uuid,uuid,numeric,date,text,uuid) from public,anon,authenticated;"
+      }
+    ]
+  },
+  "SNAPSHOT_VS_PROFILE": {
+    "difference": "Reference single guest edit can affect displayed historical name. Production preserves per-stay guest_snapshot and correction RPC with expected_snapshot.",
+    "decision": "Keep profile editing and selected register correction distinct internally with reason/expected snapshot. Preserve original history.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261129083000_owner_front_desk_corrections.sql",
+        "line": 25,
+        "excerpt": " or (p_action='correct_guest' and not private.bite_staff_can(p_property,'guest_entry'))"
+      },
+      {
+        "file": "supabase/migrations/20261129083000_owner_front_desk_corrections.sql",
+        "line": 46,
+        "excerpt": " if p_action='correct_guest' then"
+      },
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 1136,
+        "excerpt": "     action='front_desk_correct_guest';"
+      }
+    ]
+  },
+  "GUEST_NOTE_STORAGE": {
+    "difference": "Reference per-guest note has no identified matching column/command in baseline bite_guests schema.",
+    "decision": "Add scoped audited note storage/action after live schema check; do not overload identity/address fields.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116094006_universal_owner_platform.sql",
+        "line": 48,
+        "excerpt": "create table public.bite_guests ("
+      }
+    ]
+  },
+  "TASK_CREATE_CHECKLIST": {
+    "difference": "Reference creates arbitrary cleaning tasks, priority, free text assignee and completion checklist. Existing task_update changes pre-existing tasks and uses active user UUID.",
+    "decision": "Use membership-backed select, canonical create/assign/complete operations, auditable checklist; no invented staff identity.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 413,
+        "excerpt": "  when p_action='task_update' then case when exists(select 1 from public.bite_service_tasks where property_id=p_property and id=(p_payload->>'id')::uuid and kind='room_service') then 'room_service' else 'housekeeping' end"
+      },
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 463,
+        "excerpt": " elsif p_action='task_update' then"
+      }
+    ]
+  },
+  "SUPERVISOR_READY": {
+    "difference": "Reference completed checklist marks ready directly; production cleaning completion requires supervisor inspection.",
+    "decision": "Keep role-enforced readiness action. Owner may complete+inspect atomically; housekeeping must not gain supervisor rights.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 481,
+        "excerpt": "  if task.kind='cleaning' and stat='completed' then update public.bite_rooms set housekeeping='cleaning',cleaning_requested=false,status_note='Cleaning completed; supervisor inspection required' where id=task.room_id;end if;"
+      }
+    ]
+  },
+  "SOFT_DEACTIVATION": {
+    "difference": "Preview room delete removes an in-memory record. Production retains relational history and active/reserved guards.",
+    "decision": "Map to deactivate/archive with honest explanation; keep historical room details and references.",
+    "evidence": [
+      {
+        "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+        "line": 627,
+        "excerpt": " elsif p_action='room_save' then"
+      },
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 1129,
+        "excerpt": "    if(type==='room'){action='room_save';payload={...f,id:form.dataset.roomId||null,active:f.active==='true'}}"
+      }
+    ]
+  },
+  "11AM_BUCKET": {
+    "difference": "Reference time chooser explains 11AM bucket but is local simulation; checkout_time alone does not prove production journal cutoff.",
+    "decision": "Verify accounting/report day rule first. Apply one server timezone/cutoff contract consistently; explanation controls never alter live timestamp or posting day.",
+    "evidence": [
+      {
+        "file": "assets/owner-hospitality.js",
+        "line": 14,
+        "excerpt": " const today=()=>root.BiteOwner.day();"
+      },
+      {
+        "file": "assets/owner-core.js",
+        "line": 6,
+        "excerpt": "  function day(value = new Date()) {"
+      }
+    ]
+  },
+  "REMOVE_DEMO_CONTROLS": {
+    "difference": "Sample guest and generated ID buttons mutate local demo records.",
+    "decision": "Omit in production; real file/camera capture and authenticated guest lookup occupy same approved form."
+  }
+}

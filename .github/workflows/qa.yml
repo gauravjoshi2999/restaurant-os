@@ -8,6 +8,104 @@ on:
 permissions:
   contents: read
 jobs:
+  owner-professional-native-supabase-qa:
+    uses: ./.github/workflows/owner-professional-supabase-qa.yml
+
+  menu-dietary-postgres-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_menu_dietary_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_menu_dietary_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bite_menu_dietary_qa
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify explicit dietary consistency and existing menu role boundaries
+        run: |
+          psql -v ON_ERROR_STOP=1 -f scripts/menu_dietary_pg_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/menu_dietary_classification.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/menu_dietary_pg_test.sql
+
+  refund-provider-sync-postgres-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_refund_sync_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_refund_sync_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bite_refund_sync_qa
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify provider-observed refunds never duplicate or bypass service permissions
+        run: |
+          psql -v ON_ERROR_STOP=1 -f scripts/refund_provider_observation_pg_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/verified_refund_observation_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/refund_provider_observation_pg_test.sql
+
+  owner-support-postgres-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_owner_support_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_owner_support_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bite_owner_support_qa
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Owner Support role isolation and revision checks
+        run: |
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_support_pg_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/owner_support_ticket_foundation.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/owner_support_ticket_history_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_support_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_support_history_pg_test.sql
+
   customer-reorder-postgres-qa:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -40,12 +138,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/customer_reorder_pg_test.sql
 
   static-qa:
-    runs-on: ubuntu-latest
+    # Keep browser dependencies on a stable supported runner.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.12'
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -55,13 +154,18 @@ jobs:
           python -m unittest scripts.verify_live_pages_test scripts.live_public_guest_browser_test
           python scripts/check_owner_structure.py
           node --test scripts/*.test.cjs
+          node scripts/owner_pro_operations_ui_test.cjs
           python scripts/build_static_site.py
       - name: Install browser test dependencies
         run: |
-          python -m pip install playwright
+          python -m pip install playwright==1.65.3
           python -m playwright install --with-deps chromium
       - name: Run Chromium customer journey smoke tests
         run: |
+          python scripts/owner_pro_browser_ci.py
+          python scripts/owner_menu_editor_browser.py
+          python scripts/food_types_browser.py
+          python scripts/owner_session_recovery_browser.py
           python scripts/super_admin_browser.py
           python scripts/super_admin_pilot_readiness_browser.py
           python scripts/owner_home_compact_browser.py
@@ -105,6 +209,7 @@ jobs:
             dist/launch-qa/super-admin-evidence.json
             dist/launch-qa/super-admin-*.png
             dist/launch-qa/browser-evidence.json
+            dist/launch-qa/owner-session-recovery-evidence.json
             dist/launch-qa/ui-*.png
             dist/launch-qa/owner-feedback-mobile-evidence.json
             dist/launch-qa/owner-guest-controls-evidence.json
@@ -127,6 +232,15 @@ jobs:
             dist/launch-qa/receipt.pdf
             dist/launch-qa/guest-hotel-bill.pdf
           if-no-files-found: ignore
+
+      - name: Preserve Owner Professional visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: owner-professional-browser-${{ github.sha }}
+          path: artifacts/owner-professional/
+          if-no-files-found: warn
+          retention-days: 14
 
   supplier-payment-postgres-qa:
     runs-on: ubuntu-latest
@@ -225,6 +339,19 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_receipt_dates_pg_test.sql
           psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_overlap_guard.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_overlap_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_same_day_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_overlap_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_h15_historical_same_day_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_bulk_live_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/hotel_historical_bulk_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_bulk_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_pos_bulk_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/pos_historical_bulk_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_pos_bulk_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_release_pause_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_reference_correction_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/owner_historical_reference_correction_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_historical_reference_correction_pg_test.sql
 
   cashbook-postgres-qa:
     runs-on: ubuntu-latest
@@ -364,7 +491,11 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261118031835_owner_guest_controls.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261118035815_staff_entry_retry_guard.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261118040512_staff_room_charge_scope.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261128044500_staff_hotel_expense_entry.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261118130000_owner_historical_date_entries.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261128113352_staff_guest_entry_without_folios.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_guest_controls_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_staff_expense_entry_pg_test.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261121061528_owner_h10_checkin_deposit.sql
           psql -v ON_ERROR_STOP=1 -f supabase/hotel_family_selected_checkout.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h13_selected_checkout_pg_test.sql
@@ -379,6 +510,26 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/hotel_credit_command_routes.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h13_credit_api_pg_test.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_h10_checkin_deposit_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129083000_owner_front_desk_corrections.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/owner_front_desk_pg_test.sql
+      - name: Verify property trial metering and Owner subscription catalog
+        run: |
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          DO $$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role NOLOGIN; END IF; END $$;
+          SQL
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261128150245_property_trial_metering.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261128154000_paid_subscription_offers.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129110119_owner_subscription_catalog.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/paid_subscription_offers_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/property_trial_metering_pg_test.sql
+      - name: Verify property-scoped subscription sandbox attempts
+        run: |
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261128160000_subscription_sandbox_attempts.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/subscription_sandbox_attempts_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261128162500_subscription_sandbox_receipts.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/subscription_sandbox_receipts_pg_test.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261128170000_subscription_sandbox_lifecycle.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/subscription_sandbox_lifecycle_pg_test.sql
 
   super-admin-postgres-qa:
     runs-on: ubuntu-latest
@@ -443,3 +594,48 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/owner_a10_salary_closing_pg_test.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261119184500_owner_a12_salary_payment_cap.sql
           psql -v ON_ERROR_STOP=1 -f scripts/owner_v3_a12_salary_payment_cap_pg_test.sql
+
+  owner-professional-postgres-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [hotel, restaurant, operations, settings, room_integration, legacy_cash, delivery, restaurant_revision]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BITE_ALLOW_DISPOSABLE_PG: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install PostgreSQL client for isolated transaction tests
+        run: npm install --no-save --ignore-scripts --package-lock=false pg@8.23.1
+      - name: Test scoped Owner transactions on disposable PostgreSQL 17
+        run: node scripts/owner_pro_${{ matrix.module }}_pg_test.cjs
+      - name: Rehearse synthetic PostgreSQL logical recovery
+        if: matrix.module == 'operations'
+        run: bash scripts/owner_pro_synthetic_restore_ci.sh "${{ job.services.postgres.id }}"
+      - name: Verify legacy cash reopens on the serialized source-close variant
+        if: matrix.module == 'legacy_cash'
+        env:
+          BITE_LEGACY_SERIALIZED: '1'
+        run: node scripts/owner_pro_legacy_cash_pg_test.cjs

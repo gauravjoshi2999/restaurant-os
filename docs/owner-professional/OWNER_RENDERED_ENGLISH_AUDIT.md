@@ -1,0 +1,3 @@
+# Rendered English audit follow-up
+
+Source: QA #2129, Owner Professional English browser audit (71 routes at 390 px, 53 routes with candidate text, 233 distinct candidate strings, zero route failures). Reviewed 186 static presentation strings; added 186 exact mappings not already present. Dynamic checkout amounts, occupied-room count, item size/price, archived month locale, table seats and expense count use the current language. Preserve business-specific item names, table names, add-on names and guest notes; mark those elements as protected where appropriate. No translation of stored records or backend data. The next actual browser audit must determine remaining system candidates; this is not a zero-candidate claim or a device-latency certification.

@@ -1,0 +1,90 @@
+#biteStayBooking {
+  width: min(44rem, calc(100% - 1.5rem));
+  max-height: 90dvh;
+  margin: auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid #e4ded7;
+  border-radius: 1rem;
+  color: #24201d;
+  background: #fffaf6;
+  overflow: auto;
+}
+
+#biteStayBooking::backdrop { background: rgb(28 23 20 / 55%); }
+#biteStayBooking [hidden] { display: none; }
+
+.bite-stay-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+#biteStayBooking h2,
+#biteStayBooking h3 { margin: .5rem 0; }
+
+.bite-stay-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  margin: .75rem 0;
+}
+#biteStayBooking label { display: grid; gap: .25rem; min-width: 0; }
+
+#biteStayBooking input {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: .5rem;
+  border: 1px solid #aea29a;
+  border-radius: .5rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+}
+
+#biteStayBooking button,
+.bite-stay-open {
+  min-height: 44px;
+  padding: .4rem .85rem;
+  border: 1px solid #a64113;
+  border-radius: .65rem;
+  background: #fff;
+  color: #a64113;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+#biteStayBooking button[type="submit"] { background: #a64113; color: #fff; }
+#biteStayBooking button:disabled { opacity: .6; cursor: wait; }
+#biteStayBooking p { margin: .35rem 0; }
+#biteStayBooking article,
+#biteStayBooking [data-stay-request] {
+  margin: .65rem 0;
+  padding: .75rem;
+  border: 1px solid #e4ded7;
+  border-radius: .65rem;
+  background: #fff;
+  overflow-wrap: anywhere;
+}
+.bite-stay-open { margin: .65rem 0; }
+
+.bite-stay-entry { display: flex; justify-content: flex-end; }
+.bite-stay-open[hidden], .bite-stay-entry:empty { display: none; }
+.bite-stay-entry .bite-stay-open {
+  display: inline-flex; align-items: center; gap: .4rem;
+  margin: .25rem 0; border-radius: .75rem; font-size: .875rem;
+}
+.bite-stay-entry .bite-stay-open[hidden] { display: none; }
+#biteStayBooking { overscroll-behavior: contain; box-sizing: border-box; }
+#biteStayBooking [data-stay-search] button { width: 100%; }
+#biteStayBooking [data-stay-filter] { margin-top: 1rem; }
+#biteStayBooking [data-stay-support] { margin-top: .75rem; }
+@media (max-width: 600px) {
+  #biteStayBooking {
+    width: 100%; max-width: 100%; height: 100dvh; max-height: 100dvh;
+    margin: 0; border: 0; border-radius: 0;
+    padding: max(1rem, env(safe-area-inset-top)) 1rem max(1rem, env(safe-area-inset-bottom));
+  }
+}

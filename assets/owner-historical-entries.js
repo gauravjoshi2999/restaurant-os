@@ -26,8 +26,11 @@
   if(!['Cash','UPI','Card','Bank Transfer','Other'].includes(method))throw Error('Select the original payment method.');
   return {received_date:date,payment_method:method};
  }
- function validCompletedStay(arrival,departure,current){
-  return validDate(arrival)&&validDate(departure)&&validDate(current)&&arrival>='2000-01-01'&&arrival<current&&departure>arrival&&departure<=current;
+ const validTime=v=>typeof v==='string'&&/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(v);
+ function validCompletedStay(arrival,departure,current,arrivalTime='',departureTime=''){
+  if(!validDate(arrival)||!validDate(departure)||!validDate(current)||arrival<'2000-01-01'||arrival>=current||departure<arrival||departure>current)return false;
+  if((arrivalTime&&!validTime(arrivalTime))||(departureTime&&!validTime(departureTime)))return false;
+  return departure>arrival||validTime(arrivalTime)&&validTime(departureTime)&&departureTime>arrivalTime;
  }
  const plusDay=d=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+1);return x.toISOString().slice(0,10)};
  const scope=kind=>kind==='room'?root.BiteHospitality?.prop?.()?.id:ctx?.getAccess?.()?.restaurantId;
@@ -44,6 +47,14 @@
   if(!box)return;
   box.classList.toggle('bhe-is-past',historical);
   if(extra)extra.hidden=!historical;
+  if(kind==='pos'){
+   for(const name of ['history_pos_received_date','history_pos_method']){
+    const field=getField(form,name);if(!field)continue;
+    field.disabled=!historical;
+    if(!historical)field.value='';
+   }
+   const receiptDate=getField(form,'history_pos_received_date');if(receiptDate)receiptDate.max=today();
+  }
   const badge=box.querySelector('[data-bhe-badge]');if(badge)badge.hidden=!historical;
   if(kind==='room'){const departure=getField(form,'departure');if(departure){if(historical){if(!departure.hasAttribute('data-bhe-original-max'))departure.setAttribute('data-bhe-original-max',departure.getAttribute('max')||'');departure.max=today();}else if(departure.hasAttribute('data-bhe-original-max')){const max=departure.getAttribute('data-bhe-original-max');if(max)departure.max=max;else departure.removeAttribute('max');departure.removeAttribute('data-bhe-original-max');}}}
   const note=box.querySelector('[data-bhe-hint]');
@@ -87,7 +98,7 @@
    '<strong class="bhe-muted" data-bhe-badge hidden>HISTORICAL RECORD · Completed stay / backdated entry</strong><p class="bhe-hint" data-bhe-hint>Aaj ki entry normal live flow se save hogi.</p>'+
    '<div class="bhe-extra" data-bhe-extra hidden>'+(kind==='room'?
      '<p class="bhe-muted"><strong>Old register mode:</strong> guest details aur old room bill save honge. Live room change, payment collection, aur photo ID upload nahi hoga. ID photos yahan select karne par bhi save nahi hongi.</p><div class="bhe-fields"><label>Old register room number<input name="history_room_number" maxlength="60" placeholder="e.g. 101"></label><label>Old room bill (₹)<input name="history_room_amount" type="number" min="0" step=".01" value="0"></label><label>Amount already received (₹)<input name="history_room_received" type="number" min="0" step=".01" value="0"></label><label>Actual payment received date<input name="history_room_received_date" type="date" min="2000-01-01" max="'+today()+'"></label><label>Payment method<select name="history_room_method"><option value="">Not recorded</option><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Other</option></select></label></div>':
-     '<p class="bhe-muted"><strong>Old bill date is the Entry date selected above.</strong> Items aur received amount isi POS form mein bharein. Sirf Payment date badalne se bill ki date nahi badalti. Old bill register mein save hoga; naya payment request nahi jayega.</p>')+
+     '<p class="bhe-muted"><strong>Old bill date is the Entry date selected above.</strong> Items aur received amount isi POS form mein bharein. Sirf Payment date badalne se bill ki date nahi badalti. Old bill register mein save hoga; naya payment request nahi jayega.</p><p class="bhe-muted">If money was already received, select its actual original receipt date and method below. Enter 0 in Received amount only if nothing was received. These are reference records, not new collections.</p><div class="bhe-fields"><label>Original POS receipt date<input name="history_pos_received_date" type="date" min="2000-01-01" max="'+today()+'" disabled></label><label>Original POS payment method<select name="history_pos_method" disabled><option value="">Choose method</option><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Other</option></select></label></div>')+
    '<div class="bhe-actions"><strong>Saved old records</strong><button type="button" data-bhe-month aria-pressed="false">View whole month</button></div>'+
    '<div data-bhe-list aria-live="polite"></div></div>'+
    '<p class="bhe-status" data-bhe-status role="status" aria-live="polite"></p>';
@@ -101,8 +112,7 @@
   renderState(form,kind);
  }
  function scan(){
-  const guest=document.querySelector('#bhCheckinForm');
-  if(guest)decorate(guest,'room');
+  // Live check-in is never an old-register entry. Past stays use the separate form.
   const pos=document.querySelector('#orderForm');
   if(pos)decorate(pos,'pos');
  }
@@ -138,7 +148,7 @@
    if(!summary.complete){list.innerHTML=line('More than '+historyLimit+' records for this period. Use a shorter period or the full POS / Guest Register report. No partial total shown.');return;}
    const rows=summary.rows,total=summary.total;
    list.innerHTML='<p class="bhe-totals">'+(month?'Month':'Date')+': '+rows.length+' record(s) · '+currency(total)+' billed</p>'+
-    (rows.length?rows.map(x=>'<div class="bhe-record"><span><strong>'+safe(x.customer_name)+'</strong><small>'+safe(x.record_date)+' · '+safe(kind==='room'?'Room '+x.room_number:x.visit_type==='takeaway'?'Takeaway':(x.guest_count||'?')+' dine-in guests')+'</small></span><span><strong>'+currency(x.amount)+'</strong><small>Received '+currency(x.received_amount)+(kind==='room'&&Number(x.received_amount)>0?' · '+safe(x.received_date||'Receipt date not recorded'):'')+'</small></span></div>').join(''):
+    (rows.length?rows.map(x=>'<div class="bhe-record"><span><strong>'+safe(x.customer_name)+'</strong><small>'+safe(x.record_date)+' · '+safe(kind==='room'?'Room '+x.room_number:x.visit_type==='takeaway'?'Takeaway':(x.guest_count||'?')+' dine-in guests')+'</small></span><span><strong>'+currency(x.amount)+'</strong><small>Received '+currency(x.received_amount)+(Number(x.received_amount)>0?' · '+safe(x.received_date||'Receipt date not recorded'):'')+'</small></span></div>').join(''):
       line('Is date ka koi purana record abhi save nahi hai.'));
   }catch(error){if(current())list.innerHTML=line('Purane records load nahi hue: '+(error.message||'Network error'));}
  }
@@ -157,21 +167,25 @@
   const values={request_id:null,entry_kind:kind,property_id:kind==='room'?id:null,restaurant_id:kind==='pos'?id:null,
    record_date:date,customer_name:name,customer_phone:phone,created_by:user};
   if(kind==='room'){
+   if(!['owner','manager'].includes(root.BiteHospitality?.prop?.()?.role))throw Error('Old register access is unavailable.');
    const departure=getField(form,'departure')?.value;
-   if(!validCompletedStay(date,departure,today()))throw new Error('Historical stay completed hona chahiye. Checkout date arrival ke baad aur aaj ya usse pehle rakhein.');
+   const arrivalTime=getField(form,'arrival_time')?.value||'',departureTime=getField(form,'departure_time')?.value||'';
+   if(!validCompletedStay(date,departure,today(),arrivalTime,departureTime))throw new Error('Choose completed past stay dates. For same-day stays, enter actual arrival and later departure times.');
+   if(date===departure){const session=ctx;let ready;try{const result=await session.sb.rpc('bite_historical_same_day_ready',{p_property:id});if(result.error)throw result.error;ready=result.data;}catch{throw Error('Same-day historical save is not available on this server yet. Keep the original dates unchanged.');}if(ctx!==session||ctx.getUser?.()?.id!==user||scope(kind)!==id||currentDate(form)!==date||getField(form,'departure')?.value!==departure||!form.isConnected)throw Error('The historical form or workspace changed. Reopen the original record.');if(ready?.version!==1||ready.property_id!==id||ready.same_day!==true)throw Error('Same-day historical save is not available on this server yet. Keep the original dates unchanged.');}
    const rId=getField(form,'room_id')?.value;
    const room=root.BiteHospitality?.getWorkspace?.()?.rooms?.find(r=>r.id===rId);
    const roomNumber=String(getField(form,'history_room_number')?.value||room?.number||'').trim();
    if(!roomNumber)throw new Error('Old register ka room number likhein.');
    if(roomNumber.length>60)throw new Error('Room number maximum 60 characters.');
+   if(!String(getField(form,'history_room_amount')?.value??'').trim()||!String(getField(form,'history_room_received')?.value??'').trim())throw Error('Enter the original bill and received amounts; use 0 only when actually zero.');
    const amount=number(getField(form,'history_room_amount')?.value,'Room bill'),
     received=number(getField(form,'history_room_received')?.value,'Received amount');
    if(received>amount)throw new Error('Received amount bill se zyada nahi ho sakta.');
    values.departure_date=departure;values.room_number=roomNumber;values.amount=amount;values.received_amount=received;
    values.guest_count=Number(getField(form,'adults')?.value||1)+Number(getField(form,'children')?.value||0);
-   if(values.guest_count<1||values.guest_count>200)throw new Error('Guest count check karein.');
+   if(!Number.isInteger(values.guest_count)||values.guest_count<1||values.guest_count>200)throw new Error('Guest count check karein.');
    Object.assign(values,historicalReceipt(received,getField(form,'history_room_received_date')?.value,getField(form,'history_room_method')?.value,today()));
-   values.guest_details=Object.fromEntries(['country','address','email','id_type','id_last4','arrived_from','next_destination','transport','vehicle_number','booking_reference','booking_source','compliance_note','male','female','children','arrival_time'].map(key=>[key,String(getField(form,key)?.value||'').slice(0,500)]));
+   values.guest_details=Object.fromEntries(['original_serial','country','address','email','id_type','id_last4','arrived_from','next_destination','transport','vehicle_number','booking_reference','booking_source','compliance_note','male','female','children','arrival_time','departure_time'].map(key=>[key,String(getField(form,key)?.value||'').slice(0,500)]));
    values.notes=String(getField(form,'compliance_note')?.value||'').slice(0,500);
    // Identity files from the live form are never silently copied into historical storage.
    values.items=[];
@@ -183,14 +197,17 @@
    const items=rows.map(row=>({name:String(row.querySelector('.item-name')?.value||'').trim(),
     quantity:Number(row.querySelector('.item-quantity')?.value),unit_price:Number(row.querySelector('.item-price')?.value)}));
    if(!items.length||items.length>150||items.some(x=>!x.name||x.name.length>120||!Number.isFinite(x.quantity)||x.quantity<=0||!Number.isFinite(x.unit_price)||x.unit_price<0))throw new Error('Old POS bill ke items aur rates check karein.');
-   const amount=number(items.reduce((n,x)=>n+Math.round(x.quantity*x.unit_price*100)/100,0),'Bill total'),
-     paid=number(getField(form,'paid_amount')?.value||0,'Received amount');
+   const amount=number(items.reduce((n,x)=>n+Math.round(x.quantity*x.unit_price*100)/100,0),'Bill total');
+   const writtenPaid=String(getField(form,'paid_amount')?.value??'').trim();
+   if(!writtenPaid)throw Error('Enter the original received amount; use 0 only when actually zero.');
+   const paid=number(writtenPaid,'Received amount');
    if(paid>amount)throw new Error('Received amount bill total se zyada nahi ho sakta.');
    const visit=root.BitePOSVisits?.selected?.()||{visitType:'dine_in',guestCount:1};
    if(!['dine_in','takeaway'].includes(visit.visitType))throw new Error('Dine-in ya takeaway select karein.');
    values.visit_type=visit.visitType;values.guest_count=visit.visitType==='dine_in'?Number(visit.guestCount)||1:null;
    values.amount=amount;values.received_amount=paid;
-   values.payment_method=paid?getField(form,'payment_method')?.value||'Cash':null;
+   // Never inherit the live POS defaults (today/Cash) for an old receipt.
+   Object.assign(values,historicalReceipt(paid,getField(form,'history_pos_received_date')?.value,getField(form,'history_pos_method')?.value,today()));
    values.items=items;
    values.notes='Historical POS record only; no live receipt or settlement';
   }
@@ -214,6 +231,39 @@
   if(kind==='pos')try{await root.BitePOS?.finishOrder?.()}catch(e){console.warn('Historical POS saved; draft cleanup needs retry',e)}
   await loadRows(form,kind);
   return data.id;
+ }
+ function mountPastRoom(target){
+  if(!target||!['owner','manager'].includes(root.BiteHospitality?.prop?.()?.role)||!scope('room')||!ctx?.getUser?.()?.id)return;
+  const key=scope('room'),user=ctx.getUser().id;
+  if(target.querySelector('#bhPastStayForm'))return;
+  target.innerHTML='<form id="bhPastStayForm" class="bh-panel bh-form bhe-past-form"><h2>Add past record</h2><p class="bh-note">Completed stays only. For same-day stays, enter both original times from the register; do not estimate them. Live rooms and accounts stay unchanged.</p>'+
+   '<div class="bh-form-grid"><label class="bh-field"><span>Original register number</span><input name="original_serial" maxlength="60"></label>'+
+   '<label class="bh-field"><span>Guest name *</span><input name="full_name" maxlength="120" required autocomplete="off"></label>'+
+   '<label class="bh-field"><span>Mobile (if recorded)</span><input name="phone" maxlength="24" type="tel"></label>'+
+   '<label class="bh-field"><span>Original room number *</span><input name="history_room_number" maxlength="60" required></label>'+
+   '<label class="bh-field"><span>Original arrival date *</span><input name="history_date" type="date" min="2000-01-01" max="'+safe(today())+'" required></label>'+
+   '<label class="bh-field"><span>Actual departure date *</span><input name="departure" type="date" min="2000-01-01" max="'+safe(today())+'" required></label>'+
+   '<label class="bh-field"><span>Original arrival time (required for same day)</span><input name="arrival_time" type="time"></label>'+
+   '<label class="bh-field"><span>Actual departure time (required for same day)</span><input name="departure_time" type="time"></label>'+
+   '<label class="bh-field"><span>Total guests *</span><input name="adults" type="number" min="1" max="200" step="1" required></label>'+
+   '<label class="bh-field"><span>Original total bill (₹) *</span><input name="history_room_amount" type="number" min="0" step=".01" required></label>'+
+   '<label class="bh-field"><span>Already received (₹) *</span><input name="history_room_received" type="number" min="0" step=".01" required></label>'+
+   '<label class="bh-field"><span>Actual receipt date</span><input name="history_room_received_date" type="date" min="2000-01-01" max="'+safe(today())+'" disabled></label>'+
+   '<label class="bh-field"><span>Original payment method</span><select name="history_room_method" disabled><option value="">Choose method</option><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option><option>Other</option></select></label></div>'+
+   '<details><summary>Other details from paper register</summary><div class="bh-form-grid"><label class="bh-field"><span>Address</span><input name="address" maxlength="500"></label><label class="bh-field"><span>Arriving from</span><input name="arrived_from" maxlength="120"></label><label class="bh-field"><span>Next destination</span><input name="next_destination" maxlength="120"></label><label class="bh-field"><span>Vehicle number</span><input name="vehicle_number" maxlength="30"></label><label class="bh-field"><span>Notes</span><input name="compliance_note" maxlength="500"></label></div></details>'+
+   '<p data-bhe-status class="bhe-status" role="status" aria-live="polite"></p><div class="bh-actions"><button type="submit" class="btn">Save past record</button><button type="button" class="btn secondary" data-bhe-next hidden>Add another record</button></div></form>';
+  const form=target.querySelector('form'),submit=form.querySelector('[type=submit]'),next=form.querySelector('[data-bhe-next]'),amount=getField(form,'history_room_received');
+  let busy=false,confirmed=false;
+  const current=()=>form.isConnected&&scope('room')===key&&ctx?.getUser?.()?.id===user&&['owner','manager'].includes(root.BiteHospitality?.prop?.()?.role);
+  const receipt=()=>{const required=Number(amount.value)>0;for(const name of ['history_room_received_date','history_room_method']){const input=getField(form,name);input.required=required;input.disabled=!required;if(!required)input.value='';}};
+  amount.addEventListener('input',receipt);
+  next.addEventListener('click',()=>{if(busy||!confirmed||!current())return;form.reset();delete form.dataset.bheSavedSignature;confirmed=false;for(const el of form.querySelectorAll('input,select'))el.disabled=false;receipt();next.hidden=true;submit.disabled=false;status(form,'');getField(form,'full_name').focus();});
+  form.addEventListener('submit',async e=>{e.preventDefault();e.stopImmediatePropagation();if(busy||confirmed||!current())return;
+   busy=true;submit.disabled=true;status(form,'Saving old record…');
+   try{await save(form,'room');if(!current())return;confirmed=true;for(const el of form.querySelectorAll('input,select'))el.disabled=true;next.hidden=false;status(form,'Past record saved.');target.dispatchEvent(new Event('bite-past-saved',{bubbles:true}));}
+   catch(error){if(current())status(form,'Save failed: '+(error.message||String(error)),true);}
+   finally{busy=false;if(current())submit.disabled=confirmed;}
+  });
  }
  function onSubmit(e){
   const form=e.target;
@@ -262,5 +312,5 @@
   observer.observe(document.body,{childList:true,subtree:true});
   scan();
  }
- root.BiteOwnerHistory={init,scan,isHistorical,validDate,validCompletedStay,historicalReceipt,plusDay,historyListSummary,loadRows};
+ root.BiteOwnerHistory={init,scan,isHistorical,validDate,validCompletedStay,historicalReceipt,plusDay,historyListSummary,loadRows,mountPastRoom};
 })(window);

@@ -35,7 +35,7 @@ test('invalid and future dates are blocked; ledger signature is order independen
  assert.equal(closing.fingerprint([entry('a','1'),entry('b','2')]),closing.fingerprint([entry('b','2'),entry('a','1')]));
  assert.notEqual(closing.fingerprint([entry('a','1')]),closing.fingerprint([entry('a','2')]));
 });
-function workspace({rows=[entry('p1','50.00')],rpcMode='success'}={}){
+function workspace({rows=[entry('p1','50.00')],rpcMode='success',countOverride=null}={}){
  const elements=new Map(),calls=[];
  const el=id=>{
   if(!elements.has(id))elements.set(id,{id,value:'',textContent:'',innerHTML:'',style:{},className:'',disabled:false,
@@ -49,7 +49,7 @@ function workspace({rows=[entry('p1','50.00')],rpcMode='success'}={}){
  el('cashbookClosingNote').value='';
  let serverRows=rows,serverClosing=null;
  const from=name=>{
-  const q={select(){return q},eq(){return q},order(){return Promise.resolve({data:name==='restaurant_cashbook_entries'?serverRows:[],error:null})},
+  const q={select(){return q},eq(){return q},order(){return Promise.resolve({data:name==='restaurant_cashbook_entries'?serverRows:[],count:countOverride??serverRows.length,error:null})},
    maybeSingle(){return Promise.resolve({data:name==='restaurant_cashbook_closings'?serverClosing:null,error:null})},
    insert(){return Promise.resolve({error:null})}};
   return q;
@@ -153,3 +153,76 @@ test('closing review is scoped to Owner and does not change customer or POS flow
  assert(index.includes("if(access.role!=='owner'||cashbookClosingBusy||!cashbookReview)return;"));
  assert(index.includes("sb.rpc('close_restaurant_cashbook_day'"));
 });
+
+test('A11/A12 cashbook rejects incomplete and duplicate financial source snapshots',async()=>{
+ for(const config of [{countOverride:2},{rows:[entry('p1','50.00'),entry('p1','50.00')]},{rows:[entry('p1','50.001')]}]){
+  const w=workspace(config);await w.context.loadCashbook();
+  assert.equal(w.el('cashbookReviewBtn').disabled,true);
+  assert.equal(w.el('cashbookStatus').textContent,'Error');
+  assert.equal(w.calls.length,0);
+ }
+});
+
+test('Cashbook exact paise totals handle all methods and reject invalid or oversized inputs',()=>{
+ const result=closing.totals([entry('a','0.10'),entry('b','0.20'),entry('c','2.00','Cashfree'),entry('d','0.01','Cash','out')]);
+ assert.equal(result.in,230);assert.equal(result.out,1);assert.equal(result.methods.Cash.in,30);assert.equal(result.methods.Cashfree.in,200);
+ assert.throws(()=>closing.totals(null),/verified/);
+ assert.throws(()=>closing.totals([entry('a','1','UPI','invalid')]),/invalid/);
+ assert.throws(()=>closing.totals(Array.from({length:100},(_,i)=>entry(String(i),'999999999999.99'))),/bada/);
+ assert.throws(()=>closing.preview(undefined,'0','0',''),/verified/);
+});
+test('An unverified cashbook never renders a zero balance as a confirmed result',async()=>{
+ const w=workspace({countOverride:2});await w.context.loadCashbook();
+ assert.equal(w.el('cashbookIncome').textContent,'—');
+ assert.equal(w.el('cashbookOutflow').textContent,'—');
+ assert.equal(w.el('cashbookExpectedCash').textContent,'—');
+ assert.equal(w.el('cashbookEntryCount').textContent,'Not verified');
+ assert.equal(w.el('cashbookReviewBtn').disabled,true);
+});
+test('Cashbook exact verified totals are restored after a successful load',async()=>{
+ const w=workspace({rows:[entry('a','0.10'),entry('b','0.20'),entry('c','1.00','Cashfree')]});
+ await w.context.loadCashbook();
+ assert.equal(w.el('cashbookIncome').textContent,'₹1.30');
+ assert.match(w.el('cashbookModeRows').innerHTML,/Cashfree/);
+ assert.equal(w.el('cashbookExpectedCash').textContent,'₹0.30');
+});
+
+test('Clearing the date hides previous drawer numbers and disables closing',async()=>{
+ const w=workspace();
+ await w.context.loadCashbook();
+ w.el('cashbookDate').value='';
+ await w.context.loadCashbook();
+ assert.equal(w.el('cashbookIncome').textContent,'—');
+ assert.equal(w.el('cashbookExpectedCash').textContent,'—');
+ assert.equal(w.el('cashbookRows').innerHTML,'');
+ assert.equal(w.el('cashbookReviewBtn').disabled,true);
+});
+
+test('Business Reports includes every recorded method and exposes the underlying day entries',()=>{
+ const rows=[entry('a','0.10','Cashfree'),entry('b','0.20','Cashfree'),entry('c','0.05','UPI','out')];
+ const elements=new Map();
+ const doc={getElementById(id){
+  if(!elements.has(id))elements.set(id,{style:{}});
+  return elements.get(id);
+ }};
+ const source=fs.readFileSync('index.html','utf8');
+ const start=source.indexOf('function showReportExclusions(rows){');
+ const end=source.indexOf('function ownerReportRows(){',start);
+ const context={document:doc,BiteCashClosing:closing,BiteOwner:{financialSummary:()=>({paid:[],gross:0,net:0,refunds:0,commission:0})},
+  reportOrders:[],reportFinancials:[],reportCashbook:rows,reportItems:[],reportCustomerBalances:[],money:n=>'₹'+Number(n).toFixed(2),esc:String};
+ vm.runInNewContext(source.slice(start,end)+'\nrenderReports();',context);
+ assert.equal(doc.getElementById('reportNetCash').textContent,'₹0.25');
+ assert.match(doc.getElementById('reportModeRows').innerHTML,/Cashfree<\/td><td>₹0\.30/);
+ const day=doc.getElementById('reportDailyRows').innerHTML;
+ assert.match(day,/View entries for 2026-11-13/);
+ assert.equal((day.match(/<li>/g)||[]).length,3);
+ assert.match(day,/−₹0\.05/);
+ const renderNote=vm.runInNewContext(source.slice(start,end)+'\nshowReportExclusions;',context);
+ renderNote([entry('demo','15.75','Cash','out')]);
+ assert.match(doc.getElementById('reportDemoDifference').textContent,/1 demo expense entry.*₹15.75 paid/);
+ renderNote([]);
+ assert.equal(doc.getElementById('reportDemoDifference').hidden,true);
+ assert.equal(doc.getElementById('reportDemoDifference').textContent,'');
+});
+
+test('cash denomination totals accept only safe whole non-negative counts',()=>{assert.equal(closing.denominations({n500:'2',n20:'3',n1:'1'}),106100);for(const bad of ['-1','0.5','1e2','NaN','Infinity','999999999999'])assert.throws(()=>closing.denominations({n500:bad}));});

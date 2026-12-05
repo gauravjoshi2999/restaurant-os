@@ -229,3 +229,6 @@ body[data-role="owner"] #biteHousekeepingVisibilitySetting #biteHousekeepingRetr
 
 /* H11 approved PDF availability period and compact results */
 #reservations .bh-h11-period{margin:12px 0;padding:14px}#reservations .bh-h11-period h2,#reservations .bh-h11-results h2{font-size:16px;margin:0 0 10px}#reservations .bh-h11-period .bh-actions>*{flex:1 1 130px;white-space:normal}#reservations .bh-h11-results .bh-record{min-width:0;gap:8px;overflow-wrap:anywhere}#reservations .bh-h11-results .bh-chip{flex-shrink:0}
+
+
+/* Subscription usage stays inside the Owner's existing property Settings. */

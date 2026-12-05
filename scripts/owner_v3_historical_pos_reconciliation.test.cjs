@@ -12,17 +12,18 @@ const r='262aaba7-f48b-4fa5-9ff6-b334ededca84';
 const row={id:'old-1',restaurant_id:r,record_date:'2026-10-01',recorded_at:'2026-11-18T15:00:00Z',
  customer_name:'Old guest',amount:160,received_amount:160,visit_type:'dine_in',guest_count:2,payment_method:'Cash'};
 function clientFor(rows,options={}){
- const calls=[],query={};
- const q={
+ const calls=[];
+ function builder(){let byReceipt=false,from='',to='';const q={
   select(...args){calls.push(['select',...args]);return this},
   eq(...args){calls.push(['eq',...args]);return this},
-  gte(...args){calls.push(['gte',...args]);return this},
-  lte(...args){calls.push(['lte',...args]);return this},
+  gte(...args){calls.push(['gte',...args]);byReceipt=args[0]==='received_date';from=args[1];return this},
+  lte(...args){calls.push(['lte',...args]);to=args[1];return this},
   order(...args){calls.push(['order',...args]);return this},
   range(start,end){calls.push(['range',start,end]);if(options.error)return Promise.resolve({data:null,error:Error('RLS denied')});
-   return Promise.resolve({data:rows.slice(start,end+1),error:null});}
- };
- return {client:{from(name){calls.push(['from',name]);return q}},calls};
+   const selected=byReceipt?rows.filter(x=>x.received_date>=from&&x.received_date<=to):rows;
+   return Promise.resolve({data:options.short?selected.slice(start,end):selected.slice(start,end+1),error:null,count:options.countMissing?null:options.changing&&start>0?selected.length+1:selected.length});}
+ };return q;}
+ return {client:{from(name){calls.push(['from',name]);return builder()}},calls};
 }
 test('October 1 historic ₹160/₹160 entry is displayed as an old register snapshot, not a new sale',()=>{
  const result=api.summarize([row],{restaurantId:r,from:'2026-10-01',to:'2026-10-31'});
@@ -61,7 +62,7 @@ test('Mismatched tenant, duplicated row, impossible date and broken money rows f
 });
 test('Unverified, over-limit and stale historical results never expose invented totals',async()=>{
  await assert.rejects(()=>api.load({client:clientFor([row],{error:true}).client,restaurantId:r,from:'2026-10-01',to:'2026-10-31',today:'2026-11-19'}));
- await assert.rejects(()=>api.load({client:clientFor([row]).client,restaurantId:r,from:'2026-10-01',to:'2026-10-31',today:'2026-11-19',pageSize:1,maxRows:1}));
+ await assert.rejects(()=>api.load({client:clientFor([row,{...row,id:'old-2'}]).client,restaurantId:r,from:'2026-10-01',to:'2026-10-31',today:'2026-11-19',pageSize:1,maxRows:1}));
  await assert.rejects(()=>api.load({client:clientFor([row]).client,restaurantId:r,from:'2026-10-01',to:'2026-10-31',today:'2026-11-19',isCurrent:()=>false}));
 });
 test('Daily Book view is read-only, mobile responsive and keeps original live KPI journal untouched',()=>{
@@ -115,4 +116,36 @@ test('A12 missing journal does not render misleading verified zero comparison',a
  assert.equal(result.ok,true);
  assert.match(host.innerHTML,/could not be verified/);
  assert.doesNotMatch(host.innerHTML,/independent, not matched/);
+});
+
+test('Historical POS requires exact stable count, rejects missing and short pages, accepts exact limits',async()=>{
+ const args={restaurantId:r,from:'2026-10-01',to:'2026-10-31',today:'2026-11-19',pageSize:1,maxRows:2};
+ const rows=[row,{...row,id:'old-2'}];
+ const fixture=clientFor(rows);assert.equal((await api.load({...args,client:fixture.client})).count,2);
+ assert.ok(fixture.calls.some(c=>c[0]==='select'&&c[2]?.count==='exact'));
+ for(const options of [{countMissing:true},{short:true},{changing:true}])await assert.rejects(api.load({...args,client:clientFor(rows,options).client}));
+ assert.equal((await api.load({...args,client:clientFor([]).client})).count,0);
+});
+
+test('Original receipt period includes earlier bills and excludes future receipts; unknown dates stay unallocated',async()=>{
+ const period={restaurantId:r,from:'2026-11-01',to:'2026-11-30',today:'2026-12-01'};
+ const old={...row,record_date:'2026-10-31',received_date:'2026-11-05'};
+ const later={...row,id:'later',record_date:'2026-11-29',received_date:'2026-12-01'};
+ const missing={...row,id:'missing',record_date:'2026-11-20',received_date:null};
+ const {client,calls}=clientFor([old,later,missing]);
+ const result=await api.load({...period,client,byReceipt:true});
+ assert.equal(result.totalCents,16000);assert.equal(result.count,1);
+ assert.deepEqual(result.methods,[{method:'Cash',amountCents:16000}]);
+ assert.ok(calls.some(c=>c[0]==='gte'&&c[1]==='received_date'&&c[2]===period.from));
+ const selected=api.summarize([later,missing],period);
+ assert.equal(selected.receivedCents,32000);assert.equal(selected.undatedCents,16000);assert.equal(selected.undatedCount,1);
+ for(const invalid of [[old,old],[{...old,restaurant_id:'other'}],[{...old,received_date:'2026-12-01'}],[{...old,payment_method:null}],[{...old,received_amount:0}],[{...old,received_amount:161}]])assert.throws(()=>api.summarizeReceipts(invalid,period));
+});
+test('Read-only receipt-period failure is shown explicitly, with bill register preserved',async()=>{
+ const host={isConnected:true,innerHTML:'',onclick:null},base=clientFor([row]).client;
+ const client={from(name){const q=base.from(name),range=q.range,gte=q.gte;let receipt=false;q.gte=function(...args){receipt=args[0]==='received_date';return gte.apply(this,args)};q.range=function(...args){return receipt?Promise.resolve({error:Error('unavailable')}):range.apply(this,args)};return q}};
+ const result=await api.mount(host,{client,restaurantId:r,from:'2026-10-01',to:'2026-10-31',today:'2026-11-19',journal:[]});
+ assert.equal(result.ok,true);assert.equal(result.receiptSummary,null);
+ assert.match(host.innerHTML,/No receipt-date total shown/);assert.match(host.innerHTML,/unknown receipt date/);
+ assert.match(host.innerHTML,/160/);
 });

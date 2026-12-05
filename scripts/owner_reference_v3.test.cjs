@@ -5,14 +5,15 @@ const css=fs.readFileSync('assets/owner-reference-v3.css','utf8');
 const approvals=fs.readFileSync('assets/owner-order-confirmations.js','utf8');
 const index=fs.readFileSync('index.html','utf8');
 const core=fs.readFileSync('assets/owner-dashboard.js','utf8');
-function compile(){
- const root={console,document:null,Date,CustomEvent:function(){},setInterval(){return 1}};
- root.window=root;vm.runInNewContext(source,{window:root,console,Date});
+function compile(clock=Date){
+ const root={console,document:null,Date:clock,CustomEvent:function(){},setInterval(){return 1}};
+ root.window=root;vm.runInNewContext(source,{window:root,console,Date:clock});
  return root.BiteOwnerReferenceV3;
 }
 test('Screenshot Home is implemented as owner-only interactive content from tenant data',()=>{
- const api=compile();
- assert.equal(api.timeLabel(new Date(Date.now()+90*1000)),'01:30');
+ class FixedClock extends Date {static now(){return Date.parse('2026-11-28T00:00:00Z');}}
+ const api=compile(FixedClock);
+ assert.equal(api.timeLabel('2026-11-28T00:01:30Z'),'01:30');
  assert.match(source,/BiteDashboard/);
  assert.match(source,/BiteHospitality\?\.dashboardSnapshot/);
  assert.match(source,/BiteOwnerConfirmations\?\.snapshot/);

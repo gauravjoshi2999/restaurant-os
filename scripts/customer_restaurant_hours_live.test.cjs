@@ -26,11 +26,11 @@ function hoursHarness(options={}){
   activeRestaurant:original,restaurants:[original],
   sb:{rpc:async name=>{
    rpcCalls.push(name);
-   return options.error?{error:new Error('Offline')}:{data:[{
+   return options.error?{error:new Error('Offline')}:{data:{restaurants:[{
     id:restaurantId,opening_time:'10:00:00',closing_time:'00:00:00',
     is_temporarily_closed:false,temporary_closure_until:null,
     accepts_delivery:true,accepts_pickup:true,delivery_paused:false
-   }]};
+   }]}};
   }},
   $:id=>({classList:{contains:()=>false}}),
   renderCartModal:()=>{screens.push('render');},console
@@ -48,7 +48,7 @@ test('cart refreshes stale 12 PM closing time from latest approved restaurant ho
  assert.equal(await t.ctx.refreshActiveRestaurantHoursForCart(),true);
  assert.equal(t.original.closing_time,'00:00:00');
  assert.equal(BiteDiscovery.isClosed(t.original,at2351),false);
- assert.deepEqual(t.rpcCalls,['list_public_restaurants']);
+ assert.deepEqual(t.rpcCalls,['bite_storefront']);
 });
 test('failed live-hours refresh cannot quietly authorize checkout with stale times',async()=>{
  const t=hoursHarness({error:true});

@@ -1,0 +1,49 @@
+{
+  "scope": "Fresh disposable local PostgreSQL17; restaurant SQL test only; no production access",
+  "started_at": "2026-11-30T08:52:00.733Z",
+  "source_head": "d43e3d60989b8a8b454f907e5e5df7d61093cdcf",
+  "source_before": {
+    "scripts/owner_pro_restaurant_pg_test.cjs": "143db833af6d601cd32d62a112aa7b35d520fe3c63bf5c0e6cc843d0ed6e070e",
+    "scripts/fixtures/owner_pro_restaurant_base.sql": "146e0a65a2e7b0ba7110d8acc8124a5a9c60d601b20a4a1e6bdb1d20a0acc4b9",
+    "scripts/fixtures/owner_pro_restaurant_legacy_guards.sql": "c9f6cfdd3e7420da7072ad0013341877e1a9a57bfb68a60804c48eebede32490",
+    "supabase/migrations/20261130021937_owner_professional_restaurant.sql": "4f9fceefc15eb596e2cbe6e1831bb5c6fdc77d833fb4280a9a6d7559a92d9ce4"
+  },
+  "exit_code": 0,
+  "signal": null,
+  "finished_at": "2026-11-30T08:52:02.365Z",
+  "source_after": {
+    "scripts/owner_pro_restaurant_pg_test.cjs": "143db833af6d601cd32d62a112aa7b35d520fe3c63bf5c0e6cc843d0ed6e070e",
+    "scripts/fixtures/owner_pro_restaurant_base.sql": "146e0a65a2e7b0ba7110d8acc8124a5a9c60d601b20a4a1e6bdb1d20a0acc4b9",
+    "scripts/fixtures/owner_pro_restaurant_legacy_guards.sql": "c9f6cfdd3e7420da7072ad0013341877e1a9a57bfb68a60804c48eebede32490",
+    "supabase/migrations/20261130021937_owner_professional_restaurant.sql": "4f9fceefc15eb596e2cbe6e1831bb5c6fdc77d833fb4280a9a6d7559a92d9ce4"
+  },
+  "source_stable": true,
+  "test_result": {
+    "passed": 22,
+    "checks": [
+      "Migration applies over synthetic canonical tables + current real guards on PostgreSQL",
+      "Atomic menu/variant creation and exact request replay",
+      "Takeaway and dine-in explicitly use non-delivery pickup, retain exact service metadata and complete without courier handoff rows",
+      "Atomic exact split tender, discount, immutable selected-options snapshot and replay create one sale / two receipts",
+      "Changed replay payload, wrong property and stale server price rejected",
+      "Two concurrent retrying connections produce exactly one canonical order and one tender set",
+      "Anonymous/wrong-tenant/unauthorized menu and held writes denied; permitted cashier issue retains canonical Received status",
+      "Exact partial tender preserves original customer debt; missing debtor, excess and fractional-paise tender rejected",
+      "Recipe hook shares issue transaction: exactly once on replay; hook failure rolls back sale, receipts and request",
+      "Issued selected-option snapshot rejects mutation and survives later menu label edits",
+      "Held save/split/move/merge/void persists with revisions, source audit and exact discount/quantity conservation",
+      "Shared addon save/toggle uses actual group/choice rows and rejects stale revision",
+      "Full existing menu/serving edit and table reservation update use canonical rows and reject stale revisions",
+      "Anonymous direct menu/options and online quote hide room/QR-only data; explicit QR read and authorized room quote remain correct",
+      "Refund request/Owner approval records bounded actual returned money and separate sale cancellation exactly once",
+      "Online actions enforce verified paid gate, exact expected status, persistent ETA and actual delivery handoff requirement",
+      "Order staff receive only scoped paid signals while full finance remains RLS-denied; revoked scope and existing Owner-only status guard remain enforced",
+      "Review draft persists privately and does not call or simulate public publication",
+      "Concurrent real cashbook closing wins the shared lock; late split issue rolls back order, receipts and request",
+      "All five new property-bearing read policies and prior-command replay reject revoked property membership even while restaurant Owner remains",
+      "Weekly schedule validates ISO weekdays and overnight previous-opening-day semantics, including Sunday/Monday rollover",
+      "Closed-all weekdays block actual ASAP, delivery, scheduled and priced-candidate guards before intent creation; Owner ACL, unchanged daily guard and public data verified"
+    ]
+  },
+  "passed": true
+}

@@ -73,7 +73,7 @@ test('A03 integrates existing Daily Book instead of creating any payments',()=>{
  assert.match(accounts,/root\.printOwnerInvoice/);
  assert.match(accounts,/customer_ledger_payment/);
  assert.match(accounts,/Original ledger and account notes/);
- assert.match(html,/owner-v3-collections\.js\?v=20261120-a03-identity1/);
+ assert.match(html,/owner-v3-collections\.js\?v=20261122-a03-daily-coverage1/);
  assert.match(html,/owner-v3-collections\.css\?v=20261118-a03-collections1/);
  assert.match(css,/@media\(max-width:430px\)/);
  assert.doesNotMatch(fs.readFileSync('assets/owner-v3-collections.js','utf8'),/\.(?:insert|update|upsert|delete|rpc)\s*\(/);
@@ -93,4 +93,41 @@ test('A03 collections reject duplicate source identities, malformed amounts and 
  assert.equal(collections.summarize([]).received,0);
  assert.equal(collections.summarize([{...a,amount:0.1},{...a,id:'p2',amount:0.2}]).received,0.3);
  assert.equal(collections.summarize([a,{...a,source_type:'folio',category:'payment'}]).received,1000);
+});
+
+test('A03 out-of-period or invalid receipt dates fail closed and stale scope cannot open records',()=>{
+ const valid={from:'2026-10-01',to:'2026-10-31',journal};
+ assert.equal(collections.validPeriod(valid),true);
+ for(const day of ['2026-09-30','2026-11-01','2026-10-32','2026-02-30',null]){
+  assert.equal(collections.validPeriod({...valid,journal:[{...journal[0],day}]}),false);
+ }
+ let current=true;const handlers={},opened=[];
+ const target={isConnected:true,innerHTML:'',addEventListener:(k,f)=>handlers[k]=f};
+ collections.render(target,valid,{scope:'owner|hotel',isCurrent:()=>current,onOpen:x=>opened.push(x)});
+ current=false;
+ handlers.click({target:{closest:q=>q==='[data-v3-money-source]'?{dataset:{v3MoneySource:'order_payment',v3MoneyId:id}}:null}});
+ assert.equal(opened.length,0);
+ assert.match(accounts,/report=null;reportScope='';/);
+ assert.match(accounts,/r.data\?\.from!==from\|\|r.data\?\.to!==to/);
+});
+
+test('Daily Book rejects incomplete, out-of-order or duplicate days and malformed money before totals',()=>{
+ const row={day:'2026-10-01',gross_sales:100,expenses:20,staff_advance:0,cash_balance:-20,online_balance:0,profit:80};
+ const next={...row,day:'2026-10-02',gross_sales:'12.34',profit:-5};
+ const report={from:'2026-10-01',to:'2026-10-02',days:[row,next],journal:[]};
+ assert.equal(collections.validDailyTotals(report),true);
+ for(const days of [[],[row],[row,row],[next,row],[row,{...next,day:'2026-10-03'}]])assert.equal(collections.validDailyTotals({...report,days}),false);
+ for(const value of [null,undefined,'','  ',true,'NaN',Infinity,0.001,Number.MAX_SAFE_INTEGER])assert.equal(collections.validDailyTotals({...report,days:[{...row,gross_sales:value},next]}),false);
+ assert.equal(collections.validDailyTotals({...report,days:[{...row,gross_sales:90071992547409},{...next,gross_sales:1}]}),false);
+ assert.match(accounts,/BiteV3Collections\?\.validDailyTotals\(r.data\)/);
+});
+
+test('UPI and bank receipts show their receiving account without adding cash, payouts or transfers',()=>{
+ const entries=journal.map((row,index)=>({...row,account_note:({1:'Owner UPI',2:'Property bank',4:'Property bank',8:'Owner UPI'})[index]}));
+ entries.push({...entries[2],id:'same-account-second',method:'UPI',account_note:' property BANK ',amount:0.25});
+ entries.push({...entries[2],id:'unknown-account',method:'UPI',account_note:'',amount:10});
+ const bank=collections.summarize(entries,'bank','2026-10-01');
+ assert.deepEqual(bank.accounts,[{label:'Owner UPI',amount:90},{label:'Property bank',amount:350.25},{label:'',amount:10}]);
+ assert.equal(bank.received,450.25);
+ assert.deepEqual(collections.summarize(entries,'cash').accounts,[]);
 });

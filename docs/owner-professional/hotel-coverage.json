@@ -1,0 +1,2241 @@
+{
+  "reference_sha256": "52b67593964e882809486132a6d906211de18e0cb67c65385581ff017097176b",
+  "status": "local-implementation-tested-not-deployed",
+  "counts": {
+    "routes": 18,
+    "actions": 94,
+    "forms": 28,
+    "reference_rows": 120
+  },
+  "files": {
+    "module": "assets/owner-pro-hotel.js",
+    "styles": "assets/owner-pro-hotel.css",
+    "migration": "supabase/migrations/20261130021956_owner_professional_hotel_workflows.sql"
+  },
+  "runtime_routes": [
+    "hotel",
+    "room-detail",
+    "hotel-stay",
+    "checkin",
+    "family-checkin",
+    "reservations",
+    "reservation-detail",
+    "guest-register",
+    "guest-profile",
+    "guest-id",
+    "guest-bills",
+    "hotel-folio",
+    "checkout",
+    "hotel-invoice",
+    "hotel-group",
+    "housekeeping",
+    "room-service",
+    "hotel-history"
+  ],
+  "runtime_actions": [
+    "h-open-room",
+    "h-open-stay",
+    "h-open-folio",
+    "h-open-booking",
+    "h-open-group",
+    "h-guest-profile",
+    "h-history-room",
+    "h-open-hk",
+    "h-board-search",
+    "h-board-floor",
+    "h-board-date",
+    "h-board-status",
+    "h-board-view",
+    "h-board-reset",
+    "h-filter-input",
+    "h-filter-change",
+    "h-res-status",
+    "h-register-status",
+    "h-folio-payer",
+    "h-hk-filter",
+    "h-service-filter",
+    "h-start",
+    "h-draft-change",
+    "h-draft-room",
+    "h-checkin-back",
+    "h-repeat-guest",
+    "h-repeat-search",
+    "h-room-note",
+    "h-room-status",
+    "h-booking-new",
+    "h-booking-edit",
+    "h-booking-summary",
+    "h-booking-copy",
+    "h-booking-download",
+    "h-amend",
+    "h-move",
+    "h-extra",
+    "h-tx-detail",
+    "h-charge-void",
+    "h-receipt",
+    "h-split",
+    "h-checkout-start",
+    "h-checkout-pick",
+    "h-checkout-deposit",
+    "h-checkout-method",
+    "h-guest-note",
+    "h-register-export",
+    "h-folio-export",
+    "h-service-detail",
+    "h-id-file",
+    "h-repeat-pick",
+    "h-use-guest-checkin",
+    "h-room-edit",
+    "h-room-delete",
+    "h-dnd",
+    "h-cancel",
+    "h-charge-edit",
+    "h-payment",
+    "h-receipt-download",
+    "h-pending-receipt",
+    "h-pending-list",
+    "h-refund",
+    "h-deposit",
+    "h-policy-review",
+    "h-policy-apply",
+    "h-invoice",
+    "h-invoice-open",
+    "h-invoice-print",
+    "h-invoice-share",
+    "h-invoice-share-phone",
+    "h-invoice-pdf",
+    "h-invoice-whatsapp",
+    "h-invoice-copy",
+    "h-invoice-download",
+    "h-guest-edit",
+    "h-stay-guest-edit",
+    "h-guest-documents",
+    "h-document-download",
+    "h-document-finish",
+    "h-document-remove",
+    "h-guest-id",
+    "h-id-side",
+    "h-id-close",
+    "h-hk-edit",
+    "h-hk-next",
+    "h-service-next",
+    "h-food",
+    "h-food-select",
+    "h-history-all",
+    "h-history-detail",
+    "h-history-add",
+    "h-history-export",
+    "h-business-day",
+    "h-payer-release"
+  ],
+  "runtime_forms": [
+    "h-checkin",
+    "h-room-save",
+    "h-room-note-save",
+    "h-room-status-save",
+    "h-room-delete-confirm",
+    "h-booking-save",
+    "h-amend-review",
+    "h-move-review",
+    "h-cancel-save",
+    "h-extra-save",
+    "h-charge-edit-save",
+    "h-charge-void-save",
+    "h-payment-save",
+    "h-pending-save",
+    "h-refund-review",
+    "h-deposit-save",
+    "h-split-save",
+    "h-checkout",
+    "h-invoice-share-native",
+    "h-guest-save",
+    "h-guest-note-save",
+    "h-stay-guest-save",
+    "h-register-export-save",
+    "h-document-upload",
+    "h-hk-save",
+    "h-hk-complete",
+    "h-history-save",
+    "h-payer-release-save"
+  ],
+  "entries": [
+    {
+      "reference_id": "hotel",
+      "kind": "route",
+      "workflow": "room",
+      "route": "hotel",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:hotel_rooms",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "room-detail",
+      "kind": "route",
+      "workflow": "room",
+      "route": "room-detail",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:hotel_rooms",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "hotel-stay",
+      "kind": "route",
+      "workflow": "amend",
+      "route": "hotel-stay",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "extend",
+        "reservation_edit",
+        "reverse",
+        "charge"
+      ],
+      "gap_ids": [
+        "ATOMIC_STAY_AMENDMENT",
+        "DAY_USE"
+      ]
+    },
+    {
+      "reference_id": "checkin",
+      "kind": "route",
+      "workflow": "checkin",
+      "route": "checkin",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "family-checkin",
+      "kind": "route",
+      "workflow": "checkin",
+      "route": "family-checkin",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "reservations",
+      "kind": "route",
+      "workflow": "reservation",
+      "route": "reservations",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "reserve",
+        "reservation_edit",
+        "reservation_quote",
+        "deposits"
+      ],
+      "gap_ids": [
+        "REPRICE_AMENDMENT"
+      ]
+    },
+    {
+      "reference_id": "reservation-detail",
+      "kind": "route",
+      "workflow": "reservation",
+      "route": "reservation-detail",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "reserve",
+        "reservation_edit",
+        "reservation_quote",
+        "deposits"
+      ],
+      "gap_ids": [
+        "REPRICE_AMENDMENT"
+      ]
+    },
+    {
+      "reference_id": "guest-register",
+      "kind": "route",
+      "workflow": "exports",
+      "route": "guest-register",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "register",
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "guest-profile",
+      "kind": "route",
+      "workflow": "guest-edit",
+      "route": "guest-profile",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "guest_save",
+        "guest_correction"
+      ],
+      "gap_ids": [
+        "SNAPSHOT_VS_PROFILE"
+      ]
+    },
+    {
+      "reference_id": "guest-id",
+      "kind": "route",
+      "workflow": "identity",
+      "route": "guest-id",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "private_ids"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "guest-bills",
+      "kind": "route",
+      "workflow": "payments",
+      "route": "guest-bills",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "payment",
+        "hotel_credit"
+      ],
+      "gap_ids": [
+        "VERIFIED_NONCASH_RECEIPT"
+      ]
+    },
+    {
+      "reference_id": "hotel-folio",
+      "kind": "route",
+      "workflow": "charges",
+      "route": "hotel-folio",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "checkout",
+      "kind": "route",
+      "workflow": "checkout",
+      "route": "checkout",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "checkout",
+        "deposits",
+        "hotel_credit",
+        "invoice"
+      ],
+      "gap_ids": [
+        "COMBINED_CREDIT_CHECKOUT"
+      ]
+    },
+    {
+      "reference_id": "hotel-invoice",
+      "kind": "route",
+      "workflow": "invoice",
+      "route": "hotel-invoice",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "hotel-group",
+      "kind": "route",
+      "workflow": "checkin",
+      "route": "hotel-group",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "housekeeping",
+      "kind": "route",
+      "workflow": "housekeeping",
+      "route": "housekeeping",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping",
+      "original_backend_contracts": [
+        "task",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "TASK_CREATE_CHECKLIST",
+        "SUPERVISOR_READY"
+      ]
+    },
+    {
+      "reference_id": "room-service",
+      "kind": "route",
+      "workflow": "service",
+      "route": "room-service",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_service",
+      "original_backend_contracts": [
+        "task",
+        "room_food"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "hotel-history",
+      "kind": "route",
+      "workflow": "exports",
+      "route": "hotel-history",
+      "reference_source": "hotel.js:fn:122066",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "guestEntry",
+      "original_backend_contracts": [
+        "register",
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-open-room",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69136",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-open-stay",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69211",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-open-folio",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69286",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-open-booking",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69408",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-open-group",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69470",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-guest-profile",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69528",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-guest-id",
+      "kind": "action",
+      "workflow": "identity",
+      "route": null,
+      "reference_source": "hotel.js:fn:69583",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_register",
+      "original_backend_contracts": [
+        "private_ids"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-id-side",
+      "kind": "action",
+      "workflow": "identity",
+      "route": null,
+      "reference_source": "hotel.js:fn:69645",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_register",
+      "original_backend_contracts": [
+        "private_ids"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-history-room",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69711",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-open-hk",
+      "kind": "action",
+      "workflow": "navigation",
+      "route": null,
+      "reference_source": "hotel.js:fn:69772",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-board-search",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:69821",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-board-floor",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:69905",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-board-date",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:69964",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-board-status",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70035",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-board-view",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70095",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-board-reset",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70159",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-filter-input",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70267",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-filter-change",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70354",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-res-status",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70425",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-register-status",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70493",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-folio-payer",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70562",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-hk-filter",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70617",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-service-filter",
+      "kind": "action",
+      "workflow": "filters",
+      "route": null,
+      "reference_source": "hotel.js:fn:70687",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-start",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:70743",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-demo-guest",
+      "kind": "action",
+      "workflow": "demo",
+      "route": null,
+      "reference_source": "hotel.js:fn:71231",
+      "reference_classification": "D",
+      "status": "removed-preview-only",
+      "permission": null,
+      "original_backend_contracts": [],
+      "gap_ids": [
+        "REMOVE_DEMO_CONTROLS"
+      ]
+    },
+    {
+      "reference_id": "h-demo-id",
+      "kind": "action",
+      "workflow": "demo",
+      "route": null,
+      "reference_source": "hotel.js:fn:71530",
+      "reference_classification": "D",
+      "status": "removed-preview-only",
+      "permission": null,
+      "original_backend_contracts": [],
+      "gap_ids": [
+        "REMOVE_DEMO_CONTROLS"
+      ]
+    },
+    {
+      "reference_id": "h-id-file",
+      "kind": "action",
+      "workflow": "identity",
+      "route": null,
+      "reference_source": "hotel.js:fn:71677",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "private_ids"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-draft-change",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:72228",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-draft-room",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:72554",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-checkin-back",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:72919",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-repeat-guest",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:73452",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-repeat-search",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:74144",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-repeat-pick",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:74247",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-use-guest-checkin",
+      "kind": "action",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:74535",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-room-edit",
+      "kind": "action",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:74786",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_manage",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-room-note",
+      "kind": "action",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:75995",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-room-status",
+      "kind": "action",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:76273",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-room-delete",
+      "kind": "action",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:77219",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_manage",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-dnd",
+      "kind": "action",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:77994",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-booking-new",
+      "kind": "action",
+      "workflow": "reservation",
+      "route": null,
+      "reference_source": "hotel.js:fn:79887",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:reservation_entry",
+      "original_backend_contracts": [
+        "reserve",
+        "reservation_edit",
+        "reservation_quote",
+        "deposits"
+      ],
+      "gap_ids": [
+        "REPRICE_AMENDMENT"
+      ]
+    },
+    {
+      "reference_id": "h-booking-edit",
+      "kind": "action",
+      "workflow": "reservation",
+      "route": null,
+      "reference_source": "hotel.js:fn:79931",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:stay_manage",
+      "original_backend_contracts": [
+        "reserve",
+        "reservation_edit",
+        "reservation_quote",
+        "deposits"
+      ],
+      "gap_ids": [
+        "REPRICE_AMENDMENT"
+      ]
+    },
+    {
+      "reference_id": "h-cancel",
+      "kind": "action",
+      "workflow": "cancel",
+      "route": null,
+      "reference_source": "hotel.js:fn:81925",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:stay_manage",
+      "original_backend_contracts": [
+        "cancel",
+        "deposits",
+        "cancel_checkin"
+      ],
+      "gap_ids": [
+        "CANCELLATION_SETTLEMENT"
+      ]
+    },
+    {
+      "reference_id": "h-booking-summary",
+      "kind": "action",
+      "workflow": "reservation-summary",
+      "route": null,
+      "reference_source": "hotel.js:fn:83356",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:reservations",
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-booking-copy",
+      "kind": "action",
+      "workflow": "reservation-summary",
+      "route": null,
+      "reference_source": "hotel.js:fn:84139",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:reservations",
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-booking-download",
+      "kind": "action",
+      "workflow": "reservation-summary",
+      "route": null,
+      "reference_source": "hotel.js:fn:84204",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:reservations",
+      "original_backend_contracts": [
+        "workspace"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-amend",
+      "kind": "action",
+      "workflow": "amend",
+      "route": null,
+      "reference_source": "hotel.js:fn:84316",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:stay_manage",
+      "original_backend_contracts": [
+        "extend",
+        "reservation_edit",
+        "reverse",
+        "charge"
+      ],
+      "gap_ids": [
+        "ATOMIC_STAY_AMENDMENT",
+        "DAY_USE"
+      ]
+    },
+    {
+      "reference_id": "h-move",
+      "kind": "action",
+      "workflow": "move",
+      "route": null,
+      "reference_source": "hotel.js:fn:86707",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:stay_manage",
+      "original_backend_contracts": [
+        "move"
+      ],
+      "gap_ids": [
+        "MOVE_RATE_REASON"
+      ]
+    },
+    {
+      "reference_id": "h-extra",
+      "kind": "action",
+      "workflow": "charges",
+      "route": null,
+      "reference_source": "hotel.js:fn:89490",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_charge",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "h-tx-detail",
+      "kind": "action",
+      "workflow": "charges",
+      "route": null,
+      "reference_source": "hotel.js:fn:90323",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "h-charge-edit",
+      "kind": "action",
+      "workflow": "charges",
+      "route": null,
+      "reference_source": "hotel.js:fn:91387",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:discount",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "h-charge-void",
+      "kind": "action",
+      "workflow": "charges",
+      "route": null,
+      "reference_source": "hotel.js:fn:92097",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:discount",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "h-payment",
+      "kind": "action",
+      "workflow": "payments",
+      "route": null,
+      "reference_source": "hotel.js:fn:92853",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:payment_entry",
+      "original_backend_contracts": [
+        "payment",
+        "hotel_credit"
+      ],
+      "gap_ids": [
+        "VERIFIED_NONCASH_RECEIPT"
+      ]
+    },
+    {
+      "reference_id": "h-receipt",
+      "kind": "action",
+      "workflow": "payments",
+      "route": null,
+      "reference_source": "hotel.js:fn:95575",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "payment",
+        "hotel_credit"
+      ],
+      "gap_ids": [
+        "VERIFIED_NONCASH_RECEIPT"
+      ]
+    },
+    {
+      "reference_id": "h-receipt-download",
+      "kind": "action",
+      "workflow": "payments",
+      "route": null,
+      "reference_source": "hotel.js:fn:95714",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "payment",
+        "hotel_credit"
+      ],
+      "gap_ids": [
+        "VERIFIED_NONCASH_RECEIPT"
+      ]
+    },
+    {
+      "reference_id": "h-refund",
+      "kind": "action",
+      "workflow": "refund",
+      "route": null,
+      "reference_source": "hotel.js:fn:96074",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:refund",
+      "original_backend_contracts": [
+        "refund"
+      ],
+      "gap_ids": [
+        "SOURCE_LINKED_REFUND"
+      ]
+    },
+    {
+      "reference_id": "h-deposit",
+      "kind": "action",
+      "workflow": "deposits",
+      "route": null,
+      "reference_source": "hotel.js:fn:97242",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:payment_entry",
+      "original_backend_contracts": [
+        "deposits"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-split",
+      "kind": "action",
+      "workflow": "split",
+      "route": null,
+      "reference_source": "hotel.js:fn:99021",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:checkout",
+      "original_backend_contracts": [
+        "split"
+      ],
+      "gap_ids": [
+        "ITEM_PAYER_ALLOCATION"
+      ]
+    },
+    {
+      "reference_id": "h-checkout-start",
+      "kind": "action",
+      "workflow": "checkout",
+      "route": null,
+      "reference_source": "hotel.js:fn:101173",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:checkout",
+      "original_backend_contracts": [
+        "checkout",
+        "deposits",
+        "hotel_credit",
+        "invoice"
+      ],
+      "gap_ids": [
+        "COMBINED_CREDIT_CHECKOUT"
+      ]
+    },
+    {
+      "reference_id": "h-checkout-pick",
+      "kind": "action",
+      "workflow": "checkout",
+      "route": null,
+      "reference_source": "hotel.js:fn:101450",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:checkout",
+      "original_backend_contracts": [
+        "checkout",
+        "deposits",
+        "hotel_credit",
+        "invoice"
+      ],
+      "gap_ids": [
+        "COMBINED_CREDIT_CHECKOUT"
+      ]
+    },
+    {
+      "reference_id": "h-checkout-deposit",
+      "kind": "action",
+      "workflow": "checkout",
+      "route": null,
+      "reference_source": "hotel.js:fn:101645",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:checkout",
+      "original_backend_contracts": [
+        "checkout",
+        "deposits",
+        "hotel_credit",
+        "invoice"
+      ],
+      "gap_ids": [
+        "COMBINED_CREDIT_CHECKOUT"
+      ]
+    },
+    {
+      "reference_id": "h-checkout-method",
+      "kind": "action",
+      "workflow": "checkout",
+      "route": null,
+      "reference_source": "hotel.js:fn:101869",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:checkout",
+      "original_backend_contracts": [
+        "checkout",
+        "deposits",
+        "hotel_credit",
+        "invoice"
+      ],
+      "gap_ids": [
+        "COMBINED_CREDIT_CHECKOUT"
+      ]
+    },
+    {
+      "reference_id": "h-guest-edit",
+      "kind": "action",
+      "workflow": "guest-edit",
+      "route": null,
+      "reference_source": "hotel.js:fn:104985",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "guest_correction"
+      ],
+      "gap_ids": [
+        "SNAPSHOT_VS_PROFILE"
+      ]
+    },
+    {
+      "reference_id": "h-guest-note",
+      "kind": "action",
+      "workflow": "guest-note",
+      "route": null,
+      "reference_source": "hotel.js:fn:105644",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save"
+      ],
+      "gap_ids": [
+        "GUEST_NOTE_STORAGE"
+      ]
+    },
+    {
+      "reference_id": "h-register-export",
+      "kind": "action",
+      "workflow": "exports",
+      "route": null,
+      "reference_source": "hotel.js:fn:105939",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_register",
+      "original_backend_contracts": [
+        "register",
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-folio-export",
+      "kind": "action",
+      "workflow": "exports",
+      "route": null,
+      "reference_source": "hotel.js:fn:107489",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "register",
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-invoice",
+      "kind": "action",
+      "workflow": "invoice",
+      "route": null,
+      "reference_source": "hotel.js:fn:107937",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-invoice-open",
+      "kind": "action",
+      "workflow": "invoice",
+      "route": null,
+      "reference_source": "hotel.js:fn:108356",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-invoice-print",
+      "kind": "action",
+      "workflow": "invoice",
+      "route": null,
+      "reference_source": "hotel.js:fn:108416",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-invoice-share",
+      "kind": "action",
+      "workflow": "invoice",
+      "route": null,
+      "reference_source": "hotel.js:fn:109088",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-invoice-copy",
+      "kind": "action",
+      "workflow": "invoice",
+      "route": null,
+      "reference_source": "hotel.js:fn:109896",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-invoice-download",
+      "kind": "action",
+      "workflow": "invoice",
+      "route": null,
+      "reference_source": "hotel.js:fn:109983",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:folios",
+      "original_backend_contracts": [
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-hk-edit",
+      "kind": "action",
+      "workflow": "housekeeping",
+      "route": null,
+      "reference_source": "hotel.js:fn:110371",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "task",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "TASK_CREATE_CHECKLIST",
+        "SUPERVISOR_READY"
+      ]
+    },
+    {
+      "reference_id": "h-hk-next",
+      "kind": "action",
+      "workflow": "housekeeping",
+      "route": null,
+      "reference_source": "hotel.js:fn:111494",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "task",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "TASK_CREATE_CHECKLIST",
+        "SUPERVISOR_READY"
+      ]
+    },
+    {
+      "reference_id": "h-food",
+      "kind": "action",
+      "workflow": "food",
+      "route": null,
+      "reference_source": "hotel.js:fn:112641",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_charge",
+      "original_backend_contracts": [
+        "room_food"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-food-select",
+      "kind": "action",
+      "workflow": "food",
+      "route": null,
+      "reference_source": "hotel.js:fn:112867",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_charge",
+      "original_backend_contracts": [
+        "room_food"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-service-next",
+      "kind": "action",
+      "workflow": "service",
+      "route": null,
+      "reference_source": "hotel.js:fn:113295",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_service_work",
+      "original_backend_contracts": [
+        "task",
+        "room_food"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-service-detail",
+      "kind": "action",
+      "workflow": "service",
+      "route": null,
+      "reference_source": "hotel.js:fn:113506",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_service",
+      "original_backend_contracts": [
+        "task",
+        "room_food"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-business-day",
+      "kind": "action",
+      "workflow": "business-day",
+      "route": null,
+      "reference_source": "hotel.js:fn:114666",
+      "reference_classification": "A",
+      "status": "implemented-production",
+      "permission": null,
+      "original_backend_contracts": [
+        "business_day"
+      ],
+      "gap_ids": [
+        "11AM_BUCKET"
+      ]
+    },
+    {
+      "reference_id": "h-clock-change",
+      "kind": "action",
+      "workflow": "business-day",
+      "route": null,
+      "reference_source": "hotel.js:fn:115129",
+      "reference_classification": "A",
+      "status": "removed-preview-only",
+      "permission": null,
+      "original_backend_contracts": [
+        "business_day"
+      ],
+      "gap_ids": [
+        "11AM_BUCKET"
+      ]
+    },
+    {
+      "reference_id": "h-clock-pick",
+      "kind": "action",
+      "workflow": "business-day",
+      "route": null,
+      "reference_source": "hotel.js:fn:115248",
+      "reference_classification": "A",
+      "status": "removed-preview-only",
+      "permission": null,
+      "original_backend_contracts": [
+        "business_day"
+      ],
+      "gap_ids": [
+        "11AM_BUCKET"
+      ]
+    },
+    {
+      "reference_id": "h-checkin",
+      "kind": "form",
+      "workflow": "checkin",
+      "route": null,
+      "reference_source": "hotel.js:fn:73072",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "private_ids",
+        "reservation_quote",
+        "reserve",
+        "family",
+        "checkin"
+      ],
+      "gap_ids": [
+        "DAY_USE",
+        "FAMILY_ID_REQUIREMENTS"
+      ]
+    },
+    {
+      "reference_id": "h-room-save",
+      "kind": "form",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:75562",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_manage",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-room-note-save",
+      "kind": "form",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:76163",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-room-status-save",
+      "kind": "form",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:76930",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-room-delete-confirm",
+      "kind": "form",
+      "workflow": "room",
+      "route": null,
+      "reference_source": "hotel.js:fn:77733",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_manage",
+      "original_backend_contracts": [
+        "room_save",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "SOFT_DEACTIVATION"
+      ]
+    },
+    {
+      "reference_id": "h-booking-save",
+      "kind": "form",
+      "workflow": "reservation",
+      "route": null,
+      "reference_source": "hotel.js:fn:79981",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:reservation_entry",
+      "original_backend_contracts": [
+        "reserve",
+        "reservation_edit",
+        "reservation_quote",
+        "deposits"
+      ],
+      "gap_ids": [
+        "REPRICE_AMENDMENT"
+      ]
+    },
+    {
+      "reference_id": "h-cancel-save",
+      "kind": "form",
+      "workflow": "cancel",
+      "route": null,
+      "reference_source": "hotel.js:fn:82475",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:stay_manage",
+      "original_backend_contracts": [
+        "cancel",
+        "deposits",
+        "cancel_checkin"
+      ],
+      "gap_ids": [
+        "CANCELLATION_SETTLEMENT"
+      ]
+    },
+    {
+      "reference_id": "h-amend-review",
+      "kind": "form",
+      "workflow": "amend",
+      "route": null,
+      "reference_source": "hotel.js:fn:85158",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:stay_manage",
+      "original_backend_contracts": [
+        "extend",
+        "reservation_edit",
+        "reverse",
+        "charge"
+      ],
+      "gap_ids": [
+        "ATOMIC_STAY_AMENDMENT",
+        "DAY_USE"
+      ]
+    },
+    {
+      "reference_id": "h-move-review",
+      "kind": "form",
+      "workflow": "move",
+      "route": null,
+      "reference_source": "hotel.js:fn:87979",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:stay_manage",
+      "original_backend_contracts": [
+        "move"
+      ],
+      "gap_ids": [
+        "MOVE_RATE_REASON"
+      ]
+    },
+    {
+      "reference_id": "h-extra-save",
+      "kind": "form",
+      "workflow": "charges",
+      "route": null,
+      "reference_source": "hotel.js:fn:89993",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:room_charge",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "h-charge-edit-save",
+      "kind": "form",
+      "workflow": "charges",
+      "route": null,
+      "reference_source": "hotel.js:fn:91711",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:discount",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "h-charge-void-save",
+      "kind": "form",
+      "workflow": "charges",
+      "route": null,
+      "reference_source": "hotel.js:fn:92387",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:discount",
+      "original_backend_contracts": [
+        "charge",
+        "reverse"
+      ],
+      "gap_ids": [
+        "ATOMIC_CHARGE_EDIT"
+      ]
+    },
+    {
+      "reference_id": "h-payment-save",
+      "kind": "form",
+      "workflow": "payments",
+      "route": null,
+      "reference_source": "hotel.js:fn:93892",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:payment_entry",
+      "original_backend_contracts": [
+        "payment",
+        "hotel_credit"
+      ],
+      "gap_ids": [
+        "VERIFIED_NONCASH_RECEIPT"
+      ]
+    },
+    {
+      "reference_id": "h-refund-review",
+      "kind": "form",
+      "workflow": "refund",
+      "route": null,
+      "reference_source": "hotel.js:fn:96567",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:refund",
+      "original_backend_contracts": [
+        "refund"
+      ],
+      "gap_ids": [
+        "SOURCE_LINKED_REFUND"
+      ]
+    },
+    {
+      "reference_id": "h-deposit-save",
+      "kind": "form",
+      "workflow": "deposits",
+      "route": null,
+      "reference_source": "hotel.js:fn:98168",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:payment_entry",
+      "original_backend_contracts": [
+        "deposits"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-split-save",
+      "kind": "form",
+      "workflow": "split",
+      "route": null,
+      "reference_source": "hotel.js:fn:99828",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:checkout",
+      "original_backend_contracts": [
+        "split"
+      ],
+      "gap_ids": [
+        "ITEM_PAYER_ALLOCATION"
+      ]
+    },
+    {
+      "reference_id": "h-checkout",
+      "kind": "form",
+      "workflow": "checkout",
+      "route": null,
+      "reference_source": "hotel.js:fn:102205",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:checkout",
+      "original_backend_contracts": [
+        "checkout",
+        "deposits",
+        "hotel_credit",
+        "invoice"
+      ],
+      "gap_ids": [
+        "COMBINED_CREDIT_CHECKOUT"
+      ]
+    },
+    {
+      "reference_id": "h-guest-save",
+      "kind": "form",
+      "workflow": "guest-edit",
+      "route": null,
+      "reference_source": "hotel.js:fn:105451",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save",
+        "guest_correction"
+      ],
+      "gap_ids": [
+        "SNAPSHOT_VS_PROFILE"
+      ]
+    },
+    {
+      "reference_id": "h-guest-note-save",
+      "kind": "form",
+      "workflow": "guest-note",
+      "route": null,
+      "reference_source": "hotel.js:fn:105833",
+      "reference_classification": "C",
+      "status": "implemented-production",
+      "permission": "perm:guest_entry",
+      "original_backend_contracts": [
+        "guest_save"
+      ],
+      "gap_ids": [
+        "GUEST_NOTE_STORAGE"
+      ]
+    },
+    {
+      "reference_id": "h-register-export-save",
+      "kind": "form",
+      "workflow": "exports",
+      "route": null,
+      "reference_source": "hotel.js:fn:106645",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:guest_register",
+      "original_backend_contracts": [
+        "register",
+        "invoice"
+      ],
+      "gap_ids": []
+    },
+    {
+      "reference_id": "h-hk-save",
+      "kind": "form",
+      "workflow": "housekeeping",
+      "route": null,
+      "reference_source": "hotel.js:fn:111087",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "task",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "TASK_CREATE_CHECKLIST",
+        "SUPERVISOR_READY"
+      ]
+    },
+    {
+      "reference_id": "h-hk-complete",
+      "kind": "form",
+      "workflow": "housekeeping",
+      "route": null,
+      "reference_source": "hotel.js:fn:112373",
+      "reference_classification": "B",
+      "status": "implemented-production",
+      "permission": "perm:housekeeping_work",
+      "original_backend_contracts": [
+        "task",
+        "room_status",
+        "room_privacy"
+      ],
+      "gap_ids": [
+        "TASK_CREATE_CHECKLIST",
+        "SUPERVISOR_READY"
+      ]
+    }
+  ],
+  "validation": {
+    "ui": "scripts/owner_pro_hotel.test.cjs — passes",
+    "postgres": "scripts/owner_pro_hotel_pg_test.cjs — 46 semantic checks pass, disposable PostgreSQL 17.11",
+    "browser": "parent managed browser review in progress",
+    "remote_database": "not changed",
+    "deployment": "not performed",
+    "room_integration": "scripts/owner_pro_room_integration_pg_test.cjs — 9 real hotel/POS/recipe integration groups pass"
+  },
+  "constraints": [
+    "No client financial ledger or sample seed data in deployed module",
+    "No role simulation or demo clock",
+    "Private guest-ID bytes remain in memory and protected authenticated retrieval",
+    "Amounts canonical backend rupees; display paise only",
+    "Real existing configured room tax and stay tax snapshots preserved",
+    "Prior immutable entries/invoices retained; changes append audited reversal/replacement",
+    "Canonical hotel credit does not duplicate restaurant Khata",
+    "Room POS uses restaurant issue -> existing room_pos canonical effect"
+  ],
+  "historical_contract": {
+    "read": "bite_owner_pro_hotel_workspace.historical (scoped owner/manager)",
+    "write": "bite_owner_pro_hotel_command:historical_room -> existing bite_owner_historical_entries",
+    "effects": "Immutable historical register only; no live stay, occupancy, folio, receipt, stock, tax invoice",
+    "received_date": "Original actual receipt date required for any nonzero received amount",
+    "guards": "Role, named permission, folio permission, completed dates, existing overlap trigger, stable request and replay, current property"
+  },
+  "production_parity_additions": [
+    {
+      "workflow": "retained-private-copies",
+      "routes": [
+        "guest-profile",
+        "guest-id"
+      ],
+      "actions": [
+        "h-guest-documents",
+        "h-document-download",
+        "h-document-finish",
+        "h-document-remove"
+      ],
+      "forms": [
+        "h-document-upload"
+      ],
+      "contracts": [
+        "bite_guest_document_list",
+        "bite_guest_document_command",
+        "guest-document-copy",
+        "private bucket bite-guest-documents"
+      ],
+      "notes": "Existing authenticated list/read/begin/finish/forget and Owner removal; stable retry metadata and no public document URLs."
+    },
+    {
+      "workflow": "issued-invoice-pdf-share",
+      "routes": [
+        "hotel-invoice"
+      ],
+      "actions": [
+        "h-invoice-download",
+        "h-invoice-pdf",
+        "h-invoice-share",
+        "h-invoice-whatsapp",
+        "h-invoice-share-phone",
+        "h-invoice-print"
+      ],
+      "forms": [
+        "h-invoice-share-native"
+      ],
+      "contracts": [
+        "BiteHotelAccounts.invoicePDF",
+        "BiteHotelAccounts.printStatement",
+        "BiteHotelAccounts.combinedBillHTML",
+        "BiteHotelBilling.shareNumber"
+      ],
+      "notes": "Original settled invoice snapshots only; explicit device share or WhatsApp text handoff; individual original PDFs for multiple rooms."
+    }
+  ]
+}

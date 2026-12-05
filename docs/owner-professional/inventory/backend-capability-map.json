@@ -1,0 +1,1692 @@
+{
+  "route_count": 77,
+  "repository_sha": "85c2161aa4976ab49e6282cc8f80f6188f294718",
+  "project": "wedbgpybbgsszcmffoha",
+  "routes": [
+    {
+      "reference_route": "hotel",
+      "title": "होटल के कमरे",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_hotel_workspace"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:hotel_rooms",
+      "gap": "Use returned room/stay states; do not copy seven sample rooms.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "room-detail",
+      "title": "कमरे की जानकारी",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_hotel_workspace",
+        "bite_rooms",
+        "bite_stays"
+      ],
+      "writes": [
+        "bite_front_desk_command for room/stay corrections"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:hotel_rooms; write-specific permissions",
+      "gap": "Rate edits and room moves use actual guarded command, not direct updates.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "hotel-stay",
+      "title": "ठहराव का पूरा रिकॉर्ड",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_stays",
+        "bite_guests",
+        "bite_hotel_workspace"
+      ],
+      "writes": [
+        "bite_front_desk_command"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:reservations + action permissions",
+      "gap": "Reference local receipt/customer hooks must be replaced by canonical folio contracts.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "checkin",
+      "title": "नया चेक-इन",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_reservation_quote",
+        "bite_room_charge_targets",
+        "bite_hotel_workspace"
+      ],
+      "writes": [
+        "bite_booking_with_deposit",
+        "bite_property_command guest_save/reserve/checkin"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "perm:guest_entry/reservation_entry/checkin; payment_entry for advance",
+      "gap": "Preserve entry-only access and real ID upload controls.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js",
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "family-checkin",
+      "title": "परिवार / ग्रुप चेक-इन",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_hotel_workspace",
+        "bite_reservation_quote"
+      ],
+      "writes": [
+        "bite_family_booking",
+        "bite_booking_with_deposit"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "reservation_entry/checkin plus payment permission",
+      "gap": "Map group members and selected rooms to real atomic group contract; no per-room unguarded inserts.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "reservations",
+      "title": "बुकिंग",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_stays",
+        "bite_hotel_workspace"
+      ],
+      "writes": [
+        "bite_property_command reserve/cancel/no_show"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:reservations + reservation_entry/stay_manage",
+      "gap": "No-show must preserve existing arrival cutoff.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "reservation-detail",
+      "title": "बुकिंग की जानकारी",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_stays",
+        "bite_booking_groups",
+        "bite_hotel_workspace"
+      ],
+      "writes": [
+        "bite_front_desk_command",
+        "bite_property_command reservation_edit/cancel"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:reservations + stay_manage",
+      "gap": "Exact nested edit fields must respect approved stay/rate correction contracts.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "guest-register",
+      "title": "मेहमान रजिस्टर",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_guests",
+        "bite_stays",
+        "bite_guest_documents"
+      ],
+      "writes": [
+        "bite_property_command guest_save"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:guest_register; guest_entry for write",
+      "gap": "Entry permission does not imply financial or full document access.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "guest-profile",
+      "title": "मेहमान का रिकॉर्ड",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_guests",
+        "bite_stays",
+        "bite_guest_document_list"
+      ],
+      "writes": [
+        "bite_property_command guest_save"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:guest_register + guest_entry",
+      "gap": "No synthetic history or guest profiles.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "guest-id",
+      "title": "पहचान के फोटो",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_guest_document_list",
+        "bite_guest_document_read"
+      ],
+      "writes": [
+        "bite_guest_document_command + controlled storage upload"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "document-specific private.bite_document_access + guest entry/owner restrictions",
+      "gap": "Private bucket read policy is deliberately restricted; reuse Edge document delivery, not a public URL.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hotel-accounts.js",
+        "supabase/functions/guest-document-copy/index.ts"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "guest-bills",
+      "title": "मेहमान के bills",
+      "section": "hotel",
+      "reference_permission": "finance",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_folios",
+        "bite_folio_entries"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:folios",
+      "gap": "Pending receipts remain pending; render final snapshots without recalculating historical bills.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js",
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "hotel-folio",
+      "title": "Guest folio",
+      "section": "hotel",
+      "reference_permission": "finance",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_folios",
+        "bite_folio_entries"
+      ],
+      "writes": [
+        "bite_property_command charge/payment/deposit_hold/deposit_apply/deposit_return/discount/reverse/refund"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:folios + payment_entry/payment_verify/room_charge/discount/refund",
+      "gap": "Deposit application is a liability transfer, not another payment; manual refund record is not provider transfer.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js",
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "checkout",
+      "title": "चेकआउट",
+      "section": "hotel",
+      "reference_permission": "finance",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_checkout_policy_quote",
+        "bite_folios",
+        "bite_folio_entries"
+      ],
+      "writes": [
+        "bite_property_command checkout_collect/booking_checkout_collect/checkout/hotel_credit_checkout"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "perm:checkout plus role/credit guards",
+      "gap": "Hotel credit is separate private approved folio due, not generic restaurant Khata; do not tag full hotel sale as a restaurant debit.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js",
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "hotel-invoice",
+      "title": "मेहमान का bill",
+      "section": "hotel",
+      "reference_permission": "finance",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_folios.invoice_snapshot",
+        "bite_guest_link"
+      ],
+      "writes": [
+        "bite_guest_link only for authorized guest statement"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:folios",
+      "gap": "Use immutable final invoice. Print/export supported by frontend; share must use actual token contract or downloadable statement.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js",
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "hotel-group",
+      "title": "ग्रुप का ठहराव",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_booking_groups",
+        "bite_stays",
+        "bite_folios"
+      ],
+      "writes": [
+        "bite_property_command booking_bill/payer_split/split_bill/booking_checkout_collect"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:reservations/folios + checkout",
+      "gap": "Retain group allocation equality and source snapshots.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "housekeeping",
+      "title": "हाउसकीपिंग",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_rooms",
+        "bite_service_tasks"
+      ],
+      "writes": [
+        "bite_property_command room_status/room_privacy/task_update"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:housekeeping + housekeeping_work",
+      "gap": "Do not fetch folio money or guest documents for housekeeping.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "room-service",
+      "title": "रूम सर्विस",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_service_tasks",
+        "bite_room_charge_targets"
+      ],
+      "writes": [
+        "bite_property_command room_pos/task_update"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "room_service_work or room_charge as action requires",
+      "gap": "Food sale, source_order_id posting and kitchen task must remain linked once.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "hotel-history",
+      "title": "पुराने ठहराव",
+      "section": "hotel",
+      "reference_permission": "guestEntry",
+      "reference_source": "hotel.js:fn:122066",
+      "reads": [
+        "bite_stays",
+        "bite_owner_historical_entries",
+        "bite_historical_room_period"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:guest_register/folios/reporting by displayed data",
+      "gap": "Imported history cannot be treated as a new sale or collectible POS record.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "pos",
+      "title": "काउंटर बिलिंग",
+      "section": "restaurant",
+      "reference_permission": "pos",
+      "reference_source": "restaurant.js:fn:13090",
+      "reads": [
+        "orders",
+        "restaurant_order_payment_summaries",
+        "bite_pos_reports_v1"
+      ],
+      "writes": [],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "cap:restaurant_pos",
+      "gap": "Use active real records and quota result.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "new-bill",
+      "title": "नया POS बिल",
+      "section": "restaurant",
+      "reference_permission": "pos",
+      "reference_source": "restaurant.js:fn:14876",
+      "reads": [
+        "menu_items",
+        "menu_option_groups",
+        "menu_option_choices",
+        "restaurant_tables",
+        "bite_quote_menu_options_v2"
+      ],
+      "writes": [
+        "create_pos_order_with_balance_action",
+        "bite_create_pos_bill_with_service_v1",
+        "bite_property_command room_pos/pos_sale"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id; property scope required for room posting",
+      "permission": "perm:pos_entry and restaurant role; room_charge for room posting",
+      "gap": "Detailed split-tender/modifier contract needs restaurant agent mapping. Never replace guarded price/receipt writes with prototype ledger.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html",
+        "assets/owner-menu-options.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "held-bills",
+      "title": "खुले और Held बिल",
+      "section": "restaurant",
+      "reference_permission": "pos",
+      "reference_source": "restaurant.js:fn:25890",
+      "reads": [
+        "restaurant_pos_drafts"
+      ],
+      "writes": [
+        "restaurant_pos_drafts guarded CRUD"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "restaurant_pos/pos_entry",
+      "gap": "Preserve draft identity guard; holding is not a financial sale.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "bill-detail",
+      "title": "बिल और रसीद",
+      "section": "restaurant",
+      "reference_permission": "pos",
+      "reference_source": "restaurant.js:fn:38663",
+      "reads": [
+        "orders",
+        "order_items",
+        "restaurant_order_payments",
+        "restaurant_order_refunds"
+      ],
+      "writes": [
+        "Authorized payment/refund contracts only"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "restaurant_pos plus payment/refund authority",
+      "gap": "Original bill due and current customer aggregate due are distinct. Provider refund is separate.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "pos-history",
+      "title": "काउंटर की रसीदें",
+      "section": "restaurant",
+      "reference_permission": "pos",
+      "reference_source": "restaurant.js:fn:41717",
+      "reads": [
+        "orders",
+        "restaurant_order_payment_summaries",
+        "bite_pos_bill_service"
+      ],
+      "writes": [],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "cap:restaurant_pos",
+      "gap": "Reprint must not create a bill or consume quota.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "pos-historical",
+      "title": "पुराने काउंटर रिकॉर्ड",
+      "section": "restaurant",
+      "reference_permission": "pos",
+      "reference_source": "restaurant.js:fn:43049",
+      "reads": [
+        "bite_owner_historical_entries"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "reporting / current historical read boundary",
+      "gap": "Historical rows are read-only references, excluded from current posting.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-historical-entries.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "menu",
+      "title": "मेन्यू और उपलब्धता",
+      "section": "restaurant",
+      "reference_permission": "menu",
+      "reference_source": "restaurant.js:fn:48906",
+      "reads": [
+        "menu_items",
+        "menu_categories"
+      ],
+      "writes": [
+        "menu_items/menu_categories guarded CRUD"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "cap:restaurant_menu + menu_manage",
+      "gap": "Use real photo upload and actual price/availability fields.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-menu-editor.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "menu-item",
+      "title": "व्यंजन की जानकारी",
+      "section": "restaurant",
+      "reference_permission": "menu",
+      "reference_source": "restaurant.js:fn:52217",
+      "reads": [
+        "menu_items",
+        "menu_item_option_groups",
+        "menu_option_groups",
+        "menu_option_choices"
+      ],
+      "writes": [
+        "Scoped menu CRUD and existing option save logic"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "menu_manage",
+      "gap": "Variants/options require server quote snapshots; no generic JSON price acceptance.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-menu-options.js",
+        "assets/owner-dish-photo-upload.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "addons",
+      "title": "अतिरिक्त चीज़ें",
+      "section": "restaurant",
+      "reference_permission": "menu",
+      "reference_source": "restaurant.js:fn:57059",
+      "reads": [
+        "menu_option_groups",
+        "menu_option_choices",
+        "menu_item_option_groups"
+      ],
+      "writes": [
+        "Scoped existing option CRUD"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "menu_manage",
+      "gap": "Exact min/max/multiple-choice validation needs retained backend constraints.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-menu-options.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "tables",
+      "title": "टेबल और खुले बिल",
+      "section": "restaurant",
+      "reference_permission": "pos",
+      "reference_source": "restaurant.js:fn:59215",
+      "reads": [
+        "restaurant_tables",
+        "orders",
+        "restaurant_pos_drafts"
+      ],
+      "writes": [
+        "restaurant_tables guarded CRUD"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "restaurant_pos; authorized table write",
+      "gap": "Occupied-table deactivation/assignment guards exist; do not bypass.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "orders",
+      "title": "Bite ऑनलाइन ऑर्डर",
+      "section": "restaurant",
+      "reference_permission": "orders",
+      "reference_source": "restaurant.js:fn:65922",
+      "reads": [
+        "orders",
+        "bite_verified_live_order_inbox",
+        "order_financials"
+      ],
+      "writes": [
+        "Existing owner order transition/confirmation actions"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "online_food_orders/orders_manage",
+      "gap": "Do not create sample incoming orders or fake provider success.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-orders-workspace.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "order-detail",
+      "title": "ऑर्डर का पूरा विवरण",
+      "section": "restaurant",
+      "reference_permission": "orders",
+      "reference_source": "restaurant.js:fn:67609",
+      "reads": [
+        "orders",
+        "order_items",
+        "order_status_history",
+        "bite_refund_jobs"
+      ],
+      "writes": [
+        "bite_owner_notification_order_action",
+        "bite_review_order_confirmation"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "orders_manage plus cancellation rules",
+      "gap": "Refund request/status maps to backend jobs; no local activation.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-orders-workspace.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "qr-menu",
+      "title": "ग्राहक मेन्यू प्रीव्यू",
+      "section": "restaurant",
+      "reference_permission": null,
+      "reference_source": "restaurant.js:fn:76036",
+      "reads": [
+        "Public menu/restaurant records and real customer menu route"
+      ],
+      "writes": [],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Public view permitted by existing publication policy",
+      "gap": "View-only approved behavior; no invented QR destination or order flow.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "customer.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "reviews",
+      "title": "ग्राहकों की राय",
+      "section": "restaurant",
+      "reference_permission": "orders",
+      "reference_source": "restaurant.js:fn:77453",
+      "reads": [
+        "restaurant_reviews",
+        "restaurant_review_reports"
+      ],
+      "writes": [
+        "respond_restaurant_review"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Existing owner review response authority",
+      "gap": "Only persistent saved responses shown as sent.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "restaurant-reports",
+      "title": "रेस्टोरेंट बिक्री रिपोर्ट",
+      "section": "restaurant",
+      "reference_permission": "finance",
+      "reference_source": "restaurant.js:fn:80118",
+      "reads": [
+        "bite_pos_reports_v1",
+        "orders",
+        "order_financials",
+        "restaurant_order_payment_summaries"
+      ],
+      "writes": [],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "reporting and restaurant read policies",
+      "gap": "Define sales/collections/provider settlement bases separately.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "daily-book",
+      "title": "दिन का हिसाब",
+      "section": "accounts",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:13422",
+      "reads": [
+        "bite_daily_book",
+        "restaurant_cashbook_entries"
+      ],
+      "writes": [
+        "bite_property_command daybook_entry"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "cap:reporting; daybook_entry for write",
+      "gap": "Daily Book uses FINAL settled hotel bills, standalone non-online POS once; reference sale-posting basis differs. Display existing basis explicitly.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hotel-accounts.js",
+        "live-functions/private.bite_daily_book.sql"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "expenses",
+      "title": "खर्च और भुगतान",
+      "section": "accounts",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:14733",
+      "reads": [
+        "restaurant_expenses",
+        "bite_property_expenses"
+      ],
+      "writes": [
+        "Restaurant expense CRUD; property command expense"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs for hotel; restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id for outlet",
+      "permission": "Owner restaurant write; property expense_entry path where allowed",
+      "gap": "Paid-now tables have no expense payable/partial-payment ledger. Hotel expense lacks bill_path. Pay-later and partial payments need additive contracts.",
+      "classification": "B + C: existing paid expense; new payable workflow required",
+      "evidence": [
+        "assets/owner-v3-expenses.js",
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "khata",
+      "title": "ग्राहक खाता",
+      "section": "accounts",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:23892",
+      "reads": [
+        "restaurant_customers",
+        "restaurant_customer_balances",
+        "restaurant_customer_ledger",
+        "hotel_credit_list"
+      ],
+      "writes": [
+        "record_restaurant_khata_receipt",
+        "manual debit insert",
+        "hotel_credit_receipt"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id; hotel dues separately property/folio scoped",
+      "permission": "restaurant role + payment_entry; hotel credit owner/manager",
+      "gap": "Never combine hotel-approved folio dues with restaurant customer debit as a second obligation.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-v3-khata.js",
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "customer-ledger",
+      "title": "ग्राहक का स्टेटमेंट",
+      "section": "accounts",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:24926",
+      "reads": [
+        "restaurant_customer_ledger",
+        "restaurant_customer_balances"
+      ],
+      "writes": [
+        "record_restaurant_khata_receipt"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Authorized customer read + payment_entry",
+      "gap": "Existing receipt request UUID, locked customer and due cap should be reused. No invoice allocation beyond current contract.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-v3-khata.js",
+        "live-functions/public.record_restaurant_khata_receipt.sql"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "cashbook",
+      "title": "Cashbook और दिन बंद",
+      "section": "accounts",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:31909",
+      "reads": [
+        "restaurant_cashbook_entries",
+        "restaurant_cashbook_closings",
+        "bite_property_report",
+        "bite_property_shift_closings"
+      ],
+      "writes": [
+        "close_restaurant_cashbook_day",
+        "bite_property_command close_shift"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs combined property ledger or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id standalone ledger",
+      "permission": "Restaurant owner; property owner/manager with close_day",
+      "gap": "Snapshot/lock exists. Reopen does not; reference reopen needs audited additive contract or disabled state. Denominations can be UI review; snapshot must use fresh source_hash.",
+      "classification": "B + C: existing close; reopen unavailable",
+      "evidence": [
+        "assets/owner-cash-closing.js",
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "settlements",
+      "title": "Settlement और refunds",
+      "section": "accounts",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:37518",
+      "reads": [
+        "order_financials",
+        "restaurant_settlements",
+        "bite_refund_jobs",
+        "bite_provider_checks"
+      ],
+      "writes": [
+        "No Owner reconciliation mutation verified"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Owner financial view; existing broad member SELECT needs hardening",
+      "gap": "Reference manual matched/mismatch note has no Owner persistent reconciliation contract; actual payout status cannot be overwritten from UI.",
+      "classification": "B + C: read evidence exists; annotation backend required",
+      "evidence": [
+        "assets/owner-v3-settlements.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "suppliers",
+      "title": "सप्लायर खाते",
+      "section": "business",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:40653",
+      "reads": [
+        "restaurant_suppliers",
+        "restaurant_purchases",
+        "restaurant_supplier_payments"
+      ],
+      "writes": [
+        "Supplier CRUD",
+        "record_restaurant_supplier_payment"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Owner/manager supplier CRUD; owner-only payment",
+      "gap": "Payable = total - initial paid - later payments. Supplier service-expense allocation is absent; supplier history lacks property restrictive read boundary.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html",
+        "live-functions/public.record_restaurant_supplier_payment.sql"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "purchases",
+      "title": "खरीद और माल की प्राप्ति",
+      "section": "business",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:46290",
+      "reads": [
+        "restaurant_purchases",
+        "restaurant_purchase_items",
+        "restaurant_supplier_payments"
+      ],
+      "writes": [
+        "save_restaurant_purchase",
+        "record_restaurant_supplier_payment"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Owner/manager create; owner edit/pay",
+      "gap": "Full quantity auto-posts stock on purchase-item insertion. Partial goods receipt, receipt history, cancel state and retry-safe purchase creation require additive workflow.",
+      "classification": "B + C: purchase/payment exists; receiving contract missing",
+      "evidence": [
+        "index.html",
+        "live-functions/public.record_purchase_item_stock_movement.sql"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "inventory",
+      "title": "स्टॉक का नियंत्रण",
+      "section": "business",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:54583",
+      "reads": [
+        "restaurant_inventory_items",
+        "restaurant_inventory_balances"
+      ],
+      "writes": [
+        "Inventory CRUD",
+        "restaurant_stock_movements insert"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "owner/manager + inventory/stock_entry boundary",
+      "gap": "Nonnegative stock is row-locked server-side. Physical count needs expected quantity/version + request UUID and audit; current duplicate check is client-only.",
+      "classification": "B + C: stock exists; exact count/retry contract missing",
+      "evidence": [
+        "assets/owner-v3-inventory.js",
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "stock-ledger",
+      "title": "स्टॉक लेजर",
+      "section": "business",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:55747",
+      "reads": [
+        "restaurant_stock_movements",
+        "restaurant_inventory_balances"
+      ],
+      "writes": [],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "inventory read boundary",
+      "gap": "Fetch complete scoped history or paginated truthful totals; old UI loads only 100 latest movements.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-v3-inventory.js",
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "recipes",
+      "title": "Recipes और ingredient use",
+      "section": "business",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:61677",
+      "reads": [],
+      "writes": [],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Proposed inventory/stock_entry authority",
+      "gap": "No recipe tables/functions or recipe movement type in live catalog. Need mappings, immutable usage source, idempotency, shortage handling and stock audit.",
+      "classification": "C: new authorized backend required",
+      "evidence": [
+        "constraints-parsed.json",
+        "tables-parsed.json"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "wastage",
+      "title": "Wastage और नुकसान",
+      "section": "business",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:66962",
+      "reads": [
+        "restaurant_stock_movements movement_type=wastage"
+      ],
+      "writes": [
+        "restaurant_stock_movements insert"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "owner/manager + stock_entry",
+      "gap": "Positive quantity/nonnegative balance enforced; request-id retry, expected-balance review and unified audit are missing.",
+      "classification": "B + C: existing movement; stronger mutation contract required",
+      "evidence": [
+        "live-functions/public.guard_restaurant_stock_movement.sql",
+        "assets/owner-v3-inventory.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "staff",
+      "title": "कर्मचारी और टीम",
+      "section": "business",
+      "reference_permission": "staff",
+      "reference_source": "operations.js:fn:70045",
+      "reads": [
+        "restaurant_employees"
+      ],
+      "writes": [
+        "restaurant_employees scoped CRUD"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "owner/manager + staff_management/staff_entry",
+      "gap": "HR staff record is not an Auth account or property membership. Keep separate access-settings flow.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "staff-profile",
+      "title": "कर्मचारी प्रोफ़ाइल",
+      "section": "business",
+      "reference_permission": "staff",
+      "reference_source": "operations.js:fn:71252",
+      "reads": [
+        "restaurant_employees",
+        "restaurant_employee_attendance",
+        "restaurant_employee_leaves",
+        "restaurant_employee_payments"
+      ],
+      "writes": [
+        "Employee edit/status CRUD; existing salary payment safe helper"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "staff_management; owner-only salary payment",
+      "gap": "Deactivate/status updates preserve history; approved financial records immutable.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html",
+        "assets/owner-v3-staff-payments.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "attendance",
+      "title": "हाजिरी और समय",
+      "section": "business",
+      "reference_permission": "staff",
+      "reference_source": "operations.js:fn:75422",
+      "reads": [
+        "restaurant_employee_attendance",
+        "restaurant_employees"
+      ],
+      "writes": [
+        "Scoped upsert on employee/date"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "owner/manager + staff_entry",
+      "gap": "Unique employee/day and in/out ordering exist. Correction-before/after/reason audit and concurrent leave conflict contract missing.",
+      "classification": "B + C: register exists; reviewed correction missing",
+      "evidence": [
+        "assets/owner-v3-attendance.js",
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "leave",
+      "title": "छुट्टी का रजिस्टर",
+      "section": "business",
+      "reference_permission": "staff",
+      "reference_source": "operations.js:fn:78376",
+      "reads": [
+        "restaurant_employee_leaves",
+        "restaurant_employees"
+      ],
+      "writes": [
+        "Scoped insert and approve/reject update"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "owner/manager + staff_entry",
+      "gap": "No Cancelled status, overlap exclusion or automatic atomic attendance synchronization. Do not copy reference cancellation/sync behavior blindly.",
+      "classification": "B + C: leave exists; exact conflict/cancel behavior missing",
+      "evidence": [
+        "index.html",
+        "constraints-parsed.json"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "payroll",
+      "title": "वेतन, Advance और भुगतान",
+      "section": "business",
+      "reference_permission": "staff",
+      "reference_source": "operations.js:fn:82475",
+      "reads": [
+        "restaurant_employee_salary_closings",
+        "restaurant_employee_payments",
+        "restaurant_employees"
+      ],
+      "writes": [
+        "owner_close_employee_salary_month",
+        "safe fixed-ID employee payment insert"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Restaurant owner for approval/payment; staff read narrower",
+      "gap": "Approval supports completed months only, permanent. Draft/prepare persistence and recall not present. Payment retry ID survives current JS session only, not refresh.",
+      "classification": "B + C: approved closing/payment exists; draft/recall/recovery gaps",
+      "evidence": [
+        "assets/owner-v3-salary-closing.js",
+        "assets/owner-v3-salary-closing-ui.js",
+        "assets/owner-v3-staff-payment-safe-save.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "reports",
+      "title": "Business reports",
+      "section": "business",
+      "reference_permission": "finance",
+      "reference_source": "operations.js:fn:91258",
+      "reads": [
+        "bite_daily_book",
+        "bite_property_report",
+        "bite_pos_reports_v1",
+        "canonical stock/attendance ledgers"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs or restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id based on chosen report",
+      "permission": "cap:reporting; separate staff/inventory visibility",
+      "gap": "Saved report presets have no verified backend. Financial report bases differ and must be labelled. Export only full verified rows.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hotel-accounts.js",
+        "assets/owner-v3-collections.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "expense-entry",
+      "title": "खर्च दर्ज करें",
+      "section": "accounts",
+      "reference_permission": "expenseEntry",
+      "reference_source": "operations.js:fn:97403",
+      "reads": [
+        "No expense history required"
+      ],
+      "writes": [
+        "bite_property_command expense through private.bite_record_staff_property_expense"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "perm:expense_entry; hotel/hybrid only in narrow current contract",
+      "gap": "Restaurant expense entry remains owner-only; property RPC returns confirmation without finance history.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "supabase/migrations/20261128044500_staff_hotel_expense_entry.sql"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "home",
+      "title": "Owner workspace",
+      "section": "home",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:5807",
+      "reads": [
+        "bite_owner_context",
+        "bite_hotel_workspace",
+        "bite_property_report",
+        "scoped restaurant sources"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Only data allowed by returned permissions",
+      "gap": "No seeded KPI, occupancy or sales. Separate entry-only state from finance totals.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-dashboard.js",
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "more",
+      "title": "सभी काम एक जगह",
+      "section": "home",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:8164",
+      "reads": [
+        "bite_owner_context and current authorized capabilities"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Current capability and role intersection",
+      "gap": "Navigation only; no business mutation.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-mobile-navigation.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "settings",
+      "title": "Settings",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:11122",
+      "reads": [
+        "bite_properties",
+        "restaurants",
+        "bite_owner_context"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Owner/settings authority",
+      "gap": "Settings hub cannot widen staff grants.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js",
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "property-profile",
+      "title": "प्रॉपर्टी की जानकारी",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:12299",
+      "reads": [
+        "bite_properties",
+        "restaurants"
+      ],
+      "writes": [
+        "bite_property_command config",
+        "restaurant change request where identity approval required"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Owner manage_modules",
+      "gap": "Keep approval-controlled restaurant identity separate from property profile.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js",
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "business-modules",
+      "title": "कारोबार के अनुसार workspace",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:14043",
+      "reads": [
+        "bite_properties.capabilities"
+      ],
+      "writes": [
+        "bite_property_command config"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Owner manage_modules",
+      "gap": "Backend blocks unsafe module changes with pending operations; do not save local flags only.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "operating-hours",
+      "title": "खुलने का समय और delivery",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:15624",
+      "reads": [
+        "restaurants opening_time/closing_time and availability fields"
+      ],
+      "writes": [
+        "Existing restaurant availability settings writes"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Owner operational settings authority",
+      "gap": "Reference per-week hours schema not verified; map actual supported fields or add explicit backend.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "hotel-settings",
+      "title": "होटल के नियम",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:18254",
+      "reads": [
+        "bite_properties hotel_policy/checkin_time/checkout_time"
+      ],
+      "writes": [
+        "bite_property_command policy_save/config"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Owner manage_modules",
+      "gap": "No tax/legal inference; use retained approved policy.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hospitality.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "billing-settings",
+      "title": "Billing और receipt",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:19543",
+      "reads": [
+        "bite_properties.tax_profile",
+        "bite_invoice_series"
+      ],
+      "writes": [
+        "bite_property_command billing_settings"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Owner-only action",
+      "gap": "Property room-tax calculations are existing business semantics; do not replace with prototype tax math.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-hotel-accounts.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "access-settings",
+      "title": "कर्मचारी की अनुमति",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:21890",
+      "reads": [
+        "bite_property_members",
+        "bite_property_staff_permissions",
+        "bite_owner_context"
+      ],
+      "writes": [
+        "bite_save_staff_access"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs plus linked outlet membership",
+      "permission": "Property owner; manager/cashier outlet provisioning only",
+      "gap": "Preview role toggles are not production authorization. Accountant lacks automatic restaurant membership and owner-only payments remain owner-only.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-access-controls.js",
+        "live-functions/private.bite_save_staff_access.sql"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "notification-settings",
+      "title": "सूचनाएँ",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:23542",
+      "reads": [
+        "Actual push device/permission health APIs"
+      ],
+      "writes": [
+        "bite-owner-push-register Edge Function and existing preference implementation"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs authenticated actor",
+      "permission": "Authenticated authorized staff; device-specific",
+      "gap": "No verified generic DB preference object matching all preview toggles; map existing settings explicitly.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html",
+        "supabase/functions/bite-owner-push-health/index.ts"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "notifications",
+      "title": "Notifications",
+      "section": "settings",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:24877",
+      "reads": [
+        "Actual orders/status changes and notification delivery state"
+      ],
+      "writes": [
+        "Existing acknowledgement/status actions only"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id or property as actual source",
+      "permission": "Relevant source read/action permission",
+      "gap": "No generic sample notification feed persisted table exposed to owner; do not read backend-only push event tables directly.",
+      "classification": "A + B/C: real source notifications; generic feed needs source mapping",
+      "evidence": [
+        "assets/owner-order-burst.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "account-settings",
+      "title": "Account और data",
+      "section": "settings",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:25609",
+      "reads": [
+        "Supabase Auth session and actual profile"
+      ],
+      "writes": [
+        "Existing Auth update/sign-out flow"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs authenticated actor",
+      "permission": "Own account only",
+      "gap": "No fake change password/save status; do not touch secrets in browser.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "change-requests",
+      "title": "Business change requests",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:26595",
+      "reads": [
+        "restaurant_change_requests"
+      ],
+      "writes": [
+        "Existing scoped restaurant change request insert"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id",
+      "permission": "Existing owner request authority",
+      "gap": "Admin approval decision remains existing Admin flow.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "index.html"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "subscription",
+      "title": "Plan और usage",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:29109",
+      "reads": [
+        "bite_owner_subscription_catalog",
+        "bite_property_trial_usage",
+        "paid/sandbox status Edge Functions"
+      ],
+      "writes": [
+        "bite-paid-subscription-checkout/verify or sandbox only within authorized rollout"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Active property owner; service-only paid RPCs",
+      "gap": "Live readiness/kill-switch/credentials/pilot membership not queried. No fake success; do not enable paid sales from layout work.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-subscription.js",
+        "supabase/functions/bite-paid-subscription-checkout/index.ts"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "integrations",
+      "title": "Connections",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:40122",
+      "reads": [
+        "Existing provider health/read-only configuration surface"
+      ],
+      "writes": [
+        "Only existing authorized server integration setup"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Owner and service-specific authority",
+      "gap": "Arbitrary preview connection toggles lack a backend readiness contract; keep unavailable or status-only until mapped.",
+      "classification": "A + B/C: source-specific integration wiring required",
+      "evidence": [
+        "supabase/functions/bite-cashfree-operations/index.ts"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "support",
+      "title": "Help & Support",
+      "section": "settings",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:41781",
+      "reads": [
+        "owner_support_tickets",
+        "owner_support_ticket_events"
+      ],
+      "writes": [
+        "Scoped support ticket insert/events"
+      ],
+      "scope": "restaurant_id from an authorized mapped outlet / restaurant_members; do not substitute property_id authenticated requester",
+      "permission": "Existing support ticket policies",
+      "gap": "Use actual returned ticket reference and status; no local fake submission.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "assets/owner-support-tickets.js"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "audit-log",
+      "title": "Activity history",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:45408",
+      "reads": [
+        "bite_unified_audit",
+        "bite_audit_search",
+        "bite_operation_audit",
+        "bite_property_audit"
+      ],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "reporting/Owner scope as existing RPC requires",
+      "gap": "Attendance, leave, stock movements, supplier payments and salary approvals lack some unified audit coverage; add evidence for new mutation contracts.",
+      "classification": "B: existing real backend; presentation/wiring required",
+      "evidence": [
+        "triggers-parsed.json"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "data-tools",
+      "title": "Demo data और backup",
+      "section": "settings",
+      "reference_permission": "settings",
+      "reference_source": "shell.js:fn:46205",
+      "reads": [
+        "Authorized current data export sources; bite_owner_data_preview separately"
+      ],
+      "writes": [
+        "No demo reset/import allowed; delete RPC is separate destructive workflow"
+      ],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Owner plus explicit deletion checks",
+      "gap": "Prototype local JSON restore/reset must not be copied; backup export is not database backup/PITR.",
+      "classification": "D: prototype import/reset; real safe export requires scoped wiring",
+      "evidence": [
+        "rpc_signatures-parsed.json"
+      ],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "preview-guide",
+      "title": "पूरे flows खुद आज़माएँ",
+      "section": "guide",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:51149",
+      "reads": [],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Documentation only",
+      "gap": "Remove demo mutation presets; use help content without creating fake business records.",
+      "classification": "D/A: prototype scenario runner; static help only",
+      "evidence": [],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "market-comparison",
+      "title": "Market comparison और सुधार",
+      "section": "guide",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:53730",
+      "reads": [],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Documentation only",
+      "gap": "Static reference/research content can remain; not a claimed backend feature.",
+      "classification": "A: static information",
+      "evidence": [],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "function-explorer",
+      "title": "सभी screens और functions",
+      "section": "guide",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:56834",
+      "reads": [],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Authorized navigation only",
+      "gap": "Use route documentation, remove fake role switch and sample state mutations.",
+      "classification": "A/D: navigation reference; prototype controls excluded",
+      "evidence": [],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "layout-guide",
+      "title": "Layout overview",
+      "section": "guide",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:57332",
+      "reads": [],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Documentation only",
+      "gap": "Static layout overview, no live business state.",
+      "classification": "A: static information",
+      "evidence": [],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "empty-state",
+      "title": "नई शुरुआत की screen",
+      "section": "guide",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:57479",
+      "reads": [],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Actual route permission",
+      "gap": "Use as actual empty-result component; never seed fake records to exit it.",
+      "classification": "A: visual state only",
+      "evidence": [],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "loading-state",
+      "title": "Loading state preview",
+      "section": "guide",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:57757",
+      "reads": [],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Actual route permission",
+      "gap": "Use during real asynchronous requests, not a permanent fake loading demo.",
+      "classification": "A: visual state only",
+      "evidence": [],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    },
+    {
+      "reference_route": "offline-state",
+      "title": "Connection / retry preview",
+      "section": "guide",
+      "reference_permission": null,
+      "reference_source": "shell.js:fn:58173",
+      "reads": [],
+      "writes": [],
+      "scope": "property_id from bite_owner_context; explicit outlet mapping via bite_property_outlets, never interchangeable IDs",
+      "permission": "Actual route permission",
+      "gap": "Retry the failed scoped load, do not mark money writes successful offline.",
+      "classification": "A: visual/retry state only",
+      "evidence": [],
+      "verification": "Metadata + named live function source + repository inspection. No business record reads or runtime write/role tests."
+    }
+  ]
+}

@@ -1,6 +1,7 @@
 /* Restaurant menu context and mobile category jump. No invented offers/ETAs. */
 (function(root){
  'use strict';
+ const food=typeof module!=='undefined'&&module.exports?require('./bite-food-types.js'):root.BiteFoodTypes;
  function readClock(value){
   const m=/^([01]\d|2[0-4]):([0-5]\d)(?::[0-5]\d(?:\.\d+)?)?$/.exec(String(value||''));
   if(!m)return null;
@@ -15,6 +16,10 @@
    .formatToParts(new Date(instant));
   const clock=Object.fromEntries(parts.map(p=>[p.type,p.value]));
   const now=Number(clock.hour)*60+Number(clock.minute);
+  const local=new Date(Number(instant)+330*60*1000);
+  if(open>close&&now<close)local.setUTCDate(local.getUTCDate()-1);
+  const days=restaurant.owner_open_weekdays,weekday=local.getUTCDay()||7;
+  if(days!==undefined&&(!Array.isArray(days)||!days.every(d=>Number.isInteger(d)&&d>=1&&d<=7)||!days.includes(weekday)))return null;
   if(open<close)return now>=open&&now<close?close-now:null;
   if(now>=open)return 1440-now+close;
   if(now<close)return close-now;
@@ -70,7 +75,8 @@
  let lastFocus=null,lastRestaurantId=null,loadedItems=[],jumpOpen=false;
 
  function updateFacts(restaurant,items){
-  const hasMenu=menuIsVegetarian(items);
+  const hasMenu=food.pureVegMenu(restaurant,items);
+  vegetarian.textContent='● 100% Pure Vegetarian';
   vegetarian.hidden=!hasMenu;
   const prepMinutes=Number(restaurant?.estimated_prep_minutes);
   prep.hidden=!(Number.isFinite(prepMinutes)&&prepMinutes>0&&prepMinutes<=480);

@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# Private, encrypted PostgreSQL logical dump. No production restore is performed.
+set -euo pipefail
+umask 077
+fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
+[[ $# -eq 2 ]] || fail 'Usage: bite-private-backup.sh PRIVATE_OUTPUT_DIRECTORY VERIFIED_GPG_FINGERPRINT'
+for cmd in pg_dump pg_restore gpg sha256sum mktemp; do command -v "$cmd" >/dev/null || fail "$cmd is required"; done
+[[ -n ${PGHOST:-} && -n ${PGUSER:-} && -n ${PGDATABASE:-} ]] || fail 'Configure PGHOST, PGUSER and PGDATABASE in your private terminal.'
+[[ ${PGSSLMODE:-} == verify-full ]] || fail 'Set PGSSLMODE=verify-full and configure the trusted server certificate.'
+[[ -z ${PGPASSWORD:-} ]] || fail 'Use a private .pgpass/PGPASSFILE rather than PGPASSWORD.'
+[[ -d "$1" && ! -L "$1" ]] || fail 'Create a private output directory outside your Git repository.'
+out=$(cd -- "$1" && pwd -P)
+if command -v git >/dev/null && git -C "$out" rev-parse --is-inside-work-tree >/dev/null 2>&1; then fail 'Output must be outside any Git working tree.'; fi
+fingerprint=$(printf '%s' "$2" | tr '[:lower:]' '[:upper:]')
+[[ "$fingerprint" =~ ^([A-F0-9]{40}|[A-F0-9]{64})$ ]] || fail 'Provide the full, independently verified OpenPGP fingerprint.'
+gpg --batch --with-colons --fingerprint --list-keys "$fingerprint" | awk -F: -v f="$fingerprint" '$1=="fpr" && $10==f {ok=1} END {exit !ok}' || fail 'Verified recipient is not present in the local keyring.'
+stamp=$(date -u +%Y%m%dT%H%M%SZ)
+target="$out/BITE-db-$stamp.dump.gpg"
+[[ ! -e "$target" && ! -e "$target.sha256" ]] || fail 'Archive already exists; choose a new capture.'
+tmp=$(mktemp -d "$out/.bite-backup.XXXXXXXX")
+trap 'rm -rf -- "$tmp"' EXIT
+printf 'Capturing a single PostgreSQL snapshot; no plaintext file is written.\n' >&2
+# Use a full custom-format pg_dump. Do not ignore any dump failure or exclude
+# schemas automatically. Supabase-managed objects may require a compatible target.
+pg_dump --no-password --format=custom --lock-wait-timeout=10s | \
+  gpg --batch --yes --trust-model always --recipient "$fingerprint" --encrypt --output "$tmp/archive.gpg"
+[[ -s "$tmp/archive.gpg" ]] || fail 'Empty encrypted archive.'
+# Verify decryption and every archive entry can be decoded to SQL, without
+# persisting unencrypted data. Requires the private key locally; not a restore.
+gpg --decrypt "$tmp/archive.gpg" | pg_restore --file=/dev/null
+# Publish the completed archive only after both pipeline stages succeed.
+ln -- "$tmp/archive.gpg" "$target"
+( cd -- "$out"; sha256sum "$(basename -- "$target")" > "$tmp/checksum" )
+ln -- "$tmp/checksum" "$target.sha256"
+printf 'Verified encrypted archive: %s\n' "$target"
+printf 'Still required: restore into a separately approved isolated Supabase-compatible database; verify row counts, constraints, RLS, application flows, and separately back up Storage objects/configuration.\n'

@@ -53,18 +53,51 @@
   const paid=valid.filter(x=>type(x)==='paid');
   const other=valid.filter(x=>type(x)==='other'||type(x)==='unverified');
   function total(rows){let sum=0;for(const x of rows){sum+=values.get(x);if(!Number.isSafeInteger(sum))return null;}return sum/100;}
+  const bankReceipts=new Map();
+  for(const entry of received){
+   if(group(entry.method)!=='bank')continue;
+   const label=String(entry.account_note||'').trim();
+   const key=label.toLocaleLowerCase();
+   let account=bankReceipts.get(key);
+   if(!account){account={label,entries:[]};bankReceipts.set(key,account)}
+   account.entries.push(entry);
+  }
+  const accounts=[...bankReceipts.values()].map(account=>({label:account.label,amount:total(account.entries)}));
   const totals=[total(received),total(paid),total(other)];
-  if(totals.includes(null))return invalid();
-  return {entries:valid,received:totals[0],paid:totals[1],other:totals[2],
+  if(totals.includes(null)||accounts.some(account=>account.amount===null))return invalid();
+  return {entries:valid,accounts,received:totals[0],paid:totals[1],other:totals[2],
    receiptCount:received.length,paymentCount:paid.length,excludedCount:other.length};
  }
+ const validDay=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T12:00:00Z'))&&new Date(s+'T12:00:00Z').toISOString().slice(0,10)===s;
+ function validPeriod(report){return !!report&&validDay(report.from)&&validDay(report.to)&&report.from<=report.to&&Array.isArray(report.journal)&&report.journal.every(x=>x&&validDay(x.day)&&x.day>=report.from&&x.day<=report.to);}
+ // The backend emits a dense, chronological day series, including zero-activity days.
+ function validDailyTotals(report){
+  if(!validPeriod(report)||!Array.isArray(report.days)||!report.days.length)return false;
+  const start=Date.parse(report.from+'T12:00:00Z'),end=Date.parse(report.to+'T12:00:00Z'),count=(end-start)/86400000+1;
+  if(!Number.isSafeInteger(count)||report.days.length!==count)return false;
+  const fields=['gross_sales','expenses','staff_advance','cash_balance','online_balance','profit'];
+  const totals={gross_sales:0,expenses:0,staff_advance:0,profit:0};
+  for(let i=0;i<count;i++){
+   const row=report.days[i],day=new Date(start+i*86400000).toISOString().slice(0,10);
+   if(!row||row.day!==day)return false;
+   for(const field of fields){
+    const value=row[field];
+    if(!(typeof value==='number'||typeof value==='string'&&value.trim()!==''))return false;
+    const amount=Number(value),cents=Math.round(amount*100);
+    if(!Number.isFinite(amount)||!Number.isSafeInteger(cents)||Math.abs(amount*100-cents)>0.00001)return false;
+    if(Object.hasOwn(totals,field)){totals[field]+=cents;if(!Number.isSafeInteger(totals[field]))return false;}
+   }
+  }
+  return true;
+ }
  function render(target,report,options={}){
-  if(!target||!report||!Array.isArray(report.journal))return false;
+  if(!target)return false;
+  if(!validPeriod(report)){target.textContent='Collections period could not be verified. Refresh Daily Book.';return false;}
   const from=String(report.from||''),to=String(report.to||''),scope=String(options.scope||'');
   if(!/^\d{4}-\d{2}-\d{2}$/.test(from)||!/^\d{4}-\d{2}-\d{2}$/.test(to)||!scope)return false;
   const selected={method:'all',source:'all'}; // A02 parent is the only record-date control.
   let active=true;
-  const visible=()=>active&&options.scope===scope;
+  const visible=()=>active&&target.isConnected!==false&&options.scope===scope&&(!options.isCurrent||options.isCurrent());
   function draw(){
    if(!visible())return;
    const sum=summarize(report.journal,selected.method,'',selected.source);
@@ -88,6 +121,9 @@
       '</span><span>Record: '+enc(String(x.id||'').slice(0,12))+'</span>'+
       (x.account_note?'<span>Account: '+enc(x.account_note)+'</span>':'')+sourceButton+'</div></details>';
     }).join(''):'<p class="v3-money-empty">No recorded movements for these filters. Change date, method or source.</p>';
+   const accounts=selected.method==='bank'&&sum.accounts?.length?
+    '<details class="v3-money-row"><summary><b>Confirmed receipts by receiving account</b></summary><div class="v3-money-detail">'+
+    sum.accounts.map(account=>'<span>'+enc(account.label||'Account not recorded')+' · <strong>'+money(account.amount)+'</strong></span>').join('')+'</div></details>':'';
    target.innerHTML='<div class="v3-money-heading"><div><h2>Collections</h2><p>Money movement date · source-linked records</p></div>'+
     '<small>'+enc(from)+' → '+enc(to)+'</small></div><div class="v3-money-filter-row">'+
     '<label>Source<select data-v3-money-source-filter>'+Object.entries(sources).map(([k,label])=>
@@ -98,7 +134,7 @@
     '</strong><small>'+sum.receiptCount+' confirmed receipts</small></div><div><span>Paid out</span><strong>'+money(sum.paid)+
     '</strong><small>'+sum.paymentCount+' posted outgoing movements</small></div></div>'+
     '<p class="v3-money-note">'+(sum.excludedCount?sum.excludedCount+' other or unverified entries are shown below but excluded from Received. ':'')+
-    'Opening balances, transfers and refundable deposits are not sales. Gateway receivables are separate from settled money.</p>'+entries);
+    'Opening balances, transfers and refundable deposits are not sales. Gateway receivables are separate from settled money.</p>'+accounts+entries);
   }
   target.addEventListener('click',event=>{
    if(!visible())return;
@@ -110,7 +146,7 @@
    if(source){
     const record=report.journal.find(x=>x.source_type===source.dataset.v3MoneySource&&
       String(x.id)===source.dataset.v3MoneyId);
-    if(record&&visible()&&typeof options.onOpen==='function')options.onOpen(record);
+    if(record&&visible()&&!summarize(report.journal).error&&typeof options.onOpen==='function')options.onOpen(record);
    }
   });
   target.addEventListener('change',event=>{
@@ -123,7 +159,7 @@
   draw();
   return {dispose(){active=false},draw};
  }
- const api={type,group,summarize,render};
+ const api={type,group,summarize,validPeriod,validDailyTotals,render};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BiteV3Collections=api;
 })(typeof window!=='undefined'?window:globalThis);

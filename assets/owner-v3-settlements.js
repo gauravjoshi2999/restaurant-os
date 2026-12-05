@@ -7,12 +7,13 @@
  const digits=s=>String(s||'').replace(/[^0-9a-f]/gi,'');
  const idOK=s=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(s||''));
  const cents=v=>{
-  if(v==null||v==='')return null;
+  if(typeof v!=='number'&&!(typeof v==='string'&&v.trim()))return null;
   const n=Number(v),rounded=Math.round(n*100);
   return Number.isFinite(n)&&n>=0&&Number.isSafeInteger(rounded)&&Math.abs(n*100-rounded)<0.001?rounded:null;
  };
  const money=c=>c==null?'—':'₹'+(c/100).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
  const stamp=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}/.test(s)?s.slice(0,10):'Date unknown';
+ const checkedTime=s=>typeof s==='string'&&s.trim()&&Number.isFinite(Date.parse(s))?Date.parse(s):null;
  const verifiedStatus=s=>['PAID','SUCCESS','CAPTURED','COMPLETED'].includes(String(s||'').toUpperCase());
  const formatStatus=s=>String(s||'not reported').replace(/_/g,' ').replace(/\b\w/g,c=>c.toUpperCase());
  const shortRef=s=>String(s||'').length>6?'••••'+String(s).slice(-6):String(s||'—');
@@ -61,17 +62,22 @@
   const checksByOrder=new Map();
   for(const check of checks){
    if(!idOK(check.order_id))continue;
-   const previous=checksByOrder.get(check.order_id);
-   if(!previous||String(check.checked_at||'')>String(previous.checked_at||''))checksByOrder.set(check.order_id,check);
+   const time=checkedTime(check.checked_at),previous=checksByOrder.get(check.order_id);
+   if(time===null){checksByOrder.set(check.order_id,{invalid:true});continue;}
+   if(previous?.invalid)continue;
+   if(!previous||time>checkedTime(previous.checked_at))checksByOrder.set(check.order_id,check);
+   else if(time===checkedTime(previous.checked_at)&&(check.collection_status!==previous.collection_status||cents(check.collection_amount)!==cents(previous.collection_amount)))checksByOrder.set(check.order_id,{invalid:true});
   }
   const paymentIds=new Set();
   let recordedPaid=0,providerChecked=0,reviewNeeded=0;
   const payments=financials.map(f=>{
    if(!idOK(f.order_id)||paymentIds.has(f.order_id))throw Error('Duplicate or invalid online payment source.');
    paymentIds.add(f.order_id);
-   const amount=cents(f.customer_payable_amount),paid=f.payment_status==='paid',check=checksByOrder.get(f.order_id);
+   // A provider-confirmed refund does not erase the historical collection.
+   // Track original paid value and the refund as separate financial facts.
+   const amount=cents(f.customer_payable_amount),paid=['paid','partially_refunded','refunded'].includes(f.payment_status),check=checksByOrder.get(f.order_id);
    if(amount===null)throw Error('Invalid customer payable amount in source financials.');
-   const checked=paid&&!!check?.checked_at&&verifiedStatus(check.collection_status)&&
+   const checked=paid&&checkedTime(check?.checked_at)!==null&&verifiedStatus(check.collection_status)&&
      cents(check.collection_amount)===amount;
    if(paid){recordedPaid+=amount;if(checked)providerChecked+=amount;else reviewNeeded++;}
    const order=orderLookup.get(f.order_id);
@@ -83,12 +89,15 @@
   const refundRows=refunds.slice().sort((a,b)=>String(b.created_at||'').localeCompare(String(a.created_at||'')))
    .map(x=>({...x,displayCode:orderLookup.get(x.order_id)?.code||payments.find(p=>p.order_id===x.order_id)?.displayCode||'Order '+String(x.order_id||'').slice(0,8).toUpperCase()}));
   return {payments,settlements:settlementRows,refunds:refundRows,recordedPaid,providerChecked,
-   reviewNeeded,pendingRefunds:refundRows.filter(x=>!['completed','refunded','failed','cancelled'].includes(String(x.status||'').toLowerCase())).length};
+   reviewNeeded,pendingRefunds:refundRows.filter(x=>!providerRefundConfirmed(x)&&String(x.status||'').toLowerCase()!=='cancelled').length};
  }
+ function providerRefundConfirmed(row){return !!String(row.provider_refund_id||'').trim()&&checkedTime(row.provider_checked_at)!==null&&['SUCCESS','COMPLETED','REFUNDED'].includes(String(row.provider_status||'').toUpperCase());}
  function refundLabel(row){
   const provider=String(row.provider_status||'').toUpperCase();
-  if(row.provider_refund_id&&row.provider_checked_at&&['SUCCESS','COMPLETED','REFUNDED'].includes(provider))
+  if(providerRefundConfirmed(row))
    return 'Provider reports refund processed · bank credit unverified';
+  if(provider==='NOT_INITIATED'&&checkedTime(row.provider_checked_at)!==null)
+   return 'Cashfree: refund not initiated as of '+stamp(row.provider_checked_at)+' · '+(row.status==='approved'?'Bite approved':'Bite review pending');
   if(['FAILED','ERROR'].includes(provider))return 'Provider reported failure · follow up';
   if(row.status==='approved')return 'Approved in Bite · provider refund unverified';
   if(row.status==='pending_approval')return 'Awaiting approval in Bite';
@@ -112,7 +121,7 @@
   if(!summary.payments.length)return '<p class="a06-empty">No own-platform order financial records for this outlet.</p>';
   return '<div class="a06-list">'+summary.payments.map(f=>{
    const matched=summary.refunds.filter(x=>x.order_id===f.order_id);
-   return '<details class="a06-record"><summary><span class="a06-main"><strong>'+esc(f.displayCode)+'</strong><small>'+esc(stamp(f.created_at))+' · '+esc(f.providerChecked?'Cashfree check recorded':f.paid?'Bite paid · verification pending':formatStatus(f.payment_status))+'</small></span><span class="a06-amount">'+esc(money(f.amountCents))+'</span></summary>'+
+   return '<details class="a06-record"><summary><span class="a06-main"><strong>'+esc(f.displayCode)+'</strong><small>'+esc(stamp(f.created_at))+' · '+esc(['partially_refunded','refunded'].includes(f.payment_status)?'Refund recorded; original payment retained':f.providerChecked?'Cashfree check recorded':f.paid?'Bite paid · verification pending':formatStatus(f.payment_status))+'</small></span><span class="a06-amount">'+esc(money(f.amountCents))+'</span></summary>'+
     '<div class="a06-detail"><p>Customer paid in Bite: <strong>'+esc(f.paid?'Recorded':'Not confirmed')+'</strong></p>'+
     '<p>Provider evidence: <strong>'+esc(f.providerChecked?'Matching recorded Cashfree check':'Not independently verified')+'</strong></p>'+
     '<p>Commission: '+esc(money(cents(f.commission_amount)))+' · Actual provider fee: '+esc(money(cents(f.provider_fee_actual)))+'</p>'+
@@ -158,25 +167,28 @@
    '<p class="a06-footnote">Payment and refund status comes from existing Bite and provider-check records. A reference, screenshot or approval alone never proves bank credit. For unresolved money, quote the order code when contacting Bite support.</p>'+
    (notice?'<p class="a06-notice" role="status">'+esc(notice)+'</p>':'');
  }
- let host=null,token=0,ctx=null,summary=null,selected='payments',busy=false;
+ let host=null,token=0,ctx=null,summary=null,selected='payments',busy=false,watchTimer=null,lastDigest=null;
  function validSession(c){
   const current=c?.getSession?.()||{};
   return !!c?.restaurantId&&idOK(c.restaurantId)&&!!c.userId&&current.userId===c.userId&&
    current.restaurantId===c.restaurantId&&current.role==='owner';
  }
  function active(c,n){return token===n&&host===c.el&&validSession(c);}
- async function refresh(){
-  if(!ctx||!host)return;
-  const c=ctx,n=++token;summary=null;busy=true;
+ async function refresh(silent=false){
+  if(!ctx||!host||(silent&&busy))return;
+  const c=ctx,n=++token;if(!silent)summary=null;busy=true;
   if(!validSession(c)){host.innerHTML='<p role="alert">Owner settlement access is unavailable.</p>';busy=false;return;}
-  host.innerHTML='<p class="a06-loading" role="status">Loading this outlet’s recorded payments, settlements and refunds…</p>';
+  if(!silent)host.innerHTML='<p class="a06-loading" role="status">Loading this outlet’s recorded payments, settlements and refunds…</p>';
   try{
    const data=await load(c.client,c.restaurantId,()=>active(c,n));
    if(!active(c,n))return;
+   const digest=JSON.stringify([data.financials,data.settlements,data.refunds,data.checks]);
+   if(silent&&lastDigest===digest)return;
    summary=reconcile(data,c.restaurantId,c.getOrders?.()||[]);
-   render(host,summary,selected);
+   lastDigest=digest;render(host,summary,selected);
   }catch(e){
    if(!active(c,n))return;
+   if(silent&&summary){render(host,summary,selected,'Auto-refresh unavailable. Showing the last verified Bite records.');return;}
    summary=null;
    host.innerHTML='<div class="a06-error" role="alert"><h2>Settlement records unavailable</h2><p>'+
      esc(e?.message||'Network error')+'</p><p>No amount or payout status was guessed.</p>'+
@@ -198,15 +210,29 @@
    }else copy.textContent='Select the order reference above';
   }
  }
+ function watchRefresh(){
+  if(ctx&&host&&host.isConnected&&validSession(ctx)&&root.document?.visibilityState==='visible')
+   void refresh(true);
+ }
+ function stopWatch(){
+  if(watchTimer!==null){root.clearInterval?.(watchTimer);watchTimer=null;}
+  root.removeEventListener?.('focus',watchRefresh);
+ }
  function open(input){
   if(!input?.el)return;
+  stopWatch();
   if(host&&host!==input.el)host.removeEventListener('click',click);
   if(host!==input.el)input.el.addEventListener('click',click);
-  host=input.el;ctx=input;selected='payments';return refresh();
+  host=input.el;ctx=input;selected='payments';lastDigest=null;
+  if(root.document&&typeof root.setInterval==='function'){
+   watchTimer=root.setInterval(watchRefresh,30000);
+   root.addEventListener?.('focus',watchRefresh);
+  }
+  return refresh();
  }
  function clear(){
-  token++;if(host){host.removeEventListener('click',click);host.replaceChildren();}
-  host=null;ctx=null;summary=null;selected='payments';busy=false;
+  stopWatch();token++;if(host){host.removeEventListener('click',click);host.replaceChildren();}
+  host=null;ctx=null;summary=null;selected='payments';busy=false;lastDigest=null;
  }
  const api={open,refresh,clear,cents,load,reconcile,refundLabel,render,timeline,validSession};
  if(typeof module==='object'&&module.exports)module.exports=api;

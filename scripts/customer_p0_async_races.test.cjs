@@ -15,8 +15,8 @@ const checkoutGuard=extract('function biteCheckoutOpenMatches(', 'async function
 const checkout=extract('async function openCheckout(){', "$('savedAddress').addEventListener");
 const orderGuard=extract('function biteCurrentOrderRequest(', 'function showCustomerView(');
 const orders=extract('async function loadMyOrders(){', 'async function loadOrderDetail(');
-const setSession=extract('function setCustomerSession(session){', 'async function submitCustomerAuth(');
-const ctxOf=values=>vm.createContext({Promise,Set,Array,Object,JSON,console,...values});
+const setSession=extract('function completeCustomerLoginUi(session){', 'async function submitCustomerAuth(');
+const ctxOf=values=>vm.createContext({BiteFoodTypes:require('../assets/bite-food-types.js'),Promise,Set,Array,Object,JSON,console,...values});
 
 test('checkout guard blocks stale restaurant, quantity and modal sessions',()=>{
  const ctx=ctxOf({

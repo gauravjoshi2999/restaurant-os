@@ -1,0 +1,2870 @@
+{
+  "inventory_version": 2,
+  "repository": "/workspace/scratch/1fafe57b61b7/bite-owner-implementation",
+  "repository_sha": "85c2161aa4976ab49e6282cc8f80f6188f294718",
+  "reference": {
+    "reference_file": "/workspace/scratch/1fafe57b61b7/deliverables/bite-owner-interactive-preview.html",
+    "reference_sha256": "52b67593964e882809486132a6d906211de18e0cb67c65385581ff017097176b",
+    "restaurant_module_sha256": "baec002c52e6a5b0cb7b63f6b5e7eb23ec1ac608527339ddc1857b35a1377e57"
+  },
+  "method": "Read-only repository and approved HTML inventory supplemented by management agent live database function/ACL/catalog snapshots. No AGENTS.md in repository or ancestors. Reference source extracted and enumerated; no production edits, browser/server or record/payment mutation by restaurant agent.",
+  "counts": {
+    "routes": 15,
+    "registered_actions": 54,
+    "forms": 21,
+    "modal_call_sites": 25,
+    "confirmation_call_sites": 3,
+    "unrendered_registered_helpers": 2,
+    "action_classifications": {
+      "A": 17,
+      "C": 13,
+      "B": 23,
+      "D": 1
+    },
+    "form_classifications": {
+      "C": 13,
+      "B": 5,
+      "A": 2,
+      "D": 1
+    }
+  },
+  "classification_legend": {
+    "A": "Visual/UX or ephemeral UI behavior; no business persistence itself",
+    "B": "Existing backend/data contract reusable with new presentation/wiring",
+    "C": "Approved experience requires new additive real backend or persistence contract",
+    "D": "Prototype-only or unauthorized real side effect; remove/honestly restrict"
+  },
+  "responsive": {
+    "restaurant_breakpoints": [
+      360,
+      760,
+      950,
+      1250
+    ],
+    "all_reference_breakpoints": [
+      359,
+      360,
+      600,
+      720,
+      760,
+      850,
+      950,
+      1050,
+      1100,
+      1250
+    ],
+    "required_visual_widths": [
+      320,
+      360,
+      390,
+      430,
+      768,
+      820,
+      1024,
+      1280,
+      1440,
+      1600
+    ]
+  },
+  "routes": [
+    {
+      "reference_route": "pos",
+      "title": "काउंटर बिलिंग",
+      "reference_permission": "pos",
+      "reference_wide": false,
+      "current_route": "pos",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "orders",
+        "restaurant_order_payment_summaries",
+        "restaurant_pos_drafts",
+        "restaurant_pos_visit_details",
+        "bite_pos_bill_service"
+      ],
+      "rpcs": [
+        "bite_pos_reports_v1"
+      ],
+      "existing_frontend_functions": [
+        "BitePOSV2.numbers",
+        "BitePOSVisits.detail"
+      ],
+      "implementation_note": "Replace old overview markup; use scoped server bills/receipts, genuine drafts and explicit visit data. Never use sample KPIs. Live addendum: actual dine-in/takeaway service metadata also exists in bite_pos_bill_service; read it before fallback to restaurant_pos_visit_details, without inventing guest counts.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "POS_UI",
+        "POS_REPORTS",
+        "POS_DRAFT_SQL",
+        "LIVE_SERVICE_RPC"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "new-bill",
+      "title": "नया POS बिल",
+      "reference_permission": "pos",
+      "reference_wide": true,
+      "current_route": "pos / orderModal",
+      "classification": "C",
+      "gap": "backend_change",
+      "tables": [
+        "orders",
+        "order_items",
+        "restaurant_order_payments",
+        "restaurant_pos_visit_details",
+        "bite_folio_entries",
+        "bite_pos_bill_service"
+      ],
+      "rpcs": [
+        "bite_create_counter_pos_visit_v1",
+        "bite_property_command",
+        "bite_create_pos_bill_with_service_v1"
+      ],
+      "existing_frontend_functions": [
+        "openOrder",
+        "BiteHospitality.command",
+        "BitePOSPayment.save"
+      ],
+      "implementation_note": "Basic single-tender POS and room charge exist; exact reference requires atomic multi-tender + priced snapshots + bill/line notes + discount/customer selection contract. Live addendum: actual dine-in/takeaway service metadata also exists in bite_pos_bill_service; read it before fallback to restaurant_pos_visit_details, without inventing guest counts.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "POS_SUBMIT",
+        "POS_VISIT",
+        "PROPERTY_POS",
+        "ROOM_POS",
+        "OPTION_QUOTE",
+        "LIVE_SERVICE_RPC"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "held-bills",
+      "title": "खुले और Held बिल",
+      "reference_permission": "pos",
+      "reference_wide": false,
+      "current_route": "pos / posDraftCards",
+      "classification": "C",
+      "gap": "backend_change",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "rpcs": [],
+      "existing_frontend_functions": [
+        "BitePOS.refreshDrafts",
+        "BitePOS.openDraft"
+      ],
+      "implementation_note": "Owner-specific cloud drafts exist. New payload adapter needed. Atomic split/merge/move/audited void and staff-eligible draft permissions are absent.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "POS_DRAFTS",
+        "POS_DRAFT_SQL"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "bill-detail",
+      "title": "बिल और रसीद",
+      "reference_permission": "pos",
+      "reference_wide": false,
+      "current_route": "pos / printOwnerInvoice / paymentModal / refundModal",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "orders",
+        "order_items",
+        "restaurant_order_payments",
+        "restaurant_order_payment_summaries",
+        "restaurant_order_refunds",
+        "bite_folio_entries",
+        "bite_pos_bill_service"
+      ],
+      "rpcs": [],
+      "existing_frontend_functions": [
+        "paymentSummaryFor",
+        "BitePOSPayment.save",
+        "printOwnerInvoice"
+      ],
+      "implementation_note": "Use immutable issued data/current payment summaries and exact folio link. Refund request/approve design needs C extension; existing record-already-returned flow is distinct from initiating refund. Live addendum: actual dine-in/takeaway service metadata also exists in bite_pos_bill_service; read it before fallback to restaurant_pos_visit_details, without inventing guest counts.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "POS_PAYMENT",
+        "POS_REFUND",
+        "RECEIPT",
+        "ROOM_GUARD",
+        "LIVE_SERVICE_RPC"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "pos-history",
+      "title": "काउंटर की रसीदें",
+      "reference_permission": "pos",
+      "reference_wide": false,
+      "current_route": "pos / POS report calendar",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "orders",
+        "restaurant_order_payment_summaries",
+        "restaurant_pos_visit_details",
+        "bite_pos_bill_service"
+      ],
+      "rpcs": [
+        "bite_pos_reports_v1"
+      ],
+      "existing_frontend_functions": [
+        "BitePOSReports.refresh"
+      ],
+      "implementation_note": "Use date/status/search-scoped genuine records and source-linked exports; exclude demo and room-posted food from counter totals. Live addendum: actual dine-in/takeaway service metadata also exists in bite_pos_bill_service; read it before fallback to restaurant_pos_visit_details, without inventing guest counts.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "POS_REPORTS",
+        "POS_HISTORY",
+        "LIVE_SERVICE_RPC"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "pos-historical",
+      "title": "पुराने काउंटर रिकॉर्ड",
+      "reference_permission": "pos",
+      "reference_wide": false,
+      "current_route": "pos / historical register",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "bite_owner_historical_entries"
+      ],
+      "rpcs": [],
+      "existing_frontend_functions": [
+        "BitePOSReports.historicalRowsForMonth",
+        "BitePOSReports.mergeHistorical"
+      ],
+      "implementation_note": "Historical snapshots remain read-only references and must never create new sales or collections.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "POS_HISTORY"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "menu",
+      "title": "मेन्यू और उपलब्धता",
+      "reference_permission": "menu",
+      "reference_wide": false,
+      "current_route": "menu",
+      "classification": "C",
+      "gap": "backend_change",
+      "tables": [
+        "menu_categories",
+        "menu_items",
+        "menu_option_groups",
+        "menu_option_choices",
+        "menu_item_option_groups"
+      ],
+      "rpcs": [],
+      "existing_frontend_functions": [
+        "fetchMenuData",
+        "toggleMenuItem"
+      ],
+      "implementation_note": "CRUD/base price/global availability exist; item codes/favourites and per-channel visibility need additive persisted representation. Room-only items need server read/quote/write isolation.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "MENU_UI",
+        "MENU_OPTIONS_SQL"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "menu-item",
+      "title": "व्यंजन की जानकारी",
+      "reference_permission": "menu",
+      "reference_wide": false,
+      "current_route": "menu / menuItemModal / menu options editor",
+      "classification": "C",
+      "gap": "backend_change",
+      "tables": [
+        "menu_categories",
+        "menu_items",
+        "menu_option_groups",
+        "menu_option_choices",
+        "menu_item_option_groups",
+        "storage.objects"
+      ],
+      "rpcs": [
+        "bite_quote_menu_options_v2"
+      ],
+      "existing_frontend_functions": [
+        "BiteMenuOptions",
+        "BiteOwnerDishPhoto"
+      ],
+      "implementation_note": "Use shared option group model: required size group + optional add-on groups, preserve option IDs/historical snapshots. Atomic save and per-channel policy needed; real photo upload has stronger validation and public publishing consent.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "MENU_UI",
+        "MENU_OPTIONS",
+        "MENU_OPTIONS_SQL",
+        "MENU_PHOTO",
+        "OPTION_QUOTE"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "addons",
+      "title": "अतिरिक्त चीज़ें",
+      "reference_permission": "menu",
+      "reference_wide": false,
+      "current_route": "menu / BiteMenuOptions editor",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "menu_option_groups",
+        "menu_option_choices",
+        "menu_item_option_groups"
+      ],
+      "rpcs": [
+        "bite_quote_menu_options_v2"
+      ],
+      "existing_frontend_functions": [
+        "BiteMenuOptions"
+      ],
+      "implementation_note": "Existing generic choice/group persistence supports add-ons. Map reference global add-on list to shared option groups, min/max constraints and item mappings; do not create competing options catalog.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "MENU_OPTIONS",
+        "MENU_OPTIONS_SQL"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "tables",
+      "title": "टेबल और खुले बिल",
+      "reference_permission": "pos",
+      "reference_wide": false,
+      "current_route": "tables",
+      "classification": "C",
+      "gap": "backend_change",
+      "tables": [
+        "restaurant_tables",
+        "orders",
+        "restaurant_pos_drafts",
+        "bite_pos_bill_service"
+      ],
+      "rpcs": [],
+      "existing_frontend_functions": [
+        "loadTablesWorkspace",
+        "tableIsOccupied"
+      ],
+      "implementation_note": "Table CRUD and one-active-order assignment exist. Reserve flags and atomic held/open bill move/merge are absent; posted order table_id is protected by order mutation guard. Live addendum: actual dine-in/takeaway service metadata also exists in bite_pos_bill_service; read it before fallback to restaurant_pos_visit_details, without inventing guest counts.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "TABLE_UI",
+        "TABLE_SQL",
+        "POS_DRAFT_SQL",
+        "LIVE_SERVICE_RPC"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "orders",
+      "title": "Bite ऑनलाइन ऑर्डर",
+      "reference_permission": "orders",
+      "reference_wide": true,
+      "current_route": "orders",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "orders",
+        "order_items",
+        "order_financials",
+        "order_status_history",
+        "bite_order_confirmations"
+      ],
+      "rpcs": [
+        "bite_review_order_confirmation",
+        "bite_verified_live_order_inbox"
+      ],
+      "existing_frontend_functions": [
+        "BiteOwnerOrders",
+        "BiteOwnerConfirmations",
+        "acceptAndStartOrder"
+      ],
+      "implementation_note": "Use genuine provider-paid order state and current pre-payment confirmation flow. Preserve pre-payment request approval even though preview only shows paid examples. Remove create-prepaid-sample action.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "ORDER_UI",
+        "ORDER_LIFECYCLE",
+        "ORDER_CONFIRM"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "order-detail",
+      "title": "ऑर्डर का पूरा विवरण",
+      "reference_permission": "orders",
+      "reference_wide": false,
+      "current_route": "orders / order-card details",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "orders",
+        "order_items",
+        "order_status_history",
+        "order_financials",
+        "bite_refund_jobs",
+        "order_delivery_handoffs"
+      ],
+      "rpcs": [
+        "create_delivery_handoff",
+        "respond_customer_order_request"
+      ],
+      "existing_frontend_functions": [
+        "advanceOrder",
+        "shareDeliveryHandoff"
+      ],
+      "implementation_note": "Delivery requires real handoff/OTP process; no code 1234 shortcut. Refund provider state read-only for owner unless trusted existing operation permits it. Prep ETA persistence is a backend gap.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "ORDER_UI",
+        "HANDOVER",
+        "REFUND_WORKER"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "qr-menu",
+      "title": "ग्राहक मेन्यू प्रीव्यू",
+      "reference_permission": null,
+      "reference_wide": false,
+      "current_route": "menu QR / menu-qr.html",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "menu_items",
+        "menu_categories",
+        "restaurants"
+      ],
+      "rpcs": [
+        "list_public_restaurants",
+        "bite_storefront"
+      ],
+      "existing_frontend_functions": [],
+      "implementation_note": "Public read-only menu already exists; keep Customer/QR site design intact unless necessary shared availability wiring. Owner route uses approved preview markup over current authorized menu data.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "QR"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "reviews",
+      "title": "ग्राहकों की राय",
+      "reference_permission": "orders",
+      "reference_wide": false,
+      "current_route": "restaurant-reviews",
+      "classification": "B",
+      "gap": "wiring_change",
+      "tables": [
+        "restaurant_reviews",
+        "orders"
+      ],
+      "rpcs": [
+        "respond_restaurant_review"
+      ],
+      "existing_frontend_functions": [
+        "loadRestaurantReviewsWorkspace",
+        "replyRestaurantReview"
+      ],
+      "implementation_note": "Existing reply RPC publishes publicly; preview save is only a local draft. Preserve draft vs publish distinction; no silent publication from a draft-save button. Persisted cross-device draft requires new table if requested.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "REVIEW_UI",
+        "REVIEW_RPC"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    },
+    {
+      "reference_route": "restaurant-reports",
+      "title": "रेस्टोरेंट बिक्री रिपोर्ट",
+      "reference_permission": "finance",
+      "reference_wide": false,
+      "current_route": "pos / reports / daily-book",
+      "classification": "C",
+      "gap": "backend_change",
+      "tables": [
+        "orders",
+        "order_items",
+        "order_financials",
+        "restaurant_order_payments",
+        "restaurant_order_refunds",
+        "restaurant_cashbook_entries",
+        "bite_folio_entries",
+        "bite_pos_bill_service"
+      ],
+      "rpcs": [
+        "bite_pos_reports_v1",
+        "bite_property_report"
+      ],
+      "existing_frontend_functions": [
+        "BitePOSReports",
+        "BiteOwner.financialSummary"
+      ],
+      "implementation_note": "Existing POS calendar reports exclude online and room food. Exact combined source/period/item/tender drilldown needs read-only aggregation adapter/RPC with separate sale/collection/refund dates; no new revenue table. Live addendum: actual dine-in/takeaway service metadata also exists in bite_pos_bill_service; read it before fallback to restaurant_pos_visit_details, without inventing guest counts.",
+      "scope": "Authenticated user + verified restaurant membership; property_id must map through bite_property_outlets, never equal restaurant_id by assumption.",
+      "status": "inventoried_not_implemented",
+      "evidence": [
+        "POS_REPORTS",
+        "ROOM_GUARD",
+        "CASH_CLOSING",
+        "LIVE_SERVICE_RPC"
+      ],
+      "proposed_files": [
+        "assets/owner-pro-restaurant.js",
+        "assets/owner-pro-restaurant.css"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "reference_action": "r-filter-category",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Menu category / favourites; reference favourites lack existing persisted field.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "menu_items"
+      ],
+      "evidence": [
+        "POS_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-menuCategory",
+      "reference_routes": [
+        "menu"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Registered helper has no visible tab in approved restaurant renderer; visible category select uses r-menu-category.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "menu_categories"
+      ],
+      "evidence": [
+        "MENU_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": true
+    },
+    {
+      "reference_action": "r-filter-menuChannel",
+      "reference_routes": [
+        "menu"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Channel filter requires actual server-backed channel flags; cannot imply filtering protects public reads.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "menu_items"
+      ],
+      "evidence": [
+        "MENU_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-billStatus",
+      "reference_routes": [
+        "pos-history"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Use canonical payment summary/status, not stale browser labels.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "restaurant_order_payment_summaries"
+      ],
+      "evidence": [
+        "POS_REPORTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-orderStatus",
+      "reference_routes": [
+        "orders"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Filter server state and payment verification; preserve Accepted intermediary.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "orders"
+      ],
+      "evidence": [
+        "ORDER_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-orderType",
+      "reference_routes": [
+        "orders"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Filter delivery_type delivery/takeaway, not arbitrary mock values.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "orders"
+      ],
+      "evidence": [
+        "ORDER_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-tableArea",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Filter real restaurant_tables.area.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "restaurant_tables"
+      ],
+      "evidence": [
+        "TABLE_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-heldType",
+      "reference_routes": [
+        "held-bills"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Registered but no rendered control in approved source; do not invent a new visible filter.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_DRAFTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": true
+    },
+    {
+      "reference_action": "r-filter-archiveMonth",
+      "reference_routes": [
+        "pos-historical"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Filter historical source service dates without generating sales.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "bite_owner_historical_entries"
+      ],
+      "evidence": [
+        "POS_HISTORY"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-reviewFilter",
+      "reference_routes": [
+        "reviews"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Filter published response/draft states, keeping local draft distinct from public response.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "restaurant_reviews"
+      ],
+      "evidence": [
+        "REVIEW_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-reportSource",
+      "reference_routes": [
+        "restaurant-reports"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Switch canonical POS/online scope on read-only aggregation.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "orders"
+      ],
+      "evidence": [
+        "POS_REPORTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-close",
+      "reference_routes": [
+        "all"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Close current reference dialog and restore focus; no business mutation.",
+      "existing_function_or_contract": "",
+      "tables": [],
+      "evidence": [],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-search",
+      "reference_routes": [
+        "all"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Search current scoped data or query server with request-generation fence; never carry results across tenant change.",
+      "existing_function_or_contract": "BiteOwnerOrders search / current menu search",
+      "tables": [],
+      "evidence": [
+        "MENU_UI",
+        "ORDER_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-start",
+      "reference_routes": [
+        "pos",
+        "new-bill",
+        "tables"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Create local working draft, then persist real cloud draft; validate pos_entry/capability/outlet before opening.",
+      "existing_function_or_contract": "BitePOS.newBill",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_DRAFTS",
+        "STAFF_RULES"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-show-cart",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Scroll shadow-root bill panel into view; preserve approved mobile sticky summary.",
+      "existing_function_or_contract": "",
+      "tables": [],
+      "evidence": [],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-context",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Review service/customer/table/stay and persist exact draft context; current draft serializer forces Counter and lacks all context fields. Live addendum: bite_create_pos_bill_with_service_v1 supports dine_in/takeaway, active table, guest count 1–100, one tender and Khata atomically. Split tender, server-priced option snapshots and stable replay remain additive work; do not implement N client payment writes.",
+      "existing_function_or_contract": "BitePOS fields / BiteHospitality.roomTargets",
+      "tables": [
+        "restaurant_pos_drafts",
+        "restaurant_tables"
+      ],
+      "evidence": [
+        "POS_DRAFTS",
+        "HOSPITALITY_API",
+        "LIVE_BALANCE_RPC",
+        "LIVE_SERVICE_RPC",
+        "LIVE_POS_ACL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-item",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Open size/add-on/note configurator from real option group mappings; final server quote/snapshot required.",
+      "existing_function_or_contract": "BiteMenuOptions quote",
+      "tables": [
+        "menu_items",
+        "menu_item_option_groups",
+        "menu_option_choices"
+      ],
+      "evidence": [
+        "OPTION_QUOTE",
+        "POS_SUBMIT"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-item-total",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Request read-only authoritative option quote; paise estimate while loading is not payment authorization.",
+      "existing_function_or_contract": "bite_quote_menu_options_v2",
+      "tables": [],
+      "evidence": [
+        "OPTION_QUOTE"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-qty",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Change working draft quantity and re-quote; issued snapshots stay immutable.",
+      "existing_function_or_contract": "changePosItemQuantity",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_UI",
+        "OPTION_SNAPSHOTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-remove-line",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Open removal reason dialog; persist removed draft line audit server-side. No deletion of issued order_items.",
+      "existing_function_or_contract": "removePosItem (draft only)",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_DRAFT_SQL",
+        "OPTION_SNAPSHOTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-discount",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Owner/manager discount review; generic discount differs from counter remaining-balance writeoff and room_pos discount.",
+      "existing_function_or_contract": "room_pos.discount / initial counter waive-off",
+      "tables": [],
+      "evidence": [
+        "ROOM_POS",
+        "POS_DRAFT_SQL",
+        "PROPERTY_POS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-hold",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Persist named draft and show cloud-confirmed vs sync-pending state; held bill is not revenue.",
+      "existing_function_or_contract": "BitePOS.saveNow",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_DRAFTS",
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-resume",
+      "reference_routes": [
+        "held-bills",
+        "tables"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Load exact actor/outlet draft; preserve active draft and reject stale/deleted record.",
+      "existing_function_or_contract": "BitePOS.openDraft",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_DRAFTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-void-held",
+      "reference_routes": [
+        "held-bills"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Approved reason/audit retention is stronger than current draft delete; add audited cancelled state rather than silently delete history.",
+      "existing_function_or_contract": "BitePOS.discardDraft",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_DRAFTS",
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-split-items",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Atomic split of one persisted draft into two with locked revision, quantity and discount conservation.",
+      "existing_function_or_contract": "No existing atomic draft split found",
+      "tables": [
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-payment",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Open approved final review over server quote; issue only through final atomic command. Live addendum: bite_create_pos_bill_with_service_v1 supports dine_in/takeaway, active table, guest count 1–100, one tender and Khata atomically. Split tender, server-priced option snapshots and stable replay remain additive work; do not implement N client payment writes.",
+      "existing_function_or_contract": "orderForm submit",
+      "tables": [
+        "orders",
+        "restaurant_order_payments"
+      ],
+      "evidence": [
+        "POS_SUBMIT",
+        "PROPERTY_POS",
+        "LIVE_BALANCE_RPC",
+        "LIVE_SERVICE_RPC",
+        "LIVE_POS_ACL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-payment-mode",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Switch tender review fields; cannot mark payments or change financial rows.",
+      "existing_function_or_contract": "togglePosPaymentFields",
+      "tables": [],
+      "evidence": [
+        "POS_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-tender-total",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Compute exact paise sum, excess, cash change and explicit remaining receivable; final server equality check mandatory.",
+      "existing_function_or_contract": "posReviewPayment",
+      "tables": [],
+      "evidence": [
+        "POS_SUBMIT"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-print",
+      "reference_routes": [
+        "bill-detail"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Print approved receipt from persisted scoped source; use light-DOM print portal from shadow root.",
+      "existing_function_or_contract": "printOwnerInvoice",
+      "tables": [
+        "orders",
+        "order_items",
+        "restaurant_order_payment_summaries"
+      ],
+      "evidence": [
+        "RECEIPT"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-download-receipt",
+      "reference_routes": [
+        "bill-detail"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Download receipt from confirmed source snapshot; retain exact approved visual treatment instead of old BiteInvoice PDF styling.",
+      "existing_function_or_contract": "BiteInvoice.download data contract",
+      "tables": [
+        "orders",
+        "order_items"
+      ],
+      "evidence": [
+        "RECEIPT"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-export-bills",
+      "reference_routes": [
+        "pos-history"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Export exactly matching date/status/search records, with CSV injection escaping.",
+      "existing_function_or_contract": "BitePOSReports / BiteOwner.csvCell",
+      "tables": [
+        "orders",
+        "restaurant_order_payment_summaries"
+      ],
+      "evidence": [
+        "POS_REPORTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-archive-view",
+      "reference_routes": [
+        "pos-historical"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Open saved historical reference without creating fresh ledger/order rows.",
+      "existing_function_or_contract": "BitePOSReports.historicalRowsForMonth",
+      "tables": [
+        "bite_owner_historical_entries"
+      ],
+      "evidence": [
+        "POS_HISTORY"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-refund",
+      "reference_routes": [
+        "bill-detail",
+        "order-detail"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "POS existing operation records actual money already returned; new request workflow needs persisted approval records. Online requires trusted provider job and owner cannot self-finalize.",
+      "existing_function_or_contract": "saveOrderRefund / bite_refund_jobs",
+      "tables": [
+        "restaurant_order_refunds",
+        "bite_refund_jobs"
+      ],
+      "evidence": [
+        "POS_REFUND",
+        "REFUND_WORKER"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-refund-review",
+      "reference_routes": [
+        "bill-detail",
+        "order-detail"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Review real request and evidence; do not reinterpret Owner approval as external refund success. Provider finalization remains service-only.",
+      "existing_function_or_contract": "POS refund record / platform or trusted auto refund authorization",
+      "tables": [
+        "restaurant_order_refunds",
+        "bite_refund_jobs"
+      ],
+      "evidence": [
+        "POS_REFUND",
+        "REFUND_WORKER"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-menu-category",
+      "reference_routes": [
+        "menu"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Apply current menu category filter against scoped category IDs.",
+      "existing_function_or_contract": "renderMenuWorkspace",
+      "tables": [],
+      "evidence": [
+        "MENU_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-menu-availability",
+      "reference_routes": [
+        "menu"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Optimistic compare-and-set is_available for exact item+restaurant, confirm returned ID, reload stale conflict.",
+      "existing_function_or_contract": "toggleMenuItem",
+      "tables": [
+        "menu_items"
+      ],
+      "evidence": [
+        "MENU_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-variant-add",
+      "reference_routes": [
+        "menu-item"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Add staged choice in required size option group; reuse real option IDs and price deltas.",
+      "existing_function_or_contract": "BiteMenuOptions group/choice CRUD",
+      "tables": [
+        "menu_option_groups",
+        "menu_option_choices"
+      ],
+      "evidence": [
+        "MENU_OPTIONS_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-variant-remove",
+      "reference_routes": [
+        "menu-item"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Stage size choice removal/disable while preserving old order snapshots; keep required group constraints.",
+      "existing_function_or_contract": "BiteMenuOptions choice availability",
+      "tables": [
+        "menu_option_choices"
+      ],
+      "evidence": [
+        "MENU_OPTIONS_SQL",
+        "OPTION_SNAPSHOTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-photo-file",
+      "reference_routes": [
+        "menu-item"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Decode selected image and preview locally; publish only through actual owner-verified storage upload + item compare-and-set. Preserve 5 MB/type/signature/dimension checks.",
+      "existing_function_or_contract": "BiteOwnerDishPhoto.upload",
+      "tables": [
+        "storage.objects",
+        "menu_items"
+      ],
+      "evidence": [
+        "MENU_PHOTO"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-photo-remove",
+      "reference_routes": [
+        "menu-item"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Stage removing image_url, then confirmed menu save; do not delete an object that may still be referenced.",
+      "existing_function_or_contract": "menuItemForm image_url",
+      "tables": [
+        "menu_items"
+      ],
+      "evidence": [
+        "MENU_PHOTO",
+        "MENU_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-addon-edit",
+      "reference_routes": [
+        "addons"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Edit actual option group/choice and item mappings, not a separate in-memory addon list.",
+      "existing_function_or_contract": "BiteMenuOptions",
+      "tables": [
+        "menu_option_groups",
+        "menu_option_choices",
+        "menu_item_option_groups"
+      ],
+      "evidence": [
+        "MENU_OPTIONS_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-addon-toggle",
+      "reference_routes": [
+        "addons"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Persist option availability under owner/manager RLS; enforce availability again in server quote.",
+      "existing_function_or_contract": "BiteMenuOptions choices update",
+      "tables": [
+        "menu_option_choices"
+      ],
+      "evidence": [
+        "MENU_OPTIONS_SQL",
+        "OPTION_QUOTE"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-table-open",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Read current real table and linked active order/drafts, keep occupied-source distinction.",
+      "existing_function_or_contract": "tableIsOccupied",
+      "tables": [
+        "restaurant_tables",
+        "orders",
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "TABLE_SQL",
+        "TABLE_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-table-start",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Start dine-in draft tied to selected active table; final assignment server-serialized.",
+      "existing_function_or_contract": "BiteHospitality.createPOSSale",
+      "tables": [
+        "restaurant_tables",
+        "restaurant_pos_drafts"
+      ],
+      "evidence": [
+        "TABLE_SQL",
+        "PROPERTY_POS"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-table-reserve",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "No reservation flag/interval exists on restaurant_tables; needs persisted audited hold schema and conflict behavior.",
+      "existing_function_or_contract": "Not supported",
+      "tables": [
+        "restaurant_tables"
+      ],
+      "evidence": [
+        "TABLE_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-table-edit",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Reuse current table CRUD with ID+tenant filters, unique name and seat limits; no occupied-table deactivation.",
+      "existing_function_or_contract": "openTableModal / tableForm",
+      "tables": [
+        "restaurant_tables"
+      ],
+      "evidence": [
+        "TABLE_SQL",
+        "TABLE_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-table-move",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Lock source and destination draft/order/table; merge only unissued checks, retain source references; issued order mutation is protected.",
+      "existing_function_or_contract": "No guarded move/merge command found",
+      "tables": [
+        "restaurant_tables",
+        "restaurant_pos_drafts",
+        "orders"
+      ],
+      "evidence": [
+        "TABLE_SQL",
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-order-next",
+      "reference_routes": [
+        "orders",
+        "order-detail"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Use exact server state machine Received/Accepted/Preparing/Ready/Handed Over/Completed, paid gate, stale-status compare-and-set; ETA field needs new persistence.",
+      "existing_function_or_contract": "acceptAndStartOrder / advanceOrder",
+      "tables": [
+        "orders",
+        "order_status_history",
+        "order_financials"
+      ],
+      "evidence": [
+        "ORDER_UI",
+        "ORDER_LIFECYCLE",
+        "LIVE_STATUS_GUARD"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-order-cancel",
+      "reference_routes": [
+        "orders",
+        "order-detail"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Use current allowed reject/cancel or customer cancellation-request RPC with mandatory reason; automatic refund queue is separate.",
+      "existing_function_or_contract": "advanceOrder / respond_customer_order_request",
+      "tables": [
+        "orders",
+        "order_status_history",
+        "bite_refund_jobs"
+      ],
+      "evidence": [
+        "ORDER_UI",
+        "REFUND_WORKER"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-order-create",
+      "reference_routes": [
+        "orders"
+      ],
+      "classification": "D",
+      "gap": "prototype_only",
+      "production_behavior": "REMOVE from production: Owner cannot fabricate prepaid online orders; real customer/provider activation must create them.",
+      "existing_function_or_contract": "No authorized equivalent",
+      "tables": [],
+      "evidence": [
+        "ORDER_CONFIRM",
+        "REFUND_WORKER"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-order-export",
+      "reference_routes": [
+        "order-detail"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Export actual scoped order snapshot, payment verification status and history; no synthetic paid status.",
+      "existing_function_or_contract": "state.orderItems + order_status_history",
+      "tables": [
+        "orders",
+        "order_items",
+        "order_status_history",
+        "order_financials"
+      ],
+      "evidence": [
+        "ORDER_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-filter-qrCategory",
+      "reference_routes": [
+        "qr-menu"
+      ],
+      "classification": "A",
+      "gap": "ui_only",
+      "production_behavior": "Filter visible public menu category; no cart/payment.",
+      "existing_function_or_contract": "Current scoped filtering",
+      "tables": [
+        "menu_categories"
+      ],
+      "evidence": [
+        "QR"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-review-reply",
+      "reference_routes": [
+        "reviews"
+      ],
+      "classification": "B",
+      "gap": "wiring_change",
+      "production_behavior": "Open editable draft with explicit public-publish review; current real RPC publishes, while reference button only saves a draft.",
+      "existing_function_or_contract": "replyRestaurantReview",
+      "tables": [
+        "restaurant_reviews"
+      ],
+      "evidence": [
+        "REVIEW_UI",
+        "REVIEW_RPC"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    },
+    {
+      "reference_action": "r-report-export",
+      "reference_routes": [
+        "restaurant-reports"
+      ],
+      "classification": "C",
+      "gap": "backend_change",
+      "production_behavior": "Export exact combined filtered sales/collections/refunds result; reuse canonical sources, add read-only query if needed.",
+      "existing_function_or_contract": "bite_pos_reports_v1 / bite_property_report",
+      "tables": [],
+      "evidence": [
+        "POS_REPORTS",
+        "ROOM_GUARD"
+      ],
+      "status": "inventoried_not_implemented",
+      "registered_but_not_rendered": false
+    }
+  ],
+  "forms": [
+    {
+      "reference_form": "r-context",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "fields": [
+        "service",
+        "guest",
+        "tableId",
+        "roomId",
+        "note"
+      ],
+      "production_behavior": "Persist explicit outlet/stay/table IDs in versioned draft. Convert service to allowed POS channel, check table active and room target; room-only line cannot cross into public/POS service. Live addendum: bite_create_pos_bill_with_service_v1 supports dine_in/takeaway, active table, guest count 1–100, one tender and Khata atomically. Split tender, server-priced option snapshots and stable replay remain additive work; do not implement N client payment writes.",
+      "evidence": [
+        "POS_DRAFTS",
+        "ROOM_POS",
+        "LIVE_BALANCE_RPC",
+        "LIVE_SERVICE_RPC",
+        "LIVE_POS_ACL"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-item-save",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "fields": [
+        "menuId",
+        "lineId",
+        "variant",
+        "qty",
+        "addons",
+        "note"
+      ],
+      "production_behavior": "Requote selections from IDs; persist canonical variant/add-on/note line identity in draft, then snapshots at issue time. No client final price trusted.",
+      "evidence": [
+        "OPTION_QUOTE",
+        "OPTION_SNAPSHOTS",
+        "POS_SUBMIT"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-line-remove",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "fields": [
+        "id",
+        "reason"
+      ],
+      "production_behavior": "Draft-only remove + persisted reason/actor/old line audit. Issued lines remain immutable.",
+      "evidence": [
+        "POS_DRAFT_SQL",
+        "OPTION_SNAPSHOTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-discount",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "fields": [
+        "amount",
+        "reason"
+      ],
+      "production_behavior": "New generic approved discount command must preserve original gross, exact reason, auth role and sale/receivable rules. Room_pos already has guarded discount; counter waive_off is not general discount.",
+      "evidence": [
+        "ROOM_POS",
+        "POS_DRAFT_SQL",
+        "PROPERTY_POS"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-hold",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "B",
+      "fields": [
+        "name"
+      ],
+      "production_behavior": "Save real draft payload and report actual cloud confirmation; never record sale or payment on hold.",
+      "evidence": [
+        "POS_DRAFTS",
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-void-held",
+      "reference_routes": [
+        "held-bills"
+      ],
+      "classification": "C",
+      "fields": [
+        "id",
+        "reason"
+      ],
+      "production_behavior": "Add audited cancelled draft status or immutable cancellation event; existing discard permanently deletes draft and cannot satisfy reason history.",
+      "evidence": [
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-split-items",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "fields": [
+        "name",
+        "qty_LINE_ID"
+      ],
+      "production_behavior": "New atomic two-draft operation: source revision, integer option quantities, discount paise remainder and rollback on any failure.",
+      "evidence": [
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-issue",
+      "reference_routes": [
+        "new-bill"
+      ],
+      "classification": "C",
+      "fields": [
+        "method",
+        "received",
+        "cash",
+        "upi",
+        "card",
+        "customerId",
+        "roomId",
+        "reference",
+        "demo"
+      ],
+      "production_behavior": "Replace demo acknowledgement with record-received-payment review. New atomic issue command creates one order plus N receipts or explicit Khata remainder, or one room post. Drop demo field/recordSale/A.post. Live addendum: bite_create_pos_bill_with_service_v1 supports dine_in/takeaway, active table, guest count 1–100, one tender and Khata atomically. Split tender, server-priced option snapshots and stable replay remain additive work; do not implement N client payment writes.",
+      "evidence": [
+        "POS_SUBMIT",
+        "POS_VISIT",
+        "PROPERTY_POS",
+        "ROOM_POS",
+        "POS_PAYMENT",
+        "CASH_CLOSING",
+        "TRIAL_METER",
+        "PAID_METER",
+        "LIVE_BALANCE_RPC",
+        "LIVE_SERVICE_RPC",
+        "LIVE_POS_ACL"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-bill-range",
+      "reference_routes": [
+        "pos-history"
+      ],
+      "classification": "A",
+      "fields": [
+        "from",
+        "to"
+      ],
+      "production_behavior": "Validate date ordering and query exact Asia/Kolkata service period; export same rows.",
+      "evidence": [
+        "POS_REPORTS"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-refund-request",
+      "reference_routes": [
+        "bill-detail",
+        "order-detail"
+      ],
+      "classification": "C",
+      "fields": [
+        "id",
+        "type",
+        "amount",
+        "reason"
+      ],
+      "production_behavior": "Persist proposal/request without posting refunds. Split POS record-already-returned authorization from provider-backed online refund request lifecycle.",
+      "evidence": [
+        "POS_REFUND",
+        "REFUND_WORKER"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-refund-approve",
+      "reference_routes": [
+        "bill-detail",
+        "order-detail"
+      ],
+      "classification": "C",
+      "fields": [
+        "id",
+        "decision",
+        "note",
+        "confirm"
+      ],
+      "production_behavior": "POS requires original receipt eligibility, paid-return evidence, closed-day guard and stable request key. Online Owner approval cannot call service-only provider finalizer. Rejected/approved request history needs persistence.",
+      "evidence": [
+        "POS_REFUND",
+        "REFUND_WORKER",
+        "CASH_CLOSING"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-menu-save",
+      "reference_routes": [
+        "menu-item"
+      ],
+      "classification": "C",
+      "fields": [
+        "id",
+        "name",
+        "code",
+        "category",
+        "description",
+        "variantIds",
+        "vn_ID",
+        "vp_ID",
+        "addonIds",
+        "available",
+        "favourite",
+        "channel_pos",
+        "channel_online",
+        "channel_qr",
+        "channel_room"
+      ],
+      "production_behavior": "Base item CRUD exists; stage size/add-on groups and channels with an atomic or recoverable multi-step save. Preserve dietary_type (approved mock all-veg cannot convert existing nonveg/egg records).",
+      "evidence": [
+        "MENU_UI",
+        "MENU_OPTIONS_SQL",
+        "OPTION_SNAPSHOTS",
+        "MENU_PHOTO"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-addon-save",
+      "reference_routes": [
+        "addons"
+      ],
+      "classification": "B",
+      "fields": [
+        "id",
+        "name",
+        "price",
+        "available"
+      ],
+      "production_behavior": "Persist real option choice price_delta/group mapping under same restaurant; respect group min/max and old snapshots.",
+      "evidence": [
+        "MENU_OPTIONS_SQL",
+        "MENU_OPTIONS"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-table-save",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "B",
+      "fields": [
+        "id",
+        "name",
+        "seats",
+        "area"
+      ],
+      "production_behavior": "Persist restaurant_tables.table_name/seats/area with unique name and same-tenant constraints; supported seat range differs from reference (production 1..50).",
+      "evidence": [
+        "TABLE_SQL",
+        "TABLE_UI"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-table-move",
+      "reference_routes": [
+        "tables"
+      ],
+      "classification": "C",
+      "fields": [
+        "from",
+        "billId",
+        "to",
+        "mode",
+        "reason"
+      ],
+      "production_behavior": "New transaction locking source/destination and revisions; reject paid/issued/room-linked checks; record conservation and audit.",
+      "evidence": [
+        "TABLE_SQL",
+        "POS_DRAFT_SQL"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-order-accept",
+      "reference_routes": [
+        "orders",
+        "order-detail"
+      ],
+      "classification": "C",
+      "fields": [
+        "id",
+        "eta",
+        "note"
+      ],
+      "production_behavior": "Existing Received→Accepted→Preparing compare-and-set and verified-paid gate; persistent prep ETA and owner prep note need new allowed fields/command, not bypass immutable order guard.",
+      "evidence": [
+        "ORDER_UI",
+        "ORDER_LIFECYCLE",
+        "ORDER_CONFIRM"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-order-handover",
+      "reference_routes": [
+        "order-detail"
+      ],
+      "classification": "B",
+      "fields": [
+        "id",
+        "receiver",
+        "code",
+        "confirm"
+      ],
+      "production_behavior": "Remove fixed code 1234. Delivery: create real handoff then physical Handed Over; customer OTP confirmation completes through delivery backend. Pickup follows authorized lifecycle. Receiver note persistence must use approved status/history fields.",
+      "evidence": [
+        "HANDOVER",
+        "ORDER_LIFECYCLE",
+        "LIVE_STATUS_GUARD"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-order-cancel",
+      "reference_routes": [
+        "orders",
+        "order-detail"
+      ],
+      "classification": "B",
+      "fields": [
+        "id",
+        "reason",
+        "note",
+        "refund"
+      ],
+      "production_behavior": "Reject/cancel under current state machine or customer request RPC. Existing refund queue is triggered only for qualified genuine paid orders; checkbox cannot mark refund done.",
+      "evidence": [
+        "ORDER_UI",
+        "REFUND_WORKER"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-order-create",
+      "reference_routes": [
+        "orders"
+      ],
+      "classification": "D",
+      "fields": [
+        "guest",
+        "type",
+        "menuId",
+        "qty",
+        "note",
+        "confirm"
+      ],
+      "production_behavior": "Remove sample prepaid order creation form; only real customer checkout and trusted provider verification activate online orders.",
+      "evidence": [
+        "ORDER_CONFIRM"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-review-save",
+      "reference_routes": [
+        "reviews"
+      ],
+      "classification": "C",
+      "fields": [
+        "id",
+        "reply"
+      ],
+      "production_behavior": "Reference saves private draft; existing respond_restaurant_review publishes publicly (3–500 chars). New persistent private draft if literal saved-result parity required; keep publication separate/explicit and reuse existing RPC.",
+      "evidence": [
+        "REVIEW_UI",
+        "REVIEW_RPC"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    },
+    {
+      "reference_form": "r-report-range",
+      "reference_routes": [
+        "restaurant-reports"
+      ],
+      "classification": "A",
+      "fields": [
+        "from",
+        "to"
+      ],
+      "production_behavior": "Read-only period query; preserve Asia/Kolkata date boundaries and separate sale/refund/receipt dates.",
+      "evidence": [
+        "POS_REPORTS",
+        "CASH_CLOSING"
+      ],
+      "status": "inventoried_not_implemented",
+      "no_fake_success": true
+    }
+  ],
+  "financial_and_security_invariants": [
+    {
+      "id": "FIN-01",
+      "rule": "One issued POS source order; held/editing drafts are not sales. Stable request identifier is reused after unknown response; no second order on refresh failure.",
+      "evidence": [
+        "POS_SUBMIT",
+        "POS_PAYMENT",
+        "POS_DRAFTS"
+      ]
+    },
+    {
+      "id": "FIN-02",
+      "rule": "Preserve orders/order_items/order_financials plus canonical receipts/refunds; do not create App.s.sales/App.s.ledger substitutes.",
+      "evidence": [
+        "POS_PAYMENT_SQL",
+        "POS_REFUND"
+      ]
+    },
+    {
+      "id": "FIN-03",
+      "rule": "POS to room is one atomic order+folio food source. Direct POS collection/item mutation/refund blocked after source_order_id posting. Folio receipt is not second revenue.",
+      "evidence": [
+        "ROOM_POS",
+        "ROOM_GUARD"
+      ]
+    },
+    {
+      "id": "FIN-04",
+      "rule": "Use integer paise in UI; convert to exact NUMERIC(14,2) boundary values. Existing fractional manual quantities and historical values must not be truncated.",
+      "evidence": [
+        "POS_UI",
+        "PROPERTY_POS",
+        "OPTION_QUOTE"
+      ]
+    },
+    {
+      "id": "FIN-05",
+      "rule": "Split tender receipts + explicit debt equal discounted bill exactly. Cash change is not revenue. Existing APIs are single-method; repeated browser calls are not atomic issue.",
+      "evidence": [
+        "POS_VISIT",
+        "PROPERTY_POS",
+        "POS_PAYMENT"
+      ]
+    },
+    {
+      "id": "FIN-06",
+      "rule": "POS cancelled sale amount and actual returned money are separate. Returned<=collected; completed refund<=cancelled sale; cancelled orders already reverse sale.",
+      "evidence": [
+        "POS_REFUND"
+      ]
+    },
+    {
+      "id": "FIN-07",
+      "rule": "Online payment/refund state comes from trusted order_financials/provider evidence. Owner cannot manufacture paid/succeeded states or copy preview refund adjustments.",
+      "evidence": [
+        "REFUND_WORKER",
+        "REFUND_EDGE",
+        "REFUND_WEBHOOK"
+      ]
+    },
+    {
+      "id": "FIN-08",
+      "rule": "Cashbook source writes and closing share backend day locks; UI guard alone is insufficient, across all methods where server blocks closed day.",
+      "evidence": [
+        "CASH_CLOSING"
+      ]
+    },
+    {
+      "id": "FIN-09",
+      "rule": "Khata sale and receipts remain source-linked; select explicit customer safely and do not append browser balance adjustments.",
+      "evidence": [
+        "KHATA_RECEIPT",
+        "POS_REFUND",
+        "POS_VISIT"
+      ]
+    },
+    {
+      "id": "FIN-10",
+      "rule": "Historical entries remain separately dated read-only records, never replayed as current order/collection or visit count.",
+      "evidence": [
+        "POS_HISTORY",
+        "POS_REPORTS"
+      ]
+    },
+    {
+      "id": "FIN-11",
+      "rule": "Existing POS insertion must continue triggering trial/paid subscription meters exactly once; new wrapper cannot bypass eligibility or bill allowance.",
+      "evidence": [
+        "TRIAL_METER",
+        "PAID_METER"
+      ]
+    },
+    {
+      "id": "AUTH-01",
+      "rule": "Verified auth.uid + restaurant_members + property member/capability/permission checks. Property and restaurant IDs linked explicitly; client role-preview controls must be removed.",
+      "evidence": [
+        "STAFF_RULES",
+        "CAPABILITIES",
+        "ROOM_POS"
+      ]
+    },
+    {
+      "id": "AUTH-02",
+      "rule": "Room target picker exposes only folio/stay/room/guest label for permitted POS staff, not guest identity documents/phone/payment history.",
+      "evidence": [
+        "ROOM_GUARD"
+      ]
+    },
+    {
+      "id": "DATA-01",
+      "rule": "Immutable selected option snapshots stay unchanged if menu names/prices/options change later. Existing priced-line immutable triggers must be reused, not disabled.",
+      "evidence": [
+        "OPTION_SNAPSHOTS"
+      ]
+    },
+    {
+      "id": "DATA-02",
+      "rule": "Room-only catalog isolation must be enforced in public reads and server quote, not just Owner UI filter. Existing customers/QR default visibility remains unchanged for current items.",
+      "evidence": [
+        "MENU_OPTIONS_SQL",
+        "OPTION_QUOTE",
+        "QR"
+      ]
+    }
+  ],
+  "blockers": [
+    {
+      "id": "B-01",
+      "severity": "resolved_read_only",
+      "title": "Canonical balance RPC definition captured",
+      "detail": "Management agent captured deployed public.create_pos_order_with_balance_action and ACL. Restaurant agent read it: authenticated owner/manager/staff check, one payment through existing canonical function, automatic active-customer phone lookup/create for Udhar, no second Khata debit. Body remains absent from repo SQL and must be recorded in migration baseline before extension.",
+      "evidence": [
+        "MISSING_BALANCE_DEF",
+        "LIVE_BALANCE_RPC",
+        "LIVE_POS_ACL"
+      ]
+    },
+    {
+      "id": "B-02",
+      "severity": "deployment_parity_follow_up",
+      "title": "Deployed/repository drift needs explicit baseline",
+      "detail": "Read-only live metadata is now available. Deployed bite_create_pos_bill_with_service_v1 and bite_pos_bill_service are absent from production repository source. This wrapper supports real dine-in/takeaway/table/guest metadata and one tender/Khata. Preserve it and establish deployable migration parity rather than silently replacing the current counter visit wrapper.",
+      "evidence": [
+        "LIVE_SERVICE_RPC",
+        "LIVE_TABLES",
+        "LIVE_RLS",
+        "LIVE_COLUMNS"
+      ]
+    },
+    {
+      "id": "B-03",
+      "severity": "new_backend_contract",
+      "title": "Hotel-only food flow conflicts with current capability semantics",
+      "detail": "Existing config explicitly disallows restaurant_pos/menu/room_service/charge_to_room for hotel-only. Approved reference allows room-only food. Need explicit additive capability/outlet strategy; do not silently change hotel to hybrid or assume IDs equal.",
+      "evidence": [
+        "HOTEL_MODE",
+        "CAPABILITIES"
+      ]
+    },
+    {
+      "id": "B-04",
+      "severity": "authorization",
+      "title": "Reference roles do not equal production roles",
+      "detail": "Production cashier pos_entry and accountant read-only rules differ from preview Accountant POS grant; drafts are owner-only and menu uses owner/manager membership. Preserve real server authorization until additive permission contracts tested.",
+      "evidence": [
+        "STAFF_RULES",
+        "POS_DRAFT_SQL",
+        "PROPERTY_POS",
+        "MENU_OPTIONS_SQL"
+      ]
+    },
+    {
+      "id": "B-05",
+      "severity": "money_movement",
+      "title": "Preview refund approval cannot initiate/complete real online refund",
+      "detail": "Owner preview request→approve automatically creates refund and sale adjustment. Real provider finalizer is service-only with verified evidence; owner should see approved/pending/provider outcome, never fake completion.",
+      "evidence": [
+        "REFUND_WORKER",
+        "POS_REFUND"
+      ]
+    },
+    {
+      "id": "B-06",
+      "severity": "public_side_effect",
+      "title": "Review draft save is not publish",
+      "detail": "Existing RPC publishes public reply. Approved r-review-save means private draft; do not silently send. Persistent draft schema or explicit publish step is required.",
+      "evidence": [
+        "REVIEW_UI",
+        "REVIEW_RPC"
+      ]
+    }
+  ],
+  "architecture": {
+    "position": "Mount approved presentation inside current index.html authenticated Owner/property lifecycle in ShadowRoot #biteOwnerProfessional. No iframe, duplicate demo app, framework, reseed or old interior markup.",
+    "files": [
+      {
+        "path": "assets/owner-pro-restaurant.js",
+        "ownership": "restaurant agent",
+        "purpose": "Approved routes/render markup, root-scoped handlers/forms, scoped async loaders; receive ctx/root/data interfaces; do not read legacy form IDs."
+      },
+      {
+        "path": "assets/owner-pro-restaurant.css",
+        "ownership": "restaurant agent",
+        "purpose": "Exact approved restaurant style rules/breakpoints inside ShadowRoot; shared primitives from root core stylesheet."
+      },
+      {
+        "path": "assets/owner-pro-core.js",
+        "ownership": "root",
+        "purpose": "App-like presentation helpers, root event delegation, loading/error/conflict state, current identity generation, focus restore, trusted auth context, print portal, router."
+      },
+      {
+        "path": "assets/owner-pro-data.js",
+        "ownership": "root/shared contract",
+        "purpose": "DOM-free production adapters scoped by user/property/restaurant. Existing sb client/auth lifecycle; context validation before mutation and after await. No localStorage business database."
+      },
+      {
+        "path": "scripts/owner_pro_restaurant.test.cjs",
+        "ownership": "restaurant agent",
+        "purpose": "Controller/adapter tests for new approved flow bindings, scope races, saved/unknown/error transitions and render inventory."
+      },
+      {
+        "path": "scripts/owner_pro_pos_pg_test.sql",
+        "ownership": "backend integration owner",
+        "purpose": "Migration, idempotency, exact tender totals, discounts, snapshot, cash-close, room-post, metering and RLS tests."
+      }
+    ],
+    "safe_reuse": [
+      "BiteOwner money/date/csv pure utilities",
+      "BiteCapabilities server-issued capability interpretation",
+      "BitePOSPayment normalize/begin/reconcile/save request identity semantics",
+      "BiteHospitality.command with explicit payload, request identity and property contract",
+      "Existing canonical SQL/financial source tables and immutable snapshot guards",
+      "Existing paid-order gates, handoff RPC, refund worker/webhook reconciliation"
+    ],
+    "do_not_call_unchanged": [
+      "BitePOS fields/fill/openDraft/newBill read legacy orderForm IDs",
+      "BiteHospitality.createPOSSale/createRoomPOS inspect old form/select IDs; call DOM-free command adapter instead",
+      "BiteOwnerDishPhoto.upload and BiteMenuOptions editor are DOM-bound; extract reusable storage/CRUD checks into adapter, then reference UI controls",
+      "printOwnerInvoice and BiteInvoice output old styling; reuse real data contract, implement approved receipt renderer/print portal"
+    ],
+    "proposed_backend_packages": [
+      {
+        "name": "owner_pos_atomic_issue",
+        "status": "proposal_not_implemented",
+        "scope": "Add versioned command for server-priced catalog/custom line snapshots, N tenders, selected customer credit, generic authorized discount, table visit, stable request replay and one canonical sale; compose existing private POS helpers and meter triggers without post-creation mutation of priced snapshots."
+      },
+      {
+        "name": "owner_pos_draft_commands",
+        "status": "proposal_not_implemented",
+        "scope": "Version/revision and audited held state on existing draft table; atomic split/merge/move/void with source/destination locks, source links and quantities/discount conservation; scope to actor/outlet and explicit staff permission."
+      },
+      {
+        "name": "owner_menu_channel_policy",
+        "status": "proposal_not_implemented",
+        "scope": "Add channel metadata/code/favourite as needed, default legacy rows to current visibility. Enforce room-only filtering in public reads/quotes and trusted POS service validation; preserve customer checkout API default semantics with regression tests."
+      },
+      {
+        "name": "owner_pos_refund_review",
+        "status": "proposal_not_implemented",
+        "scope": "Persist review/proposal with owner decision and stable recording request for actual returned POS money; retain existing refund tables/guards, no external transfer capability. Keep online provider jobs in existing trusted pipeline."
+      },
+      {
+        "name": "owner_order_preparation_metadata",
+        "status": "proposal_not_implemented",
+        "scope": "Persist ETA and internal prep notes under guarded order-linked command; avoid broadening immutable orders update policy."
+      },
+      {
+        "name": "owner_review_drafts",
+        "status": "proposal_not_implemented",
+        "scope": "Private actor/outlet review reply drafts if exact persisted draft parity required; publishing stays explicit via respond_restaurant_review."
+      },
+      {
+        "name": "owner_restaurant_reporting",
+        "status": "proposal_not_implemented",
+        "scope": "Read-only exact-range source aggregation for item/tender/online/room-linked amounts, truthful missing/empty results and filtered exports; reuse canonical ledgers."
+      }
+    ],
+    "workflow_sequence": [
+      "Read-only live POS/ACL snapshot captured; establish repo/deployed parity and verify remaining module definitions before additive commands",
+      "Port exact route/render primitives and read-only views behind Owner/property rollout flag",
+      "Wire menu/category/addon/table CRUD and actual photo upload; preserve public/customer contracts",
+      "Wire basic draft/single-tender/room flows using existing protected commands",
+      "Apply isolated-tested additive atomic POS/options/channel/draft work; wire final review",
+      "Wire authorized refunds/reviews with truthful provider/publish semantics",
+      "Run reference-vs-production screenshots at all 10 requested widths plus scoped E2E/DB/security and Customer/Admin regressions"
+    ],
+    "shadow_requirements": [
+      "Event delegate must use shadow-root/composedPath rather than document.closest after retargeting",
+      "All selectors and modal focus must resolve under supplied render root",
+      "Print/export portal can live in light DOM with approved isolated print CSS",
+      "Existing legacy hidden pages may remain for Admin lifecycle but must not be shown as Owner inner screens",
+      "Async request version must invalidate on sign-out/property/outlet switch; no stale results/render/success"
+    ],
+    "core_contract": {
+      "registration": "window.BiteOwnerProfessional.register('restaurant', function(A) { const document=A.dom; return { async load(scope){}, clear(){} }; });",
+      "identity": [
+        "A.ctx.sb",
+        "A.ctx.getAccess()",
+        "A.ctx.getUser()",
+        "A.ctx.getState()",
+        "A.scope()",
+        "A.current(scope)",
+        "A.assertCurrent(scope)"
+      ],
+      "async": [
+        "A.rpc(name,args)",
+        "A.command(action,payload)",
+        "A.reload(moduleName?)",
+        "A.mutate(key,operation,{reload,success,close})"
+      ],
+      "presentation": [
+        "e",
+        "moneyPaise",
+        "today (ISO day string)",
+        "uid",
+        "date",
+        "icon",
+        "btn",
+        "nav",
+        "tabs",
+        "field",
+        "panel",
+        "metric",
+        "badge",
+        "note",
+        "empty",
+        "route",
+        "on",
+        "form",
+        "routes",
+        "view",
+        "p",
+        "refresh",
+        "go",
+        "modal",
+        "close",
+        "confirm",
+        "toast",
+        "csv",
+        "download",
+        "print"
+      ],
+      "dom": [
+        "A.dom.getElementById",
+        "A.dom.querySelector",
+        "all event targets scoped to ShadowRoot"
+      ],
+      "async_dialog_requirement": "Await form/confirm handlers; never automatically close a replacement error/result modal. Repeated checkboxes must preserve arrays; confirmed success only after canonical response/read reconciliation.",
+      "removed_preview_dependencies": [
+        "A.ensure seeded records",
+        "A.save business localStorage",
+        "A.post",
+        "A.log financial/audit simulation",
+        "A.recordSale",
+        "A.consumeStock simulated recipe ledger",
+        "A.s.sales browser source of truth",
+        "A.s.role preview switching"
+      ],
+      "cross_module_exports": [
+        "A.startPOS(context) opens same new-bill route with explicit room/table context",
+        "A.restaurantSaleItems returns fetched canonical actual snapshot data only, if needed by report module"
+      ],
+      "room_contract": "Read bite_room_charge_targets for allowed occupied targets; issue via existing A.command(room_pos,payload) until additive option-aware command tested; do not call old DOM-bound createRoomPOS."
+    }
+  },
+  "verification": {
+    "existing_test_evidence": [
+      "scripts/pos_payment_safety.test.cjs",
+      "scripts/owner_pos_menu_workspace.test.cjs",
+      "scripts/owner_menu_options.test.cjs",
+      "scripts/owner_dish_photo_upload.test.cjs",
+      "scripts/owner_order_burst_paid_gates.test.cjs",
+      "scripts/prepay_approval_push_and_fulfillment.test.cjs",
+      "scripts/owner_review_scope_isolation.test.cjs",
+      "scripts/owner_a13_inline_review_reply.test.cjs",
+      "scripts/pos_historical_calendar.test.cjs",
+      "scripts/universal_owner_hybrid_pg_test.sql",
+      "scripts/universal_owner_concurrency.sh",
+      "scripts/owner_combined_closing_race.sh",
+      "scripts/refund_provider_observation_pg_test.sql",
+      "scripts/delivery_handoff_pg_security_test.sql"
+    ],
+    "new_required_tests": [
+      "Exact 15 reference route and 54 action/21 form handler coverage",
+      "Cash/UPI/card/split/credit issue, unknown response retry, exact stable source identity",
+      "Server reprice selected options, unavailable/wrong-tenant choices, immutable receipt snapshots",
+      "Partial tender + explicit customer remainder; no hidden writeoff; authorized discount reason",
+      "Room charge → folio → collection: one sale, one food posting, zero direct POS receipts",
+      "Draft split/merge/move: concurrent edits, two destination conflicts, paise remainder conservation",
+      "Closed-day concurrent source write denial for sale receipts/refund",
+      "Menu room-only item denied by public direct read and online quote/checkout; allowed only authorized room service",
+      "Owner/manager/cashier/reception/accountant/anonymous/outsider/cross-property permission matrix",
+      "Real order pre-payment approval, paid gate, stale progression, delivery OTP handoff; no sample code bypass",
+      "Online cancellation/refund provider pending/failed/success evidence without new money movement",
+      "Review save-draft versus explicit public publish and retry/context switch",
+      "Exports match visible date/source/status rows and escape formulas",
+      "Customer menu/cart/checkout/options/online payment + Admin smoke regressions",
+      "Visual screenshot parity at 320,360,390,430,768,820,1024,1280,1440,1600 with no horizontal body overflow"
+    ],
+    "executed_during_inventory": [
+      "Read production source and approved HTML",
+      "Extracted and evaluated only reference registration code in a Node VM to enumerate route/action/form IDs",
+      "Checked coverage of every enumerated reference handler against mapping",
+      "Read management live POS function, ACL and service table catalog snapshots; incorporated exact findings"
+    ],
+    "not_executed": [
+      "No production mutation",
+      "No browser/server started",
+      "No automated financial/provider action",
+      "No production tests run or deployment claim",
+      "Restaurant agent made no direct database call; used read-only snapshots captured by management agent",
+      "No blanket assertion that every repository migration matches deployed schema"
+    ]
+  },
+  "evidence": {
+    "POS_UI": {
+      "file": "index.html",
+      "line": 3858,
+      "symbol_or_anchor": "async function openOrder",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "POS_SUBMIT": {
+      "file": "index.html",
+      "line": 4046,
+      "symbol_or_anchor": "document.getElementById('orderForm').addEventListener('submit'",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "POS_DRAFTS": {
+      "file": "assets/bite-pos-drafts.js",
+      "line": 89,
+      "symbol_or_anchor": "function fields()",
+      "source_sha256": "6d5add65e43a14a9ea157c8cd6294f814428be9e65ac1917924024756a5733db",
+      "deployment_verified": false
+    },
+    "POS_DRAFT_SQL": {
+      "file": "supabase/migrations/20261113165000_bite_pos_drafts_safe_corrections.sql",
+      "line": 4,
+      "symbol_or_anchor": "create table if not exists public.restaurant_pos_drafts",
+      "source_sha256": "f7032498d15b1d76444ee634e5c86a006cd78682768c78351ad4852438cf5e77",
+      "deployment_verified": false
+    },
+    "POS_VISIT": {
+      "file": "supabase/migrations/20261117143000_pos_visit_counts_step2.sql",
+      "line": 47,
+      "symbol_or_anchor": "create or replace function public.bite_create_counter_pos_visit_v1",
+      "source_sha256": "fc934c5db561e2274aae413980e0f775e85e1c34e759f800ec3cf341bd31bd1d",
+      "deployment_verified": false
+    },
+    "POS_PAYMENT": {
+      "file": "assets/bite-pos-payment-safety.js",
+      "line": 83,
+      "symbol_or_anchor": "async function save(",
+      "source_sha256": "142d746ca525dcc8cf16864d355d8e688fa7c4230bfdfdc328ffabc74b894801",
+      "deployment_verified": false
+    },
+    "POS_PAYMENT_SQL": {
+      "file": "supabase/patch_20261106_pos_order_payments.sql",
+      "line": 120,
+      "symbol_or_anchor": "create or replace function public.create_pos_order_with_payment",
+      "source_sha256": "41f5ec61a255aae69a18bcb7dcb838d2909706d2eb68e78041750b2213d156c5",
+      "deployment_verified": false
+    },
+    "POS_REFUND": {
+      "file": "supabase/pos_refunds_reference.sql",
+      "line": 41,
+      "symbol_or_anchor": "create or replace function public.guard_restaurant_order_refund",
+      "source_sha256": "12f990e658f5878e3f58b5b5baaac32544b1e60c935e89c1a788680e00bb5585",
+      "deployment_verified": false
+    },
+    "POS_REFUND_UI": {
+      "file": "index.html",
+      "line": 4380,
+      "symbol_or_anchor": "async function saveOrderRefund",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "POS_REPORTS": {
+      "file": "supabase/migrations/20261117200000_pos_calendar_reports_step3.sql",
+      "line": 4,
+      "symbol_or_anchor": "CREATE OR REPLACE FUNCTION public.bite_pos_reports_v1",
+      "source_sha256": "0840a394bfac93aa8d2a18cc6c812c02c561b37e5a4fedaa72c4845b341c924d",
+      "deployment_verified": false
+    },
+    "POS_HISTORY": {
+      "file": "assets/bite-pos-reports.js",
+      "line": 49,
+      "symbol_or_anchor": "Historical POS snapshots",
+      "source_sha256": "56d3967579b67eeffe5bd7d436f4f1937697ad5614b66788b0f5bbc0202f2e36",
+      "deployment_verified": false
+    },
+    "ROOM_POS": {
+      "file": "supabase/migrations/20261116104349_owner_operational_completion.sql",
+      "line": 356,
+      "symbol_or_anchor": "elsif p_action in ('room_post','room_pos')",
+      "source_sha256": "7c3537485d8b326a41cdb3697dcb6ab61549469d5c7b9e4c84ec5d119aa5d588",
+      "deployment_verified": false
+    },
+    "PROPERTY_POS": {
+      "file": "supabase/migrations/20261116104349_owner_operational_completion.sql",
+      "line": 171,
+      "symbol_or_anchor": "elsif p_action='pos_sale'",
+      "source_sha256": "7c3537485d8b326a41cdb3697dcb6ab61549469d5c7b9e4c84ec5d119aa5d588",
+      "deployment_verified": false
+    },
+    "ROOM_GUARD": {
+      "file": "supabase/migrations/20261116094006_universal_owner_platform.sql",
+      "line": 552,
+      "symbol_or_anchor": "create function private.bite_guard_room_posted_pos",
+      "source_sha256": "9fcf13f629d8aa255403c6b1f95ef65cac4f173d539fc1700056f6c42b9690d6",
+      "deployment_verified": false
+    },
+    "HOTEL_MODE": {
+      "file": "supabase/migrations/20261116135719_owner_remaining_workflows.sql",
+      "line": 545,
+      "symbol_or_anchor": "then raise exception 'Hotel-only cannot enable restaurant modules'",
+      "source_sha256": "e571e44da56357385eea2f58898517fa1fb3cf5f91adb058b4fec748f9280240",
+      "deployment_verified": false
+    },
+    "HOSPITALITY_API": {
+      "file": "assets/owner-hospitality.js",
+      "line": 1237,
+      "symbol_or_anchor": "async function createRoomPOS",
+      "source_sha256": "0aeae9ba9fbca2d5ee99ebb5694b002cf9e57fa4b4958f8be1011d7c25e1704c",
+      "deployment_verified": false
+    },
+    "STAFF_RULES": {
+      "file": "supabase/migrations/20261118031835_owner_guest_controls.sql",
+      "line": 212,
+      "symbol_or_anchor": "create function private.bite_assert_staff_action",
+      "source_sha256": "86ffa968aa9e77b2a1e8dd27f790a93e57fa7ae01f087034a0b6e5a9e866d67e",
+      "deployment_verified": false
+    },
+    "CAPABILITIES": {
+      "file": "assets/owner-capabilities.js",
+      "line": 13,
+      "symbol_or_anchor": "function routes(",
+      "source_sha256": "49418811e50597fa92e9c040eb79a46b68ad3d7448587d906a01d106a34002ae",
+      "deployment_verified": false
+    },
+    "MENU_UI": {
+      "file": "index.html",
+      "line": 3600,
+      "symbol_or_anchor": "async function fetchMenuData",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "MENU_OPTIONS": {
+      "file": "assets/owner-menu-options.js",
+      "line": 146,
+      "symbol_or_anchor": "async function quotePricePreview",
+      "source_sha256": "74ad2df7e35a43152df858f44e2c22f1da8c1d730d53d07935c8c444e176f189",
+      "deployment_verified": false
+    },
+    "MENU_OPTIONS_SQL": {
+      "file": "supabase/migrations/20261113135056_bite_priced_options_foundation_guarded.sql",
+      "line": 7,
+      "symbol_or_anchor": "create table public.menu_option_groups",
+      "source_sha256": "75f76e1b6ff564511e354f9a701035da338ce5af3b0c9697b3ec6b122f969e94",
+      "deployment_verified": false
+    },
+    "OPTION_QUOTE": {
+      "file": "supabase/migrations/20261113143220_bite_v3_reject_overlong_variant_identity_before_payment.sql",
+      "line": 4,
+      "symbol_or_anchor": "CREATE OR REPLACE FUNCTION public.bite_quote_menu_options_v2",
+      "source_sha256": "20d581966b05b42f49efc693adc20fdcd7ef556b073561036a3a2038ea2bc567",
+      "deployment_verified": false
+    },
+    "OPTION_SNAPSHOTS": {
+      "file": "supabase/migrations/20261113142518_bite_v3_option_snapshot_immutable_guard.sql",
+      "line": 12,
+      "symbol_or_anchor": "create function public.bite_protect_priced_order_item_snapshot",
+      "source_sha256": "203dbf2fc4ff42571fc426634a3288205776b1cddcc6805fe5d76d9c3de965c9",
+      "deployment_verified": false
+    },
+    "MENU_PHOTO": {
+      "file": "assets/owner-dish-photo-upload.js",
+      "line": 43,
+      "symbol_or_anchor": "async function upload()",
+      "source_sha256": "a2492ba416f8b4aa49e1842ca5fa80d4c8169d0a8ece7f95019b8c2f3835c26a",
+      "deployment_verified": false
+    },
+    "TABLE_SQL": {
+      "file": "supabase/restaurant_table_management_reference.sql",
+      "line": 53,
+      "symbol_or_anchor": "create or replace function public.validate_order_table_assignment",
+      "source_sha256": "92f7be23268c9bdd379cc6660d91abe567ee9e1867c5847a41e3f2b0839da4ae",
+      "deployment_verified": false
+    },
+    "TABLE_UI": {
+      "file": "index.html",
+      "line": 4408,
+      "symbol_or_anchor": "function renderTablesWorkspace",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "ORDER_UI": {
+      "file": "index.html",
+      "line": 4240,
+      "symbol_or_anchor": "async function acceptAndStartOrder",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "ORDER_LIFECYCLE": {
+      "file": "supabase/order_lifecycle.sql",
+      "line": 59,
+      "symbol_or_anchor": "create or replace function public.enforce_order_status_transition",
+      "source_sha256": "7683229964532ebbe92eb6304731728b9fb5df0944bbd01f62543a129a3cb19a",
+      "deployment_verified": false
+    },
+    "ORDER_CONFIRM": {
+      "file": "supabase/migrations/20261117060000_owner_pre_payment_confirmation.sql",
+      "line": 79,
+      "symbol_or_anchor": "CREATE OR REPLACE FUNCTION public.bite_review_order_confirmation",
+      "source_sha256": "328c348775042b9ab04c7d9f6f03855df127f3a8f293abc24de1518f99303b96",
+      "deployment_verified": false
+    },
+    "HANDOVER": {
+      "file": "index.html",
+      "line": 4194,
+      "symbol_or_anchor": "async function shareDeliveryHandoff",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "REFUND_WORKER": {
+      "file": "supabase/migrations/20261115082059_bite_trusted_auto_refunds_20261115.sql",
+      "line": 100,
+      "symbol_or_anchor": "create or replace function public.bite_record_provider_refund",
+      "source_sha256": "53bd073770d48fd71cddf8c89880e34bca8cd56a1b63a0bdb0875995ab13f481",
+      "deployment_verified": false
+    },
+    "REFUND_EDGE": {
+      "file": "supabase/functions/bite-auto-refund/index.ts",
+      "line": 1,
+      "symbol_or_anchor": "",
+      "source_sha256": "de2d75a1e79eff9e74b7a27d7d65833be9d13ef95695d80efbe55eee34893451",
+      "deployment_verified": false
+    },
+    "REFUND_WEBHOOK": {
+      "file": "supabase/functions/cashfree-webhook/refund-event-sync.mjs",
+      "line": 1,
+      "symbol_or_anchor": "",
+      "source_sha256": "960231367875bbd7bae208578c1d9f8d5c2ba82bbbe65130c53592a70ea5f165",
+      "deployment_verified": false
+    },
+    "REVIEW_UI": {
+      "file": "index.html",
+      "line": 5246,
+      "symbol_or_anchor": "async function replyRestaurantReview",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "REVIEW_RPC": {
+      "file": "supabase/20261108072910_bite_customer_review_owner_permissions.sql",
+      "line": 23,
+      "symbol_or_anchor": "CREATE OR REPLACE FUNCTION public.respond_restaurant_review",
+      "source_sha256": "b40bac3a217adf89e8fad5b34e9d398430ba3f2dd2ffa1fb10905113dc95a487",
+      "deployment_verified": false
+    },
+    "QR": {
+      "file": "menu-qr.html",
+      "line": 188,
+      "symbol_or_anchor": "async function loadMenu",
+      "source_sha256": "f05eab39b7d6fa44772460f7f59d0615ec9dbbe1713b2285682200059cda82c2",
+      "deployment_verified": false
+    },
+    "RECEIPT": {
+      "file": "index.html",
+      "line": 3092,
+      "symbol_or_anchor": "function printOwnerInvoice",
+      "source_sha256": "5ff7139fcf426485f55467403d222501353f489cb088a57764704e868ffcd571",
+      "deployment_verified": false
+    },
+    "CASH_CLOSING": {
+      "file": "supabase/migrations/20261113212500_cashbook_day_serialization.sql",
+      "line": 14,
+      "symbol_or_anchor": "create or replace function public.cashbook_guard_source_day",
+      "source_sha256": "2e3d264120a13d7113447e4bbd55e4447b1470e6894e90ea2a5e9b190bfd379e",
+      "deployment_verified": false
+    },
+    "KHATA_RECEIPT": {
+      "file": "supabase/migrations/20261119045445_owner_a05_customer_khata_idempotent_receipts.sql",
+      "line": 1,
+      "symbol_or_anchor": "",
+      "source_sha256": "e0741bae0ff83b477a5684a93f25a8b7f4386a47ba1449a007bd68c8acaf223f",
+      "deployment_verified": false
+    },
+    "TRIAL_METER": {
+      "file": "supabase/migrations/20261128150245_property_trial_metering.sql",
+      "line": 29,
+      "symbol_or_anchor": "create function private.bite_meter_trial_pos_bill",
+      "source_sha256": "b60df747f36c0d999e6d35e9693df48368da941927f0671e26b6ecb41c2701d7",
+      "deployment_verified": false
+    },
+    "PAID_METER": {
+      "file": "supabase/migrations/20261129163630_paid_subscription_ledger.sql",
+      "line": 218,
+      "symbol_or_anchor": "create function private.bite_meter_paid_pos_bill",
+      "source_sha256": "4278aceaeb0d1912ab17d0ced5d2868a83848a8187214fed469588558faf1789",
+      "deployment_verified": false
+    },
+    "CI": {
+      "file": ".github/workflows/qa.yml",
+      "line": 397,
+      "symbol_or_anchor": "universal-owner-postgres-qa:",
+      "source_sha256": "6bc34769c5c86e38bc5dd29b69defa6d5d3633f63704f6d9137f6cccb8521b60",
+      "deployment_verified": false
+    },
+    "MISSING_BALANCE_DEF": {
+      "file": "supabase/20261108034400_bite_phase1_disable_legacy_manual_order_rpcs.sql",
+      "line": 11,
+      "symbol_or_anchor": "create_pos_order_with_balance_action",
+      "source_sha256": "b5a55f1e50944350df9850b40f8c6d85293b384b5c99955afdcb13df77c8ae5c",
+      "deployment_verified": false
+    },
+    "LIVE_BALANCE_RPC": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/live-functions/public.create_pos_order_with_balance_action.sql",
+      "line": 1,
+      "source_sha256": "77ac0083310b48daef2a63868ddb9f1f4f3b28288aaaf18758b9e157960494e1",
+      "deployment_verified": true,
+      "verification": "Read-only metadata/function-definition snapshot captured by management agent; independently read by restaurant agent. No record data or keys."
+    },
+    "LIVE_SERVICE_RPC": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/live-functions/public.bite_create_pos_bill_with_service_v1.sql",
+      "line": 1,
+      "source_sha256": "5f21fb0df3c2020e97ae4c984c8253d27f080a5fbe8f81f4d688fe69e38c9738",
+      "deployment_verified": true,
+      "verification": "Read-only metadata/function-definition snapshot captured by management agent; independently read by restaurant agent. No record data or keys."
+    },
+    "LIVE_POS_PAYMENT": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/live-functions/public.create_pos_order_with_payment.sql",
+      "line": 1,
+      "source_sha256": "b13ee59ebcb7ce07226e9263ca1416f421106709d3ef84d97301d3718c346582",
+      "deployment_verified": true,
+      "verification": "Read-only metadata/function-definition snapshot captured by management agent; independently read by restaurant agent. No record data or keys."
+    },
+    "LIVE_ORDER_CREATE": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/live-functions/private.create_order_with_items_and_table.sql",
+      "line": 1,
+      "source_sha256": "e4981971a684df0f8712dc704e162ec772a5a50bbcd36432ad8d8df4a6f3784a",
+      "deployment_verified": true,
+      "verification": "Read-only metadata/function-definition snapshot captured by management agent; independently read by restaurant agent. No record data or keys."
+    },
+    "LIVE_REFUND_GUARD": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/live-functions/public.guard_restaurant_order_refund.sql",
+      "line": 1,
+      "source_sha256": "5a2ff925ce0e034d4d5a21174f1349185512e9f83446a9b2f0c32326c2632766",
+      "deployment_verified": true,
+      "verification": "Read-only metadata/function-definition snapshot captured by management agent; independently read by restaurant agent. No record data or keys."
+    },
+    "LIVE_STATUS_GUARD": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/live-functions/public.enforce_order_status_transition.sql",
+      "line": 1,
+      "source_sha256": "f5ccb94ee1578545e2b74ab3eda910d993910e98deb114a395a119fbf0b04e72",
+      "deployment_verified": true,
+      "verification": "Read-only metadata/function-definition snapshot captured by management agent; independently read by restaurant agent. No record data or keys."
+    },
+    "LIVE_POS_ACL": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/pos-function-definitions-parsed.json",
+      "source_sha256": "ed8436743bfff5792dd649b6febefd6ed22e18c2585a5c90d59463890924f157",
+      "deployment_verified": true,
+      "verification": "Read-only live catalog snapshot; restaurant agent inspected POS service metadata and relevant ACLs."
+    },
+    "LIVE_TABLES": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/tables-parsed.json",
+      "source_sha256": "e5b377aa2844b577be9928904b7de0549e68231e27878ce6bc6031c114dc6ca1",
+      "deployment_verified": true,
+      "verification": "Read-only live catalog snapshot; restaurant agent inspected POS service metadata and relevant ACLs."
+    },
+    "LIVE_RLS": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/rls_policies-parsed.json",
+      "source_sha256": "1a4c9b6adbfe434e27d9ca54b79b376311e485302f2aa4e2c0945705a70ac860",
+      "deployment_verified": true,
+      "verification": "Read-only live catalog snapshot; restaurant agent inspected POS service metadata and relevant ACLs."
+    },
+    "LIVE_COLUMNS": {
+      "file": "/workspace/scratch/1fafe57b61b7/tmp/bite-implementation/backend/columns-parsed.json",
+      "source_sha256": "5bd9e125ba3cbd9aa9b94691a5e3157c9a1e2faffd07bac9a7cf58059a885ae2",
+      "deployment_verified": true,
+      "verification": "Read-only live catalog snapshot; restaurant agent inspected POS service metadata and relevant ACLs."
+    }
+  },
+  "live_snapshot_findings": [
+    {
+      "finding": "Canonical counter create is real and atomic for one tender plus remaining Udhar/waive-off.",
+      "evidence": [
+        "LIVE_BALANCE_RPC",
+        "LIVE_POS_PAYMENT"
+      ]
+    },
+    {
+      "finding": "Deployed service wrapper is SECURITY DEFINER, empty search_path, auth.uid plus owner/manager membership; EXECUTE authenticated true and anon false. Table RLS requires restaurant membership with restrictive staff boundary; no direct insert/update/delete grant to authenticated.",
+      "evidence": [
+        "LIVE_SERVICE_RPC",
+        "LIVE_POS_ACL",
+        "LIVE_RLS",
+        "LIVE_TABLES"
+      ]
+    },
+    {
+      "finding": "Service wrapper has guest limit 1–100 versus counter-visit wrapper 1–200. UI must use the contract of the actual mutation, and imported existing visits must retain their original values.",
+      "evidence": [
+        "LIVE_SERVICE_RPC",
+        "POS_VISIT"
+      ]
+    },
+    {
+      "finding": "POS creation helper persists base name/quantity/unit_price only and takes client prices; adding catalog option snapshots requires server validation and initial insertion, not editing protected snapshots after issue.",
+      "evidence": [
+        "LIVE_ORDER_CREATE",
+        "OPTION_SNAPSHOTS"
+      ]
+    },
+    {
+      "finding": "Delivery transition guard requires active handoff before Handed Over and actual verified handoff before Completed. Fixed preview 1234 is not acceptable.",
+      "evidence": [
+        "LIVE_STATUS_GUARD"
+      ]
+    },
+    {
+      "finding": "Refund guard confirms owner only, POS terminal status, amount no more than actual net collected, separate cancelled sale and returned money, closed-day restriction.",
+      "evidence": [
+        "LIVE_REFUND_GUARD"
+      ]
+    }
+  ]
+}

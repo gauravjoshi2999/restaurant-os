@@ -7,12 +7,12 @@ const source=fs.readFileSync('assets/bite-pos-drafts.js','utf8');
 const UUID_A='11111111-1111-4111-8111-111111111111';
 const UUID_B='22222222-2222-4222-8222-222222222222';
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
-function harness({deletionError=false,storageFail=false,delayedUpsert=false,delayedRead=false,delayedOpen=false}={}){
+function harness({deletionError=false,storageFail=false,delayedUpsert=false,delayedRead=false,delayedOpen=false,upsertErrorAfterWrite=false,cacheWriteFail=false}={}){
  const map=new Map(),remote=new Map(),listeners={},elements={};
  const stats={upserts:0,deletes:0,opens:0};let modalOpen=true;
  const localStorage={
   getItem:key=>map.get(key)||null,
-  setItem(key,value){if(storageFail&&key.startsWith('bite_pos_draft_deletions_v1:'))throw Error('Storage full');map.set(key,value)},
+  setItem(key,value){if(cacheWriteFail&&key.startsWith('bite_pos_drafts_v2:'))throw Error('Storage full');if(storageFail&&key.startsWith('bite_pos_draft_deletions_v1:'))throw Error('Storage full');map.set(key,value)},
   removeItem:key=>map.delete(key)
  };
  function el(id){
@@ -71,7 +71,9 @@ function harness({deletionError=false,storageFail=false,delayedUpsert=false,dela
   assert.equal(table,'restaurant_pos_drafts');
   return {
    async upsert(rec){stats.upserts++;started();if(delayedUpsert)await upsertGate;
-    remote.set(rec.id,{...rec,updated_at:new Date().toISOString()});return {error:null}},
+    remote.set(rec.id,{...rec,updated_at:new Date().toISOString()});
+    if(upsertErrorAfterWrite)throw Error('response lost after commit');
+    return {error:null}},
    delete(){const q={filters:{},eq(field,value){this.filters[field]=value;return this},
     then(resolve,reject){stats.deletes++;
      const row=remote.get(this.filters.id);
@@ -101,7 +103,7 @@ function harness({deletionError=false,storageFail=false,delayedUpsert=false,dela
  function setTenant(u,r){uid=u;restaurantId=r}
  return {api,localStorage,map,remote,stats,elements,uid:()=>uid,rest:()=>restaurantId,
   setTenant,setModalOpen:v=>modalOpen=v,resolveGate,resolveRead,resolveOpen,upsertStarted,goOnline:()=>listeners.online?.(),
-  setDeletionError:value=>deletionError=value};
+  setDeletionError:value=>deletionError=value,setCacheWriteFail:value=>cacheWriteFail=value};
 }
 function drafts(h,uid='owner1',rid='rest1'){
  return JSON.parse(h.localStorage.getItem('bite_pos_drafts_v2:'+uid+':'+rid)||'[]');
@@ -141,6 +143,42 @@ test('late cloud upsert after completed bill is fenced and removed',async()=>{
  assert.equal(h.remote.has(UUID_A),false,'late upsert immediately removed');
  assert.equal(drafts(h).length,0);
  assert.ok(h.stats.deletes>=2,'delete attempted both before and after late upsert');
+});
+
+for(const uncertain of [false,true])test('a failed late cleanup is retried on reconnect'+(uncertain?' after an uncertain upsert':''),async()=>{
+ const h=harness({delayedUpsert:true,upsertErrorAfterWrite:uncertain});
+ h.api.newBill();h.api.touch();
+ const syncing=h.api.saveNow();
+ await h.upsertStarted;
+ await h.api.finishOrder();
+ for(let i=0;i<3;i++)await tick();
+ assert.equal(tombstones(h)[0].pending,false,'the first delete already succeeded');
+ h.setDeletionError(true);
+ h.resolveGate();
+ await syncing;
+ assert.equal(h.remote.has(UUID_A),true,'the cloud received the delayed upsert');
+ assert.equal(drafts(h).length,0,'the deleted draft stays hidden on this device');
+ assert.equal(tombstones(h)[0].pending,true,'a new delete is queued durably');
+ h.setDeletionError(false);
+ h.goOnline();
+ for(let i=0;i<5;i++)await tick();
+ assert.equal(h.remote.has(UUID_A),false);
+ assert.equal(tombstones(h)[0].pending,false);
+});
+
+test('refresh cleans an older cloud ghost with an already completed deletion marker',async()=>{
+ const h=harness();
+ h.api.newBill();h.api.touch();await h.api.saveNow();
+ const oldDraft=h.remote.get(UUID_A);
+ await h.api.finishOrder();
+ for(let i=0;i<3;i++)await tick();
+ assert.equal(tombstones(h)[0].pending,false);
+ h.remote.set(UUID_A,oldDraft);
+ await h.api.refreshDrafts();
+ for(let i=0;i<3;i++)await tick();
+ assert.equal(drafts(h).length,0);
+ assert.equal(h.remote.has(UUID_A),false);
+ assert.equal(tombstones(h)[0].pending,false);
 });
 
 test('offline draft delete removes local card and queues server cleanup',async()=>{
@@ -260,4 +298,33 @@ test('R08 local edits during delayed cloud refresh survive stale response',async
  const h=harness({delayedRead:true});h.api.newBill();h.api.touch();
  const refresh=h.api.refreshDrafts();h.elements.orderCustomerName.value='Latest edit';h.api.touch();
  h.resolveRead();await refresh;assert.equal(drafts(h)[0].payload.customerName,'Latest edit');
+});
+
+test('P056 new draft local quota failure does not claim a save or send an empty cloud draft',async()=>{
+ const h=harness({cacheWriteFail:true});
+ h.api.newBill();assert.equal(h.api.touch(),false);
+ assert.equal(await h.api.saveNow(),false);
+ assert.match(h.elements.posDraftStatus.textContent,/Latest draft changes not saved/);
+ assert.equal(drafts(h).length,0);assert.equal(h.stats.upserts,0);
+});
+test('P056 older saved draft is not proof of a failed latest edit; successful retry recovers',async()=>{
+ const h=harness();h.api.newBill();assert.equal(await h.api.saveNow(),true);
+ h.setCacheWriteFail(true);h.elements.orderCustomerName.value='Latest unsaved edit';
+ assert.equal(await h.api.saveNow(),false);
+ assert.match(h.elements.posDraftStatus.textContent,/Latest draft changes not saved/);
+ assert.equal(drafts(h)[0].payload.customerName,'Counter customer');
+ assert.equal(h.stats.upserts,1);
+ h.setCacheWriteFail(false);assert.equal(await h.api.saveNow(),true);
+ assert.equal(drafts(h)[0].payload.customerName,'Latest unsaved edit');
+ assert.equal(h.remote.get(UUID_A).payload.customerName,'Latest unsaved edit');
+ assert.match(h.elements.posDraftStatus.textContent,/Draft saved/);
+});
+test('P056 late cloud acknowledgement cannot hide latest local quota failure',async()=>{
+ const h=harness({delayedUpsert:true});h.api.newBill();
+ const saving=h.api.saveNow();await h.upsertStarted;
+ h.setCacheWriteFail(true);h.elements.orderCustomerName.value='Unsaved edit';
+ assert.equal(h.api.touch(),false);
+ h.resolveGate();assert.equal(await saving,false);
+ assert.match(h.elements.posDraftStatus.textContent,/Latest draft changes not saved/);
+ assert.equal(h.remote.get(UUID_A).payload.customerName,'Counter customer');
 });

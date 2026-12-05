@@ -1,0 +1,3 @@
+# Native issued POS and hotel correction acceptance
+
+Adds synthetic native HTTP coverage for existing completed-POS partial/full return recording, real owner role checks, original tender and issued bill preservation, and reservation cancellation with retained fee and returned advance. Also checks that an authorized settled guest registration spelling correction preserves the original invoice and rejects stale changes. The same isolated Supabase no-egress gate is used; no provider credentials, live data or actual funds. This is additional acceptance coverage for existing workflows, not a general edit/void facility for settled invoices or inventory reversal. Inspect exact-head test results before merging.

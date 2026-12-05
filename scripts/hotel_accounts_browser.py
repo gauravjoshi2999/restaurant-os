@@ -23,7 +23,8 @@ extra=r"""
    if(name==='bite_daily_book'){
     (window.__BITE_A02_DAILY_CALLS ||= []).push({...a});
     const day=window.BiteOwner.day(),d={day,pos_sales:100,hotel_sales:1575,other_income:50,gross_sales:1725,tax:75,net_sales:1650,expenses:100,staff_advance:200,cash_in:300,cash_out:100,cash_balance:1200,online_in:250,online_out:50,online_balance:200,profit:1550};
-    return{data:{from:a.p_from,to:a.p_to,days:[d],journal:[],accounts:[{account:'Second account',method:'UPI',balance:200}],staff:[],gst_invoices:[{date:day,number:'H/26-27/000042',guest:'Synthetic Guest',gstin:'08ABCDE1234F1Z5',total:1575,tax_lines:[{category:'room',sac:'996311',rate:5,taxable:1200,cgst:30,sgst:30},{category:'food',sac:'996331',rate:5,taxable:300,cgst:7.5,sgst:7.5}]}]},error:null};
+    const days=[];for(let t=Date.parse(a.p_from+'T12:00:00Z');t<=Date.parse(a.p_to+'T12:00:00Z');t+=86400000){const date=new Date(t).toISOString().slice(0,10);days.push(date===day?d:{...Object.fromEntries(Object.keys(d).filter(k=>k!=='day').map(k=>[k,0])),day:date});}
+    return{data:{from:a.p_from,to:a.p_to,days,journal:[],accounts:[{account:'Second account',method:'UPI',balance:200}],staff:[],gst_invoices:[{date:day,number:'H/26-27/000042',guest:'Synthetic Guest',gstin:'08ABCDE1234F1Z5',total:1575,tax_lines:[{category:'room',sac:'996311',rate:5,taxable:1200,cgst:30,sgst:30},{category:'food',sac:'996331',rate:5,taxable:300,cgst:7.5,sgst:7.5}]}]},error:null};
    }
    if(name==='bite_property_command'&&a.p_action==='checkout_collect'){
     const v=a.p_payload;
@@ -150,7 +151,9 @@ try:
    f.locator('[name=phone]').fill('badphone');f.locator('button[type=submit]').click();field_error(page,f,'phone','Invalid mobile number');f.locator('[name=phone]').fill('9999999999')
    f.locator('[name=male]').fill('0');f.locator('button[type=submit]').click();field_error(page,f,'male','Missing adult guest');f.locator('[name=male]').fill('1')
    f.locator('[name=booking_source]').select_option('external_booking');f.locator('button[type=submit]').click();field_error(page,f,'booking_reference','Missing external booking reference');f.locator('[name=booking_source]').select_option('walk_in')
-   f.locator('[name=advance_method]').select_option('UPI');f.locator('[name=advance_verified]').check();f.locator('button[type=submit]').click();field_error(page,f,'advance_reference','Missing verified online advance reference');f.locator('[name=advance_method]').select_option('Cash')
+   f.locator('[name=advance_method]').select_option('UPI');f.locator('[name=advance_verified]').check();f.locator('button[type=submit]').click();field_error(page,f,'advance_reference','Missing verified online advance reference')
+   f.locator('[name=advance_reference]').fill('SYNTHETIC-ADVANCE');f.locator('button[type=submit]').click();field_error(page,f,'advance_account','Missing UPI receiving account')
+   f.locator('[name=advance_method]').select_option('Cash')
    f.locator('[name=male]').fill('2');f.locator('[name=female]').fill('1')
    capture_id(page,f)
    for i in range(2):
@@ -169,7 +172,9 @@ try:
    f.locator('[name=arrival_time]').fill('07:18');f.locator('[name=arrival_time]').fill('07:17')
    f.locator('button[type=submit]').click();f.locator('.bh-review').wait_for()
    f.locator('button[type=submit]').click()
-   page.locator('#folios.active [data-ha-action=extra]').wait_for(state='visible')
+   page.locator('#folios.active [data-ha-action=checkout]').wait_for(state='visible')
+   check(page.locator('.bh-folio-checkout').get_by_role('button',name='Checkout',exact=True).count()==1,'Checkout is the single action next to the guest balance')
+   check(not page.locator('#folios [data-ha-action=extra]').is_visible(),'Less frequent guest actions start collapsed')
    check(page.evaluate('__BITE_DOCUMENT_QA.rows.size')==6,'Each captured side is saved once across a server-rejected retry')
    payload=page.evaluate("__BITE_HOTEL_QA.calls.filter(x=>x.name==='bite_property_command'&&x.args.p_action==='reserve').at(-1).args.p_payload")
    check(payload['nightly_rate']==1200 and payload['registration']['vehicle_number']=='RJ01AB1234','Agreed rent and travel details reach the scoped RPC')
@@ -179,6 +184,7 @@ try:
    check(len(people)==2 and all(p['subject_key'] and p['id_front'] and p['name'] for p in people),'Each additional ID is saved with the correct person name and reference')
    check(people[0]['id_back'] and people[1]['id_back'],'Every additional guest has both ID sides')
    check('Arrival 07:17' in page.locator('#folios .bh-stay-dates').inner_text(),'Saved arrival time is visible in the guest khata')
+   page.locator('#folios .bh-guest-more summary').click()
    page.locator('#folios [data-ha-action=extra]').click()
    e=page.locator('#bhActionEditor form');e.locator('[name=amount]').fill('150');e.locator('[name=description]').fill('Extra mattress');e.locator('button[type=submit]').click()
    page.locator('#folios').get_by_text('Extra mattress',exact=True).first.wait_for(state='visible')
@@ -203,20 +209,22 @@ try:
    check(page.evaluate('__BITE_DOCUMENT_QA.rows.size')==6,'Returning guest lookup does not create another ID upload')
    nav(page,'daily-book');page.locator('.ha-book-table').wait_for()
    check(page.locator('#haPeriod .bv3-period').is_visible(),'A02 shared period picker appears in canonical Daily Book')
+   check(page.locator('#haPeriod button').inner_text()=='Change dates','Default view has a compact date filter')
+   check(page.locator('#haPeriod [data-from]').get_attribute('data-from')==page.evaluate('BiteOwner.day()'),'Daily Book opens with the property business date')
    old=page.evaluate("BiteOwner.day(new Date(Date.now()-86400000))")
    before=page.evaluate("__BITE_HOTEL_QA.calls.filter(x=>x.name==='bite_property_command').length")
    page.locator('#haPeriod [data-bv3-period-toggle]').click()
    page.locator('#haPeriod [data-bv3-period-mode=day]').click()
    page.locator('#haPeriod [name=day]').fill(old)
    page.locator('#haPeriod [type=submit]').click()
-   page.wait_for_function("(d)=>document.querySelector('#haPeriod')?.textContent.includes(d)",arg=old)
+   page.wait_for_function("(d)=>document.querySelector('#haPeriod [data-from]')?.dataset.from===d",arg=old)
    args=page.evaluate("__BITE_A02_DAILY_CALLS.at(-1)")
    check(args['p_from']==old and args['p_to']==old,'A02 Day fetch is property-scoped and uses selected business date')
    check(page.evaluate("__BITE_HOTEL_QA.calls.filter(x=>x.name==='bite_property_command').length")==before,'A02 report date change creates no bills or payments')
    page.locator('#haPeriod [data-bv3-period-toggle]').click()
    page.locator('#haPeriod [data-bv3-period-today]').click()
    page.locator('#haPeriod [data-bv3-period-cancel]').click()
-   check(page.locator('#haPeriod .bv3-period-head').inner_text().find(old)>=0,'Cancel preserves previous report date')
+   check(page.locator('#haPeriod [data-from]').get_attribute('data-from')==old,'Cancel preserves previous report date')
    page.locator('#haPeriod [data-bv3-period-toggle]').click()
    page.locator('#haPeriod [data-bv3-period-mode=month]').click()
    page.locator('#haPeriod [name=month]').fill(page.evaluate('BiteOwner.day().slice(0,7)'))
@@ -233,6 +241,13 @@ try:
     check('H/26-27/000042' in sheet and 'CGST amount' in sheet,'GST Excel includes bill number and tax split')
    check(page.evaluate('document.documentElement.scrollWidth<=innerWidth+1'),'Daily Book fits '+str(width)+'px with contained table scrolling')
    page.screenshot(path=str(OUT/f'ui-hotel-daily-book-{width}.png'),full_page=width>760)
+   day_link=page.locator('.ha-book-table [data-ha-action=book-day]').first
+   # On the first of a month the month-to-date table already contains a single day.
+   if day_link.count():
+    selected=day_link.get_attribute('data-id')
+    day_link.click()
+    page.wait_for_function('(day)=>window.__BITE_A02_DAILY_CALLS.at(-1).p_from===day && window.__BITE_A02_DAILY_CALLS.at(-1).p_to===day',arg=selected)
+    check(page.locator('.ha-book-table tbody tr').count()==1,'Daily totals drill into the selected date at '+str(width)+'px')
    page.close()
   browser.close()
  check(not errors,'No controller page errors')

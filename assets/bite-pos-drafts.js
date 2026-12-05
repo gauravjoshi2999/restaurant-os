@@ -3,7 +3,9 @@
 (function(){
 'use strict';
 let ctx=null,activeId=null,activeOwner=null,suspend=false,saveTimer=null,cloudBusy=false,deleteBusy=false,deleteAgain=false;
-const deletedThisSession=new Set();
+const deletedThisSession=new Set(),unpersistedDeletions=new Map();
+// True only for the current open draft when its latest edit was not persisted.
+let localSaveFailed=false;
 const $=id=>document.getElementById(id);
 const escapeHtml=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function identity(){
@@ -19,38 +21,49 @@ function cacheKey(ident){return 'bite_pos_drafts_v2:'+ident.uid+':'+ident.restau
 function deletionKey(ident){return 'bite_pos_draft_deletions_v1:'+ident.uid+':'+ident.restaurantId}
 function deletedId(ident,id){return deletionKey(ident)+':'+id}
 function deletionList(ident){
+ const key=deletionKey(ident),cutoff=Date.now()-90*24*60*60*1000,records=new Map();
  try{
-  const rows=JSON.parse(localStorage.getItem(deletionKey(ident))||'[]');
-  const cutoff=Date.now()-90*24*60*60*1000;
-  return Array.isArray(rows)?rows.filter(x=>x&&/^[0-9a-f-]{36}$/i.test(String(x.id||''))&&
-   Number.isFinite(Date.parse(x.at))&&Date.parse(x.at)>cutoff).slice(-4500):[];
- }catch{return []}
+  const rows=JSON.parse(localStorage.getItem(key)||'[]');
+  if(Array.isArray(rows))for(const row of rows){
+   if(row&&/^[0-9a-f-]{36}$/i.test(String(row.id||''))&&Date.parse(row.at)>cutoff)records.set(row.id,row);
+  }
+ }catch{}
+ for(const row of unpersistedDeletions.get(key)?.values()||[])records.set(row.id,row);
+ return [...records.values()].slice(-4500);
 }
 function deletionExists(ident,id){
  return deletedThisSession.has(deletedId(ident,id))||deletionList(ident).some(x=>x.id===id);
 }
 function pendingDeletion(ident,id){return deletionList(ident).some(x=>x.id===id&&x.pending)}
 function persistDeletions(ident,rows){
- try{localStorage.setItem(deletionKey(ident),JSON.stringify(rows.slice(-4500)));return true}
+ const key=deletionKey(ident);
+ try{localStorage.setItem(key,JSON.stringify(rows.slice(-4500)));unpersistedDeletions.delete(key);return true}
  catch{return false}
 }
-function queueDeletion(ident,id){
- const rows=deletionList(ident).filter(x=>x.id!==id);
- rows.push({id,at:new Date().toISOString(),pending:true});
- const recorded=persistDeletions(ident,rows);
- if(recorded)deletedThisSession.add(deletedId(ident,id));
- return recorded;
+function queueDeletion(ident,id,keepInMemory=false){
+ const rows=deletionList(ident),previous=rows.find(row=>row.id===id);
+ const next={id,at:new Date().toISOString(),pending:true,revision:(previous?.revision||0)+1};
+ const saved=persistDeletions(ident,[...rows.filter(row=>row.id!==id),next]);
+ if(saved||keepInMemory)deletedThisSession.add(deletedId(ident,id));
+ if(!saved&&keepInMemory){
+  const key=deletionKey(ident),memory=unpersistedDeletions.get(key)||new Map();
+  memory.set(id,next);unpersistedDeletions.set(key,memory);
+ }
+ return saved;
 }
-function markDeletionDone(ident,id){
+function markDeletionDone(ident,id,revision){
  const rows=deletionList(ident),rec=rows.find(x=>x.id===id);
- if(!rec)return;
+ // A delete sent before a later autosave must not acknowledge the newer retry.
+ if(!rec||(rec.revision||0)!==revision)return;
  rec.pending=false;persistDeletions(ident,rows);
 }
 async function removeCloudDraft(ident,id){
+ if(!sameIdentity(ident))return;
+ const revision=deletionList(ident).find(row=>row.id===id)?.revision||0;
  const {error}=await ctx.sb.from('restaurant_pos_drafts').delete()
   .eq('id',id).eq('restaurant_id',ident.restaurantId).eq('created_by',ident.uid);
  if(error)throw error;
- markDeletionDone(ident,id);
+ if(sameIdentity(ident))markDeletionDone(ident,id,revision);
 }
 async function cleanupDeletions(){
  const ident=identity();if(!ident)return;
@@ -60,6 +73,7 @@ async function cleanupDeletions(){
  deleteBusy=true;
  try{
   for(const rec of deletionList(ident).filter(x=>x.pending)){
+   if(!sameIdentity(ident))break;
    try{await removeCloudDraft(ident,rec.id)}
    catch(err){console.warn('POS deleted draft cloud cleanup pending:',err.message)}
   }
@@ -102,7 +116,8 @@ function remember(id,payload){
  const ident=identity();if(!ident||!id||deletionExists(ident,id))return null;
  const list=readCache(ident).filter(d=>d.id!==id);
  const rec={id,restaurant_id:ident.restaurantId,created_by:ident.uid,payload,updated_at:new Date().toISOString(),dirty:true};
- list.unshift(rec);writeCache(ident,list);renderDrafts();return rec;
+ list.unshift(rec);if(!writeCache(ident,list))return null;
+ renderDrafts();return rec;
 }
 function markClean(ident,id,version){
  const list=readCache(ident);
@@ -113,17 +128,20 @@ function markClean(ident,id,version){
 async function syncOne(rec){
  const ident=identity();
  if(!ident||rec.restaurant_id!==ident.restaurantId||rec.created_by!==ident.uid||deletionExists(ident,rec.id))return;
- const {error}=await ctx.sb.from('restaurant_pos_drafts').upsert({
-  id:rec.id,restaurant_id:ident.restaurantId,created_by:ident.uid,payload:rec.payload
- },{onConflict:'id'});
- if(error)throw error;
- // A sale/void may have completed while this upsert was in flight.
- // The durable tombstone blocks stale drafts from reappearing after late writes.
+ let error;
+ try{
+  ({error}=await ctx.sb.from('restaurant_pos_drafts').upsert({
+   id:rec.id,restaurant_id:ident.restaurantId,created_by:ident.uid,payload:rec.payload
+  },{onConflict:'id'}));
+ }catch(err){error=err;}
+ // Even a failed response can arrive after the server committed the old draft.
  if(deletionExists(ident,rec.id)){
+  queueDeletion(ident,rec.id,true);
   try{await removeCloudDraft(ident,rec.id)}
   catch(err){console.warn('Late POS draft upsert cleanup queued:',err.message)}
   return;
  }
+ if(error)throw error;
  markClean(ident,rec.id,rec.updated_at);
 }
 async function syncPending(){
@@ -133,8 +151,8 @@ async function syncPending(){
   const list=readCache(ident).filter(d=>d.dirty&&!deletionExists(ident,d.id));
   for(const rec of list){
    if(!sameIdentity(ident))break;
-   try{await syncOne(rec);if(sameIdentity(ident)&&activeId===rec.id)setStatus('Draft saved securely ✓')}
-   catch(err){if(sameIdentity(ident)&&activeId===rec.id)setStatus('Draft saved on this device; cloud pending');console.warn('POS draft cloud sync failed:',err.message)}
+   try{await syncOne(rec);if(sameIdentity(ident)&&activeId===rec.id&&!localSaveFailed){const latest=readCache(ident).find(x=>x.id===rec.id);if(latest&&!latest.dirty)setStatus('Draft saved securely ✓')}}
+   catch(err){if(sameIdentity(ident)&&activeId===rec.id&&!localSaveFailed)setStatus('Draft saved on this device; cloud pending');console.warn('POS draft cloud sync failed:',err.message)}
   }
  }finally{cloudBusy=false}
 }
@@ -143,8 +161,11 @@ function touch(){
  const payload=fields();
  if(!payload||!hasContent(payload))return;
  const rec=remember(activeId,payload);
- if(rec)setStatus('Draft saved on this device · syncing...');
- clearTimeout(saveTimer);saveTimer=setTimeout(()=>{void syncPending()},650);
+ clearTimeout(saveTimer);
+ localSaveFailed=!rec;
+ if(!rec){setStatus('Latest draft changes not saved. Keep bill open; free storage and retry Save Draft.');return false}
+ setStatus('Draft saved on this device · syncing...');
+ saveTimer=setTimeout(()=>{void syncPending()},650);return true;
 }
 async function saveNow(){
  if(activeId&&!sameIdentity(activeOwner)){
@@ -152,14 +173,16 @@ async function saveNow(){
   setStatus('Owner session changed. Reopen the bill before saving.');
   return;
  }
- touch();clearTimeout(saveTimer);await syncPending();
- if(!activeId){setStatus('Add an item or customer detail to save a draft');return}
- if(!sameIdentity(activeOwner))return;
- const ident=identity(),r=ident&&readCache(ident).find(x=>x.id===activeId);
+ const id=activeId,owner=activeOwner;
+ if(touch()!==true){if(!id)setStatus('Add an item or customer detail to save a draft');return false}
+ clearTimeout(saveTimer);await syncPending();
+ if(activeId!==id||!sameIdentity(owner)||localSaveFailed)return false;
+ const ident=identity(),r=ident&&readCache(ident).find(x=>x.id===id);
  if(r)setStatus(r.dirty?'Saved on this device (cloud pending)':'Draft saved ✓');
+ return !!r;
 }
 function newBill(){
- clearTimeout(saveTimer);activeOwner=identity();activeId=crypto.randomUUID();
+ clearTimeout(saveTimer);activeOwner=identity();activeId=crypto.randomUUID();localSaveFailed=false;
  if($('posReplaceOrderId'))$('posReplaceOrderId').value='';
  if($('orderModalTitle'))$('orderModalTitle').textContent='New POS Bill';
  setStatus('Auto-save enabled · add items to create a draft');
@@ -207,7 +230,7 @@ async function openDraft(id){
  await window.openOrder();
  // openOrder may itself be async; do not fill one Owner's customer details in another Owner's bill.
  if(!sameIdentity(ident)||deletionExists(ident,id))return;
- activeOwner=ident;activeId=rec.id;fill(rec.payload||{});
+ activeOwner=ident;activeId=rec.id;localSaveFailed=false;fill(rec.payload||{});
  setStatus(rec.dirty?'Draft restored · cloud sync pending':'Draft restored ✓');
 }
 async function discardDraft(id){
@@ -237,10 +260,8 @@ async function finishOrder(){
  // Sale has committed. Never let cloud draft deletion block or undo the sale.
  // Persist a deletion fence before removing local data so an in-flight upsert
  // cannot resurrect a completed bill on the next dashboard refresh.
- if(!queueDeletion(ident,id)){
-  deletedThisSession.add(deletedId(ident,id));
-  console.warn('POS draft deletion marker could not persist; immediate cloud cleanup will be attempted.');
-  void removeCloudDraft(ident,id).catch(err=>console.warn('Completed draft cloud deletion failed:',err.message));
+ if(!queueDeletion(ident,id,true)){
+  console.warn('POS draft deletion marker could not persist; cloud cleanup remains queued for this session.');
  }
  writeCache(ident,readCache(ident).filter(x=>x.id!==id));
  renderDrafts();
@@ -257,7 +278,11 @@ async function refreshDrafts(){
  // Re-read after network wait: local edits or deletes may have occurred in flight.
  const list=readCache(ident).slice();
  for(const remote of r.data||[]){
-  if(!remote.id||remote.restaurant_id!==ident.restaurantId||remote.created_by!==ident.uid||deletionExists(ident,remote.id))continue;
+  if(!remote.id||remote.restaurant_id!==ident.restaurantId||remote.created_by!==ident.uid)continue;
+  if(deletionExists(ident,remote.id)){
+   if(!pendingDeletion(ident,remote.id))queueDeletion(ident,remote.id,true);
+   continue;
+  }
   const idx=list.findIndex(x=>x.id===remote.id);
   if(idx<0)list.push({...remote,dirty:false});
   else if(!list[idx].dirty&&new Date(remote.updated_at)>new Date(list[idx].updated_at))list[idx]={...remote,dirty:false};
@@ -287,7 +312,7 @@ async function editSavedPos(orderId){
  if(!sameIdentity(ident))return;
  const visit=window.BitePOSVisits?.detail?.(orderId);
  fill({customerName:o.customerName,customerPhone:o.customerPhone,items,replaceOrderId:orderId,paidAmount:'0',balanceAction:'udhar',visitType:visit?.visit_type||'dine_in',guestCount:visit?.guest_count||1});
- touch();setStatus('Correction draft saved automatically · original bill replaces only on Save');
+ if(touch()===true)setStatus('Correction draft saved automatically · original bill replaces only on Save');
 }
 async function voidSavedPos(orderId){
  const a=ctx?.getAccess(),s=ctx?.getState(),o=s?.orders.find(x=>x.id===orderId);

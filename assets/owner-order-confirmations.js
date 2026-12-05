@@ -87,7 +87,9 @@
      root.playOrderAlertSound?.();
     }
    }
+   const changed=fresh.length!==seen.size||fresh.some(r=>!seen.has(r.intent_id));
    rows=fresh;seen=new Set(fresh.map(r=>r.intent_id));loaded=true;render();
+   if(changed)root.dispatchEvent?.(new Event('bite:order-queue-changed'));
   }catch(e){console.warn('Confirmation queue refresh unavailable',e);}
  }
  async function review(id,decision){

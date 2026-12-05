@@ -41,6 +41,12 @@ begin
  if public.bite_property_command(p,'checkout_collect',payload,req)<>v then raise exception 'Single split retry failed';end if;
  if (select coalesce(sum(amount),0) from public.bite_folio_entries where property_id=p and kind='payment' and status='confirmed' and method='Cash')<>2100 or (select coalesce(sum(amount),0) from public.bite_folio_entries where property_id=p and kind='payment' and status='confirmed' and method='UPI')<>3900 then raise exception 'Single split receipts incorrect';end if;
  if (select count(*) from public.bite_stays where property_id=p and status='checked_out')<>3 then raise exception 'Checkout status incorrect';end if;
+ if (select count(*) from public.bite_stays h join public.bite_folios bill on bill.stay_id=h.id
+  where h.property_id=p and h.status='checked_out' and h.departure=d+1
+  and (h.checked_out_at at time zone 'Asia/Kolkata')::date=d
+  and (bill.invoice_snapshot->'stay'->>'checked_out_at')::timestamptz=h.checked_out_at)<>3 then
+  raise exception 'Same-day checkout must retain planned departure and record actual time in the stay and issued invoice';
+ end if;
  raise notice 'PASS split cash/UPI checkout per room and group, exact amounts, verified reference and retry';
 end$$;
 rollback;
