@@ -1,5 +1,10 @@
 # Bite master completion tracker
 
+## 5 December 2026 — P140 actual Android Vault file publication failure and portable fix
+
+- Actual operator Termux screenshot: first attempt with lowercase confirmation cancelled as designed; later attempt passed API read and encrypted in-memory round-trip, then raised AttributeError because Android Python does not expose os.link at final ciphertext publication. No confirmed final Vault backup; temporary context unwound. Earlier exposed temporary token reported deleted; replacement token must be revoked after use or on abandonment. No token, root key, screenshot or other secret recorded in repository.
+- Exact original source blob db8f954885748945bce1b205feed1047266b55d0 locally reconstructed and verified. Replaced hard-link publication with exclusive O_CREAT/O_EXCL mode-0600 creation, write/flush/fsync and ciphertext byte readback; normal exception cleans only newly created output. Existing files are not overwritten. Abrupt power loss may leave incomplete ciphertext, so subsequent independent verification is mandatory. Python syntax PASS and four new local focused tests PASS (missing hardlink, existing target, simulated fsync failure, empty candidate). Exact tested new source blob db100e6b18e2d89ba2174ee188028a4c0876ecf9 and test blob f9b43fe2f7fca82239f87a63394e5d67d0b512f7; source SHA256 03fa4cb1e74b5d7688a6e8229714eff486f56346291726129c1bea5b334d47df. No successful prior suites rerun, no live API request or secret used in local tests. Actual Android retry, independent Vault copy and token revocation pending. No production changes, paid resources or deployment; recovery gate closed.
+
 ## 5 December 2026 — P140 managed network containment and independent Vault root-key backup helper
 
 - [47517626690](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47517626690) final 22/22 SUCCESS. Exact 0debc49 [47518454664](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47518454664) observed 21/22 success; static Chromium running, not terminal PASS. No new completed failure, no manually repeated successful tests.

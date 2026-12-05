@@ -99,6 +99,26 @@ def backup_recipient(reference):
     return fingerprints[0]
 
 
+def publish_verified(candidate, final):
+    # Android Python may not provide os.link. Exclusively create the final
+    # private file without overwriting any existing file, then verify bytes.
+    ciphertext = candidate.read_bytes()
+    if not ciphertext:
+        raise BackupError('Encrypted output missing')
+    fd = os.open(final, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    try:
+        with os.fdopen(fd, 'wb') as out:
+            if out.write(ciphertext) != len(ciphertext):
+                raise BackupError('Incomplete encrypted write')
+            out.flush()
+            os.fsync(out.fileno())
+        if final.read_bytes() != ciphertext:
+            raise BackupError('Encrypted copy mismatch')
+    except BaseException:
+        final.unlink(missing_ok=True)
+        raise
+
+
 def capture(ref, token, directory, recipient, passphrase, fetch=fetch_root, gpg=gpg_run):
     ref = project_ref(ref)
     directory = Path(directory)
@@ -125,7 +145,7 @@ def capture(ref, token, directory, recipient, passphrase, fetch=fetch_root, gpg=
         if restored != clear:
             raise BackupError('Encrypted round-trip mismatch')
         candidate.chmod(0o600)
-        os.link(candidate, final)  # atomic no-clobber, including competing run
+        publish_verified(candidate, final)
     return final
 
 
