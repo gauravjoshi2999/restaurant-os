@@ -4682,26 +4682,50 @@ document.addEventListener('visibilitychange',()=>{
 });
 // Notification action requires authenticated Owner approval and server-side checks.
 let ownerNativeActionBusy=false;
-function nativeOwnerNotificationScope(){return access.role==='owner'&&currentUser?.id&&access.restaurantId?currentUser.id+':'+access.restaurantId:'';}
+function nativeOwnerNotificationScope(){return access.role==='owner'&&currentUser?.id&&access.restaurantId?currentUser.id+':'+access.restaurantId+':'+(access.property?.id||''):'';}
 async function handlePendingNativeOwnerAction(){
  const plugin=window.Capacitor?.Plugins?.BiteOwnerPush;
  if(ownerNativeActionBusy||!plugin?.consumeOrderAction||access.role!=='owner'||!currentUser||!access.restaurantId)return;
  const scope=nativeOwnerNotificationScope();if(!scope)return;
- const isCurrent=()=>nativeOwnerNotificationScope()===scope;
+ const professional=window.BiteOwnerProfessional?.getApp?.()||null;
+ const appScope=professional?.scope(),navigation=professional?._navigationSequence,modal=professional?._modalSequence;
+ const isCurrent=()=>nativeOwnerNotificationScope()===scope&&
+  (window.BiteOwnerProfessional?.getApp?.()||null)===professional&&(!professional||professional.current(appScope));
+ const canContinue=()=>isCurrent()&&(!professional||(professional.allowed('orders')&&!professional.busy&&!professional.modalOptions&&professional._navigationSequence===navigation&&professional._modalSequence===modal));
+ if(!canContinue())return;
  ownerNativeActionBusy=true;
  try{
   const pending=await plugin.consumeOrderAction();
-  if(!isCurrent()||!pending?.order_id||!pending?.action)return;
+  if(!canContinue()||!pending?.order_id||!pending?.action)return;
   const validId=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
   if(!validId.test(pending.order_id)||pending.restaurant_id!==access.restaurantId||
-    !['Accepted','Rejected'].includes(pending.action)){
+    !['Open','Accepted','Rejected'].includes(pending.action)){
    showOrderLiveToast('Order action not available for this restaurant.');return;
   }
+  async function openTarget(filter){
+   if(!canContinue())return;
+   if(professional){
+    // The existing detail route reads this exact ID under current tenant RLS,
+    // including older orders; missing/foreign IDs render its empty state.
+    if(!professional.allowed('order-detail'))return;
+    professional.invalidate('restaurant');
+    await professional.go('order-detail',{id:pending.order_id});
+    return;
+   }
+   await showPage('orders');
+   if(!isCurrent())return;
+   setOrderStatus(filter);
+   const card=[...(window.document?.querySelectorAll('#orderBoard .order-card[data-order-id]')||[])].find(el=>el.dataset?.orderId===pending.order_id);
+   if(card){card.setAttribute('tabindex','-1');card.scrollIntoView?.({block:'center'});card.focus?.({preventScroll:true});}
+  }
+  // A notification body tap is read-only; never approve, reject or charge.
+  if(pending.action==='Open'&&professional){await openTarget('all');return;}
   await loadCloudData();
-  if(!isCurrent())return;
+  if(!canContinue())return;
   const order=state.orders.find(o=>o.id===pending.order_id&&o.restaurant===access.restaurantId);
   if(!order){showOrderLiveToast('Order not found in your restaurant.');return;}
-  if(order.status!=='Received'){showOrderLiveToast('Order already '+order.status+'.');return;}
+  if(pending.action==='Open'){await openTarget('all');return;}
+  if(order.status!=='Received'){showOrderLiveToast('Order already '+order.status+'.');await openTarget('all');return;}
   const label=order.code||order.id.slice(0,8);
   let note=null;
   if(pending.action==='Accepted'){
@@ -4714,12 +4738,12 @@ async function handlePendingNativeOwnerAction(){
    note=input.trim();
    if(!note){showOrderLiveToast('Reject reason likhna zaroori hai.');return;}
   }
-  if(!isCurrent())return;
+  if(!canContinue())return;
   const {data,error}=await sb.rpc('bite_owner_notification_order_action',{
    p_order_id:pending.order_id,p_restaurant_id:access.restaurantId,
    p_action:pending.action,p_reason:note
   });
-  if(!isCurrent())return;
+  if(!canContinue())return;
   if(error)throw error;
   if(data?.ok===true)showOrderLiveToast('Order #'+label+' '+pending.action+' successfully.');
   else{
@@ -4727,15 +4751,12 @@ async function handlePendingNativeOwnerAction(){
     forbidden:'Owner account mapping unavailable.',reason_required:'Reject reason required.',
     login_required:'Please sign in to your Partner account.'};
    showOrderLiveToast(codes[data?.code]||'Order update failed. Please refresh.');
+   if(['forbidden','login_required'].includes(data?.code))return;
   }
   await loadCloudData();
-  if(!isCurrent())return;
-  await showPage('orders');
-  if(!isCurrent())return;
-  // Accepted orders must be shown under Accepted, not hidden in New.
-  // Reject requires a reason; otherwise leave the order untouched.
-  setOrderStatus(data?.ok===true&&pending.action==='Accepted'?'Accepted':'all');
- }catch(err){console.warn('Bite notification action failed',err);if(isCurrent())showOrderLiveToast('Action verify nahi hua. Orders screen par status dekhein.');}
+  if(!canContinue())return;
+  await openTarget(data?.ok===true&&pending.action==='Accepted'?'Accepted':'all');
+ }catch(err){console.warn('Bite notification action failed',err);if(canContinue())showOrderLiveToast('Action verify nahi hua. Orders screen par status dekhein.');}
  finally{ownerNativeActionBusy=false;}
 }
 // Notification taps for UNPAID confirmation requests only open Owner Orders.

@@ -135,3 +135,9 @@ test('actual native sync uses captured outlet and never records token state from
  assert.equal(await pending,false);assert.equal(h.context.readPushSyncState().token,null);assert.equal(h.context.readPushSyncState().restaurantId,null);assert.equal(h.context.readPushSyncState().lastSync,0);
  const ok=pushSyncHarness();assert.equal(await ok.context.syncOwnerPushToken(true),true);assert.equal(ok.context.readPushSyncState().restaurantId,'restaurant-a');assert.equal(ok.calls.filter(c=>c.kind==='register').length,1);
 });
+
+test('P082 new paid notification body carries read-only Open, distinct from Accept and Reject',()=>{
+ assert.match(androidPatch,/\.setContentIntent\(activityIntent\(id,restaurant,isApproval\?"Approval":isOrder\?"Open":null\)\)/);
+ assert.match(androidPatch,/\("Open"\.equals\(action\)\|\|"Accepted"\.equals\(action\)\|\|"Rejected"\.equals\(action\)\)/);
+ assert.match(html,/if\(pending\.action==='Open'&&professional\)\{await openTarget\('all'\);return;\}/);
+});

@@ -176,7 +176,7 @@ public class BiteOwnerPushPlugin extends Plugin {
       String id=intent.getStringExtra("bite_order_id");
       String restaurant=intent.getStringExtra("bite_restaurant_id");
       String action=intent.getStringExtra("bite_order_action");
-      if(id!=null&&restaurant!=null&&("Accepted".equals(action)||"Rejected".equals(action))){
+      if(id!=null&&restaurant!=null&&("Open".equals(action)||"Accepted".equals(action)||"Rejected".equals(action))){
         result.put("order_id",id);
         result.put("restaurant_id",restaurant);
         result.put("action",action);
@@ -305,7 +305,7 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-      .setContentIntent(activityIntent(id,restaurant,isApproval?"Approval":null))
+      .setContentIntent(activityIntent(id,restaurant,isApproval?"Approval":isOrder?"Open":null))
       .setAutoCancel(true);
     if(isOrder){
       NotificationCompat.Action accept=new NotificationCompat.Action.Builder(
