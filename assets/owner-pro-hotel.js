@@ -360,7 +360,7 @@ function applyWorkspace(db){
   finally{clearTimeout(timer);}
  }
  async function load(scope){if(!A.can('cap:hotel_rooms')){clear();return;}const db=await readWorkspace(scope);A.assertCurrent(scope);const pending=loadGuestInbox(scope,db);A.assertCurrent(scope);guestFoodRows=pending.food;guestFoodUnavailable=pending.unavailable;guestAssistanceRows=pending.assistance;guestServiceEnabled=pending.enabled;guestServiceUnavailable=pending.unavailable;applyWorkspace(db);loadedScope=scope.key;}
-function clear(){checkinAttempt=null;welcomeReviewSnapshot=null;manualFoodDraft=null;guestFoodRows=[];guestFoodUnavailable=false;guestAssistanceRows=[];guestServiceEnabled=false;guestServiceUnavailable=false;groupArrivalReview=null;idViewerFromCheckin=false;clearIdentity();clearRetainedCopies();clearInvoiceShare();for(const url of urls)root.URL.revokeObjectURL(url);urls.clear();fileDrafts.clear();identityPicks.clear();for(const key of ['rooms','guests','stays','groups','invoices','tasks','service','members'])H[key].splice(0);H.draft=null;H.checkout=null;H.selectedRoom=null;H.selectedStay=null;source={rooms:[],guests:[],stays:[],folios:[],entries:[],tasks:[]};loadedScope='';}
+function clear(){prearrivalReview=null;checkinAttempt=null;welcomeReviewSnapshot=null;manualFoodDraft=null;guestFoodRows=[];guestFoodUnavailable=false;guestAssistanceRows=[];guestServiceEnabled=false;guestServiceUnavailable=false;groupArrivalReview=null;idViewerFromCheckin=false;clearIdentity();clearRetainedCopies();clearInvoiceShare();for(const url of urls)root.URL.revokeObjectURL(url);urls.clear();fileDrafts.clear();identityPicks.clear();for(const key of ['rooms','guests','stays','groups','invoices','tasks','service','members'])H[key].splice(0);H.draft=null;H.checkout=null;H.selectedRoom=null;H.selectedStay=null;source={rooms:[],guests:[],stays:[],folios:[],entries:[],tasks:[]};loadedScope='';}
 async function proCommand(action,payload,validateResult){
  const scope=A.scope();
  return A.idempotent('hotel:'+action,payload,async id=>{
@@ -515,57 +515,79 @@ actionHotel('h-id-file','guest_entry',async({side},el)=>{
   if(identityPicks.get(side)===pick)identityPicks.delete(side);
  }
 });
+// Keep a review bound to the exact in-memory booking, guest, route and modal.
+let prearrivalReview=null,prearrivalSequence=0;
+function prearrivalPair(rows){
+ if(!Array.isArray(rows)||rows.length!==2)return null;
+ const front=rows.find(row=>row?.side==='front')?.id,back=rows.find(row=>row?.side==='back')?.id;
+ return typeof front==='string'&&front&&typeof back==='string'&&back&&front!==back?{front,back}:null;
+}
+function samePrearrivalPair(a,b){return !!a&&!!b&&a.front===b.front&&a.back===b.back;}
+function currentPrearrivalReview(review){
+ return prearrivalReview===review&&A.current(review.scope)&&A.view===review.view&&A._navigationSequence===review.navigation&&A._modalSequence===review.modalSequence&&A.can('perm:guest_entry')&&A.can('perm:checkin')&&H.draft===review.draft&&review.draft.step===1&&review.draft.bookingId===review.booking&&review.draft.guestId===review.guestId&&stay(review.booking)?.status==='reserved'&&stay(review.booking)?.guestId===review.guestId;
+}
 actionHotel('h-prearrival-identity','guest_entry',async(values,el)=>{
  permission('checkin');
- const d=syncDraft(A.values(el.closest('form'))),scope=A.scope(),booking=d.bookingId;
- if(!booking||stay(booking)?.guestId!==d.guestId)throw Error(T('बुकिंग का मेहमान फिर चुनें।','Reopen check-in for the original booked guest.'));
+ const form=el?.closest('form');
+ if(!el?.isConnected||!form?.isConnected||form!==A.dom.getElementById('h-checkin-form')||!['checkin','family-checkin'].includes(A.view)||H.draft?.step!==1)return;
+ const d=syncDraft(A.values(form)),scope=A.scope(),booking=d.bookingId,guestId=d.guestId;
+ if(!booking||stay(booking)?.status!=='reserved'||stay(booking)?.guestId!==guestId)throw Error(T('बुकिंग का मेहमान फिर चुनें।','Reopen check-in for the original booked guest.'));
+ const review={id:++prearrivalSequence,draft:d,scope,booking,guestId,view:A.view,navigation:A._navigationSequence,modalSequence:A._modalSequence,pair:null,accepting:false};
+ prearrivalReview=review;
  const args={p_property:scope.propertyId,p_stay:booking};
- const rows=await A.rpc('bite_owner_prearrival_identity',{...args,p_accept:false});
- A.assertCurrent(scope);
- if(d!==H.draft)return;
- if(rows.length!==2){
-  A.toast(T('दोनों ID फोटो अभी नहीं मिले हैं।','Both ID photos have not been submitted yet.'));
-  return;
- }
- const copies=await Promise.all(rows.map(async row=>{
-  const result=await A.ctx.sb.functions.invoke('guest-document-copy',{body:{
-   p_property:scope.propertyId,p_guest:d.guestId,p_document:row.id
-  }});
-  A.assertCurrent(scope);
-  if(result.error)throw result.error;
-  if(result.data.size!==row.byte_size)throw Error(T('फ़ाइल का आकार बदल गया है।','The stored photo size changed.'));
-  const photo=await root.BiteGuestDocuments.prepare(new Blob([result.data],{type:row.mime_type}));
-  return {row,photo};
- }));
- A.assertCurrent(scope);
- if(d!==H.draft)return;
- const previews=copies.map(({row,photo})=>({row,url:root.URL.createObjectURL(photo)}));
- previews.forEach(x=>urls.add(x.url));
- const discard=()=>previews.forEach(x=>{root.URL.revokeObjectURL(x.url);urls.delete(x.url);});
- const title=T('मेहमान के भेजे ID फोटो','Guest-submitted ID photos');
- A.modal({title,wide:true,onClose:discard,body:A.note(T(
-  'मेहमान का असली ID देखकर दोनों फोटो मिलाएँ। ज़रूरी जानकारी दिखनी चाहिए और बाकी नंबर ढके होने चाहिए।',
-  'Compare both copies with the guest’s original ID. Confirm that necessary details are readable and other numbers are masked.'))+
-  `<div class="h-doc-grid">${previews.map(({row,url})=>`<figure class="h-doc-card">
-   <figcaption>${row.side==='front'?T('सामने','Front'):T('पीछे','Back')}</figcaption>
-   <img src="${e(url)}" alt="${row.side==='front'?'Front ID photo':'Back ID photo'}" style="width:100%;max-height:370px;object-fit:contain">
-  </figure>`).join('')}</div>`,
-  footer:b(T('वापस','Back'),'close-modal',{},'secondary')+
-   b(T('जाँच लिया, चेक-इन में लगाएँ','Reviewed, use for check-in'),'h-prearrival-accept',{booking},'primary')});
+ const previews=[];
+ const discard=()=>{if(prearrivalReview===review)prearrivalReview=null;previews.forEach(x=>{root.URL.revokeObjectURL(x.url);urls.delete(x.url);});previews.length=0;};
+ try{
+  const rows=await A.rpc('bite_owner_prearrival_identity',{...args,p_accept:false});
+  if(!currentPrearrivalReview(review))return discard();
+  review.pair=prearrivalPair(rows);
+  if(!review.pair){discard();A.toast(T('दोनों ID फोटो अभी नहीं मिले हैं।','Both ID photos have not been submitted yet.'));return;}
+  const copies=await Promise.all(rows.map(async row=>{
+   if(!currentPrearrivalReview(review))return null;
+   const result=await A.ctx.sb.functions.invoke('guest-document-copy',{body:{p_property:scope.propertyId,p_guest:guestId,p_document:row.id}});
+   if(!currentPrearrivalReview(review))return null;
+   if(result.error)throw result.error;
+   if(result.data.size!==row.byte_size)throw Error(T('फ़ाइल का आकार बदल गया है।','The stored photo size changed.'));
+   const photo=await root.BiteGuestDocuments.prepare(new Blob([result.data],{type:row.mime_type}));
+   return {row,photo};
+  }));
+  if(!currentPrearrivalReview(review)||copies.some(x=>!x))return discard();
+  for(const {row,photo} of copies){const url=root.URL.createObjectURL(photo);previews.push({row,url});urls.add(url);}
+  const title=T('मेहमान के भेजे ID फोटो','Guest-submitted ID photos');
+  A.modal({title,wide:true,onClose:discard,body:A.note(T(
+   'मेहमान का असली ID देखकर दोनों फोटो मिलाएँ। ज़रूरी जानकारी दिखनी चाहिए और बाकी नंबर ढके होने चाहिए।',
+   'Compare both copies with the guest’s original ID. Confirm that necessary details are readable and other numbers are masked.'))+
+   `<div class="h-doc-grid">${previews.map(({row,url})=>`<figure class="h-doc-card">
+    <figcaption>${row.side==='front'?T('सामने','Front'):T('पीछे','Back')}</figcaption>
+    <img src="${e(url)}" alt="${row.side==='front'?'Front ID photo':'Back ID photo'}" style="width:100%;max-height:370px;object-fit:contain">
+   </figure>`).join('')}</div>`,
+   footer:b(T('वापस','Back'),'close-modal',{},'secondary')+
+    b(T('जाँच लिया, चेक-इन में लगाएँ','Reviewed, use for check-in'),'h-prearrival-accept',{booking,reviewId:review.id},'primary')});
+  review.modalSequence=A._modalSequence;
+ }catch(error){const current=currentPrearrivalReview(review);discard();if(current)throw error;}
 });
-actionHotel('h-prearrival-accept','guest_entry',async({booking})=>{
+actionHotel('h-prearrival-accept','guest_entry',async({booking,reviewId})=>{
  permission('checkin');
- const d=draft(),scope=A.scope();
- if(!booking||d.bookingId!==booking||stay(booking)?.guestId!==d.guestId)throw Error(T('बुकिंग बदल गई है।','The booking changed. Reopen check-in.'));
- const rows=await A.rpc('bite_owner_prearrival_identity',{p_property:scope.propertyId,p_stay:booking,p_accept:true});
- A.assertCurrent(scope);
- if(d!==H.draft)return;
- for(const {side,id} of rows){
-  discardCheckinCopy(side);
-  d[side]='saved:'+id;
- }
- A.close();
- save();
+ const review=prearrivalReview;
+ if(!review||review.booking!==booking||review.id!==reviewId||!review.pair||!currentPrearrivalReview(review))throw Error(T('ID फोटो फिर देखकर पुष्टि करें।','Reopen and review both ID photos before confirming.'));
+ if(review.accepting)return;
+ review.accepting=true;
+ try{
+  const args={p_property:review.scope.propertyId,p_stay:booking};
+  const latest=await A.rpc('bite_owner_prearrival_identity',{...args,p_accept:false});
+  if(!currentPrearrivalReview(review))return;
+  if(!samePrearrivalPair(review.pair,prearrivalPair(latest))){A.close();throw Error(T('ID फोटो बदल गए हैं। फिर जाँचें।','The submitted ID pair changed. Review both photos again.'));}
+  const rows=await A.rpc('bite_owner_prearrival_identity',{...args,p_accept:true});
+  if(!currentPrearrivalReview(review))return;
+  if(!samePrearrivalPair(review.pair,prearrivalPair(rows))){A.close();throw Error(T('ID फोटो बदल गए हैं। फिर जाँचें।','The submitted ID pair changed. Review both photos again.'));}
+  for(const side of ['front','back']){
+   discardCheckinCopy(side);
+   review.draft[side]='saved:'+review.pair[side];
+   review.draft[side+'Id']=review.pair[side];
+  }
+  review.draft.maskedConfirmed=false;
+  A.close();save();
+ }finally{review.accepting=false;}
 });
 async function uploadIdentity(side,guestId,subjectKey){const d=draft(),saved=String(d[side]||'');if(saved.startsWith('saved:'))return saved.slice(6);const item=fileDrafts.get(side);if(!item)throw Error('चुनी गई ID प्रति नहीं मिली। फिर चुनें।');return uploadIdentityCopy(item,guestId,subjectKey);}
 async function uploadIdentityCopy(item,guestId,subjectKey){if(item.ready)return item.documentId;const scope=A.scope(),details={kind:'masked_id',mime_type:item.mime_type,byte_size:item.byte_size,redacted_confirmed:true,...(subjectKey?{subject_key:subjectKey}:{})};const begin=await A.rpc('bite_guest_document_command',{p_property:scope.propertyId,p_guest:guestId,p_document:item.documentId,p_action:'begin',p_details:details});if(!begin?.object_path)throw Error('सुरक्षित upload का स्थान नहीं मिला।');A.assertCurrent(scope);if(begin.status==='ready'){item.ready=true;return item.documentId;}const upload=await A.ctx.sb.storage.from('bite-guest-documents').upload(begin.object_path,item.blob,{contentType:item.mime_type,upsert:false});A.assertCurrent(scope);if(upload.error&&!/already exists|duplicate/i.test(upload.error.message||''))throw upload.error;await A.rpc('bite_guest_document_command',{p_property:scope.propertyId,p_guest:guestId,p_document:item.documentId,p_action:'finish',p_details:details});item.ready=true;return item.documentId;}
@@ -643,6 +665,7 @@ function sourceValue(value){return ['phone','Direct / फोन'].includes(value
 function manualBookingNotes(notes){const value=String(notes||'').trim();if(value.length>250)throw Error(T('नोट 250 अक्षरों तक रखें।','Keep notes within 250 characters.'));return value;}
 function manualBookingReference(source,reference){if(source!=='external_booking')return '';const value=String(reference||'').trim();if(value.length<3||value.length>120)throw Error(T('बाहरी OTA का नाम और बुकिंग संदर्भ (3–120 अक्षर) दर्ज करें।','Enter the external OTA provider and booking reference (3–120 characters).'));return value;}
 function useGuest(g){
+ prearrivalReview=null;
  const d=draft(),changed=d.guestId!==g.id;
  identityPicks.clear();
  for(const side of changed?checkinIdSides:['front','back'])discardCheckinCopy(side);
