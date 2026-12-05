@@ -2056,7 +2056,8 @@ function syncCheckoutPaymentButton(){
  const approvalRequired=!BITE_SANDBOX_CHECKOUT&&!!pendingLiveCheckout?.confirmationRequired;
  if(approvalRequired)window.BiteOrderConfirmation?.watch(sb,pendingLiveCheckout.id,()=>syncCheckoutPaymentButton(),pendingLiveCheckout.intentCreatedAt);
  const approval=approvalRequired?window.BiteOrderConfirmation?.view(pendingLiveCheckout.id):null;
- const confirmationLocked=approvalRequired&&approval?.state!=='approved'&&!pendingLiveCheckout?.sessionNeedsReplacement;
+ const verifyOnly=!BITE_SANDBOX_CHECKOUT&&!!pendingLiveCheckout?.verifyOnly;
+ const confirmationLocked=approvalRequired&&approval?.state!=='approved'&&!pendingLiveCheckout?.sessionNeedsReplacement&&!verifyOnly;
  // Never show an actionable payment button for a closed restaurant without a future slot.
  const needsScheduleTime=!BITE_SANDBOX_CHECKOUT&&!pendingLiveCheckout&&typeof activeRestaurant!=='undefined'&&
   !!activeRestaurant&&checkoutMode()==='delivery'&&window.BiteDiscovery?.isClosed?.(activeRestaurant)===true&&
@@ -2065,7 +2066,7 @@ function syncCheckoutPaymentButton(){
  btn.disabled=checkoutPaymentBusy||Boolean(window.BiteCheckoutUX?.sandboxSuccess)||(!BITE_SANDBOX_CHECKOUT&&!pendingLiveCheckout&&!checkoutPaymentReady)||missingSchedule||confirmationLocked;
  btn.setAttribute('aria-disabled',String(btn.disabled));
  if($('quickCancelCheckout')&&approvalRequired)$('quickCancelCheckout').textContent=pendingLiveCheckout.started?'Cancel old checkout · Start fresh':'Cancel confirmation request';
- btn.textContent=checkoutPaymentBusy?'Opening secure payment…':BITE_SANDBOX_CHECKOUT?(window.BiteCheckoutUX?.sandboxPending?'Check test status':'Pay (test only)'):freshPending?'Check earlier payment':confirmationLocked?(approval?.label||'Waiting for restaurant confirmation'):pendingLiveCheckout?(pendingLiveCheckout.amountReviewRequired?'Pay updated total ₹'+pendingLiveCheckout.amountReviewRequired:pendingLiveCheckout.verifyOnly?'Check payment status':'Pay online'):missingSchedule?'Choose delivery time':checkoutPaymentReady?'Request restaurant confirmation':'Online payment unavailable';
+ btn.textContent=checkoutPaymentBusy?'Opening secure payment…':BITE_SANDBOX_CHECKOUT?(window.BiteCheckoutUX?.sandboxPending?'Check test status':'Pay (test only)'):freshPending?'Check earlier payment':verifyOnly?'Check payment status':confirmationLocked?(approval?.label||'Waiting for restaurant confirmation'):pendingLiveCheckout?(pendingLiveCheckout.amountReviewRequired?'Pay updated total ₹'+pendingLiveCheckout.amountReviewRequired:pendingLiveCheckout.verifyOnly?'Check payment status':'Pay online'):missingSchedule?'Choose delivery time':checkoutPaymentReady?'Request restaurant confirmation':'Online payment unavailable';
  // Reopen a pending approval, including after refresh/login, without
 // replacing its frozen cart or generating a second payment attempt.
 
@@ -2076,7 +2077,7 @@ function syncCheckoutPaymentButton(){
  $('quickCancelCheckout')?.classList.toggle('hidden',!showRecovery);
  $('checkPendingPaymentBtn')?.classList.toggle('hidden',!showRecovery||pendingLiveCheckout.verifyOnly);
  if($('checkPendingPaymentBtn'))$('checkPendingPaymentBtn').disabled=checkoutPaymentBusy;
- if(note)note.textContent=BITE_SANDBOX_CHECKOUT?'Test mode · No real money charged.':freshPending?'Closing previous payment. Pay online will unlock automatically when safe.':confirmationLocked?'No payment yet. Restaurant approval ke baad yahin Pay online button aayega.':pendingLiveCheckout?'Restaurant confirmed. Payment is secured by Cashfree; please complete within the shown time.':missingSchedule?'Restaurant is closed now. Select a preferred delivery slot before paying.':checkoutPaymentReady?'Send order to restaurant first; pay only after they confirm.':'Payment temporarily unavailable.';
+ if(note)note.textContent=BITE_SANDBOX_CHECKOUT?'Test mode · No real money charged.':freshPending?'Closing previous payment. Pay online will unlock automatically when safe.':verifyOnly?'Check the original payment status. Do not pay again until it is resolved.':confirmationLocked?'No payment yet. Restaurant approval ke baad yahin Pay online button aayega.':pendingLiveCheckout?'Restaurant confirmed. Payment is secured by Cashfree; please complete within the shown time.':missingSchedule?'Restaurant is closed now. Select a preferred delivery slot before paying.':checkoutPaymentReady?'Send order to restaurant first; pay only after they confirm.':'Payment temporarily unavailable.';
  document.querySelectorAll('#checkoutModal input,#checkoutModal select,#checkoutModal textarea,#addAnotherAddress,#openAddressMap,#useCurrentLocation').forEach(el=>{
   if(pendingLiveCheckout&&!freshPending){if(!('paymentWasDisabled' in el.dataset))el.dataset.paymentWasDisabled=String(el.disabled);el.disabled=true;}
   else if('paymentWasDisabled' in el.dataset){el.disabled=el.dataset.paymentWasDisabled==='true';delete el.dataset.paymentWasDisabled;}
@@ -2148,7 +2149,7 @@ async function continueLiveCheckout(){
  if(BITE_SANDBOX_CHECKOUT)throw new Error('Sandbox mode mein live payment resume nahi hoga. Normal checkout par uska status check karein.');
  const pending=pendingLiveCheckout,accountSequence=bitePaymentAccountSequence;
  if(!pending?.id)throw new Error('No current checkout. Sign in to see your orders.');
- if(pending.confirmationRequired&&!pending.sessionNeedsReplacement)await window.BiteOrderConfirmation.assertApproved(sb,pending.id);
+ if(pending.confirmationRequired&&!pending.sessionNeedsReplacement&&!pending.verifyOnly)await window.BiteOrderConfirmation.assertApproved(sb,pending.id);
  if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
  const createdMs=Date.parse(pending.intentCreatedAt||'');
  if(Number.isFinite(createdMs)&&Date.now()-createdMs>15*60*1000){
@@ -2162,7 +2163,7 @@ async function continueLiveCheckout(){
   pending.verifyOnly=true;window.BiteCustomerExtras?.savePendingCheckout();syncCheckoutPaymentButton();
   throw new Error('Yeh checkout 15 minute se purana hai. Iska Cashfree session dubara nahi khulega. Payment status check karein ya Cancel old checkout se naya order banayein.');
  }
- if(pending.amountReviewRequired){pending.expectedAmount=pending.amountReviewRequired;pending.amountReviewRequired=null;}
+ if(!pending.verifyOnly&&pending.amountReviewRequired){pending.expectedAmount=pending.amountReviewRequired;pending.amountReviewRequired=null;}
  if(pending.sessionNeedsReplacement||pending.started||pending.verifyOnly){
   const checkOnly=pending.verifyOnly;
   const status=await verifyPendingLiveCheckout();
@@ -2173,8 +2174,8 @@ async function continueLiveCheckout(){
    $('checkoutError').textContent='Payment abhi confirm nahi hua. Fresh payment ke liye Cancel old checkout dabayein.';
    return;
   }
-  pending.verifyOnly=false;
   if(checkOnly){$('checkoutError').textContent='Payment confirm nahi hua. Agar paise kate hain to dobara pay na karein. Status check karein.';return;}
+  pending.verifyOnly=false;
  }
  const ready=await refreshCheckoutPaymentReadiness();
  if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
