@@ -20,6 +20,7 @@ const exactCandidates = [
   'owner_historical_reference_correction_candidate.sql',
   'owner_manual_cashbook_correction_candidate.sql',
   'owner_expense_payment_correction_candidate.sql',
+  'owner_prearrival_atomic_review_candidate.sql',
 ];
 assert.deepEqual(correctionReview.orderedCandidates.map(x => x.file), exactCandidates);
 const correctionSources = await Promise.all(correctionReview.orderedCandidates.map(async ({file, gitBlob}) => {

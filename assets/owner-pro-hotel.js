@@ -577,7 +577,8 @@ actionHotel('h-prearrival-accept','guest_entry',async({booking,reviewId})=>{
   const latest=await A.rpc('bite_owner_prearrival_identity',{...args,p_accept:false});
   if(!currentPrearrivalReview(review))return;
   if(!samePrearrivalPair(review.pair,prearrivalPair(latest))){A.close();throw Error(T('ID फोटो बदल गए हैं। फिर जाँचें।','The submitted ID pair changed. Review both photos again.'));}
-  const rows=await A.rpc('bite_owner_prearrival_identity',{...args,p_accept:true});
+  // Do not fall back to the old unversioned acceptance RPC.
+  const rows=await A.rpc('bite_owner_prearrival_review_v1',{...args,p_expected_front:review.pair.front,p_expected_back:review.pair.back});
   if(!currentPrearrivalReview(review))return;
   if(!samePrearrivalPair(review.pair,prearrivalPair(rows))){A.close();throw Error(T('ID फोटो बदल गए हैं। फिर जाँचें।','The submitted ID pair changed. Review both photos again.'));}
   for(const side of ['front','back']){

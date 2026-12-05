@@ -41,6 +41,7 @@ async function book(sp,extra={}){const q=await quote(sp);return cmd('book',{quot
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_noop_amendment_candidate.sql'),'utf8'));
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_manual_ota_reference_candidate.sql'),'utf8'));
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_checkin_receivers_candidate.sql'),'utf8'));
+await c.query(fs.readFileSync(path.join(repo,'supabase/owner_prearrival_atomic_review_candidate.sql'),'utf8'));
 await c.query('begin');await as();property=await api('bite_create_property',['Synthetic Owner Professional Hotel','hotel',crypto.randomUUID()]);day=(await sql("select (now() at time zone 'Asia/Kolkata')::date::text as business_date"))[0].business_date;guest=(await api('bite_property_command',[property,'guest_save',{full_name:'Synthetic Guest',phone:'7777777771',address:'Synthetic address',country:'India'},crypto.randomUUID()])).id;for(let n=1;n<=7;n++){rooms.push((await api('bite_property_command',[property,'room_save',{number:String(100+n),room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:3,children:2},crypto.randomUUID()])).id);}front=crypto.randomUUID();back=crypto.randomUUID();for(const id of [front,back])await admin("insert into public.bite_guest_documents(id,property_id,guest_id,kind,mime_type,byte_size,object_path,status,created_by,completed_at) values($1,$2,$3,'masked_id','image/png',20,$4,'ready',$5,now())",[id,property,guest,property+'/'+guest+'/'+id+'.png',owner]);
 await c.query('savepoint checkin_receivers');
 assert.equal((await api('bite_owner_pro_hotel_workspace',[property])).named_checkin_receipts,true);
@@ -430,8 +431,22 @@ assert.equal(await api('bite_prearrival_document_authorized',readArgs),false);
 await bad('customer cannot use staff proxy for a submitted copy',
  ()=>api('bite_guest_document_read',readArgs),/access denied/);
 await as();
-assert.deepEqual(await reviewIdentity(true),preview);
-assert.deepEqual(await reviewIdentity(true),preview);
+const acceptPair=(f,b)=>api('bite_owner_prearrival_review_v1',[property,onlineStay,f,b]);
+const expectedFront=preview.find(x=>x.side==='front').id,expectedBack=preview.find(x=>x.side==='back').id;
+await bad('legacy unbound acceptance denied',()=>reviewIdentity(true),/exact submitted ID pair/);
+await bad('null reviewed side denied',()=>acceptPair(null,expectedBack),/distinct submitted ID/);
+await bad('duplicate reviewed side denied',()=>acceptPair(expectedFront,expectedFront),/distinct submitted ID/);
+await bad('swapped reviewed sides denied',()=>acceptPair(expectedBack,expectedFront),/pair changed/);
+await bad('stale or unrelated reviewed ID denied',()=>acceptPair(crypto.randomUUID(),expectedBack),/pair changed/);
+assert.deepEqual((await admin("select distinct status from public.bite_guest_documents where object_path=any($1)",[copies])).map(x=>x.status),['pending']);
+assert.equal((await admin("select count(*)::int count from public.bite_property_audit where action='prearrival_id_reviewed' and entity_id=any($1)",[preview.map(x=>x.id)]))[0].count,0);
+await as(foreignOwner);
+await bad('foreign customer cannot approve exact pair',()=>acceptPair(expectedFront,expectedBack),/permission required/);
+await as();
+assert.deepEqual(await acceptPair(expectedFront,expectedBack),preview);
+const reviewProof=await admin("select document_id,accepted_at,accepted_by from private.bite_prearrival_identity where document_id=any($1::uuid[]) order by document_id",[preview.map(x=>x.id)]);
+assert.deepEqual(await acceptPair(expectedFront,expectedBack),preview);
+assert.deepEqual(await admin("select document_id,accepted_at,accepted_by from private.bite_prearrival_identity where document_id=any($1::uuid[]) order by document_id",[preview.map(x=>x.id)]),reviewProof);
 assert.deepEqual((await admin("select distinct status from public.bite_guest_documents where object_path=any($1)",[copies])).map(x=>x.status),['ready']);
 assert.equal((await admin("select count(*)::int count from public.bite_property_audit where action='prearrival_id_reviewed' and entity_id=any($1)",
  [preview.map(x=>x.id)]))[0].count,2);

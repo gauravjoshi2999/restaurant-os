@@ -909,10 +909,45 @@ try {
     assert.match(preview.headers.get('cache-control'),/no-store/);
     assert.equal((await api(config,other,'/functions/v1/guest-document-copy',{method:'POST',body:args})).status,403);
   }
-  assert.deepEqual(await rpc(config,owner,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:true}),review);
-  assert.deepEqual(await rpc(config,owner,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:true}),review);
-  const reviewedCount=(await db.query("select count(*)::int n from public.bite_property_audit where action='prearrival_id_reviewed' and entity_id=any($1)",[review.map(x=>x.id)])).rows[0].n;
-  assert.equal(reviewedCount,2);
+  // P033/P034: exact reviewed pair; real Auth and synthetic Storage replacement.
+  const pairArgs=rows=>({...reviewArgs,p_expected_front:rows.find(x=>x.side==='front').id,p_expected_back:rows.find(x=>x.side==='back').id});
+  const oldPair=pairArgs(review),reviewName='bite_owner_prearrival_review_v1';
+  const reviewSnapshot=async(ids)=>({
+    docs:(await db.query("select id,status,completed_at from public.bite_guest_documents where id=any($1::uuid[]) order by id",[ids])).rows,
+    slots:(await db.query("select document_id,accepted_at,accepted_by from private.bite_prearrival_identity where document_id=any($1::uuid[]) order by document_id",[ids])).rows,
+    audits:(await db.query("select entity_id,actor_id,request_id from public.bite_property_audit where action='prearrival_id_reviewed' and entity_id=any($1::uuid[]) order by entity_id",[ids])).rows
+  });
+  const originalIds=review.map(x=>x.id),beforeReview=await reviewSnapshot(originalIds);
+  await deniedRpc(config,owner,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:true},['22023']);
+  for(const actor of [other,cashier,admin])await deniedRpc(config,actor,reviewName,oldPair);
+  await deniedRpc(config,null,reviewName,oldPair,['42501','PGRST301','PGRST202']);
+  await deniedRpc(config,owner,reviewName,{...oldPair,p_expected_front:null},['22023']);
+  await deniedRpc(config,owner,reviewName,{...oldPair,p_expected_front:oldPair.p_expected_back},['22023']);
+  await deniedRpc(config,owner,reviewName,{...oldPair,p_expected_front:oldPair.p_expected_back,p_expected_back:oldPair.p_expected_front},['40001']);
+  await deniedRpc(config,owner,reviewName,{...oldPair,p_expected_front:randomUUID()},['40001']);
+  assert.deepEqual(await reviewSnapshot(originalIds),beforeReview,'Invalid/legacy/foreign review must not complete documents or create review audit');
+  const staleFront=review.find(x=>x.side==='front');
+  expectOK(await api(config,owner,objectRoute('bite-guest-documents',staleFront.path),{method:'DELETE'}),'Authorized synthetic front-copy removal');
+  await rpc(config,owner,'bite_guest_document_command',{p_property:property,p_guest:webBooking.guest_id,p_document:staleFront.id,p_action:'forget',p_details:{}});
+  const replacement=await rpc(config,other,'bite_customer_prearrival_identity',{...identityArgs,p_action:'begin',p_side:'front',p_mime:'image/png',p_bytes:png.length,p_consent:true});
+  assert.notEqual(replacement.object_path,staleFront.path);
+  expectOK(await upload(other,'bite-guest-documents',replacement.object_path),'Actual replacement private pre-arrival photo');
+  await rpc(config,other,'bite_customer_prearrival_identity',{...identityArgs,p_action:'finish',p_side:'front'});
+  const latestReview=await rpc(config,owner,'bite_owner_prearrival_identity',{...reviewArgs,p_accept:false}),latestPair=pairArgs(latestReview);
+  assert.notEqual(latestPair.p_expected_front,oldPair.p_expected_front);assert.equal(latestPair.p_expected_back,oldPair.p_expected_back);
+  const latestIds=[...new Set([...originalIds,...latestReview.map(x=>x.id)])],beforeStale=await reviewSnapshot(latestIds);
+  await deniedRpc(config,owner,reviewName,oldPair,['40001']);
+  assert.deepEqual(await reviewSnapshot(latestIds),beforeStale,'Stale reviewed front cannot accept a replacement or modify either side');
+  const concurrentReviews=await Promise.all([rpc(config,owner,reviewName,latestPair),rpc(config,owner,reviewName,latestPair)]);
+  assert.deepEqual(concurrentReviews,[latestReview,latestReview]);
+  const confirmedReview=await reviewSnapshot(latestIds);
+  assert.equal(confirmedReview.audits.length,2);
+  assert.deepEqual(confirmedReview.audits.map(x=>x.entity_id).sort(),latestReview.map(x=>x.id).sort());
+  assert.equal(confirmedReview.docs.find(x=>x.id===staleFront.id).status,'deleted');
+  assert.ok(confirmedReview.docs.filter(x=>x.id!==staleFront.id).every(x=>x.status==='ready'));
+  assert.deepEqual(await rpc(config,owner,reviewName,latestPair),latestReview);
+  assert.deepEqual(await reviewSnapshot(latestIds),confirmedReview,'Exact acceptance replay does not alter completion, first reviewer or audit');
+  done('P033/P034 native atomic expected ID pair: legacy/foreign/invalid denied, actual replaced front rejects stale pair without writes, concurrent exact review completes two copies once');
   done('Native anonymous stay search, confirmed customer reservation and two private pre-arrival uploads with scoped no-store staff review');
 
   const guest = await propertyCommand(owner, property, 'guest_save', { full_name: 'Synthetic masked-copy guest', phone: '9000000001' });
