@@ -1,0 +1,64 @@
+import java.util.*;
+public class Targets {
+  static final String ORDER="11111111-1111-4111-8111-111111111111", RID="22222222-2222-4222-8222-222222222222", APPROVAL="33333333-3333-4333-8333-333333333333";
+  @interface PluginMethod {}
+  static class Intent { Map<String,String> extras=new HashMap<>(); String getStringExtra(String k){return extras.get(k);} void removeExtra(String k){extras.remove(k);} Intent put(String k,String v){extras.put(k,v);return this;} }
+  static class JSObject extends HashMap<String,String> {}
+  static class PluginCall { JSObject result; void resolve(JSObject r){result=r;} }
+  static class Activity {Intent intent; Intent getIntent(){return intent;}}
+  static class Plugin {
+    Activity activity=new Activity(); Activity getActivity(){return activity;}
+/* METHODS */
+  }
+  static class Build {static class VERSION {static int SDK_INT=33;}}
+  static class Context {static final String NOTIFICATION_SERVICE="notification";}
+  static class Manifest {static class permission {static final String POST_NOTIFICATIONS="permission";}}
+  static class PackageManager {static final int PERMISSION_GRANTED=0;}
+  static class ContextCompat {static int permission=0;static int checkSelfPermission(Object c,String p){return permission;}}
+  static class android {static class R {static class drawable {static final int ic_dialog_info=1;}}}
+  static class RemoteMessage { Map<String,String> data; RemoteMessage(Map<String,String> d){data=d;} Map<String,String> getData(){return data;} RemoteMessage getNotification(){return null;} String getTitle(){return null;} String getBody(){return null;} String getMessageId(){return "fixture";} }
+  record Target(String id,String restaurant,String action){}
+  static class NotificationChannel {NotificationChannel(String a,String b,int c){}void enableVibration(boolean b){}}
+  static class NotificationManager {static final int IMPORTANCE_HIGH=1;String tag; NotificationCompat.Builder last; Object getNotificationChannel(String c){return null;}void createNotificationChannel(NotificationChannel c){}void notify(String t,int id,NotificationCompat.Builder b){tag=t;last=b;}}
+  static class NotificationCompat {
+    static final int PRIORITY_HIGH=1,VISIBILITY_PUBLIC=1;static final String CATEGORY_MESSAGE="msg";
+    static class Action {Target target; boolean auth; static class Builder { Action a=new Action();Builder(int i,String l,Target t){a.target=t;}Builder setAuthenticationRequired(boolean b){a.auth=b;return this;}Action build(){return a;}}}
+    static class Builder {Target target; List<Action> actions=new ArrayList<>();Builder(Object o,String c){}Builder setSmallIcon(int i){return this;}Builder setContentTitle(String s){return this;}Builder setContentText(String s){return this;}Builder setPriority(int i){return this;}Builder setCategory(String s){return this;}Builder setVisibility(int i){return this;}Builder setContentIntent(Target t){target=t;return this;}Builder setAutoCancel(boolean b){return this;}Builder addAction(Action a){actions.add(a);return this;}Builder build(){return this;}}
+  }
+  static class BaseService {void onMessageReceived(RemoteMessage m){}}
+  static class Service extends BaseService {
+    static final String CHANNEL="fixture";NotificationManager manager=new NotificationManager();Object getSystemService(String s){return manager;}Target activityIntent(String i,String r,String a){return new Target(i,r,a);}
+/* SERVICE */
+  }
+  static Plugin plugin(Intent i){Plugin p=new Plugin();p.activity.intent=i;return p;}
+  static JSObject order(Plugin p){PluginCall c=new PluginCall();p.consumeOrderAction(c);return c.result;}
+  static JSObject approval(Plugin p){PluginCall c=new PluginCall();p.consumeApprovalOpen(c);return c.result;}
+  static Intent os(String event){return new Intent().put("event_type",event).put("screen","orders").put("order_id",ORDER).put("restaurant_id",RID);}
+  static Intent nativeIntent(String a){return new Intent().put("bite_order_id",ORDER).put("bite_restaurant_id",RID).put("bite_order_action",a);}
+  static void equal(Object a,Object b){if(!Objects.equals(a,b))throw new AssertionError(a+" != "+b);}
+  static void empty(JSObject a){equal(a.size(),0);}
+  static void expectOrder(JSObject a,String act){equal(a,Map.of("order_id",ORDER,"restaurant_id",RID,"action",act));}
+  static void expectApproval(JSObject a,String id){equal(a,Map.of("intent_id",id,"restaurant_id",RID));}
+  static Service foreground(Intent i){Service s=new Service();s.onMessageReceived(new RemoteMessage(i.extras));return s;}
+  static int pass=0,fail=0;
+  static void check(String name,Runnable fn){try{fn.run();pass++;System.out.println("PASS "+name);}catch(Throwable e){fail++;System.out.println("FAIL "+name+": "+e);}}
+  public static void main(String[] args){
+    check("native paid explicit actions and open remain one-shot",()->{for(String a:List.of("Accepted","Rejected","Open")){Plugin p=plugin(nativeIntent(a));empty(approval(p));expectOrder(order(p),a);empty(order(p));}});
+    check("native approval remains one-shot and does not become paid action",()->{Plugin p=plugin(nativeIntent("Approval"));empty(order(p));expectApproval(approval(p),ORDER);empty(approval(p));});
+    check("background paid notification opens exact record once",()->{Plugin p=plugin(os("bite_order"));expectOrder(order(p),"Open");empty(order(p));});
+    check("background preapproved payment-confirmed notification opens exact record once",()->{Plugin p=plugin(os("bite_payment_confirmed"));expectOrder(order(p),"Open");empty(order(p));});
+    check("background extras cannot forge explicit accept or reject",()->{Plugin p=plugin(os("bite_payment_confirmed").put("action","Accepted"));expectOrder(order(p),"Open");});
+    check("background approval opens exact intent without paid mutation or replay",()->{Plugin p=plugin(os("bite_approval_request").put("intent_id",APPROVAL));empty(order(p));expectApproval(approval(p),APPROVAL);empty(approval(p));empty(order(p));});
+    check("malformed known background paid and approval targets denied and retired",()->{Plugin p=plugin(os("bite_order").put("order_id","bad"));empty(order(p));equal(p.activity.intent.getStringExtra("event_type"),null);p=plugin(os("bite_approval_request").put("intent_id",APPROVAL).put("restaurant_id","bad"));empty(approval(p));equal(p.activity.intent.getStringExtra("event_type"),null);});
+    check("unrelated event and wrong screen do not open records",()->{for(String e:List.of("bite_cancel_request","test","unknown")){Plugin p=plugin(os(e).put("intent_id",APPROVAL));empty(order(p));empty(approval(p));}Plugin p=plugin(os("bite_order").put("screen","home"));empty(order(p));});
+    check("partial native envelope cannot fall through to generic data",()->{Plugin p=plugin(os("bite_order").put("bite_order_action","Unknown"));empty(order(p));empty(approval(p));});
+    check("native consumed order cannot replay conflicting generic extras",()->{Intent i=os("bite_order").put("bite_order_id",ORDER).put("bite_restaurant_id",RID).put("bite_order_action","Accepted");Plugin p=plugin(i);expectOrder(order(p),"Accepted");equal(i.getStringExtra("event_type"),null);empty(order(p));});
+    check("foreground preapproved payment confirmed is exact read-only target",()->{Service s=foreground(os("bite_payment_confirmed"));equal(s.manager.last.target,new Target(ORDER,RID,"Open"));equal(s.manager.last.actions.size(),0);equal(s.manager.tag,"bite-payment-"+ORDER);});
+    check("foreground malformed payment confirmed not displayed",()->{Service s=foreground(os("bite_payment_confirmed").put("restaurant_id","bad"));equal(s.manager.last,null);});
+    check("foreground new order retains authenticated accept and reject buttons",()->{Service s=foreground(os("bite_order"));equal(s.manager.last.target,new Target(ORDER,RID,"Open"));equal(s.manager.last.actions.size(),2);equal(s.manager.last.actions.get(0).target.action(),"Accepted");equal(s.manager.last.actions.get(1).target.action(),"Rejected");equal(s.manager.last.actions.stream().allMatch(a->a.auth),true);});
+    check("foreground approval distinct with no paid buttons",()->{Service s=foreground(os("bite_approval_request").put("intent_id",APPROVAL));equal(s.manager.last.target,new Target(APPROVAL,RID,"Approval"));equal(s.manager.last.actions.size(),0);});
+    check("cancellation and test notifications remain non-actionable",()->{for(String e:List.of("bite_cancel_request","test")){Service s=foreground(os(e).put("request_id",APPROVAL));equal(s.manager.last.target.action(),null);equal(s.manager.last.actions.size(),0);}});
+    check("notification permission denial still respected",()->{ContextCompat.permission=1;try{equal(foreground(os("bite_payment_confirmed")).manager.last,null);}finally{ContextCompat.permission=0;}});
+    System.out.println("RESULT "+pass+" PASS / "+fail+" FAIL");if(fail>0)System.exit(1);
+  }
+}

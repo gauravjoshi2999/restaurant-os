@@ -1,0 +1,22 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../assets/owner-hotel-accounts.js'),'utf8');
+const functions=['billAmountCents','historicalRoomSummary'].map(name=>{
+ const match=source.match(new RegExp(' function '+name+'\\([^\\n]*\\)\\{[\\s\\S]*?\\n \\}'));
+ assert.ok(match,name+' actual source exists');return match[0];
+});
+const validate=vm.runInNewContext(functions.join('\n')+'\nhistoricalRoomSummary');
+const from='2026-02-01',to='2026-03-01';
+const receipt={day:'2026-02-28',method:'Cash',count:1,amount:1000};
+const base={from,to,record_type:'historical_register_only',bill_count:2,billed:5500,undated_received:300,dated_receipts:1000,receipts:[receipt]};
+for(const count of [null,'',false,' ',[]])test('reject missing/non-numeric bill count '+JSON.stringify(count),()=>assert.throws(()=>validate({...base,bill_count:count},from,to),/bill count/));
+for(const count of [true,[1],'1e0'])test('reject non-canonical receipt count '+JSON.stringify(count),()=>assert.throws(()=>validate({...base,receipts:[{...receipt,count}]},from,to),/receipt detail/));
+for(const day of ['2026-02-29','2026-02-30','2026-02-31'])test('reject impossible receipt date '+day,()=>assert.throws(()=>validate({...base,receipts:[{...receipt,day}]},from,to),/receipt detail/));
+test('retain normal response',()=>assert.equal(validate(base,from,to),base));
+test('retain canonical numeric string counts',()=>{const v={...base,bill_count:'2',receipts:[{...receipt,count:'1'}]};assert.equal(validate(v,from,to),v);});
+test('retain genuine zero bills and zero receipts',()=>{const v={...base,bill_count:0,billed:0,undated_received:0,dated_receipts:0,receipts:[]};assert.equal(validate(v,from,to),v);});
+test('retain rejection of duplicate day/method buckets',()=>assert.throws(()=>validate({...base,dated_receipts:2000,receipts:[receipt,receipt]},from,to),/receipt detail/));
+test('retain exact money reconciliation',()=>assert.throws(()=>validate({...base,dated_receipts:999},from,to),/totals changed/));

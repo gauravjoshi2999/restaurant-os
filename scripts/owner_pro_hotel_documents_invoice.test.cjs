@@ -159,6 +159,83 @@ test('WhatsApp is explicit text handoff; revoked finance or closed share cannot 
  h.state.role='owner';h.A.close();await assert.rejects(()=>h.A.forms['h-invoice-share-native'](form.values,{}),/फिर खोलें/);assert.equal(h.events.filter(x=>x.type==='native-share').length,0);
 });
 
+test('P049 issued guest PDF drawing, native share and WhatsApp text omit private identity and token fields',async()=>{
+ const markers=['SYNTHETIC_PRIVATE_FULL_ID_049','SYNTHETIC_PRIVATE_ID_PHOTO_049','SYNTHETIC_PRIVATE_STAY_TOKEN_049','SYNTHETIC_PRIVATE_ACCOUNT_NOTE_049'];
+ const [id,photo,token,note]=markers;
+ const h=await setup(w=>{
+  const folio=w.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),snapshot=folio.invoice_snapshot;
+  snapshot.guest={...snapshot.guest,id_number:id,id_front:photo,id_back:photo,private_guest_token:token};
+  snapshot.registration={full_id_number:id,id_photo:photo,guest_token:token};
+  snapshot.guest_token=token;snapshot.private_documents=[{object_path:photo}];
+  for(const entry of snapshot.entries||[])entry.account_note=note;
+  const stay=w.stays.find(s=>s.folio_id===folio.id||s.id===folio.stay_id);
+  if(stay)stay.registration={...stay.registration,id_front:photo,id_back:photo,full_id_number:id,guest_token:token};
+  for(const guest of w.guests||[])Object.assign(guest,{id_number:id,private_document:photo,guest_token:token});
+ });
+ const folio=h.workspace.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),s=h.A.s.hotel.stays.find(x=>x.folioId===folio.id);
+ assert(s?.invoice?.number);
+ await h.A.actions['h-invoice']({ids:[s.id]});await h.A.actions['h-invoice-download']({});
+ const form={values:{phone:'9876543210',reviewed:'yes'}};
+ await h.A.actions['h-invoice-share']({});
+ await h.A.actions['h-invoice-whatsapp']({}, {closest:()=>form});
+ await h.A.forms['h-invoice-share-native'](form.values,{querySelector:()=>null});
+ const native=h.events.find(e=>e.type==='native-share'),wa=new URL(h.events.find(e=>e.type==='handoff').url),waText=wa.searchParams.get('text');
+ const html=h.events.filter(e=>e.type==='invoice-html').map(e=>e.html).join(' '),rendered=h.events.filter(e=>e.type==='pdf-text').map(e=>e.text).join(' ');
+ assert.equal(native.data.files[0].type,'application/pdf');
+ assert(html.includes(s.invoice.number));assert(rendered.includes(s.invoice.number));assert(waText.includes(s.invoice.number));assert(native.data.text.includes(s.invoice.number));
+ for(const mark of markers)for(const exported of [html,rendered,waText,native.data.text])assert(!exported.includes(mark),'Private identity marker must never enter guest-facing export');
+ assert(!waText.includes('blob:'));assert(!waText.includes('token='));
+});
+
+test('P048/P065 issued hotel bill print popup failure and repeated print/PDF retain original snapshot without a new transaction',async()=>{
+ const h=await setup(),folio=h.workspace.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),stay=h.A.s.hotel.stays.find(s=>s.folioId===folio.id),snapshot=structuredClone(folio.invoice_snapshot);
+ assert(stay?.invoice?.number);await h.A.actions['h-invoice']({ids:[stay.id]});
+ h.A.s.property.name='SYNTHETIC_NEW_HOTEL_NAME';h.property.tax_profile={gstin:'SYNTHETIC_NEW_TAX_PROFILE',room_rate:99};stay.totals.balance=123;
+ const original=h.root.BiteHotelAccounts.billHTML(snapshot),windows=[],beforeRPC=h.events.filter(x=>x.type==='rpc').length;
+ assert(original.includes(snapshot.number));assert(!original.includes('SYNTHETIC_NEW_TAX_PROFILE'));assert(!original.includes('SYNTHETIC_NEW_HOTEL_NAME'));
+ h.root.open=()=>null;
+ await assert.rejects(()=>h.A.actions['h-invoice-print']({}),/pop-ups/i);
+ assert.equal(windows.length,0);assert.equal(h.events.filter(x=>x.type==='download').length,0);
+ h.root.open=(url,target)=>{
+  assert.equal(url,'');assert.equal(target,'_blank');
+  const capture={html:'',closed:0};
+  const win={opener:h.root,document:{write(html){capture.html+=html;},close(){capture.closed++;}}};
+  windows.push({capture,win});return win;
+ };
+ await h.A.actions['h-invoice-print']({});await h.A.actions['h-invoice-print']({});
+ assert.equal(windows.length,2);
+ for(const {capture,win} of windows){assert.equal(capture.html,original);assert.equal(capture.closed,1);assert.equal(win.opener,null);assert.match(capture.html,/Print \/ Save PDF/);}
+ await h.A.actions['h-invoice-download']({});await h.A.actions['h-invoice-download']({});
+ const downloads=h.events.filter(x=>x.type==='download'),pdfs=h.events.filter(x=>x.type==='url-create');
+ assert.equal(downloads.length,2);assert.equal(pdfs.length,2);assert.equal(downloads[0].name,downloads[1].name);
+ for(const p of pdfs){assert.equal(p.blob.type,'application/pdf');assert.match(await p.blob.text(),/^%PDF-1\.4/);}
+ assert.deepEqual(h.events.filter(x=>x.type==='invoice-html').map(x=>x.html),[original,original]);
+ h.state.role='receptionist';h.state.perms=['guest_register'];
+ await assert.rejects(()=>h.A.actions['h-invoice-print']({}),/access|permission|अनुमति/i);
+ await assert.rejects(()=>h.A.actions['h-invoice-download']({}),/access|permission|अनुमति/i);
+ assert.equal(windows.length,2);assert.equal(h.events.filter(x=>x.type==='download').length,2);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
+ assert.equal(h.requests.size,0);assert.deepEqual(folio.invoice_snapshot,snapshot);
+});
+
+test('P138 authorized existing hotel PDF and folio CSV export remain read-only and reject stale property or revoked finance',async()=>{
+ const h=await setup(),folio=h.workspace.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),stay=h.A.s.hotel.stays.find(s=>s.folioId===folio.id),original=structuredClone(h.workspace);
+ const csv=[],copies=[];h.A.csv=rows=>JSON.stringify(rows);h.A.download=(name,content)=>csv.push({name,content});h.A.copy=value=>copies.push(value);
+ const calls=h.events.filter(x=>x.type==='rpc').length;
+ await h.A.actions['h-invoice']({ids:[stay.id]});
+ await h.A.actions['h-invoice-download']({});await h.A.actions['h-invoice-download']({});
+ await h.A.actions['h-folio-export']({id:stay.id});await h.A.actions['h-folio-export']({id:stay.id});
+ assert.equal(csv.length,2);assert.deepEqual(csv[0],csv[1]);assert.match(csv[0].name,/^bite-folio-/);assert.match(csv[0].content,/Amount INR/);
+ const outputs=h.events.filter(x=>x.type==='download');assert.equal(outputs.length,2);assert.equal(outputs[0].name,outputs[1].name);assert.match(outputs[0].name,/^Bite-Invoice-/);
+ assert.deepEqual(h.events.filter(x=>x.type==='invoice-html').map(x=>x.html),[h.root.BiteHotelAccounts.billHTML(folio.invoice_snapshot),h.root.BiteHotelAccounts.billHTML(folio.invoice_snapshot)]);
+ await assert.rejects(()=>h.A.actions['h-folio-export']({id:'unknown-stay'}),/ठहराव/);
+ h.state.key='another-property';
+ for(const [id,args] of [['h-invoice',{ids:[stay.id]}],['h-invoice-download',{}],['h-invoice-pdf',{id:stay.id}],['h-invoice-print',{}],['h-invoice-copy',{}],['h-invoice-share',{}],['h-folio-export',{id:stay.id}]])await assert.rejects(()=>h.A.actions[id](args),/Property/);
+ h.state.key='scope-a';h.state.role='receptionist';h.state.perms=['guest_register'];
+ for(const [id,args] of [['h-invoice-download',{}],['h-invoice-copy',{}],['h-folio-export',{id:stay.id}]])await assert.rejects(()=>h.A.actions[id](args),/Folio access/);
+ assert.equal(csv.length,2);assert.equal(copies.length,0);assert.equal(h.events.filter(x=>x.type==='download').length,2);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,calls);assert.deepEqual(h.workspace,original);assert.equal(h.requests.size,0);
+});
 
 test('P035 revoked guest-register access during final private copy validation prevents download',async()=>{
  const h=await setup(),row=h.addCopy({kind:'masked_id'});
@@ -172,16 +249,17 @@ test('P035 revoked guest-register access during final private copy validation pr
  assert(h.objects.has(row.object_path));
 });
 
-
 test('P031/P035 pending camera selections cannot overwrite a newer side or a changed returning guest',async()=>{
  const h=await setup(w=>{w.guests.push({...structuredClone(w.guests[0]),id:'11111111-2222-4333-8444-555555555555',full_name:'Synthetic other guest'});});
  const d=()=>h.A.s.hotel.draft;
  await h.A.actions['h-use-guest-checkin']({id:h.guest.id});
+ const form={isConnected:true,values:{}};
+ h.A.dom.getElementById=id=>id==='h-checkin-form'?form:null;
  h.root.BiteGuestDocuments.prepare=f=>f.prepared;
  function select(side,name){
   let resolve,reject;const file=new File([fixturePDF()],'synthetic-'+name+'.pdf',{type:'application/pdf'});
   file.prepared=new Promise((r,j)=>{resolve=()=>r(file);reject=j;});
-  const el={files:[file],value:'fake',closest:()=>({values:{}})};
+  const el={files:[file],value:'fake',isConnected:true,closest:()=>form};
   return {promise:h.A.actions['h-id-file']({side},el),resolve,reject,el};
  }
  const slow=select('front','old'),latest=select('front','new');latest.resolve();await latest.promise;
@@ -202,8 +280,9 @@ test('P031/P035 pending camera selections cannot overwrite a newer side or a cha
 });
 
 test('P031 removing one check-in copy preserves the other side and guest history, even with an outstanding retake',async()=>{
- const h=await setup(),A=h.A,element={closest:()=>({values:{guestName:'Typed name'}})};
+ const h=await setup(),A=h.A,form={isConnected:true,values:{guestName:'Typed name'}},element={isConnected:true,closest:()=>form};
  await A.actions['h-use-guest-checkin']({id:h.guest.id});
+ A.dom.getElementById=id=>id==='h-checkin-form'?form:null;
  const d=A.s.hotel.draft,originalBack=d.back,originalGuestBack=h.guest.back;
  let finish;
  h.root.BiteGuestDocuments.prepare=()=>new Promise(resolve=>{finish=resolve;});
@@ -221,4 +300,43 @@ test('P031 removing one check-in copy preserves the other side and guest history
  await A.actions['h-checkin-id-remove']({side:'back'},element);
  assert.equal(d.back,'');assert(h.events.some(e=>e.type==='url-revoke'&&e.url===replacement));
  assert.equal(h.events.filter(e=>e.type==='upload'||e.type==='remove'||e.type==='request').length,0);
+});
+
+test('P048 multi-room invoice export fails closed on missing or duplicate stay selections',async()=>{
+ const h=await setup(),issued=h.A.s.hotel.stays.filter(s=>s.invoice?.number);
+ assert(issued.length>=2);
+ const s=issued[0],missing='synthetic-unknown-stay';
+ const beforeRPC=h.events.filter(x=>x.type==='rpc').length;
+ for(const ids of [[s.id,missing],[s.id,s.id],[missing]]){
+  await h.A.actions['h-invoice']({ids});
+  for(const action of ['h-invoice-print','h-invoice-download','h-invoice-share','h-invoice-copy']){
+   await assert.rejects(()=>h.A.actions[action]({}),/Bill unavailable/);
+  }
+ }
+ assert.equal(h.events.filter(x=>['download','url-create','native-share','handoff'].includes(x.type)).length,0);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
+ assert.equal(h.requests.size,0);
+ await h.A.actions['h-invoice']({ids:issued.slice(0,2).map(s=>s.id)});
+ await h.A.actions['h-invoice-download']({});
+ for(const row of issued.slice(0,2))assert(h.A.dialog.body.includes(row.invoice.number));
+});
+
+test('P126 stale hotel invoice workspace cannot render or export another property cached bill',async()=>{
+ const h=await setup(),s=h.A.s.hotel.stays.find(row=>row.invoice?.number);
+ assert(s?.invoice?.number);
+ await h.A.actions['h-invoice']({ids:[s.id]});
+ assert(h.A.routes['hotel-invoice'].render().includes(s.invoice.number));
+ const beforeRPC=h.events.filter(x=>x.type==='rpc').length;
+ h.state.key='scope-other';
+ assert(!h.A.routes['hotel-invoice'].render().includes(s.invoice.number));
+ for(const action of ['h-invoice-print','h-invoice-download','h-invoice-copy','h-invoice-share']){
+  await assert.rejects(()=>h.A.actions[action]({}),/Property/);
+ }
+ assert.equal(h.events.filter(x=>['url-create','download','handoff','native-share'].includes(x.type)).length,0);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
+ h.state.key='scope-a';h.A.current=()=>false;
+ assert(!h.A.routes['hotel-invoice'].render().includes(s.invoice.number));
+ await assert.rejects(()=>h.A.actions['h-invoice-download']({}),/stale scope/);
+ assert.equal(h.events.filter(x=>['url-create','download','handoff','native-share'].includes(x.type)).length,0);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,beforeRPC);
 });

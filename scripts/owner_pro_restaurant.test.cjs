@@ -417,3 +417,83 @@ test('P135 receipt recovery clears only the already issued draft and refuses rev
  const denied=harness();await denied.resource.load(denied.scope);const d=recoveryFixture(denied),n=denied.calls.length;denied.setAllowed(false);
  assert.equal(await denied.A.actions['r-recover-issued-receipt']({}),false);assert.equal(d.pending(),true);assert.equal(denied.calls.length,n);
 });
+
+test('P055 last-line removal and starting another bill require review; failed Hold cannot clear the unsaved cart',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});
+ const original=copy(h.A.s.restaurant.draft),id=original.lines[0].id;
+ const writes=()=>h.calls.filter(c=>['bite_owner_pos_issue_v1','bite_owner_room_issue_v1'].includes(c.rpc)||c.mutation==='insert').length;
+ const before=writes();
+ await h.A.actions['r-qty']({id,delta:-1});
+ assert.match(h.A.lastModal.body,/r-line-remove/);assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ h.A.close();assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ await h.A.startPOS({channel:'takeaway'});assert(h.A.lastConfirm);assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ h.setRPC(name=>{if(name==='bite_owner_pos_draft_v1')throw Error('Synthetic Hold network failure');});
+ await assert.rejects(()=>h.A.lastConfirm.onConfirm(),/Hold network failure/);assert.deepEqual(copy(h.A.s.restaurant.draft),original);
+ assert.equal(writes(),before);
+ await h.A.actions['r-remove-line']({id});await h.A.forms['r-line-remove']({id,reason:'Synthetic owner-confirmed removal'});
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);assert.equal(writes(),before);
+});
+
+test('P081 handover and completion hide direct cancel and reject stale UI calls without mutation',async()=>{
+ const h=harness();await h.resource.load(h.scope);
+ const o=h.A.s.restaurant.orders.find(x=>x.type==='Delivery');assert(o);
+ h.A.view='order-detail';h.A.p={id:o.id};
+ const calls=()=>h.calls.filter(x=>x.rpc==='bite_owner_order_action_v1').length;
+ const before=calls();
+ for(const [status,originalStatus] of [['handed-over','Handed Over'],['completed','Completed']]){
+  Object.assign(o,{status,originalStatus});
+  const html=h.A.routes['order-detail'].render();
+  assert.doesNotMatch(html,/data-act="r-order-cancel"/);
+  assert.match(html,/refund review \/ support/);
+  await h.A.actions['r-order-cancel']({id:o.id});assert(h.A.lastUnavailable);
+  await assert.rejects(async()=>h.A.forms['r-order-cancel']({id:o.id,reason:'Synthetic stale cancellation'}),/refund review \/ support/);
+  assert.equal(calls(),before);
+ }
+ Object.assign(o,{status:'preparing',originalStatus:'Preparing'});
+ assert.match(h.A.routes['order-detail'].render(),/data-act="r-order-cancel"/);
+ await h.A.actions['r-order-cancel']({id:o.id});assert.match(h.A.lastModal.body,/r-order-cancel/);assert.equal(calls(),before);
+});
+test('P053 unavailable item from stale draft cannot enter payment review and remains editable',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});
+ const p=h.A.s.restaurant.menu.find(x=>x.available&&x.channels.pos);
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});
+ const before=copy(h.A.s.restaurant.draft);
+ h.setRPC(name=>{if(name==='bite_owner_pos_quote_v1')throw Error('Item unavailable');});
+ await assert.rejects(()=>h.A.actions['r-payment'](),/unavailable/);
+ assert.deepEqual(copy(h.A.s.restaurant.draft),before);assert.equal(h.A.s.restaurant.quote,null);
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
+ await h.A.actions['r-remove-line']({id:before.lines[0].id});
+ assert.match(h.A.lastModal.body,/r-line-remove/);
+ await h.A.forms['r-line-remove']({id:before.lines[0].id,reason:'Item unavailable'});
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_issue_v1').length,0);
+});
+
+
+test('P065 blocked printer or download can retry the same loaded POS receipt without new transactions',async()=>{
+ const h=harness();await h.resource.load(h.scope);const R=h.A.s.restaurant,b=R.bills[0],original=copy(b),data=copy(h.tables),n=h.calls.length;
+ assert(b?.id);const p=h.A.print,d=h.A.download;
+ h.A.print=()=>{throw Error('Synthetic printer blocked');};h.A.download=()=>{throw Error('Synthetic download blocked');};
+ assert.throws(()=>h.A.actions['r-print']({id:b.id}),/printer blocked/);
+ assert.throws(()=>h.A.actions['r-download-receipt']({id:b.id}),/download blocked/);
+ assert.equal(h.A.printed,undefined);assert.equal(h.A.downloaded,undefined);
+ h.A.print=p;h.A.download=d;h.A.actions['r-print']({id:b.id});h.A.actions['r-download-receipt']({id:b.id});
+ const printed=copy(h.A.printed),downloaded=copy(h.A.downloaded);
+ assert(printed.t.includes(b.code||b.id));assert(printed.h.includes(b.code||b.id));assert(downloaded.n.includes(b.code||b.id));assert(downloaded.c.includes(printed.h));
+ h.A.actions['r-print']({id:b.id});h.A.actions['r-download-receipt']({id:b.id});
+ assert.deepEqual(h.A.printed,printed);assert.deepEqual(h.A.downloaded,downloaded);
+ assert.deepEqual(copy(R.bills[0]),original);assert.deepEqual(h.tables,data);assert.equal(h.calls.length,n);
+});
+test('P065 stale or unloaded POS receipt and revoked permission never expose a cached bill',async()=>{
+ for(const invalidate of [h=>{h.scope.key='another-property';},h=>h.setStale(),h=>{h.A.s.restaurant.loaded=false;},h=>{h.scope.restaurantId=null;}]){
+  const h=harness();await h.resource.load(h.scope);const id=h.A.s.restaurant.bills[0].id,n=h.calls.length;invalidate(h);
+  for(const action of ['r-print','r-download-receipt'])assert.throws(()=>h.A.actions[action]({id}));
+  assert.equal(h.A.printed,undefined);assert.equal(h.A.downloaded,undefined);assert.equal(h.calls.length,n);
+ }
+ const h=harness();await h.resource.load(h.scope);const id=h.A.s.restaurant.bills[0].id,n=h.calls.length;
+ for(const action of ['r-print','r-download-receipt'])assert.throws(()=>h.A.actions[action]({id:'unknown-receipt'}));
+ h.setAllowed(false);for(const action of ['r-print','r-download-receipt'])assert.equal(h.A.actions[action]({id}),false);
+ assert.equal(h.A.printed,undefined);assert.equal(h.A.downloaded,undefined);assert.equal(h.calls.length,n);
+});

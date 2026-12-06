@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>BITE Smart Room · Guest services</title><link rel="icon" href="assets/bite-selected-icon.png"><style>
+*{box-sizing:border-box}body{font:16px system-ui,sans-serif;margin:0;color:#29232b;background:#fff7ef}main,dialog{width:min(calc(100% - 24px),520px);margin:24px auto;padding:20px;border:1px solid #f1d9c4;border-radius:18px;background:white}dialog{max-height:calc(100dvh - 24px);overflow:auto;color:inherit}dialog::backdrop{background:#fff7ef}h1,h2,h3{line-height:1.25}h1{font-size:24px}h2{font-size:22px}h3{font-size:18px}p{line-height:1.5}label{display:block;margin:12px 0}input,textarea,select,button{font:inherit;max-width:100%;border:1px solid #c9bdba;border-radius:10px;padding:10px;min-height:44px}input,textarea,select{display:block;width:100%;margin-top:5px}input[type=checkbox]{display:inline-block;width:auto;min-height:auto}button{background:#b94707;color:white;border:0;cursor:pointer;margin:4px 0}button:disabled{opacity:.55}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:3px solid #35166e;outline-offset:2px}.bite-guest-stay-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}.bite-guest-refund{border:1px solid #e8d6c9;padding:12px;margin:10px 0;border-radius:12px;overflow-wrap:anywhere}img{width:120px;height:auto}fieldset{min-width:0;border:1px solid #ddd;margin:8px 0}[hidden]{display:none!important}
+</style></head><body><main><img src="assets/bite-selected-wordmark.webp" alt="Bite — Eat. Repeat."><h1>Smart Room</h1><p id="entryStatus" role="status" aria-live="polite">Checking room link…</p><form id="entryForm" hidden><label>Private stay link or access code <input type="password" name="access" required autocomplete="off" spellcheck="false" maxlength="2048"></label><button type="submit">Verify guest access</button><p>Ask reception for your private stay link. The printed room QR alone cannot open bills, food orders or guest services.</p></form><noscript>Enable JavaScript and ask reception for assistance.</noscript></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
+<script src="assets/room-qr-entry.js?v=20261205-entry-deadline1"></script><script src="assets/customer-smart-room.js?v=20261205-service-draft1-food-draft1-mutation-guard1-access-denial1-refresh-continuity1-read-barrier1-rpc-deadline1"></script>
+<script>
+(function(){
+'use strict';
+const api=window.BiteRoomQrEntry,status=document.getElementById('entryStatus'),form=document.getElementById('entryForm');
+const route=api?.parseRoute(location.hash);
+if(!route){status.textContent='Invalid room link. Ask reception for a new private stay link.';return;}
+if(!window.supabase?.createClient||!window.BiteSmartRoom){status.textContent='Guest services could not load. Reload or contact reception.';return;}
+const client=window.supabase.createClient('https://wedbgpybbgsszcmffoha.supabase.co','sb_publishable_9rvWwRCJ86dz13perbmcSg_SE4iFnXn',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
+if(route.kind==='guest'){status.textContent='Private guest access. Reopen your current stay link to access services.';window.BiteSmartRoom.init(client);return;}
+status.textContent='Verify your current stay to open room services.';form.hidden=false;
+const originalHash=location.hash;let pending=false;
+window.addEventListener('hashchange',()=>location.reload());
+form.addEventListener('submit',async event=>{
+ event.preventDefault();if(pending)return;
+ const secret=api.privateToken(form.elements.access.value,location.href);
+ if(!secret){status.textContent='Enter the private link provided by reception.';return;}
+ const button=form.querySelector('button');pending=true;button.disabled=true;form.elements.access.disabled=true;
+ status.textContent='Verifying guest access…';
+ try{
+  const allowed=await api.verifyEntry(client,route.room,secret);
+  if(location.hash!==originalHash)return;
+  if(!allowed){status.textContent='Access unavailable for this room. Ask reception for your current stay link.';return;}
+  form.reset();history.replaceState(null,'',location.pathname+'#room='+secret);location.reload();
+ }catch{status.textContent='Unable to verify access. Check your connection or contact reception.';}
+ finally{pending=false;form.elements.access.disabled=false;button.disabled=false;}
+});
+})();
+</script></body></html>
