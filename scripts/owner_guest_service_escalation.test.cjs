@@ -5,13 +5,15 @@ const hotel=fs.readFileSync(path.join(__dirname,'../assets/owner-pro-hotel.js'),
 const settings=fs.readFileSync(path.join(__dirname,'../assets/owner-pro-settings.js'),'utf8');
 const start=hotel.indexOf('function notices(){'),end=hotel.indexOf('\nreturn {load,queueEnabled',start);
 assert(start>=0&&end>start);
+const clockStart=hotel.indexOf('function frontDeskTimestamp('),clockEnd=hotel.indexOf('function frontDeskQueue(',clockStart);
+assert(clockStart>=0&&clockEnd>clockStart);
 const projection=settings.split('\n').filter(l=>/const saved=S.preferences.*reads=new Set|A.s.inbox=\(saved.notifications/.test(l)).join('\n');
 assert.equal(projection.split('\n').length,2);
 function fixture(){
  const state={scope:'current',preferences:{},assistance:[],food:[]};
  const A={today:'2026-12-05',scope:()=>({key:state.scope}),can:()=>true,allowed:()=>true,s:{inbox:[]}};
- const ctx={A,H:{stays:[]},T:(hi,en)=>en,loadedScope:'current',guestAssistanceRows:[],guestFoodRows:[],serviceName:x=>x,S:{preferences:{preferences:{}}}};
- vm.createContext(ctx);vm.runInContext(hotel.slice(start,end),ctx);
+ const ctx={A,H:{stays:[]},frontDeskClock:{server:Date.parse('2026-12-05T08:00:00+05:30'),read:Date.now()},currentProperty:()=>({timezone:'Asia/Kolkata'}),T:(hi,en)=>en,loadedScope:'current',guestAssistanceRows:[],guestFoodRows:[],serviceName:x=>x,S:{preferences:{preferences:{}}}};
+ vm.createContext(ctx);vm.runInContext(hotel.slice(clockStart,clockEnd)+'\n'+hotel.slice(start,end),ctx);
  A.notices=()=>{ctx.guestAssistanceRows=state.assistance;ctx.guestFoodRows=state.food;return ctx.notices();};
  const refresh=()=>{ctx.S.preferences.preferences=state.preferences;vm.runInContext('(function(){'+projection+'})()',ctx);return A.s.inbox;};
  const row=(id,overdue=false)=>({id,overdue,service:'water',status:'requested',room_number:'101'});
