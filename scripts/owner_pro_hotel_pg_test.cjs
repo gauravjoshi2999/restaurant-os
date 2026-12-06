@@ -102,7 +102,36 @@ ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(Number(ws
  }
  await c.query('rollback to p046_maintenance_checkout');await c.query('release p046_maintenance_checkout');
 
-const tomorrow=(await sql("select ($1::date+1)::text d",[day]))[0].d,next=(await sql("select ($1::date+2)::text d",[day]))[0].d;const reservation=await book(spec(rooms[2],{mode:'reserve',arrival:tomorrow,departure:next}),{advance:{amount:400,method:'Cash'}});const res=reservation.stays[0];ws=await api('bite_owner_pro_hotel_workspace',[property]);const v=ws.stays.find(x=>x.id===res.id).owner_pro_version;await bad('no-show before arrival cutoff rejected',()=>cmd('cancel',{id:res.id,expected_version:v,status:'noshow',retain:0,reason:'Synthetic no-show',refund_recorded:true}),/cutoff/);const canceled=await cmd('cancel',{id:res.id,expected_version:v,status:'cancelled',retain:100,method:'Cash',reason:'Synthetic cancellation',refund_recorded:true});ok('reserved advance cancellation keeps fee and records refund',!!canceled.invoice?.number);ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(Number(ws.folios.find(x=>x.id===res.folio_id).totals.balance),0);assert.equal(Number(ws.folios.find(x=>x.id===res.folio_id).totals.charges),100);assert.equal(ws.refund_links.filter(x=>x.folio_id===res.folio_id).reduce((n,x)=>n+Number(x.amount),0),300);ok('cancellation conservation: 400 receipt, 100 charge, 300 refund');
+const tomorrow=(await sql("select ($1::date+1)::text d",[day]))[0].d,next=(await sql("select ($1::date+2)::text d",[day]))[0].d;const reservation=await book(spec(rooms[2],{mode:'reserve',arrival:tomorrow,departure:next}),{advance:{amount:400,method:'Cash'}});const res=reservation.stays[0];ws=await api('bite_owner_pro_hotel_workspace',[property]);const v=ws.stays.find(x=>x.id===res.id).owner_pro_version;await bad('no-show before arrival cutoff rejected',()=>cmd('cancel',{id:res.id,expected_version:v,status:'noshow',retain:0,reason:'Synthetic no-show',refund_recorded:true}),/cutoff/);
+// P020: elapsed arrival cutoff, on this isolated disposable fixture only.
+// Preserve the original future reservation test using a savepoint; shift the
+// synthetic interval thirty days back to model the passage of time.
+await c.query('savepoint p020_elapsed_arrival');
+await admin("update public.bite_stays set arrival=arrival-30,departure=departure-30,scheduled_arrival_at=scheduled_arrival_at-interval '30 days',standard_checkout_at=standard_checkout_at-interval '30 days',expected_checkout_at=expected_checkout_at-interval '30 days',room_occupied_from=room_occupied_from-interval '30 days' where id=$1",[res.id]);
+const elapsed=(await api('bite_owner_pro_hotel_workspace',[property])).stays.find(x=>x.id===res.id);
+assert.equal(elapsed.status,'reserved');
+const noShowKey=crypto.randomUUID(),noShowPayload={id:res.id,expected_version:elapsed.owner_pro_version,status:'noshow',retain:100,method:'Cash',reason:'Synthetic elapsed arrival no-show',refund_recorded:true};
+const noShow=await cmd('cancel',noShowPayload,noShowKey);
+assert(noShow.invoice?.number);
+assert.equal(noShow.invoice.stay.status,'no_show');
+const noShowState=await api('bite_owner_pro_hotel_workspace',[property]);
+const closedNoShow=noShowState.stays.find(x=>x.id===res.id),noShowFolio=noShowState.folios.find(x=>x.id===res.folio_id);
+assert.equal(closedNoShow.status,'no_show');
+assert.equal(closedNoShow.checked_in_at,null);
+assert.equal(noShowFolio.status,'settled');
+assert.equal(Number(noShowFolio.totals.charges),100);
+assert.equal(Number(noShowFolio.totals.balance),0);
+assert.equal(noShowState.refund_links.filter(x=>x.folio_id===res.folio_id).reduce((n,x)=>n+Number(x.amount),0),300);
+assert(noShowState.owner_events.some(x=>x.entity_id===res.id&&x.kind==='cancel'&&x.reason===noShowPayload.reason&&x.after_state?.status==='no_show'));
+assert.deepEqual(await cmd('cancel',noShowPayload,noShowKey),noShow);
+await bad('P020 fresh-key repeated no-show denied',()=>cmd('cancel',{...noShowPayload,expected_version:closedNoShow.owner_pro_version},crypto.randomUUID()),/Only an unarrived booking/);
+const replayNoShow=await api('bite_owner_pro_hotel_workspace',[property]);
+assert.deepEqual(replayNoShow.entries.filter(x=>x.folio_id===res.folio_id),noShowState.entries.filter(x=>x.folio_id===res.folio_id));
+assert.deepEqual(replayNoShow.refund_links.filter(x=>x.folio_id===res.folio_id),noShowState.refund_links.filter(x=>x.folio_id===res.folio_id));
+assert.equal(replayNoShow.folios.find(x=>x.id===res.folio_id).invoice_number,noShow.invoice.number);
+ok('P020 elapsed no-show keeps 100 from 400 advance, returns 300 once, audit and settled folio retained');
+await c.query('rollback to p020_elapsed_arrival');await c.query('release p020_elapsed_arrival');
+const canceled=await cmd('cancel',{id:res.id,expected_version:v,status:'cancelled',retain:100,method:'Cash',reason:'Synthetic cancellation',refund_recorded:true});ok('reserved advance cancellation keeps fee and records refund',!!canceled.invoice?.number);ws=await api('bite_owner_pro_hotel_workspace',[property]);assert.equal(Number(ws.folios.find(x=>x.id===res.folio_id).totals.balance),0);assert.equal(Number(ws.folios.find(x=>x.id===res.folio_id).totals.charges),100);assert.equal(ws.refund_links.filter(x=>x.folio_id===res.folio_id).reduce((n,x)=>n+Number(x.amount),0),300);ok('cancellation conservation: 400 receipt, 100 charge, 300 refund');
 await c.query('savepoint additional_guards');
 await api('bite_save_staff_access',[property,'55555555-5555-4555-8555-555555555555','','accountant',true,['folios']]);await as('55555555-5555-4555-8555-555555555555');let financeOnly=await api('bite_owner_pro_hotel_workspace',[property]);assert(financeOnly.stays.length>0&&financeOnly.rooms.length>0);assert(financeOnly.guests.every(g=>!('phone'in g)&&!('address'in g)));assert(financeOnly.stays.every(s=>!('registration'in s)));ok('finance-only account receives useful folio labels without private register');await as();
 await api('bite_save_staff_access',[property,reception,'','manager',true,['payment_entry','folios']]);await as(reception);const replayID=crypto.randomUUID(),replayPayload={folio_id:recBooked.stays[0].folio_id,amount:10,method:'Cash'};await cmd('payment',replayPayload,replayID);await as();await api('bite_save_staff_access',[property,reception,'','receptionist',true,['guest_entry','reservation_entry','checkin']]);await as(reception);await bad('revoked finance permission blocks old request replay',()=>cmd('payment',replayPayload,replayID),/allowed|permission|denied/i);await as();
