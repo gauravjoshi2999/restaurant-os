@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+<script>(function(){const p=[...new URLSearchParams(location.hash.slice(1))];if(p.length===1&&p[0][0]==='room'&&/^[a-f0-9]{64}$/.test(p[0][1])){const u=new URL('room-guest.html',location.href);u.search='';u.hash='room='+p[0][1];location.replace(u.href);}})();</script>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="bite-customer-build" content="__BITE_BUILD_SHA__">
 <meta name="description" content="Discover local restaurants, explore menus and order your favourite food with Bite. Eat. Repeat."><title>Bite — Eat. Repeat. | Discover Restaurants Near You</title><link rel="canonical" href="https://gauravjoshi2999.github.io/restaurant-os/customer.html"><meta property="og:title" content="Bite — Eat. Repeat."><meta property="og:description" content="Explore nearby restaurant menus on Bite. Delivery availability depends on your chosen location and participating restaurants."><meta property="og:type" content="website"><meta property="og:url" content="https://gauravjoshi2999.github.io/restaurant-os/customer.html"><meta property="og:image" content="https://gauravjoshi2999.github.io/restaurant-os/assets/food/meal-1100.jpg"><meta name="referrer" content="strict-origin-when-cross-origin"><link rel="icon" type="image/webp" href="assets/bite-selected-wordmark.webp">
@@ -111,7 +112,7 @@
 <script src="assets/bite-food-types.js?v=20261125-diet1"></script>
 <script src="assets/customer-discovery.js?v=20261125-diet1"></script><script src="assets/customer-menu-search.js?v=20261125-diet1"></script><script src="assets/customer-menu-personalization.js?v=20261116-choice1"></script>
 <script src="assets/customer-item-notes.js?v=20261113-presets1"></script>
-<script src="assets/customer-cutlery-preference.js?v=20261116-cutlery1"></script><script src="assets/customer-order-confirmation.js?v=20261117-confirm1"></script><link rel="stylesheet" href="assets/owner-order-confirmations.css?v=20261117-confirm1">
+<script src="assets/customer-cutlery-preference.js?v=20261116-cutlery1"></script><script src="assets/customer-order-confirmation.js?v=20261205-fresh-approval1"></script><link rel="stylesheet" href="assets/owner-order-confirmations.css?v=20261117-confirm1">
 <script src="assets/bite-restaurant-covers.js?v=20261113-cover-sync2"></script>
 <script src="assets/bite-direct-order.js?v=20261113"></script>
 <style id="bite-direct-only-style">
@@ -194,17 +195,51 @@ if(BITE_DIRECT_MODE){
  if(brand){brand.href=location.pathname+location.search;brand.setAttribute('aria-label','This restaurant menu');}
 }
 const BITE_SANDBOX_CHECKOUT=BITE_DIRECT_PARAMS.get('sandbox_checkout')==='1';
+if(BITE_SANDBOX_CHECKOUT){const brand=document.querySelector('.customer-brand');if(brand)brand.href=location.pathname+location.search;}
 // Normal customer checkout uses the server-gated Cashfree production flow. Sandbox remains explicit.
+let biteSandboxHistorySequence=0;
+const sandboxRefundLabels={sandbox_refunded:'Refunded',sandbox_partially_refunded:'Partially refunded',sandbox_refund_pending:'Refund pending',sandbox_refund_review:'Refund needs review'};
 async function biteRefreshSandboxStatus(){
  const box=document.getElementById('biteSandboxCustomerStatus');if(!box)return;
- const {data:auth}=await sb.auth.getSession();
- if(!auth.session){box.textContent='Log in to see your sandbox test orders.';return}
- const {data,error}=await sb.rpc('bite_my_sandbox_orders');
- if(error){box.textContent='Test orders could not load: '+error.message;return}
- box.replaceChildren();
- if(!data?.length){box.textContent='No verified sandbox orders in this account.';return}
- for(const d of data){const card=document.createElement('article');card.className='ordercard';card.style.margin='10px 0';const title=document.createElement('strong');title.textContent='TEST ONLY · ₹'+Number(d.payable_amount).toLocaleString('en-IN')+' · '+d.fulfillment_status;card.append(title);const meta=document.createElement('div');meta.className='muted';meta.textContent=new Date(d.created_at).toLocaleString('en-IN')+' · '+d.payment_status+' · '+d.delivery_type;card.append(meta);const items=document.createElement('div');items.textContent=(d.items||[]).map(i=>i.name+' × '+i.quantity).join(' · ');card.append(items);box.append(card)}
+ const sequence=++biteSandboxHistorySequence;
+ const current=()=>sequence===biteSandboxHistorySequence&&box.isConnected!==false;
+ const {data:auth}=await sb.auth.getSession();if(!current())return;
+ const uid=auth.session?.user?.id;
+ if(!uid){box.textContent='Log in to see your sandbox test orders.';return}
+ const sameAccount=async()=>{const {data}=await sb.auth.getSession();return current()&&data.session?.user?.id===uid;};
+ const result=await sb.rpc('bite_my_sandbox_orders');if(!await sameAccount())return;
+ if(result.error){box.textContent='Test orders could not load. Please refresh.';return}
+ const rows=result.data||[];box.replaceChildren();
+ if(!rows.length){box.textContent='No verified sandbox orders in this account.';return}
+ const cards=[];
+ for(const d of rows){
+  const card=document.createElement('article');card.className='ordercard';card.style.margin='10px 0';
+  const title=document.createElement('strong');card.append(title);
+  const meta=document.createElement('div');meta.className='muted';card.append(meta);
+  const items=document.createElement('div');items.textContent=(d.items||[]).map(i=>i.name+' × '+i.quantity).join(' · ');card.append(items);
+  const note=document.createElement('div');note.className='muted';card.append(note);
+  const button=document.createElement('button');button.type='button';button.className='secondary';button.textContent='Check refund status';card.append(button);
+  const render=(state,detail)=>{title.textContent='TEST ONLY · ₹'+Number(d.payable_amount).toLocaleString('en-IN')+' · '+(sandboxRefundLabels[state]||d.fulfillment_status);meta.textContent=new Date(d.created_at).toLocaleString('en-IN')+' · '+state+' · '+d.delivery_type;note.textContent=detail||'';};
+  render(d.payment_status,'Saved status · not checked in this view yet.');
+  const check=async()=>{
+   if(button.disabled||!await sameAccount()||button.disabled)return;
+   button.disabled=true;note.textContent='Checking Cashfree test status…';
+   try{
+    const {data,error}=await sb.functions.invoke('cashfree-sandbox-verify-draft',{body:{draft_id:d.draft_id,history_only:true}});
+    if(!await sameAccount())return;
+    const state=typeof data?.status==='string'?data.status.toLowerCase():'';
+    if(error||data?.draft_id!==d.draft_id||data?.history_checked!==true||!(state==='sandbox_paid'||Object.hasOwn(sandboxRefundLabels,state)))throw Error('Unverified status');
+    const amount=Number.isSafeInteger(data.refunded_paise)&&data.refunded_paise>0?' · Confirmed refund ₹'+(data.refunded_paise/100).toLocaleString('en-IN'):'';
+    render(state,'Verified test status'+amount);
+   }catch{if(await sameAccount())note.textContent='Unable to verify now. Saved status is not current provider proof.';}
+   finally{if(current())button.disabled=false;}
+  };
+  button.onclick=check;cards.push({state:d.payment_status,check});box.append(card);
+ }
+ // Bounded automatic checks on entry/Refresh; older orders remain individually checkable.
+ for(const c of cards.filter(x=>x.state!=='sandbox_refunded').slice(0,3)){if(!await sameAccount())break;await c.check();}
 }
+
 if(BITE_SANDBOX_CHECKOUT){const orders=document.getElementById('ordersList');if(orders){const section=document.createElement('section');section.className='account-panel';section.style.marginBottom='16px';section.innerHTML='<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">Sandbox Test Orders</h3><button type="button" id="biteSandboxStatusRefresh" class="secondary">Refresh</button></div><p class="muted">Test payments only · Not real restaurant orders</p><div id="biteSandboxCustomerStatus">Open My Orders to load tests.</div>';orders.parentNode.insertBefore(section,orders);document.getElementById('biteSandboxStatusRefresh').onclick=biteRefreshSandboxStatus;}}
 if(BITE_SANDBOX_CHECKOUT){const b=document.getElementById('placeOrderBtn');b.disabled=false;b.removeAttribute('aria-disabled');b.textContent='Pay with Cashfree Sandbox';const note=b.closest('.checkoutactions')?.nextElementSibling;if(note)note.textContent='SANDBOX ONLY: Test payment; no real restaurant order or charge will be created.';}
 
@@ -2021,7 +2056,8 @@ function syncCheckoutPaymentButton(){
  const approvalRequired=!BITE_SANDBOX_CHECKOUT&&!!pendingLiveCheckout?.confirmationRequired;
  if(approvalRequired)window.BiteOrderConfirmation?.watch(sb,pendingLiveCheckout.id,()=>syncCheckoutPaymentButton(),pendingLiveCheckout.intentCreatedAt);
  const approval=approvalRequired?window.BiteOrderConfirmation?.view(pendingLiveCheckout.id):null;
- const confirmationLocked=approvalRequired&&approval?.state!=='approved'&&!pendingLiveCheckout?.sessionNeedsReplacement;
+ const verifyOnly=!BITE_SANDBOX_CHECKOUT&&!!pendingLiveCheckout?.verifyOnly;
+ const confirmationLocked=approvalRequired&&approval?.state!=='approved'&&!pendingLiveCheckout?.sessionNeedsReplacement&&!verifyOnly;
  // Never show an actionable payment button for a closed restaurant without a future slot.
  const needsScheduleTime=!BITE_SANDBOX_CHECKOUT&&!pendingLiveCheckout&&typeof activeRestaurant!=='undefined'&&
   !!activeRestaurant&&checkoutMode()==='delivery'&&window.BiteDiscovery?.isClosed?.(activeRestaurant)===true&&
@@ -2030,7 +2066,7 @@ function syncCheckoutPaymentButton(){
  btn.disabled=checkoutPaymentBusy||Boolean(window.BiteCheckoutUX?.sandboxSuccess)||(!BITE_SANDBOX_CHECKOUT&&!pendingLiveCheckout&&!checkoutPaymentReady)||missingSchedule||confirmationLocked;
  btn.setAttribute('aria-disabled',String(btn.disabled));
  if($('quickCancelCheckout')&&approvalRequired)$('quickCancelCheckout').textContent=pendingLiveCheckout.started?'Cancel old checkout · Start fresh':'Cancel confirmation request';
- btn.textContent=checkoutPaymentBusy?'Opening secure payment…':BITE_SANDBOX_CHECKOUT?(window.BiteCheckoutUX?.sandboxPending?'Check test status':'Pay (test only)'):freshPending?'Check earlier payment':confirmationLocked?(approval?.label||'Waiting for restaurant confirmation'):pendingLiveCheckout?(pendingLiveCheckout.amountReviewRequired?'Pay updated total ₹'+pendingLiveCheckout.amountReviewRequired:pendingLiveCheckout.verifyOnly?'Check payment status':'Pay online'):missingSchedule?'Choose delivery time':checkoutPaymentReady?'Request restaurant confirmation':'Online payment unavailable';
+ btn.textContent=checkoutPaymentBusy?'Opening secure payment…':BITE_SANDBOX_CHECKOUT?(window.BiteCheckoutUX?.sandboxPending?'Check test status':'Pay (test only)'):freshPending?'Check earlier payment':verifyOnly?'Check payment status':confirmationLocked?(approval?.label||'Waiting for restaurant confirmation'):pendingLiveCheckout?(pendingLiveCheckout.amountReviewRequired?'Pay updated total ₹'+pendingLiveCheckout.amountReviewRequired:pendingLiveCheckout.verifyOnly?'Check payment status':'Pay online'):missingSchedule?'Choose delivery time':checkoutPaymentReady?'Request restaurant confirmation':'Online payment unavailable';
  // Reopen a pending approval, including after refresh/login, without
 // replacing its frozen cart or generating a second payment attempt.
 
@@ -2041,7 +2077,7 @@ function syncCheckoutPaymentButton(){
  $('quickCancelCheckout')?.classList.toggle('hidden',!showRecovery);
  $('checkPendingPaymentBtn')?.classList.toggle('hidden',!showRecovery||pendingLiveCheckout.verifyOnly);
  if($('checkPendingPaymentBtn'))$('checkPendingPaymentBtn').disabled=checkoutPaymentBusy;
- if(note)note.textContent=BITE_SANDBOX_CHECKOUT?'Test mode · No real money charged.':freshPending?'Closing previous payment. Pay online will unlock automatically when safe.':confirmationLocked?'No payment yet. Restaurant approval ke baad yahin Pay online button aayega.':pendingLiveCheckout?'Restaurant confirmed. Payment is secured by Cashfree; please complete within the shown time.':missingSchedule?'Restaurant is closed now. Select a preferred delivery slot before paying.':checkoutPaymentReady?'Send order to restaurant first; pay only after they confirm.':'Payment temporarily unavailable.';
+ if(note)note.textContent=BITE_SANDBOX_CHECKOUT?'Test mode · No real money charged.':freshPending?'Closing previous payment. Pay online will unlock automatically when safe.':verifyOnly?'Check the original payment status. Do not pay again until it is resolved.':confirmationLocked?'No payment yet. Restaurant approval ke baad yahin Pay online button aayega.':pendingLiveCheckout?'Restaurant confirmed. Payment is secured by Cashfree; please complete within the shown time.':missingSchedule?'Restaurant is closed now. Select a preferred delivery slot before paying.':checkoutPaymentReady?'Send order to restaurant first; pay only after they confirm.':'Payment temporarily unavailable.';
  document.querySelectorAll('#checkoutModal input,#checkoutModal select,#checkoutModal textarea,#addAnotherAddress,#openAddressMap,#useCurrentLocation').forEach(el=>{
   if(pendingLiveCheckout&&!freshPending){if(!('paymentWasDisabled' in el.dataset))el.dataset.paymentWasDisabled=String(el.disabled);el.disabled=true;}
   else if('paymentWasDisabled' in el.dataset){el.disabled=el.dataset.paymentWasDisabled==='true';delete el.dataset.paymentWasDisabled;}
@@ -2079,7 +2115,7 @@ async function finishVerifiedCheckout(result,options={}){
  // A late verification belongs to the OLD intent, even when the customer
  // re-added exactly the same dishes and quantities to a fresh cart.
  // Cart preservation must not depend on whether the new checkout modal is open.
- const preserveFreshCart=options?.background===true&&window.BiteCheckoutUX?.freshCartRequested===true;
+ const preserveFreshCart=pendingLiveCheckout?.recoveredEarlierPayment===true||(options?.background===true&&window.BiteCheckoutUX?.freshCartRequested===true);
  const preserveNewCheckout=preserveFreshCart&&
   !$('checkoutFormPanel').classList.contains('hidden')&&$('checkoutModal').classList.contains('show');
  const completedRestaurantId=pendingLiveCheckout?.restaurantId;
@@ -2113,7 +2149,8 @@ async function continueLiveCheckout(){
  if(BITE_SANDBOX_CHECKOUT)throw new Error('Sandbox mode mein live payment resume nahi hoga. Normal checkout par uska status check karein.');
  const pending=pendingLiveCheckout,accountSequence=bitePaymentAccountSequence;
  if(!pending?.id)throw new Error('No current checkout. Sign in to see your orders.');
- if(pending.confirmationRequired&&!pending.sessionNeedsReplacement)await window.BiteOrderConfirmation.assertApproved(sb,pending.id);
+ if(pending.confirmationRequired&&!pending.sessionNeedsReplacement&&!pending.verifyOnly)await window.BiteOrderConfirmation.assertApproved(sb,pending.id);
+ if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
  const createdMs=Date.parse(pending.intentCreatedAt||'');
  if(Number.isFinite(createdMs)&&Date.now()-createdMs>15*60*1000){
   const last=await verifyPendingLiveCheckout();
@@ -2126,7 +2163,7 @@ async function continueLiveCheckout(){
   pending.verifyOnly=true;window.BiteCustomerExtras?.savePendingCheckout();syncCheckoutPaymentButton();
   throw new Error('Yeh checkout 15 minute se purana hai. Iska Cashfree session dubara nahi khulega. Payment status check karein ya Cancel old checkout se naya order banayein.');
  }
- if(pending.amountReviewRequired){pending.expectedAmount=pending.amountReviewRequired;pending.amountReviewRequired=null;}
+ if(!pending.verifyOnly&&pending.amountReviewRequired){pending.expectedAmount=pending.amountReviewRequired;pending.amountReviewRequired=null;}
  if(pending.sessionNeedsReplacement||pending.started||pending.verifyOnly){
   const checkOnly=pending.verifyOnly;
   const status=await verifyPendingLiveCheckout();
@@ -2137,8 +2174,8 @@ async function continueLiveCheckout(){
    $('checkoutError').textContent='Payment abhi confirm nahi hua. Fresh payment ke liye Cancel old checkout dabayein.';
    return;
   }
-  pending.verifyOnly=false;
   if(checkOnly){$('checkoutError').textContent='Payment confirm nahi hua. Agar paise kate hain to dobara pay na karein. Status check karein.';return;}
+  pending.verifyOnly=false;
  }
  const ready=await refreshCheckoutPaymentReadiness();
  if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
@@ -2147,6 +2184,19 @@ async function continueLiveCheckout(){
   const {data,error}=await sb.functions.invoke('bite-live-create-session',{body:{intent_id:pending.id}});
   if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
   if(error||!data?.payment_session_id){let detail=null;try{detail=await error?.context?.json?.();}catch{}
+   if(!bitePaymentContextCurrent(accountSequence,pending.id))return;
+   if(['previous_payment_unresolved','previous_order_review'].includes(detail?.status)){
+    pending.verifyOnly=true;
+    const recovered=await window.BiteCustomerExtras?.recoverEarlierPayment?.(detail.intent_id,pending.id,activeCustomerId);
+    if(accountSequence!==bitePaymentAccountSequence||(recovered?pendingLiveCheckout?.id!==detail.intent_id||pendingLiveCheckout?.recoveredEarlierPayment!==true:pendingLiveCheckout!==pending))return;
+    if(recovered){
+     closeCheckoutAndReturnToMenu();window.BiteCustomerExtras?.renderPendingPaymentBanner?.();
+     window.BiteCheckoutUX?.showPending?.('Review the earlier payment or order before paying again. Your current cart is saved.');
+     return;
+    }
+    window.BiteCustomerExtras?.savePendingCheckout();
+    throw new Error('An earlier payment requires review. Your cart is saved. Do not pay again; check payment status or contact support.');
+   }
    if(detail?.status==='payment_check_required'){
     const last=await verifyPendingLiveCheckout();
     if(last?.status==='activated'){await finishVerifiedCheckout(last);return;}
@@ -2322,7 +2372,9 @@ async function cancelPendingCustomerCheckout(options={}){
   syncCheckoutPaymentButton();renderCart();
   if(background){void refreshCheckoutPaymentReadiness();return true;}
   if(menuItems.length)renderMenuItems();
+  const resumeSequence=biteCheckoutOpenSequence;
   await refreshCheckoutPaymentReadiness();
+  if(accountSequence!==bitePaymentAccountSequence||resumeSequence!==biteCheckoutOpenSequence||pendingLiveCheckout||checkoutRequestKey)return false;
   if(startFresh&&activeRestaurant&&cartEntries().length){await openCheckout();return true;}
   const notice=document.createElement('div');
   notice.role='status';notice.textContent='Purana checkout cancel ho gaya. Aap naya order kar sakte hain.';
@@ -2363,7 +2415,8 @@ async function submitCustomerOrder(){
    if(previous?.verified){
     localStorage.setItem('bite_last_sandbox_draft',window.BiteCheckoutUX.sandboxPending);
     biteRefreshSandboxStatus();window.BiteCheckoutUX.showSandboxSuccess();
-   }else $('checkoutError').textContent='Test payment not confirmed yet. You can check again or return to the menu.';
+   }else if(typeof previous?.status==='string'&&/^SANDBOX_(REFUND|PARTIALLY_REFUNDED)/.test(previous.status))$('checkoutError').textContent='Test refund recorded or under review. Open My Orders; do not pay this draft again.';
+   else $('checkoutError').textContent='Test payment not confirmed yet. You can check again or return to the menu.';
    return;
   }
   const name=$('checkoutName').value.trim(),phone=$('checkoutPhone').value.trim(),digits=phone.replace(/[^0-9]/g,''),mode=checkoutMode();
@@ -2443,7 +2496,8 @@ async function submitCustomerOrder(){
    localStorage.setItem('bite_last_sandbox_draft',orderId);biteRefreshSandboxStatus();
    if(window.BiteCheckoutUX?.showSandboxSuccess)window.BiteCheckoutUX.showSandboxSuccess();
    else $('checkoutError').textContent='Test payment successful. No real charge was made.';
-  }else $('checkoutError').textContent='Test payment not confirmed yet. Check status before trying again.';
+  }else if(typeof verified?.status==='string'&&/^SANDBOX_(REFUND|PARTIALLY_REFUNDED)/.test(verified.status))$('checkoutError').textContent='Test refund recorded or under review. Open My Orders; do not pay this draft again.';
+  else $('checkoutError').textContent='Test payment not confirmed yet. Check status before trying again.';
  }catch(error){
   if(accountSequence===bitePaymentAccountSequence){
    if(error?.code==='BITE_MINIMUM_ORDER'){
@@ -2766,7 +2820,7 @@ function showOrderActionResult(message,type='success'){const root=ensureOrderAct
  verify();
 })();
 </script>
-<script src="assets/customer-reorder-review.js?v=20261119-reorder1"></script><script src="assets/customer-completion.js?v=20261129-payment-session-recovery1"></script><script src="./android-update-check.js" defer></script>
+<script src="assets/customer-reorder-review.js?v=20261119-reorder1"></script><script src="assets/customer-completion.js?v=20261203-durable-recovery1-deadline1-earlier1"></script><script src="./android-update-check.js" defer></script>
 <script id="bite-customer-update-prompt">
 /* Only offer a reload after comparing the actual deployed SHA; never reload during payment. */
 (async function(){
@@ -2791,7 +2845,7 @@ function showOrderActionResult(message,type='success'){const root=ensureOrderAct
 <script src="assets/customer-premium.js?v=20261116-guest-stay1"></script><script src="assets/customer-menu-cart-premium.js?v=20261114-menu-cart2"></script><script src="assets/customer-refund-tracker.js?v=20261124-progress-only-after-initiation1"></script><script src="assets/customer-payment-status.js?v=20261116-1"></script>
 <script src="assets/customer-history-premium.js?v=20261114-history1"></script>
 <script src="assets/customer-search-autofill-guard.js?v=20261115-search-autofill1"></script><script src="assets/customer-min-order-quick-add.js?v=20261115-quickadd1"></script>
-<script src="assets/customer-filter-sheet.js?v=20261125-diet1"></script><script src="assets/customer-restaurant-experience.js?v=20261125-diet1"></script><script src="assets/customer-scheduled-delivery.js?v=20261115-schedule1"></script><script src="assets/customer-account-export.js?v=20261116-data1"></script><script src="assets/customer-inapp-order-alerts.js?v=20261116-alerts1"></script><script src="assets/customer-notification-center.js?v=20261123-verified-scope1"></script><script src="assets/customer-account-center.js?v=20261116-hub6"></script><script src="assets/customer-guest-stay.js?v=20261203-private-print1"></script><script>window.BiteGuestStay.init(sb);</script><script src="assets/customer-home-cart.js?v=20261125-diet1"></script><script src="assets/customer-support-topics.js?v=20261119-help1"></script>
+<script src="assets/customer-filter-sheet.js?v=20261125-diet1"></script><script src="assets/customer-restaurant-experience.js?v=20261125-diet1"></script><script src="assets/customer-scheduled-delivery.js?v=20261115-schedule1"></script><script src="assets/customer-account-export.js?v=20261116-data1"></script><script src="assets/customer-inapp-order-alerts.js?v=20261116-alerts1"></script><script src="assets/customer-notification-center.js?v=20261123-verified-scope1"></script><script src="assets/customer-account-center.js?v=20261116-hub6"></script><script src="assets/customer-guest-stay.js?v=20261203-private-print1"></script><script>window.BiteGuestStay.init(sb);</script><script src="assets/customer-smart-room.js?v=20261205-service-draft1-food-draft1-mutation-guard1-access-denial1-refresh-continuity1-read-barrier1-rpc-deadline1"></script><script>window.BiteSmartRoom.init(sb);</script><script src="assets/customer-home-cart.js?v=20261125-diet1"></script><script src="assets/customer-support-topics.js?v=20261119-help1"></script>
 <dialog id="biteStayBooking" data-rollout="enabled" aria-labelledby="biteStayTitle">
   <div class="bite-stay-heading">
     <h2 id="biteStayTitle">Hotel stays</h2>

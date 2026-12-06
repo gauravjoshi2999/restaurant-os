@@ -97,3 +97,75 @@ def check_mobile_checkin(browser, base):
     finally:
         page.close()
     return results
+
+
+def check_professional_keyboard(browser, base):
+    """P132: simulated visual viewport shrink, not physical Android IME acceptance."""
+    results = []
+    for width in [320, 360, 390, 430]:
+        page = browser.new_page(viewport={'width': width, 'height': 720})
+        try:
+            page.add_init_script("""(() => {
+                const v = new EventTarget();
+                Object.assign(v, {height: innerHeight, offsetTop: 0, scale: 1});
+                Object.defineProperty(window, 'visualViewport', {configurable: true, value: v});
+                window.qaKeyboard = (height, top=0) => {
+                    v.height=height; v.offsetTop=top;
+                    v.dispatchEvent(new Event('resize'));
+                };
+            })()""")
+            page.goto(base + '/?embedded=1')
+            page.wait_for_function('window.qaOwner?.app?.ready("shell")')
+            page.wait_for_function("""() => [...document.getElementById('biteOwnerProfessional').shadowRoot.querySelectorAll('link[rel="stylesheet"]')].every(link => link.sheet)""")
+            page.evaluate("async () => { await qaOwner.app.go('checkin'); }")
+            page.locator('#h-checkin-form [name="nextDestination"]').focus()
+            page.evaluate('qaKeyboard(320)')
+            page.wait_for_function("""() => {
+                const h=document.getElementById('biteOwnerProfessional'), s=h.shadowRoot, e=s.activeElement;
+                if(!e || e.name!=='nextDestination')return false;
+                const r=e.getBoundingClientRect();
+                return h.dataset.bhKeyboard==='true' && !document.body.dataset.bhKeyboard &&
+                    getComputedStyle(s.querySelector('.mobile-nav')).display==='none' &&
+                    r.top>=0 && r.bottom<=321;
+            }""", timeout=8000)
+            page.evaluate("""() => {
+                const s=document.getElementById('biteOwnerProfessional').shadowRoot,
+                    b=s.querySelector('#h-checkin-form button[type="submit"]');
+                window.scrollBy({top:b.getBoundingClientRect().bottom-300,behavior:'instant'});
+            }""")
+            page.wait_for_function("""() => {
+                const b=document.getElementById('biteOwnerProfessional').shadowRoot.querySelector('#h-checkin-form button[type="submit"]'),
+                    r=b.getBoundingClientRect(); return r.top>=0 && r.bottom<=321;
+            }""", timeout=8000)
+            page.evaluate('qaKeyboard(720)')
+            page.wait_for_function("""() => !document.getElementById('biteOwnerProfessional').dataset.bhKeyboard""")
+            page.evaluate("async () => { await qaOwner.app.go('reservations'); await qaOwner.app.actions['h-booking-new']({}); }")
+            page.locator('dialog[open] [name="rate"]').focus()
+            page.evaluate('qaKeyboard(320,30)')
+            page.wait_for_function("""() => {
+                const h=document.getElementById('biteOwnerProfessional'),s=h.shadowRoot,d=s.querySelector('dialog[open]'),e=s.activeElement;
+                if(!d || !e || e.name!=='rate')return false;
+                const b=d.getBoundingClientRect(), r=e.getBoundingClientRect();
+                return h.dataset.bhKeyboard==='true' && b.top>=30 && b.bottom<=351 && r.top>=b.top && r.bottom<=b.bottom;
+            }""", timeout=8000)
+            page.evaluate("""() => {
+                const s=document.getElementById('biteOwnerProfessional').shadowRoot,d=s.querySelector('dialog[open]'),
+                    b=d.querySelector('button[type="submit"]');
+                d.scrollBy({top:b.getBoundingClientRect().bottom-d.getBoundingClientRect().bottom+12,behavior:'instant'});
+            }""")
+            page.wait_for_function("""() => {
+                const d=document.getElementById('biteOwnerProfessional').shadowRoot.querySelector('dialog[open]'),
+                    b=d.querySelector('button[type="submit"]'),r=b.getBoundingClientRect(),bounds=d.getBoundingClientRect();
+                return r.top>=bounds.top && r.bottom<=bounds.bottom+1;
+            }""", timeout=8000)
+            page.evaluate("() => { qaKeyboard(720); qaOwner.app.close(); }")
+            page.wait_for_function("""() => {
+                const h=document.getElementById('biteOwnerProfessional');
+                return !h.dataset.bhKeyboard && !h.shadowRoot.querySelector('dialog[open]') &&
+                    getComputedStyle(h.shadowRoot.querySelector('.mobile-nav')).display!=='none';
+            }""", timeout=8000)
+            print(f'PASS P132 simulated keyboard: check-in and reservation dialog {width}px; field and submit reachable; navigation restored', flush=True)
+            results.append({'width':width,'visual_height':320,'checkin':'pass','reservation_dialog':'pass','physical_android':'not run'})
+        finally:
+            page.close()
+    return results
