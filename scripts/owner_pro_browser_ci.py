@@ -158,8 +158,8 @@ def main():
                 page.evaluate('async () => { await window.qaOwner.app.go("hotel"); }')
                 english_board = ' '.join(page.locator('.h-nav, .h-command, .metrics, .h-filters').all_inner_texts())
                 for label in ['Rooms & guests', 'Room service', 'New check-in', 'Family / group',
-                              'Available rooms', 'Occupied rooms', 'Ready for check-in', 'Arrivals today',
-                              'Checkouts today', 'occupied', 'available', 'arriving today']:
+                              'Available rooms', 'Occupied rooms', 'Ready for check-in', 'Pending arrivals',
+                              'Pending checkouts', 'occupied', 'available', 'arrivals pending', 'Today and earlier']:
                     assert label in english_board, (label, english_board)
                 assert not any('\u0900' <= char <= '\u097f' for char in english_board), english_board
                 assert page.locator('.h-room .h-room-meta').count() > 0
