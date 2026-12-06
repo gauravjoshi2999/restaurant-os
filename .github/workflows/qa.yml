@@ -158,7 +158,7 @@ jobs:
           python scripts/build_static_site.py
       - name: Install browser test dependencies
         run: |
-          python -m pip install playwright==1.65.3
+          python -m pip install playwright==1.65.3 opencv-python-headless==4.11.0.86
           python -m playwright install --with-deps chromium
       - name: Run Chromium customer journey smoke tests
         run: |
@@ -178,6 +178,7 @@ jobs:
           python scripts/hotel_bill_workflow_browser.py
           python scripts/hotel_accounts_browser.py
           python scripts/menu_qr_browser_smoke.py
+          python scripts/room_qr_browser_smoke.py
           python scripts/owner_feedback_mobile_browser.py
           python scripts/delivery_handoff_mobile_browser.py
           python scripts/browser_smoke.py
@@ -391,6 +392,13 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/cashfree_vendor_candidates_fixture.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/cashfree_vendor_candidates_staging_proposal.sql
           psql -v ON_ERROR_STOP=1 -f scripts/cashfree_vendor_candidates_db_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/live_checkout_durable_guard_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_pg_test.sql
+          bash scripts/live_checkout_durable_claim_race.sh
+          psql -v ON_ERROR_STOP=1 -f scripts/sandbox_refund_reconciliation_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/sandbox_refund_reconciliation_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/sandbox_refund_reconciliation_pg_test.sql
 
   delivery-handoff-postgres-qa:
     runs-on: ubuntu-latest

@@ -61,7 +61,7 @@ export async function syncVerifiedRefund({event,db,providerFetch,appId,secret}){
  const headers={'x-api-version':'2023-08-01','x-client-id':appId,'x-client-secret':secret};
  const fetchExact=async path=>{
   const response=await providerFetch('https://api.cashfree.com/pg'+path,{
-   method:'GET',headers,signal:AbortSignal.timeout(12000)
+   method:'GET',headers,redirect:'error',signal:AbortSignal.timeout(12000)
   });
   if(!response.ok)throw Error('Cashfree verified lookup unavailable');
   return response.json();
@@ -73,8 +73,12 @@ export async function syncVerifiedRefund({event,db,providerFetch,appId,secret}){
     money(providerOrder?.order_amount)!==money(intent.amount))
     throw Error('Cashfree original PAID payment mismatch');
  const providerRefund=await fetchExact('/orders/'+p+'/refunds/'+r);
- const record=Array.isArray(providerRefund)?
-  providerRefund.find(x=>x?.refund_id===hint.refundId):providerRefund;
+ // Never select the first of several records with the same refund ID.
+ // Contradictory (or duplicated) evidence must not change the refund ledger.
+ const matches=Array.isArray(providerRefund)?
+  providerRefund.filter(x=>x?.refund_id===hint.refundId):[providerRefund];
+ if(matches.length!==1)throw Error('Cashfree exact refund evidence ambiguous');
+ const record=matches[0];
  if(!record||record.order_id!==intent.provider_order_id||
     record.refund_id!==hint.refundId||record.refund_currency!=='INR'||
     money(record.refund_amount)!==money(job.amount)||

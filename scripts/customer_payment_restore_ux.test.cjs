@@ -26,6 +26,7 @@ function fixture(response,options={}){
   return typeof response==='function'?response():response;}};
  const ctx=vm.createContext({
   BITE_SANDBOX_CHECKOUT:false,
+  setTimeout,clearTimeout,
   window:{},
   activeCustomerId:'user-1',pendingLiveCheckout:null,checkoutRequestKey:null,
   restoreToken:0,lastRestoreAttemptKey:null,recoveryBusy:false,
@@ -68,7 +69,7 @@ test('failed lookup with checkout key only never invents payment result or remin
  assert.equal(x.ctx.pendingLiveCheckout,null);
  assert.equal(x.ctx.checkoutRequestKey,'key-only');
 });
-test('server-confirmed terminal status can safely retire a stale local payment',async()=>{
+test('unattempted terminal status can safely retire a stale local payment',async()=>{
  const x=fixture({data:{id:'intent-1',status:'expired'},error:null});
  await x.run();
  assert.equal(x.ctx.pendingLiveCheckout,null);
@@ -122,8 +123,23 @@ test('late lookup must not show account A payment in account B session',async()=
 });
 test('account switch clears attempt guard and mobile cache loads corrected script',()=>{
  assert.match(source,/lastRestoreAttemptKey=null;recoveryBusy=false/);
- assert.match(html,/assets\/customer-completion\.js\?v=20261129-payment-session-recovery1/);
+ assert.match(html,/assets\/customer-completion\.js\?v=20261203-durable-recovery1/);
  assert.doesNotMatch(restore,/notice\('Could not check the previous payment/);
  assert.match(source,/restoreUnavailable\?'Previous payment status unavailable'/);
  assert.match(source,/lastRestoreAttemptKey=null;recoveryBusy=false;pendingLiveCheckout=null/);
+});
+
+test('provider-attempted expired checkout is retained and rechecked, not silently discarded',async()=>{
+ const x=fixture({data:{id:'intent-1',status:'expired',restaurant_id:'restaurant-1',provider_attempted_at:'2026-12-01T00:00:00Z',amount:174},error:null});
+ await x.run();assert.equal(x.ctx.pendingLiveCheckout.id,'intent-1');assert.equal(x.ctx.pendingLiveCheckout.verifyOnly,true);assert.equal(x.stats().autoChecks,1);
+});
+test('cross-intent recovery keeps the fresh cart and uses a scoped verify-only reference',async()=>{
+ const start=source.indexOf(' async function recoverEarlierPayment('),end=source.indexOf(' async function loadFavourites(',start);
+ const id='10000000-0000-4000-8000-000000000001',filters=[];let saved=0,banners=0;
+ const ctx=vm.createContext({activeCustomerId:'customer',restoreToken:0,setTimeout,clearTimeout,pendingLiveCheckout:{id:'fresh'},checkoutRequestKey:'fresh-key',cart:{tea:2},window:{BiteCheckoutUX:{}},sb:{from(){return{select(){return this},eq(k,v){filters.push([k,v]);return this},async maybeSingle(){return{data:{id,customer_id:'customer',checkout_key:'earlier',amount:100,status:'expired'}}}}}},savePendingCheckout(){saved++},renderPendingPaymentBanner(){banners++}});
+ vm.runInContext(source.slice(start,end)+'globalThis.recover=recoverEarlierPayment;',ctx);
+ assert.equal(await ctx.recover(id,'fresh','customer'),true);
+ assert.deepEqual(filters,[['customer_id','customer'],['id',id]]);
+ assert.equal(ctx.pendingLiveCheckout.id,id);assert.equal(ctx.pendingLiveCheckout.verifyOnly,true);assert.equal(ctx.pendingLiveCheckout.session,null);assert.equal(ctx.cart.tea,2);assert.equal(saved,1);assert.equal(banners,1);
+ assert.equal(await ctx.recover(id,'fresh','other'),false);
 });

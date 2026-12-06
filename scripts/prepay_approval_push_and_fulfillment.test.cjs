@@ -72,7 +72,8 @@ test('approval event outbox requires authenticated intent and private RLS',()=>{
  ])assert.ok(migration.includes(snippet),snippet);
  assert.match(dispatch,/import \{dispatchApprovalPush\} from "\.\/approval-push\.mjs"/);
  assert.match(native,/boolean isApproval="bite_approval_request"/);
- assert.match(native,/isApproval\?"Approval":null/);
+ assert.match(native,/isApproval\?"Approval":\(isOrder\|\|isPaymentConfirmed\)\?"Open":null/);
+ assert.match(native,/if\(isOrder\)\{/);
  assert.match(owner,/handlePendingNativeApprovalOpen/);
 });
 test('unpaid, still pending request notifies exact owner without PII or Accept action',async()=>{
