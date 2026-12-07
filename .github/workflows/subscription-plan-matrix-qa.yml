@@ -1,0 +1,42 @@
+name: Subscription plan matrix scoped QA
+on:
+  push:
+    branches: [qa/subscription-plan-matrix-20261207]
+    paths:
+      - '.github/workflows/subscription-plan-matrix-qa.yml'
+      - 'scripts/paid_subscription_plan_matrix*'
+permissions:
+  contents: read
+jobs:
+  subscription-plan-matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_subscription_matrix_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic_matrix_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_subscription_matrix_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGDATABASE: bite_subscription_matrix_qa
+      PGPASSWORD: synthetic_matrix_only
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify all six catalog offers with synthetic Cashfree responses
+        run: node scripts/paid_subscription_plan_matrix.test.mjs
+      - name: Verify real disposable PostgreSQL ledger and allowances
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/paid_subscription_plan_matrix_pg_test.sql
