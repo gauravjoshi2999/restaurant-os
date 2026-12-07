@@ -1,5 +1,10 @@
 # Bite master completion tracker
 
+## 7 December 2026 — Shared Expense reporting mismatch (Batch 14 / P108, report parity)
+
+- [Source correction and regression e88bcdf](https://github.com/gauravjoshi2999/restaurant-os/commit/e88bcdf5805f256298219003ee6089bdd67e9668) on exact Main b42dd2332d7a. Actual existing synthetic Recovery Lab PostgreSQL 17.12, authenticated synthetic owner, 10 bills / 12 payments / 5 actual cash closings: ₹16,349 billed, ₹15,349 paid, ₹1,000 due; restaurant before ₹6,000, after ₹10,999; Shared ₹4,999 restored; hotel ₹9,349, hybrid ₹15,349; cash closing ₹5,300, five zero-variance closings. Exact replay and overpayment denial; unchanged allocations, canonical ledger and closing source hashes; anon execute denied. Explicit rollback verified zero QA schemas, zero Auth users and original 10 lab public tables. [Detailed evidence](qa/shared-expense-five-day-20261207.md).
+- Guarded read-projection candidate outside migrations; existing frontend consumes canonical workspace metadata. Permanent local-only PG regression registered in existing operations QA job. No production schema/data changes, actual provider payments, paid resources or deployment. Exact-head hosted CI, existing #437 integration, operator acceptance and P140 recovery remain required; all mandatory acceptance statuses preserved. Commercial NO-GO; no optional scope expansion.
+
 
 ## 4 December 2026 — check-in UX and named receipt candidate integration (#458)
 
