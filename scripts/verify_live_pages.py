@@ -85,6 +85,9 @@ PUBLIC_FILES = (
     "assets/owner-pro-hotel.css",
     "assets/owner-pro-restaurant.css",
     "assets/owner-pro-operations.css",
+    "assets/customer-order-confirmation.js",
+    "assets/owner-order-confirmations.js",
+    "assets/owner-v3-staff-payment-safe-save.js",
     "bite-deploy-version.json",
 )
 MAX_BYTES = 3_000_000
