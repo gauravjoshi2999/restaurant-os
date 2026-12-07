@@ -103,6 +103,44 @@ const bookingHindi = {
  "Open the Maps link separately to verify the exact hotel pin. This opens WhatsApp only; it does not send automatically.": "होटल का सही पिन Maps में जाँच लें। WhatsApp खुलने पर संदेश वहीं से भेजें।"
 };
 for(const [en,hi] of Object.entries(bookingHindi))dictionary[en]={en,hi};
+const mobileAcceptanceEnglish = {
+  "ठहराव का हिसाब": "Stay account",
+  "खाना और अतिरिक्त": "Food and extras",
+  "लागू टैक्स": "Applicable tax",
+  "मिल चुके": "Amount received",
+  "Charge की जानकारी": "Charge details",
+  "तारीख और agreed rent बदलें": "Change dates and agreed rent",
+  "पुराना / नया देखें": "Review old and new values",
+  "जारी किया guest bill": "Issued guest bill",
+  "सुरक्षित server snapshot": "Saved server snapshot",
+  "नाम या रेफ़रेंस खोजें": "Search name or reference",
+  "विवरण": "Description",
+  "अभी लेना": "Amount to collect now",
+  "जारी किया bill": "Issued bill",
+  "चेकआउट और bills दर्ज हुए।": "Checkout and bills recorded.",
+  "कुल bill": "Total bill",
+  "पहले मिल चुके": "Previously received",
+  "Security अलग लौटाना": "Return security separately",
+  "दर्ज": "Recorded",
+  "अधिक रात, जल्दी departure, agreed rate…": "Extra night, early departure, agreed rate…",
+  "मिल चुकी रकम को Cash / UPI / Card में दर्ज करें।": "Record amounts received by cash, UPI or card.",
+  "मैंने मेहमान का नंबर और bill भेजने की अनुमति जाँच ली है।": "I have verified the guest's number and consent to share the bill.",
+  "पूरा हिसाब": "Full account",
+  "Issue होते समय मिला": "Received at issue",
+  "अभी लेना बाकी / Khata": "Balance due / guest account",
+  "Security अलग": "Separate security deposit",
+  "Guest bill का Proforma": "Proforma guest bill",
+  "वर्तमान canonical folio": "Current guest account",
+  "मूल जारी bill की entries और numbering सुरक्षित snapshot से ली गई हैं। बाद की Khata recovery से केवल वर्तमान बाकी बदलती है।": "The original issued bill and numbering are retained. Later collections change only the current outstanding balance.",
+  "ID फोटो और आंतरिक account notes इस document में शामिल नहीं हैं।": "ID photos and internal account notes are excluded.",
+  "किसका": "Payer",
+  "रकम": "Amount",
+  "मुख्य": "Primary",
+  "मूल POS charge": "Original POS charge",
+  "सुधारा गया": "Corrected",
+  "रद्द": "Cancelled"
+};
+for (const [hi,en] of Object.entries(mobileAcceptanceEnglish)) if (!dictionary[hi]) dictionary[hi]={hi,en};
 // Include aliases from every extension, not just the initial dictionary.
 for(const entry of Object.values(dictionary))for(const value of [entry.hi,entry.en])if(value&&!dictionary[value]&&!translatedAliases[value])translatedAliases[value]=entry;
 const translate=(value,language='hi')=>{if(typeof value!=='string')return value;const raw=value.trim(),entry=dictionary[raw]||translatedAliases[raw];if(!entry)return value;const next=language==='en'?entry.en:entry.hi;return value.replace(raw,next);};

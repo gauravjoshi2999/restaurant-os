@@ -1,5 +1,6 @@
 """Offline regression tests for Bite public GitHub Pages release attestation."""
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -116,6 +117,56 @@ class ReleaseAttestationTests(unittest.TestCase):
                         verify_release(rolled_back_sha, DEFAULT_SITE, self.dist, fetch)
                 finally:
                     actual[asset] = expected[asset]
+
+    def test_smart_room_release_rejects_missing_or_mixed_qr_runtime(self):
+        # A new manifest/Owner shell cannot certify stale or missing guest
+        # pages, the QR encoder, or the stay-authorization script.
+        paths = ("room-guest.html", "room-qr-card.html", "assets/room-qr-entry.js", "assets/customer-smart-room.js", "assets/vendor/qrcode.min.js")
+        for asset in paths:
+            with self.subTest(asset=asset):
+                self.assertIn(asset, PUBLIC_FILES)
+                original = self.contents[asset]
+                self.contents[asset] = b"stale Smart Room build"
+                try:
+                    with self.assertRaisesRegex(ValueError, "Live Pages file differs"):
+                        verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch)
+                finally:
+                    self.contents[asset] = original
+                (self.dist / asset).unlink()
+                try:
+                    with self.assertRaisesRegex(ValueError, "Expected release artifact is missing"):
+                        verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch)
+                finally:
+                    (self.dist / asset).write_bytes(original)
+        self.assertEqual(verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch), list(PUBLIC_FILES))
+
+    def test_rollback_rejects_stale_or_missing_order_and_payroll_guards(self):
+        # A valid build marker cannot certify stale payment/order/advance guards.
+        assets = ("assets/customer-order-confirmation.js",
+                  "assets/owner-order-confirmations.js",
+                  "assets/owner-v3-staff-payment-safe-save.js")
+        for asset in assets:
+            path = self.dist / asset
+            path.parent.mkdir(parents=True, exist_ok=True)
+            original = self.contents.get(asset, b"approved guard")
+            path.write_bytes(original)
+            self.contents[asset] = original
+        self.assertEqual(verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch), list(PUBLIC_FILES))
+        for asset in assets:
+            path = self.dist / asset
+            original = self.contents[asset]
+            for variant in ("stale", "missing"):
+                with self.subTest(asset=asset, variant=variant):
+                    try:
+                        if variant == "stale":
+                            self.contents[asset] = b"guard from another release"
+                        else:
+                            path.unlink()
+                        with self.assertRaisesRegex(ValueError, re.escape(asset)):
+                            verify_release(SHA, DEFAULT_SITE, self.dist, self.fetch)
+                    finally:
+                        self.contents[asset] = original
+                        path.write_bytes(original)
 
     def test_rejects_wrong_build_marker_even_when_live_matches_build(self):
         (self.dist / "index.html").write_text('<meta name="bite-deploy-sha" content="__BITE_BUILD_SHA__">')

@@ -58,7 +58,8 @@
   for(const key of ['male','female','children'])if(!Number.isInteger(Number(f[key]))||Number(f[key])<0||Number(f[key])>20)throw fieldError(key,'Enter valid male, female and child counts.');
   if(male+female<1||male+female>20)throw fieldError('male','Enter valid guest counts; at least one adult is required, with a maximum of 20 adults.');
   for(const [key,label] of [['full_name','guest name'],['address','permanent address'],['arrived_from','arrival place'],['next_destination','destination']])if(!String(f[key]||'').trim())throw fieldError(key,'Enter the '+label+'.');
-  if(!/^[+\d][\d ()-]{6,19}$/.test(String(f.phone||'').trim()))throw fieldError('phone','Enter a valid mobile number.');
+  const phone=String(f.phone||'').trim(),phoneDigits=phone.replace(/\D/g,'');
+  if(!/^[+\d][\d ()-]{6,19}$/.test(phone)||phoneDigits.length<7||phoneDigits.length>15)throw fieldError('phone','Enter a valid mobile number.');
   if(!['Car','Bike','Bus','Train','Other'].includes(f.transport))throw fieldError('transport','Choose how the guest arrived.');
   if(['Car','Bike'].includes(f.transport)&&String(f.vehicle_number||'').trim().length<4)throw fieldError('vehicle_number','Vehicle registration number is required for a car or bike.');
   const rate=Number(f.nightly_rate);if(!String(f.nightly_rate??'').trim()||!Number.isFinite(rate)||rate<0||rate>9999999999.99||Math.abs(Math.round(rate*100)-rate*100)>0.000001)throw fieldError('nightly_rate','Enter the agreed room rent with at most two decimals.');
@@ -78,11 +79,19 @@
   let lastAmount=amount.value,lastMethod=method.value;
   const invalidateAmount=()=>{if(amount.value!==lastAmount){lastAmount=amount.value;verified.checked=false;}};
   amount.addEventListener('input',invalidateAmount);amount.addEventListener('change',invalidateAmount);
-  form.elements.advance_account?.addEventListener('input',()=>{verified.checked=false});
+  const reference=form.elements.advance_reference;
+  let lastReference=reference?.value;
+  const invalidateReference=()=>{if(reference.value!==lastReference){lastReference=reference.value;verified.checked=false;}};
+  reference?.addEventListener('input',invalidateReference);reference?.addEventListener('change',invalidateReference);
+  const account=form.elements.advance_account;
+  let lastAccount=account?.value;
+  const invalidateAccount=()=>{if(account.value!==lastAccount){lastAccount=account.value;verified.checked=false;}};
+  account?.addEventListener('input',invalidateAccount);account?.addEventListener('change',invalidateAccount);
   method.addEventListener('change',()=>{
    if(method.value===lastMethod)return;
    lastMethod=method.value;verified.checked=false;
    for(const key of ['advance_reference','advance_account'])if(form.elements[key])form.elements[key].value='';
+   lastReference=reference?.value;lastAccount=account?.value;
   });
  }
  function depositPayload(f){
@@ -92,7 +101,8 @@
   const method=f.deposit_method;if(!['Cash','UPI','Card','Bank Transfer'].includes(method))throw fieldError('deposit_method','Choose how the deposit was received.');
   const online=method!=='Cash',verified=online&&f.deposit_verified==='on',reference=online?String(f.deposit_reference||'').trim():'',account_note=online?String(f.deposit_account||'').trim():'';
   if(verified&&!reference)throw fieldError('deposit_reference','Enter the verified deposit receipt reference.');
-  if(reference.length>100||account_note.length>80)throw fieldError('deposit_reference','Deposit reference or account note is too long.');
+  if(reference.length>100)throw fieldError('deposit_reference','Deposit reference is too long.');
+  if(account_note.length>80)throw fieldError('deposit_account','Deposit receiving account is too long.');
   return {amount,method,verified,reference,account_note};
  }
  function addDepositFields(form,booking,draft){
@@ -109,8 +119,12 @@
   function changedAmount(){if(lastAmount!==amount.value){lastAmount=amount.value;verified.checked=false}}
   amount.addEventListener('input',changedAmount);amount.addEventListener('change',changedAmount);
   method.addEventListener('change',()=>{if(lastMethod!==method.value){lastMethod=method.value;verified.checked=false;form.elements.deposit_reference.value='';form.elements.deposit_account.value=''}});
-  form.elements.deposit_reference.addEventListener('input',()=>{verified.checked=false});
-  form.elements.deposit_account.addEventListener('input',()=>{verified.checked=false});
+  for(const key of ['deposit_reference','deposit_account']){
+   const input=form.elements[key];let lastValue=input.value;
+   const changed=()=>{if(input.value!==lastValue){lastValue=input.value;verified.checked=false}};
+   input.addEventListener('input',changed);input.addEventListener('change',changed);
+   method.addEventListener('change',()=>{lastValue=input.value});
+  }
  }
  function decorateRegister(form,draft={},guest){
   if(!enabled())return;
@@ -433,18 +447,24 @@
 
  function reportRows(v){
   const heading=['Date','POS sales','Room + food bills','Other income','Total billed sales','Output GST','Net sales','Expenses / salary cost','Staff advance paid','Cash received','Cash paid','Cash closing','Online received','Online paid','Online closing','Recorded profit / loss'];
-  const days=v.days||[],sum=k=>days.reduce((n,d)=>n+Number(d[k]||0),0),last=days.at(-1)||{};
-  const rows=days.map(d=>[d.day,d.pos_sales,d.hotel_sales,d.other_income,d.gross_sales,d.tax,d.net_sales,d.expenses,d.staff_advance,d.cash_in,d.cash_out,d.cash_balance,d.online_in,d.online_out,d.online_balance,d.profit]);
-  return [heading,...rows,['TOTAL',sum('pos_sales'),sum('hotel_sales'),sum('other_income'),sum('gross_sales'),sum('tax'),sum('net_sales'),sum('expenses'),sum('staff_advance'),sum('cash_in'),sum('cash_out'),Number(last.cash_balance||0),sum('online_in'),sum('online_out'),Number(last.online_balance||0),sum('profit')]];
+  const days=v.days||[],last=days.at(-1)||{};
+  const keys=['pos_sales','hotel_sales','other_income','gross_sales','tax','net_sales','expenses','staff_advance','cash_in','cash_out','cash_balance','online_in','online_out','online_balance','profit'];
+  const cell=raw=>{const cents=billAmountCents(raw);return cents===null?'':cents/100;};
+  const sum=key=>{let cents=0;for(const day of days){const amount=billAmountCents(day[key]);if(amount===null||!Number.isSafeInteger(cents+amount))return '';cents+=amount;}return cents/100;};
+  const rows=days.map(d=>[d.day,...keys.map(k=>cell(d[k]))]);
+  return [heading,...rows,['TOTAL',...keys.map(k=>['cash_balance','online_balance'].includes(k)?cell(last[k]):sum(k))]];
  }
  function gstRows(v){
   const rows=[['Bill date','Bill number','Guest','Hotel GSTIN','Room taxable','Food taxable','Extra taxable','Total taxable','SAC codes','CGST rate(s)','CGST amount','SGST rate(s)','SGST amount','Bill total']];
+  const cell=raw=>{const cents=billAmountCents(raw);return cents===null?'':cents/100;};
+  const sum=values=>{let cents=0;for(const raw of values){const amount=billAmountCents(raw);if(amount===null||!Number.isSafeInteger(cents+amount))return '';cents+=amount;}return cents/100;};
   for(const bill of v.gst_invoices||[]){
-   const lines=bill.tax_lines?.length?bill.tax_lines:[{category:'other',sac:'',taxable:bill.total,rate:0,cgst:0,sgst:0}];
-   const sum=fn=>lines.reduce((n,g)=>n+fn(g),0),rates=[...new Set(lines.map(g=>Number(g.rate)/2+'%'))].join(' / '),sac=[...new Set(lines.map(g=>g.sac).filter(Boolean))].join(', ');
-   rows.push([bill.date,bill.number,bill.guest,bill.gstin||'',sum(g=>g.category==='room'?Number(g.taxable):0),sum(g=>g.category==='food'?Number(g.taxable):0),sum(g=>!['room','food'].includes(g.category)?Number(g.taxable):0),sum(g=>Number(g.taxable)),sac,rates,sum(g=>Number(g.cgst)),rates,sum(g=>Number(g.sgst)),Number(bill.total)]);
+   const lines=Array.isArray(bill.tax_lines)&&bill.tax_lines.length&&bill.tax_lines.every(g=>g&&typeof g==='object'&&!Array.isArray(g))?bill.tax_lines:null;
+   const taxable=category=>lines?sum(lines.filter(g=>category(g.category)).map(g=>g.taxable)):'';
+   const rates=lines&&lines.every(g=>billAmountCents(g.rate)!==null&&Number(g.rate)>=0)?[...new Set(lines.map(g=>Number(g.rate)/2+'%'))].join(' / '):'',sac=lines?[...new Set(lines.map(g=>g.sac).filter(Boolean))].join(', '):'';
+   rows.push([bill.date,bill.number,bill.guest,bill.gstin||'',taxable(c=>c==='room'),taxable(c=>c==='food'),taxable(c=>!['room','food'].includes(c)),taxable(()=>true),sac,rates,lines?sum(lines.map(g=>g.cgst)):'',rates,lines?sum(lines.map(g=>g.sgst)):'',cell(bill.total)]);
   }
-  const total=Array(14).fill('');total[0]='TOTAL';for(const i of [4,5,6,7,10,12,13])total[i]=rows.slice(1).reduce((n,row)=>n+Number(row[i]||0),0);
+  const total=Array(14).fill('');total[0]='TOTAL';for(const i of [4,5,6,7,10,12,13])total[i]=sum(rows.slice(1).map(row=>row[i]));
   return [...rows,total];
  }
  // H02/H03 read-only Home metrics, served by the existing authorized Daily Book.
@@ -510,7 +530,7 @@
    ['POS - Counter','POS - Dine-in','POS - Takeaway'].includes(o.channel)&&!o.roomLinked&&!String(o.code||'').startsWith('POS-ROOM-')&&
    !o.isDemo&&!['Cancelled','Rejected'].includes(o.status));
   const payment=paymentMatches.find(x=>x.id===paymentId&&x.order_id===orderId&&
-   x.restaurant_id===restaurantId&&Number.isFinite(Number(x.amount))&&Number(x.amount)>0&&Number.isSafeInteger(Math.round(Number(x.amount)*100))&&Math.abs(Number(x.amount)*100-Math.round(Number(x.amount)*100))<0.00001);
+   x.restaurant_id===restaurantId&&(billAmountCents(x.amount)??0)>0);
   const day=String(payment?.payment_date||'');
   if(!order||!payment||!/^\d{4}-\d{2}-\d{2}$/.test(day))return null;
   const parsed=new Date(day+'T00:00:00Z');
@@ -648,9 +668,11 @@
  function historicalRoomSummary(v,from,to){
   if(!v||v.record_type!=='historical_register_only'||v.from!==from||v.to!==to||!Array.isArray(v.receipts))throw Error('Historical collections response unavailable.');
   const amounts=['billed','undated_received','dated_receipts'];for(const k of amounts)if(billAmountCents(v[k])===null||billAmountCents(v[k])<0)throw Error('Historical amount unavailable.');
-  if(!Number.isSafeInteger(Number(v.bill_count))||Number(v.bill_count)<0)throw Error('Historical bill count unavailable.');
+  const validCount=(raw,min)=>((typeof raw==='number')||(typeof raw==='string'&&/^\d+$/.test(raw)))&&Number.isSafeInteger(Number(raw))&&Number(raw)>=min;
+  const validDay=day=>{if(typeof day!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;const date=new Date(day+'T00:00:00Z');return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;};
+  if(!validCount(v.bill_count,0))throw Error('Historical bill count unavailable.');
   let total=0;const seen=new Set();
-  for(const r of v.receipts){const c=billAmountCents(r.amount),k=r.day+':'+r.method;if(c===null||c<=0||!/^\d{4}-\d{2}-\d{2}$/.test(r.day)||r.day<from||r.day>to||!['Cash','UPI','Card','Bank Transfer','Other'].includes(r.method)||seen.has(k)||!Number.isSafeInteger(Number(r.count))||Number(r.count)<1)throw Error('Historical receipt detail unavailable.');seen.add(k);total+=c;}
+  for(const r of v.receipts){const c=billAmountCents(r.amount),k=r.day+':'+r.method;if(c===null||c<=0||!validDay(r.day)||r.day<from||r.day>to||!['Cash','UPI','Card','Bank Transfer','Other'].includes(r.method)||seen.has(k)||!validCount(r.count,1))throw Error('Historical receipt detail unavailable.');seen.add(k);total+=c;}
   if(!Number.isSafeInteger(total)||total!==billAmountCents(v.dated_receipts))throw Error('Historical receipt totals changed.');
   return v;
  }

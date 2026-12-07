@@ -29,6 +29,11 @@ PUBLIC_FILES = (
     "assets/customer-stay-booking.css",
     "delivery.html",
     "menu-qr.html",
+    "room-guest.html",
+    "room-qr-card.html",
+    "assets/room-qr-entry.js",
+    "assets/customer-smart-room.js",
+    "assets/vendor/qrcode.min.js",
     "assets/admin-cashfree-audit.js",
     "assets/super-admin-pilot-readiness.js",
     "assets/super-admin-pilot-readiness.css",
@@ -80,6 +85,9 @@ PUBLIC_FILES = (
     "assets/owner-pro-hotel.css",
     "assets/owner-pro-restaurant.css",
     "assets/owner-pro-operations.css",
+    "assets/customer-order-confirmation.js",
+    "assets/owner-order-confirmations.js",
+    "assets/owner-v3-staff-payment-safe-save.js",
     "bite-deploy-version.json",
 )
 MAX_BYTES = 3_000_000

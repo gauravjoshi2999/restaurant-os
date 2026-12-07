@@ -59,7 +59,7 @@
  function pageButtons(){const p=document.querySelector('[data-sa-action=previous]'),n=document.querySelector('[data-sa-action=next]');if(p)p.disabled=offset===0;if(n)n.disabled=offset+rows.length>=total;}
  async function open(id){
   if(!authorized()||!allowed(ctx.getAccess().role).includes(id))return;
-  clearTimeout(refreshTimer);mount();const changed=current!==id;current=id;selectNav();$('saMore').open=false;
+  clearTimeout(refreshTimer);mount();const changed=current!==id;current=id;selectNav();if(changed)$('saMore').open=false;
   if(changed){offset=0;filter='all';search='';restaurantFilter='';detail=null;document.querySelectorAll('.sa-workspace').forEach(n=>n.replaceChildren());document.querySelectorAll('.sa-advanced').forEach(n=>n.open=false);}
   if(!custom.has(id))return;
   const token=++serial;
