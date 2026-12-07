@@ -399,6 +399,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/sandbox_refund_reconciliation_fixture.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/sandbox_refund_reconciliation_candidate.sql
           psql -v ON_ERROR_STOP=1 -f scripts/sandbox_refund_reconciliation_pg_test.sql
+          python3 scripts/weekly_settlement_atomic_pg_test.py
 
   delivery-handoff-postgres-qa:
     runs-on: ubuntu-latest
