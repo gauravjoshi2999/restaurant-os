@@ -1,5 +1,10 @@
 # Bite master completion tracker
 
+## 7 December 2026 — final CI verification and scoped Chromium retry
+
+- Requested [CI 47599686368](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47599686368) final 22/22 SUCCESS. [P139 CI 47741797704](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47741797704) final 22/22 SUCCESS; preserve prior settlement locking evidence without replay. P119 prior native PASS retained.
+- #462 [47742299360](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47742299360) final 22/22 SUCCESS; integrated #437 exact head 1a03b3fdf28bd83018a855f17dafd57d68772071 [47742642911](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47742642911) attempt 1 final 21/22, sole static-qa failure. Actual checkout merge cde3881710f61583e498075f28e0e6ea66a96f6a, 1632/1632 Node PASS; Chromium scripts/browser_completion.py line 928 storefront navigation timed out on hidden #saMore button. Same Super Admin workspace blob d264eeabbdba05cb0b3123230364a1e0e3be0c9d on successful #462. Root cause not yet proven; no speculative source change. GitHub accepted retry of only failed job 146377181927; final retry result not yet established. Retain previous successful PostgreSQL evidence; expense integration remains OPEN until exact CI success. No main merge, production mutation, new paid resources or scope change. P139 provider acceptance, P140 full private recovery and P142 operator acceptance remain gated; commercial NO-GO.
+
 ## 7 December 2026 — exact hosted Shared Expense and Accounting co-installation verification
 
 - #462 exact `845296c243377d839279ed0078fdd50dccb610b6` [CI 47742299360](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47742299360): 21/22 successful; workflow in_progress; no final conclusion; static-qa in_progress. #437 exact `1a03b3fdf28bd83018a855f17dafd57d68772071` [CI 47742642911](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47742642911): 21/22 successful; workflow in_progress; no final conclusion; static-qa in_progress. No failed jobs observed; pending jobs are not PASS. No manual replay of previously successful PostgreSQL tests.
