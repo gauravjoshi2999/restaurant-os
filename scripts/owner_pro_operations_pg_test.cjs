@@ -24,6 +24,7 @@ async function main(){
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_manual_cashbook_correction_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_expense_payment_correction_candidate.sql'),'utf8'));
   await c.query(fs.readFileSync(path.join(root,'supabase/owner_staff_payment_correction_candidate.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/owner_shared_expense_projection_candidate.sql'),'utf8'));
   console.log('PASS schema + additive migration + initial opening and expense correction candidates compiled');
   const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
   const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
@@ -49,6 +50,20 @@ async function main(){
   // Isolated regression: report classification must not mutate original cash-closing hash/ledger.
   const accountingReview=async(prop=ids.p,rest=ids.r,from=dates.day,to=dates.day)=> (await c.query(
    'select public.owner_accounting_review($1,$2,$3::date,$4::date) result',[prop,rest,from,to])).rows[0].result;
+  // Distinct co-installation check: all accounting workspace extensions + shared scope.
+  // Rollback synthetic row; previous standalone five-day regression is unchanged.
+  await c.query('begin');
+  try{
+   await call('expense_save',{title:'Integrated shared projection',amount:'7.01',day:dates.day,category:'Utilities',workspace:'shared',initialMethod:'bank'});
+   const sharedBefore=await ws(),review=await accountingReview(),sharedAfter=await ws();
+   assert.equal(sharedAfter.accountingReviewVersion,1);
+   const rows=sharedAfter.ledger.filter(x=>x.kind==='expense'&&x.workspace==='shared');
+   assert.equal(rows.length,1);assert.equal(Number(rows[0].amountPaise),701);
+   assert.equal(review.record_count,1);
+   assert.deepEqual(sharedBefore.ledger,sharedAfter.ledger);
+   assert.equal(sharedBefore.cashSnapshots[dates.day].sourceHash,sharedAfter.cashSnapshots[dates.day].sourceHash);
+   console.log('PASS co-installed accounting review and Shared Expense projection; one canonical payment and unchanged source hash');
+  }finally{await c.query('rollback');await sign(c);}
   const components=review=>Object.fromEntries(review.period_components.rows.map(x=>[x.key,x.amount_paise]));
   const extra=review=>Object.fromEntries(review.supplemental_evidence.rows.map(x=>[x.key,x]));
   await c.query('begin');
