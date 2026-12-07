@@ -159,6 +159,24 @@ test('WhatsApp is explicit text handoff; revoked finance or closed share cannot 
  h.state.role='owner';h.A.close();await assert.rejects(()=>h.A.forms['h-invoice-share-native'](form.values,{}),/फिर खोलें/);assert.equal(h.events.filter(x=>x.type==='native-share').length,0);
 });
 
+test('P138 authorized existing hotel PDF and folio CSV export remain read-only and reject stale property or revoked finance',async()=>{
+ const h=await setup(),folio=h.workspace.folios.find(f=>f.status==='settled'&&f.invoice_snapshot),stay=h.A.s.hotel.stays.find(s=>s.folioId===folio.id),original=structuredClone(h.workspace);
+ const csv=[],copies=[];h.A.csv=rows=>JSON.stringify(rows);h.A.download=(name,content)=>csv.push({name,content});h.A.copy=value=>copies.push(value);
+ const calls=h.events.filter(x=>x.type==='rpc').length;
+ await h.A.actions['h-invoice']({ids:[stay.id]});
+ await h.A.actions['h-invoice-download']({});await h.A.actions['h-invoice-download']({});
+ await h.A.actions['h-folio-export']({id:stay.id});await h.A.actions['h-folio-export']({id:stay.id});
+ assert.equal(csv.length,2);assert.deepEqual(csv[0],csv[1]);assert.match(csv[0].name,/^bite-folio-/);assert.match(csv[0].content,/Amount INR/);
+ const outputs=h.events.filter(x=>x.type==='download');assert.equal(outputs.length,2);assert.equal(outputs[0].name,outputs[1].name);assert.match(outputs[0].name,/^Bite-Invoice-/);
+ assert.deepEqual(h.events.filter(x=>x.type==='invoice-html').map(x=>x.html),[h.root.BiteHotelAccounts.billHTML(folio.invoice_snapshot),h.root.BiteHotelAccounts.billHTML(folio.invoice_snapshot)]);
+ await assert.rejects(()=>h.A.actions['h-folio-export']({id:'unknown-stay'}),/ठहराव/);
+ h.state.key='another-property';
+ for(const [id,args] of [['h-invoice',{ids:[stay.id]}],['h-invoice-download',{}],['h-invoice-pdf',{id:stay.id}],['h-invoice-print',{}],['h-invoice-copy',{}],['h-invoice-share',{}],['h-folio-export',{id:stay.id}]])await assert.rejects(()=>h.A.actions[id](args),/Property/);
+ h.state.key='scope-a';h.state.role='receptionist';h.state.perms=['guest_register'];
+ for(const [id,args] of [['h-invoice-download',{}],['h-invoice-copy',{}],['h-folio-export',{id:stay.id}]])await assert.rejects(()=>h.A.actions[id](args),/Folio access/);
+ assert.equal(csv.length,2);assert.equal(copies.length,0);assert.equal(h.events.filter(x=>x.type==='download').length,2);
+ assert.equal(h.events.filter(x=>x.type==='rpc').length,calls);assert.deepEqual(h.workspace,original);assert.equal(h.requests.size,0);
+});
 
 test('P035 revoked guest-register access during final private copy validation prevents download',async()=>{
  const h=await setup(),row=h.addCopy({kind:'masked_id'});
@@ -171,7 +189,6 @@ test('P035 revoked guest-register access during final private copy validation pr
  assert.equal(h.documents.get(row.id).status,'ready');
  assert(h.objects.has(row.object_path));
 });
-
 
 test('P031/P035 pending camera selections cannot overwrite a newer side or a changed returning guest',async()=>{
  const h=await setup(w=>{w.guests.push({...structuredClone(w.guests[0]),id:'11111111-2222-4333-8444-555555555555',full_name:'Synthetic other guest'});});

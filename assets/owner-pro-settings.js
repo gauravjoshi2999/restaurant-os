@@ -33,6 +33,8 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   });
   const settingsReadKey=request=>quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
   async function load(scope,request={view:A.view,params:A.p}){
+    // Retain the original immutable scope for deferred history and export actions.
+    scope={...scope};A.assertCurrent(scope);
     const p=property();A.s.mode=p.business_type;A.s.role=p.role;A.s.property.id=p.id;A.s.property.name=p.name;A.s.property.address=p.address||'';A.s.property.phone=p.phone||'';
     A.s.settings.checkinTime=String(p.checkin_time||'12:00').slice(0,5);A.s.settings.checkoutTime=String(p.checkout_time||'11:00').slice(0,5);
     A.s.settings.roomService=(p.capabilities||[]).includes('room_service');A.s.settings.tables=(p.capabilities||[]).includes('dine_in');A.s.settings.inventory=(p.capabilities||[]).includes('inventory');
@@ -76,7 +78,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
         catch(error){S.paidAvailable=false;S.errors.paid=error.message;}
       });
       if(needs('audit'))task('audit',async()=>{S.auditVerified=false;S.audit=await query(A.ctx.sb.from('bite_property_audit').select('id,property_id,actor_id,action,entity_id,request_id,created_at').eq('property_id',p.id).order('created_at',{ascending:false}).limit(200),scope);A.s.audit=S.audit.map(x=>({id:x.id,actor:x.actor_id,action:x.action,entity:x.entity_id||'',time:x.created_at,detail:x.request_id?'Request '+x.request_id:''}));S.auditVerified=true;});
-      if(needs('subscription-history'))task('subscription-history',async()=>{const history=await A.rpc('bite_owner_subscription_history',{p_property:p.id});if(history?.version!==1||!Array.isArray(history.receipts)||!Array.isArray(history.usage))throw Error('Subscription history verify नहीं हुई।');S.history=history;});
+      if(needs('subscription-history'))task('subscription-history',async()=>{const request={};S.historyRequest=request;S.history=null;S.historyScope=null;S.receipt=null;const history=await A.rpc('bite_owner_subscription_history',{p_property:p.id});A.assertCurrent(scope);if(S.historyRequest!==request)return;if(history?.version!==1||!Array.isArray(history.receipts)||!Array.isArray(history.usage))throw Error('Subscription history verify नहीं हुई।');S.history=history;S.historyScope=scope;});
       if(restaurantOwner()&&needs('requests')){
         task('requests',async()=>{S.requests=await query(A.ctx.sb.from('restaurant_change_requests').select('id,restaurant_id,request_type,proposed_values,status,review_note,created_at,reviewed_at').eq('restaurant_id',scope.restaurantId).order('created_at',{ascending:false}).limit(100),scope);A.s.changeRequests=S.requests.map(x=>({id:x.id,type:x.request_type==='profile'?'Business profile':'Bank details',note:x.request_type==='profile'?(x.proposed_values?.name||''):'Payout details approval',status:x.status,created:x.created_at}));});
 
@@ -476,14 +478,16 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   A.on('sub-abandon',()=>{A.close();A.toast('Window बंद हुई। Pending payment status server पर जाँचना बाकी हो सकता है।');},'settings');
   A.on('sub-finish',()=>{A.close();reference.setSubTab('overview');A.refresh();},'settings');
   A.on('sub-renewal',()=>A.unavailable('Renewal','अभी plan purchase अवधि के अनुसार होता है। Automatic renewal mandate इस backend में उपलब्ध नहीं है।'),'settings');
+  function currentSubscriptionHistory(){requireOwner();if(!S.history||!S.historyScope||S.errors['subscription-history'])throw Error('Verified subscription history unavailable. Reload the page.');A.assertCurrent(S.historyScope);return S.history;}
+  function currentSubscriptionReceipt(id){const r=currentSubscriptionHistory().receipts.find(x=>x.id===id);if(!r||r.status!=='verified'||!Number.isSafeInteger(r.amount_paise)||r.amount_paise<=0||r.currency!=='INR'||!Number.isFinite(Date.parse(r.verified_at)))throw Error('Verified receipt unavailable.');return r;}
   A.on('sub-receipt',({id})=>{
-    const receipt=S.history?.receipts.find(x=>x.id===id);if(!receipt||receipt.status!=='verified'||!Number.isSafeInteger(receipt.amount_paise))throw Error('Verified receipt unavailable.');
+    const receipt=currentSubscriptionReceipt(id);
     const html='<div class="detail-grid"><div class="detail-item"><small>Property</small><strong>'+E(A.s.property.name)+'</strong></div><div class="detail-item"><small>Receipt reference</small><strong>'+E(receipt.id)+'</strong></div><div class="detail-item"><small>Plan / pack</small><strong>'+E(receipt.offer_code)+'</strong></div><div class="detail-item"><small>Amount paid</small><strong>'+A.moneyPaise(receipt.amount_paise)+'</strong></div><div class="detail-item"><small>Verified</small><strong>'+E(new Date(receipt.verified_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}))+' IST</strong></div><div class="detail-item"><small>Status</small><strong>Verified payment</strong></div></div>';
-    S.receipt=html;A.modal({title:'Subscription payment receipt',body:html,footer:btn('Print / Save PDF','sub-print',{},'secondary','print')+btn('CSV डाउनलोड','sub-download',{id},'primary','download')});
+    const review={id,html,scope:A.scope(),history:S.history};A.modal({title:'Subscription payment receipt',body:html,footer:btn('Print / Save PDF','sub-print',{},'secondary','print')+btn('CSV डाउनलोड','sub-download',{id},'primary','download'),onClose(){if(S.receipt===review)S.receipt=null;}});S.receipt=review;
   },'settings');
-  A.on('sub-print',()=>{if(!S.receipt)throw Error('Receipt पहले खोलें।');A.print('BITE subscription payment receipt',S.receipt);},'settings');
-  A.on('sub-download',({id})=>{const r=S.history?.receipts.find(x=>x.id===id);if(!r)throw Error('Receipt unavailable.');A.download('bite-subscription-receipt.csv',A.csv([['Receipt','Offer','Amount INR','Verified at','Status'],[r.id,r.offer_code,r.amount_paise/100,r.verified_at,r.status]]));},'settings');
-  A.on('usage-export',()=>{if(!S.history)throw Error('Verified usage load करें।');A.download('bite-subscription-usage.csv',A.csv([['Order','Term','Bucket'],...S.history.usage.map(x=>{const r=x.record||x;return[r.order_id,r.term_id,r.bucket];})]));},'settings');
+  A.on('sub-print',()=>{const review=S.receipt;if(!review)throw Error('Receipt पहले खोलें।');A.assertCurrent(review.scope);currentSubscriptionReceipt(review.id);if(review.history!==S.history)throw Error('Receipt changed. Open it again.');A.print('BITE subscription payment receipt',review.html);},'settings');
+  A.on('sub-download',({id})=>{const r=currentSubscriptionReceipt(id);A.download('bite-subscription-receipt.csv',A.csv([['Receipt','Offer','Amount INR','Verified at','Status'],[r.id,r.offer_code,r.amount_paise/100,r.verified_at,r.status]]));},'settings');
+  A.on('usage-export',()=>{const history=currentSubscriptionHistory();A.download('bite-subscription-usage.csv',A.csv([['Order','Term','Bucket'],...history.usage.map(x=>{const r=x.record||x;return[r.order_id,r.term_id,r.bucket];})]));},'settings');
   async function createRequest(id,type,values){
     const scope=A.scope();if(!restaurantOwner())throw Error('Restaurant Owner required.');
     const result=await A.ctx.sb.from('restaurant_change_requests').insert({id,restaurant_id:scope.restaurantId,requested_by:scope.userId,request_type:type,proposed_values:values});
@@ -573,6 +577,6 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     D.documentElement.lang=A.s.uiLanguage;
     root.document.title=(reference.routeName?reference.routeName(A.view,r.title):r.title)+' · BITE Owner';if(A.busy)A.setPending(true);
   };
-  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
+  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){S.historyRequest=null;S.history=null;S.historyScope=null;S.receipt=null;pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
 };
 })(window);
