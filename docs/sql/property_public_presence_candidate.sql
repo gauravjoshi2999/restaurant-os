@@ -151,7 +151,14 @@ BEGIN
  IF p_expected IS NULL OR p_expected<0 OR p_expected>=2147483647 OR length(note)>1000 OR p_action IS NULL THEN RAISE EXCEPTION 'Invalid listing request' USING errcode='22023'; END IF;
  -- Same lock as public hotel request and canonical reservation commands.
  SELECT * INTO STRICT p FROM public.bite_properties WHERE id=p_property FOR UPDATE;
- -- Recheck after obtaining lock; do not rely on client role or stale scope.
+ -- Recheck entry role after waiting on the property lock. Hold the
+ -- authoritative grant until commit; do not elevate or fall back after role changes.
+ IF is_admin THEN
+  PERFORM 1 FROM public.platform_admins WHERE user_id=actor FOR SHARE;
+  IF NOT FOUND OR NOT coalesce(public.is_platform_admin(),false) THEN RAISE EXCEPTION 'Listing access denied' USING errcode='42501'; END IF;
+ ELSIF coalesce(public.is_platform_admin(),false) THEN
+  RAISE EXCEPTION 'Listing access denied' USING errcode='42501';
+ END IF;
  owner:=coalesce(private.bite_property_role(p_property)='owner',false);
  IF NOT (is_admin OR owner) THEN RAISE EXCEPTION 'Listing access denied' USING errcode='42501'; END IF;
  IF p_channel='hotel' THEN

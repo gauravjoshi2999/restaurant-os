@@ -12,7 +12,10 @@ CREATE TABLE public.bite_rooms(id uuid PRIMARY KEY,property_id uuid,room_type te
 CREATE TABLE public.bite_stays(id uuid PRIMARY KEY,property_id uuid,room_id uuid,status text,arrival date,departure date,room_occupied_from timestamptz,scheduled_arrival_at timestamptz,expected_checkout_at timestamptz);
 CREATE TABLE private.bite_public_room_types(property_id uuid,room_type text,nightly_rate numeric,PRIMARY KEY(property_id,room_type));
 CREATE TABLE private.bite_customer_stay_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid,request_id uuid,property_id uuid,room_type text,arrival date,departure date,adults integer,children integer,guest_name text,phone text,nightly_rate numeric,status text DEFAULT 'pending',created_at timestamptz DEFAULT now(),UNIQUE(customer_id,request_id));
-CREATE FUNCTION public.is_platform_admin() RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $f$ SELECT auth.uid()='11111111-1111-4111-8111-111111111111'::uuid $f$;
+-- Synthetic authoritative grant fixture for the canonical role-lock correction.
+CREATE TABLE public.platform_admins(user_id uuid PRIMARY KEY);
+INSERT INTO public.platform_admins VALUES ('11111111-1111-4111-8111-111111111111');
+CREATE FUNCTION public.is_platform_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $f$ SELECT EXISTS(SELECT 1 FROM public.platform_admins WHERE user_id=auth.uid()) $f$;
 CREATE OR REPLACE FUNCTION private.bite_property_role(p_property uuid)
  RETURNS text
  LANGUAGE sql
