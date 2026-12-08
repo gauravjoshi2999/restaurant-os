@@ -91,21 +91,21 @@ function listing(row){
  return 'unknown';
 }
 async function read(ctx,s,kind){
- const now=scope(ctx,root.location.search);
- if(!s||!now||JSON.stringify(now)!==JSON.stringify(s)||!s.property)return null;
+ const current=()=>JSON.stringify(scope(ctx,root.location.search))===JSON.stringify(s);
+ if(!s||!s.property||!current())return null;
  if(kind==='listing'){
   if(!s.outlet)return null;
   const r=await ctx.sb.from('restaurants').select('id,onboarding_status,status,is_published,onboarding_rejection_reason').eq('id',s.outlet).maybeSingle();
-  return !r.error&&r.data?.id===s.outlet?r.data:null;
+  return current()&&!r.error&&r.data?.id===s.outlet?r.data:null;
  }
  if(kind==='menu'&&!s.outlet||kind==='rooms'&&s.type==='restaurant'||!Object.hasOwn(HEAD,kind))return null;
  const menu=kind==='menu',col=menu?'name':'number';
  const r=await ctx.sb.from(menu?'menu_items':'bite_rooms').select(col).eq(menu?'restaurant_id':'property_id',menu?s.outlet:s.property).limit(1000);
- return !r.error&&Array.isArray(r.data)&&r.data.length<1000&&r.data.every(x=>typeof x[col]==='string')?r.data.map(x=>x[col]):null;
+ return current()&&!r.error&&Array.isArray(r.data)&&r.data.length<1000&&r.data.every(x=>typeof x[col]==='string')?r.data.map(x=>x[col]):null;
 }
 function mount(host,ctx,draft){
- const s=scope(ctx,root.location.search);if(!s||!host)return;
- host.querySelector('#biteGrowthSetup')?.remove();
+ if(!host)return;host.querySelector('#biteGrowthSetup')?.remove();
+ const s=scope(ctx,root.location.search);if(!s)return;
  const doc=host.ownerDocument,box=doc.createElement('section');box.id='biteGrowthSetup';box.className='bh-panel bh-form';
  const el=(tag,text,parent=box)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n;};
  const btn=(text,fn,parent=box)=>{const b=el('button',text,parent);b.type='button';b.className='btn secondary';b.addEventListener('click',fn);return b;};
