@@ -93,6 +93,7 @@
   const readinessHost=document.createElement('div');readinessHost.id='saPilotReadiness';readinessHost.dataset.saUi='';
   host(current).append(readinessHost);
   void root.BitePilotReadiness?.mount?.({client:ctx.sb,container:readinessHost,isCurrent:()=>valid(token)&&current==='overview'});
+  root.BiteGrowthWebsite?.mountAdmin(host(current),ctx);
  }
  async function listing(token){
   const type=current==='financials'?tab:current;
@@ -212,7 +213,7 @@
  }
  function labelTables(id){for(const table of $(id)?.querySelectorAll('table')||[]){const labels=[...table.querySelectorAll('thead th')].map(t=>t.textContent);for(const row of table.querySelectorAll('tbody tr'))[...row.children].forEach((cell,i)=>cell.dataset.saLabel=labels[i]||'Details');}}
  async function navigate(id){if(!authorized()||!allowed(ctx.getAccess().role).includes(id))return;$('saMore').open=false;await ctx.navigate(id);}
- function clear(){restoreLanguage();serial++;commissionRequest++;clearTimeout(refreshTimer);actor=null;current='overview';tab='payments';offset=0;filter='all';search='';restaurantFilter='';rows=[];detail=null;commission=null;report=null;document.querySelectorAll('.sa-workspace').forEach(n=>n.replaceChildren());$('saMore')?.removeAttribute('open');if($('saAccount'))$('saAccount').textContent='';}
+ function clear(){root.BiteGrowthWebsite?.clear();restoreLanguage();serial++;commissionRequest++;clearTimeout(refreshTimer);actor=null;current='overview';tab='payments';offset=0;filter='all';search='';restaurantFilter='';rows=[];detail=null;commission=null;report=null;document.querySelectorAll('.sa-workspace').forEach(n=>n.replaceChildren());$('saMore')?.removeAttribute('open');if($('saAccount'))$('saAccount').textContent='';}
  function init(config){ctx=config;setInterval(()=>{if(authorized()&&document.visibilityState==='visible'&&['overview','orders','financials'].includes(current)&&!detail&&!document.activeElement?.closest('form'))void open(current);},60000);document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-sa-route],[data-sa-attention],[data-sa-tab],[data-sa-action]');if(!el||!el.closest('[data-sa-ui]')||!authorized())return;
   if(el.dataset.saRoute){await navigate(el.dataset.saRoute);return;}
