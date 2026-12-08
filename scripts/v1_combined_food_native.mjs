@@ -60,6 +60,11 @@ try{
  assert.deepEqual(store.restaurants.map(r=>r.id).sort(),[visible.rid,second.rid].sort());
  const menu=expectOK(await api(config,null,'/rest/v1/menu_items?restaurant_id=in.('+visible.rid+','+hidden.rid+')&select=id'),'native anon menu');
  assert.deepEqual(menu.map(x=>x.id),[visible.menu]);
+ // Probe the exact projection consumed by the full shell, not only an ID.
+ // This separates Data API column/permission failures from browser transport.
+ const projection=expectOK(await api(config,null,'/rest/v1/menu_items?select=restaurant_id,name,description,price,is_vegetarian,dietary_type,image_url&is_available=eq.true&limit=1000'),'exact customer storefront menu projection');
+ assert.deepEqual(projection.map(x=>x.restaurant_id).sort(),[visible.rid,second.rid].sort());
+ console.log('NATIVE_STOREFRONT_SETUP_EXACT_PROJECTION_OK');
  // The actual Customer shell is exercised against native Auth/PostgREST, with readiness
  // response isolated and no payment-session/provider endpoint allowed.
  await browser('request',{customer,visible,second,hidden});
