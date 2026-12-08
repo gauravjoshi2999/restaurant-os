@@ -1,0 +1,30 @@
+name: BITE Scoped Owner Claim and Registration
+on:
+  push:
+    branches: [qa/public-presence-claim-registration-20261209]
+    paths:
+      - 'scripts/owner_outlet_claim_ui.test.cjs'
+      - 'assets/public-presence.js'
+      - 'assets/owner-pro-settings.js'
+      - 'assets/owner-hospitality.js'
+      - 'assets/owner-pro-core.js'
+      - 'index.html'
+      - '.github/workflows/public-presence-claim-registration.yml'
+permissions:
+  contents: read
+jobs:
+  owner-claim-ui-and-registration-wiring:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check only changed controllers and new claim integration tests
+        run: |
+          node --check assets/public-presence.js
+          node --check assets/owner-pro-settings.js
+          node --check assets/owner-hospitality.js
+          node --check assets/owner-pro-core.js
+          node --test scripts/owner_outlet_claim_ui.test.cjs
