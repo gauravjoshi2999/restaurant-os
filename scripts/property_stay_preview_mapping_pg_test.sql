@@ -65,6 +65,40 @@ end;
 $function$
 ;
 CREATE TRIGGER restaurants_guard_approval_fields BEFORE UPDATE ON public.restaurants FOR EACH ROW EXECUTE FUNCTION public.guard_restaurant_approval_fields();
+-- Exact legacy second guard, including its existing menu/Active validation.
+CREATE TABLE public.menu_items(restaurant_id uuid,is_available boolean);
+INSERT INTO public.menu_items VALUES ('aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa',true),('cccccccc-1111-4111-8111-cccccccccccc',true);
+CREATE OR REPLACE FUNCTION public.guard_restaurant_publication()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if tg_op = 'UPDATE'
+     and new.is_published is distinct from old.is_published
+     and not public.is_platform_admin() then
+    raise exception 'Only the Platform Super Admin can publish or unpublish a restaurant.';
+  end if;
+
+  if new.is_published then
+    if new.status is distinct from 'Active' then
+      raise exception 'A restaurant must be Active before it can be published.';
+    end if;
+
+    if not exists (
+      select 1
+      from public.menu_items mi
+      where mi.restaurant_id = new.id
+        and mi.is_available = true
+    ) then
+      raise exception 'Add at least one available menu item before publishing this restaurant.';
+    end if;
+  end if;
+
+  return new;
+end;
+$function$;
+CREATE TRIGGER trg_guard_restaurant_publication BEFORE INSERT OR UPDATE ON public.restaurants FOR EACH ROW EXECUTE FUNCTION public.guard_restaurant_publication();
 create function private.bite_public_free_rooms(
  p_property public.bite_properties, p_type text, p_arrival date, p_departure date,
  p_adults integer, p_children integer

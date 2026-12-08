@@ -8,6 +8,8 @@ assert.equal(process.env.BITE_OWNER_PRO_EGRESS_BLOCKED,'1');
 const db=await connect(config);
 const checks=[];
 const remainingOnly=process.env.BITE_PUBLICATION_REMAINING_ONLY==='1';
+const restaurantOnly=process.env.BITE_PUBLICATION_RESTAURANT_ONLY==='1';
+assert.ok(!restaurantOnly||remainingOnly,'restaurant-only run requires retained evidence mode');
 const done=name=>{checks.push(name);console.log('PASS '+name)};
 const call=(a,n,b)=>rpc(config,a,n,b);
 const deny=(a,n,b,c=['42501'])=>deniedRpc(config,a,n,b,c);
@@ -54,7 +56,7 @@ async function revokeDuringHttp(admin,hotel){
 try{
  const sources=[
  ['docs/sql/universal_property_directory_candidate.sql','c27b8b7740f009a5682a727ee8afa5fd1c64811b'],
- ['docs/sql/property_public_presence_candidate.sql','c4417d07551819a1e441922ba84bd863e1159377'],
+ ['docs/sql/property_public_presence_candidate.sql','5e232facd06c52b39bc0ae9d3296947963a39563'],
  ['docs/sql/property_stay_preview_mapping_candidate.sql','5aefd2f11723003a41a574fb5780adf183f2ede1'],
  ['qa-growth/docs/sql/g06_public_website_candidate.sql','5b2d945ad9efae0269b0442ec1366611fa3b730f']];
  const native=async()=>(await db.query("select n.nspname,p.proname,pg_get_function_identity_arguments(p.oid) args,md5(pg_get_functiondef(p.oid)) hash from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname in ('auth','storage') and p.prokind='f' order by 1,2,3")).rows;
@@ -85,7 +87,7 @@ try{
  await db.query('insert into public.platform_admins(user_id) values($1)',[admin.id]);
  for(let i=0;;i++){const ready=await api(config,admin,'/rest/v1/rpc/bite_admin_property_directory_v1',{method:'POST',body:directory});if(ready.data?.code!=='PGRST202'){expectOK(ready,'directory cache');break}assert.ok(i<40);await new Promise(r=>setTimeout(r,250))}
  const create=(a,type)=>call(a,'bite_create_property',{p_name:'Synthetic publication '+type,p_type:type,p_request:randomUUID()});
- const hotel=await create(owner,'hotel'),food=await create(owner,'restaurant'),hybrid=await create(other,'hybrid');
+ const hotel=restaurantOnly?null:await create(owner,'hotel'),food=await create(owner,'restaurant'),hybrid=restaurantOnly?null:await create(other,'hybrid');
  if(!remainingOnly){
  assert.equal(new Set([hotel,food,hybrid]).size,3);
  const dir=await call(admin,'bite_admin_property_directory_v1',directory);
@@ -94,7 +96,7 @@ try{
  await deny(null,'bite_admin_property_directory_v1',directory,['42501','PGRST202']);
  done('Real Auth sessions and canonical three-business-type directory; user metadata cannot grant Admin');
  }
- await command(owner,hotel,'member',{email:staff.email,role:'receptionist',active:true});
+ if(!restaurantOnly)await command(owner,hotel,'member',{email:staff.email,role:'receptionist',active:true});
  if(!remainingOnly){
  assert.equal((await presence(owner,hotel)).hotel.state,'draft');
  assert.equal((await presence(admin,hotel)).property_id,hotel);
@@ -106,7 +108,8 @@ try{
  assert.equal((await db.query('select name from public.bite_properties where id=$1',[hotel])).rows[0].name,'Synthetic publication hotel');
  done('Actual cross-tenant and staff JWT denials, anonymous command denial and direct RLS read/write protection');
  }
- if(remainingOnly)console.log('RETAINED_4_PRIOR_GROUPS; no previous group assertions re-executed; fixture setup only');
+ if(remainingOnly)console.log(restaurantOnly?'RETAINED_9_PRIOR_GROUPS; restaurant-only; no previous group assertions re-executed':'RETAINED_4_PRIOR_GROUPS; no previous group assertions re-executed; fixture setup only');
+ if(!restaurantOnly){
  await db.query("update public.bite_properties set address='Synthetic public address' where id=$1",[hotel]);
  await command(owner,hotel,'room_save',{number:'PUB101',room_type:'Synthetic public room',nightly_rate:1200,adults:2,children:0});
  await call(owner,'bite_owner_publish_room_type',{p_property:hotel,p_room_type:'Synthetic public room',p_nightly_rate:1200});
@@ -152,6 +155,7 @@ try{
  await deny(owner,'bite_admin_outlet_mapping_review_v1',{p_property:food});
  assert.equal((await db.query('select count(*)::int n from public.bite_property_outlets where property_id=$1',[food])).rows[0].n,0);
  done('Admin-only mapping HTTP review does not auto-link');
+ }
  const app=await command(owner,food,'outlet_application',{name:'Synthetic publication outlet',city:'Synthetic City',address:'Synthetic public address',phone:'9000000000',contact_person:'Synthetic Owner'});
  const outlet=app.id;assert.ok(outlet);
  expectOK(await api(config,owner,'/rest/v1/menu_items',{method:'POST',body:{restaurant_id:outlet,name:'Synthetic Menu Item',price:50,is_available:true,dietary_type:'veg',is_vegetarian:true}}),'menu setup');
@@ -162,13 +166,41 @@ try{
  await call(owner,'bite_property_listing_command_v1',listing(food,'consent',0,'restaurant',outlet));
  await call(admin,'bite_super_admin_review_v1',await review('publish'));
  assert.equal((await presence(owner,food)).restaurants[0].published,true);
- await call(owner,'bite_property_listing_command_v1',listing(food,'pause',1,'restaurant',outlet));
+ // While consent is still current, even the owner cannot use direct Data API
+ // publication changes to bypass the canonical revision and consent command.
+ await command(owner,food,'member',{email:staff.email,role:'cashier',active:true});
+ const state=async()=>(await db.query("select r.is_published published,r.status,r.onboarding_status,c.consent,c.revision,(select count(*)::int from private.bite_public_presence_events_v1 e where e.restaurant_id=r.id) events from public.restaurants r join private.bite_restaurant_public_consent_v1 c on c.restaurant_id=r.id where r.id=$1",[outlet])).rows[0];
+ const original=await state();
+ assert.deepEqual(original,{published:true,status:'Active',onboarding_status:'approved',consent:true,revision:1,events:1});
+ for(const a of [owner,other,staff]){
+  const direct=await api(config,a,'/rest/v1/restaurants?id=eq.'+outlet,{method:'PATCH',body:{is_published:false},headers:{Prefer:'return=representation'}});
+  if(direct.ok)assert.deepEqual(direct.data,[]);
+  assert.deepEqual(await state(),original,'direct unpublish must leave consent and publication unchanged');
+ }
+ for(const a of [other,staff])await deny(a,'bite_property_listing_command_v1',listing(food,'pause',1,'restaurant',outlet));
+ await deny(owner,'bite_property_listing_command_v1',listing(food,'pause',0,'restaurant',outlet),['40001']);
+ assert.deepEqual(await state(),original);
+ const paused=await call(owner,'bite_property_listing_command_v1',listing(food,'pause',1,'restaurant',outlet));
+ assert.equal(paused.state,'withdrawn');assert.equal(paused.revision,2);
  assert.equal((await presence(owner,food)).restaurants[0].published,false);
+ assert.deepEqual(await state(),{...original,published:false,consent:false,revision:2,events:2});
  await deny(admin,'bite_super_admin_review_v1',await review('publish'));
+ const directPublish=await api(config,owner,'/rest/v1/restaurants?id=eq.'+outlet,{method:'PATCH',body:{is_published:true},headers:{Prefer:'return=representation'}});
+ if(directPublish.ok)assert.deepEqual(directPublish.data,[]);
+ assert.deepEqual(await state(),{...original,published:false,consent:false,revision:2,events:2});
+ // Restore consent alone; legacy available-menu requirement must still block publication.
+ await call(owner,'bite_property_listing_command_v1',listing(food,'consent',2,'restaurant',outlet));
+ await db.query('update public.menu_items set is_available=false where restaurant_id=$1',[outlet]);
+ const noMenu=await api(config,admin,'/rest/v1/rpc/bite_super_admin_review_v1',{method:'POST',body:await review('publish')});
+ assert.equal(noMenu.ok,false,'missing available menu must still block Admin publish');
+ assert.equal((await state()).published,false);
+ await db.query('update public.menu_items set is_available=true where restaurant_id=$1',[outlet]);
+ await call(admin,'bite_super_admin_review_v1',await review('publish'));
+ assert.deepEqual(await state(),{...original,published:true,consent:true,revision:3,events:3});
  done('Native restaurant first publication requires consent; owner pause unpublishes and blocks republish');
- assert.equal(checks.length,remainingOnly?6:10);
+ assert.equal(checks.length,restaurantOnly?1:remainingOnly?6:10);
  await evidence('v1-publication-native',{status:'passed',checks,source:'native local Auth and REST with reviewed schema-only catalog',fullProductionAcceptance:false,priorChecksRerun:0});
- console.log(remainingOnly?'V1_PUBLICATION_NATIVE_REMAINING_6_PASS':'V1_PUBLICATION_NATIVE_HTTP_10_PASS');
+ console.log(restaurantOnly?'V1_PUBLICATION_NATIVE_RESTAURANT_1_PASS':remainingOnly?'V1_PUBLICATION_NATIVE_REMAINING_6_PASS':'V1_PUBLICATION_NATIVE_HTTP_10_PASS');
 }catch(e){
  await evidence('v1-publication-native',{status:'failed',checks,priorChecksRerun:0});
  throw e;

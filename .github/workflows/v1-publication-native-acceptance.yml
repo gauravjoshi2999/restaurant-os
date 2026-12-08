@@ -62,6 +62,7 @@ jobs:
         env:
           BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
           BITE_PUBLICATION_REMAINING_ONLY: '1'
+          BITE_PUBLICATION_RESTAURANT_ONLY: '1'
         run: node scripts/v1_publication_native_acceptance.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
       - name: Preserve synthetic integration evidence
         if: always()
