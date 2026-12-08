@@ -111,7 +111,7 @@
     if(![outletCount,publicCount,roomCount,ownerCount].every(x=>Number.isSafeInteger(x)&&x>=0)||publicCount>outletCount||!Array.isArray(p.outlets))throw Error('Property directory status is incomplete.');
     const food=p.business_type==='hotel'?'Not applicable':outletCount===0?'Outlet link required':publicCount+' of '+outletCount+' published';
     const hotel=p.business_type==='restaurant'?'Not applicable':roomCount===0?'No public room types configured':roomCount+' public room type(s) configured · publication not verified';
-    return '<article class="sa-record"><div class="sa-record-top"><div><h2>'+esc(p.name)+'</h2><p>'+esc(typeName(p.business_type))+'</p></div>'+pill(ownerCount===1?'Owner linked':ownerCount===0?'Owner access missing':'Multiple owner assignments')+'</div><dl>'+field('Registered',when(p.created_at))+field('Restaurant listing',food)+field('Hotel listing',hotel)+'</dl>'+p.outlets.map(o=>'<div class="sa-record-bottom"><span>'+esc(o.name)+' · '+esc(o.onboarding_status)+' · '+(o.published===true?'Published':'Not published')+'</span>'+button('Review outlet','detail','restaurants:'+o.id)+'</div>').join('')+(outletCount>p.outlets.length?'<p class="sa-footnote">More outlets are available in Restaurant reviews.</p>':'')+'</article>';
+    return '<article class="sa-record"><div class="sa-record-top"><div><h2>'+esc(p.name)+'</h2><p>'+esc(typeName(p.business_type))+'</p></div>'+pill(ownerCount===1?'Owner linked':ownerCount===0?'Owner access missing':'Multiple owner assignments')+'</div><dl>'+field('Registered',when(p.created_at))+field('Restaurant listing',food)+field('Hotel listing',hotel)+'</dl>'+button('Public presence / review','business-presence',p.id)+p.outlets.map(o=>'<div class="sa-record-bottom"><span>'+esc(o.name)+' · '+esc(o.onboarding_status)+' · '+(o.published===true?'Published':'Not published')+'</span>'+button('Review outlet','detail','restaurants:'+o.id)+'</div>').join('')+(outletCount>p.outlets.length?'<p class="sa-footnote">More outlets are available in Restaurant reviews.</p>':'')+'</article>';
    }).join('');
    host(current).innerHTML=heading('All businesses','Registered properties · marketplace status is separate',actions)+'<form id="saBusinessFilters" class="sa-filters"><label>Business type<select name="type">'+types.map(([v,l])=>'<option value="'+v+'" '+(businessType===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Search property<input name="search" type="search" maxlength="120" value="'+esc(businessSearch)+'"></label><button class="btn secondary" type="submit">Apply</button></form>'+status()+'<div class="sa-records">'+(cards||'<div class="sa-card sa-empty">No matching registered properties.</div>')+'</div><div class="sa-pagination">'+button('Previous','business-previous')+'<span>'+(businessRows===0?'0 records':(businessOffset+1)+'–'+Math.min(businessOffset+businessRows,businessTotal)+' of '+businessTotal)+'</span>'+button('Next','business-next')+'</div><p class="sa-footnote">Restaurant reviews also retain legacy outlets that are not linked to a property. Hotel room configuration alone does not establish owner consent, approval, or current availability.</p>';
    const prev=host(current).querySelector('[data-sa-action=business-previous]'),next=host(current).querySelector('[data-sa-action=business-next]');
@@ -119,6 +119,12 @@
   }catch(error){
    if(valid(token)&&current==='restaurants'&&businessView)host(current).innerHTML=heading('All businesses','Property directory unavailable',actions)+'<div class="sa-card sa-error" role="alert">'+esc(error.message||'Directory unavailable. Retry or open Restaurant reviews.')+'</div>'+status();
   }
+ }
+ async function showBusinessPresence(id){
+  if(!authorized()||current!=='restaurants'||!businessView)return;
+  detail={kind:'business-presence',id};const token=++serial;const h=host(current);h.innerHTML=heading('Public presence','Verify listing states independently',button('Back to businesses','back'))+'<div class="sa-card" id="saBusinessPresence"></div>'+status();
+  const target=$('saBusinessPresence');if(!root.BitePublicPresence){target.textContent='Public presence controller unavailable. Refresh.';return;}
+  root.BitePublicPresence.mount(target,{client:ctx.sb,propertyId:id,isAdmin:true,isCurrent:()=>valid(token)&&current==='restaurants'&&businessView&&detail?.id===id,onReview:rid=>showDetail('restaurants',rid)});
  }
  async function listing(token){
   const type=current==='financials'?tab:current;
@@ -246,6 +252,7 @@
   if(el.dataset.saTab){tab=el.dataset.saTab;filter='all';offset=0;detail=null;await open('financials');return;}
   const action=el.dataset.saAction,id=el.dataset.id;
   if(action==='businesses'){businessView=true;businessType='all';businessSearch='';businessOffset=0;detail=null;await open('restaurants');}
+  else if(action==='business-presence'){await showBusinessPresence(id);}
   else if(action==='business-legacy'){businessView=false;detail=null;offset=0;filter='all';search='';await open('restaurants');}
   else if(action==='business-next'||action==='business-previous'){businessOffset=Math.max(0,businessOffset+(action==='business-next'?25:-25));await open('restaurants');}
   else if(['refresh','back'].includes(action)){detail=null;await open(current);}

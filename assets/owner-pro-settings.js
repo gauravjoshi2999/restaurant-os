@@ -5,7 +5,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   const D=A.dom,E=A.e,F=A.field,P=A.panel,B=A.badge,btn=A.btn,nav=A.nav;
   const T=(hi,en)=>A.s.uiLanguage==='en'?en:hi;
   A.form('save-interface-language',v=>{requireOwner();if(!['hi','en'].includes(v.language))throw Error('Invalid language');const scope=A.scope();root.localStorage.setItem('bite_owner_ui_language:'+scope.userId+':'+scope.propertyId,v.language);try{root.localStorage.setItem('bite_owner_boot_language',v.language);}catch{}root.biteSetOwnerBootLanguage?.(v.language);A.s.uiLanguage=v.language;A.refresh();A.toast(T('भाषा सेव हो गई','Language saved'));},'settings');
-  const S={loaded:false,preferences:null,restaurant:null,members:[],membersVerified:false,auditVerified:false,catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
+  const S={presence:null,loaded:false,preferences:null,restaurant:null,members:[],membersVerified:false,auditVerified:false,catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
   const footer=(label='सेव करें')=>'<div class="form-actions">'+btn('रद्द करें','close-modal',{},'secondary')+'<button class="btn primary" type="submit">'+E(label)+'</button></div>';
   const property=()=>A.ctx.getAccess().property;
   const restaurantOwner=()=>{const a=A.ctx.getAccess();return !a.isPlatformAdmin&&(a.memberships||[]).some(m=>m.restaurant_id===a.restaurantId&&m.role==='owner');};
@@ -31,7 +31,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     'data-tools':['audit'],
     'notifications':[]
   });
-  const settingsReadKey=request=>quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
+  const settingsReadKey=request=>request.view==='property-profile'?['property-public-presence']:quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
   async function load(scope,request={view:A.view,params:A.p}){
     const p=property();A.s.mode=p.business_type;A.s.role=p.role;A.s.property.id=p.id;A.s.property.name=p.name;A.s.property.address=p.address||'';A.s.property.phone=p.phone||'';
     A.s.settings.checkinTime=String(p.checkin_time||'12:00').slice(0,5);A.s.settings.checkoutTime=String(p.checkout_time||'11:00').slice(0,5);
@@ -49,6 +49,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       if(A.can('settings'))await A.recoverRequest('preferences',async id=>!!(await query(A.ctx.sb.from('bite_owner_preference_events').select('request_id').eq('property_id',p.id).eq('request_id',id).maybeSingle(),scope)));
       if(data.preferences.logoPath){const {data:url}=A.ctx.sb.storage.from('bite-property-logos').getPublicUrl(data.preferences.logoPath);A.s.property.logo=url.publicUrl;}
     });
+    if(request.view==='property-profile'&&A.can('settings')&&root.BitePublicPresence)task('public-presence',async()=>{S.presence=null;const data=await A.rpc('bite_property_public_presence_v1',{p_property:p.id});A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,p.id,false);});
     if(scope.restaurantId)task('restaurant',async()=>{
       const r=await query(A.ctx.sb.from('restaurants').select('id,name,city,address,phone,email,contact_person,public_description,cuisine_tags,cover_image_path,cover_image_updated_at,opening_time,closing_time,is_temporarily_closed,temporary_closure_until,delivery_paused,accepts_delivery,accepts_pickup,default_delivery_fee,free_delivery_above,minimum_order_amount,estimated_prep_minutes,accepts_scheduled_delivery,scheduled_lead_minutes,scheduled_horizon_days,owner_open_weekdays,updated_at').eq('id',scope.restaurantId).single(),scope);
       if(r.id!==scope.restaurantId)throw Error('Restaurant scope invalid.');S.restaurant=r;Object.assign(A.s.property,{city:r.city||'',email:r.email||''});
@@ -115,7 +116,14 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   }
   function releaseCoverPreview(){if(S.coverPreview)root.URL.revokeObjectURL(S.coverPreview);S.coverPreview=null;}
   const original={};for(const id of Object.keys(A.routes))if(A.routes[id].module==='shell')original[id]=A.routes[id].render;
-  changed('property-profile',()=>errorPanel('restaurant')+errorPanel('preferences')+original['property-profile']()+A.note(S.restaurant?'Restaurant name/address में बदलाव Platform Admin approval से लागू होगा। Contact और property details की saved confirmation अलग दिखेगी।':'Property details केवल इस property पर लागू होंगी।')+(S.restaurant?restaurantPublicPanel():''));
+  function publicPresencePanel(){
+    if(!A.can('settings'))return '';
+    const m=S.presence;
+    return P('BITE Public Presence',!m||S.errors['public-presence']||m.propertyId!==A.scope().propertyId?A.note(T('वर्तमान public status अभी verify नहीं हुआ।','Current public status is unverified.'),'warning')+btn('Refresh status','public-presence-refresh',{},'secondary'):root.BitePublicPresence.render(m,(label,key)=>btn(label,'public-presence-command',{key},'secondary'))+btn('Refresh status','public-presence-refresh',{},'secondary'));
+  }
+  A.on('public-presence-refresh',async()=>{requireOwner();const scope=A.scope();S.presence=null;A.refresh();try{const data=await A.rpc('bite_property_public_presence_v1',{p_property:scope.propertyId});A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,scope.propertyId,false);delete S.errors['public-presence'];}catch(e){A.assertCurrent(scope);S.errors['public-presence']=e.message;throw e;}finally{if(A.current(scope))A.refresh();}},'settings');
+  A.on('public-presence-command',({key})=>{requireOwner();const scope=A.scope(),m=S.presence,a=m?.actions.find(x=>x.key===key);if(!a||m.propertyId!==scope.propertyId||S.errors['public-presence'])throw Error('Refresh listing status first.');const payload=root.BitePublicPresence.args(m,key);A.confirm({title:a.label,body:A.note(a.description),label:a.label,onConfirm:()=>A.mutate('public-presence',async()=>{A.assertCurrent(scope);S.presence=null;try{await A.rpc('bite_property_listing_command_v1',payload);}finally{A.assertCurrent(scope);try{const data=await A.rpc('bite_property_public_presence_v1',{p_property:scope.propertyId});A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,scope.propertyId,false);delete S.errors['public-presence'];}catch(e){S.errors['public-presence']=e.message;}if(A.current(scope))A.refresh();}},{close:true,permission:'settings',success:'Listing status updated. Refresh if needed.'})});},'settings');
+  changed('property-profile',()=>publicPresencePanel()+errorPanel('restaurant')+errorPanel('preferences')+original['property-profile']()+A.note(S.restaurant?'Restaurant name/address में बदलाव Platform Admin approval से लागू होगा। Contact और property details की saved confirmation अलग दिखेगी।':'Property details केवल इस property पर लागू होंगी।')+(S.restaurant?restaurantPublicPanel():''));
   changed('business-modules',()=>disableFields(original['business-modules'](),A.s.mode==='hotel'?['roomService']:[],A.s.mode==='hotel'?'इस hotel में restaurant outlet और POS capability अभी जुड़ी नहीं हैं। Room-food billing के लिए approved outlet setup चाहिए।':''));
   changed('operating-hours',()=>S.errors.restaurant?errorPanel('restaurant'):!S.restaurant?A.empty('Restaurant outlet उपलब्ध नहीं है','Opening hours और delivery settings के लिए approved restaurant outlet चाहिए।'):operatingPanel());
   changed('hotel-settings',()=>disableFields(original['hotel-settings'](),['businessStart','dayUse'],'कार्यदिवस की सीमा 11:00 IST है। Same-day stay की उपलब्धता server booking contract से तय होगी।'));
@@ -573,6 +581,6 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     D.documentElement.lang=A.s.uiLanguage;
     root.document.title=(reference.routeName?reference.routeName(A.view,r.title):r.title)+' · BITE Owner';if(A.busy)A.setPending(true);
   };
-  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
+  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['presence','restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
 };
 })(window);
