@@ -254,7 +254,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $refund_hold$
 declare
   v_financial_id uuid;
   v_refund numeric;
@@ -284,7 +284,7 @@ begin
   -- never claim that an external transfer was stopped or reversed.
   return new;
 end;
-$;
+$refund_hold$;
 revoke all on function public.bite_hold_draft_on_refund() from public, anon, authenticated;
 drop trigger if exists bite_hold_draft_on_refund on public.bite_refund_jobs;
 create trigger bite_hold_draft_on_refund

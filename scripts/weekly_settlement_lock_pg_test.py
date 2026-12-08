@@ -28,7 +28,10 @@ trigger_end = source.index("\ncommit;", trigger_start)
 refund_trigger = source[trigger_start:trigger_end].replace("public.", schema + ".")
 cmd = ["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"]
 def sql(query):
-    return subprocess.run(cmd, input=query, text=True, capture_output=True, check=True, timeout=25).stdout.strip()
+    result = subprocess.run(cmd, input=query, text=True, capture_output=True, timeout=25)
+    if result.returncode:
+        raise AssertionError(result.stderr)
+    return result.stdout.strip()
 def uid(n):
     return f"00000000-0000-0000-0000-{n:012d}"
 def draft(k):
@@ -95,12 +98,12 @@ try:
     race("draft before reconciliation", draft(1), rec(1), "Order was already included", 1, 2)
     race("reconciliation before draft", rec(2), draft(2), None, 2, 7)
     race("simultaneous same-week drafts", draft(3), draft(3), "No eligible paid and completed", 3, 2)
-    sql(f"""create function {schema}.fixture_insert_refund(p_order uuid) returns integer language plpgsql as $begin
+    sql(f"""create function {schema}.fixture_insert_refund(p_order uuid) returns integer language plpgsql as $fixture$begin
       insert into {schema}.bite_refund_jobs values (p_order,'pending_approval','NOT_INITIATED',1);
-      return 1; end$;
-      create function {schema}.fixture_approve_refund(p_order uuid) returns integer language plpgsql as $begin
+      return 1; end$fixture$;
+      create function {schema}.fixture_approve_refund(p_order uuid) returns integer language plpgsql as $fixture$begin
       update {schema}.bite_refund_jobs set status='approved' where order_id=p_order;
-      return 1; end$;""")
+      return 1; end$fixture$;""")
     def insert_refund(k):
         return f"{schema}.fixture_insert_refund('{uid(k*10+1)}')"
     def approve_refund(k):
