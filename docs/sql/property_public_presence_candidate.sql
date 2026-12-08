@@ -83,6 +83,27 @@ BEGIN
  IF (length(original)-length(replace(original,anchor,'')))/length(anchor)<>1 THEN RAISE EXCEPTION 'Restaurant approval guard compatibility changed'; END IF;
  EXECUTE replace(original,anchor,replacement);
 END $patch$;
+-- The legacy publication trigger is independent of the approval-fields trigger.
+-- Preserve its Active/menu requirements and Admin-only publication; permit only
+-- an authorized true-to-false transition after the canonical consent withdrawal.
+DO $publication_patch$
+DECLARE original text;
+ anchor text:=$a$     and not public.is_platform_admin() then
+    raise exception 'Only the Platform Super Admin can publish or unpublish a restaurant.';$a$;
+ replacement text:=$b$     and not public.is_platform_admin()
+     and not (old.is_published IS TRUE AND new.is_published IS FALSE
+       AND new.onboarding_status IS NOT DISTINCT FROM old.onboarding_status
+       AND new.onboarding_reviewed_at IS NOT DISTINCT FROM old.onboarding_reviewed_at
+       AND new.onboarding_reviewed_by IS NOT DISTINCT FROM old.onboarding_reviewed_by
+       AND new.onboarding_rejection_reason IS NOT DISTINCT FROM old.onboarding_rejection_reason
+       AND new.status IS NOT DISTINCT FROM old.status
+       AND private.bite_food_owner_pause_allowed_v1(old.id)) then
+    raise exception 'Only the Platform Super Admin can publish or unpublish a restaurant.';$b$;
+BEGIN
+ SELECT pg_get_functiondef('public.guard_restaurant_publication()'::regprocedure) INTO original;
+ IF (length(original)-length(replace(original,anchor,'')))/length(anchor)<>1 THEN RAISE EXCEPTION 'Restaurant publication guard compatibility changed'; END IF;
+ EXECUTE replace(original,anchor,replacement);
+END $publication_patch$;
 CREATE FUNCTION private.bite_guard_new_food_publication_v1()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $f$
 BEGIN
@@ -151,7 +172,14 @@ BEGIN
  IF p_expected IS NULL OR p_expected<0 OR p_expected>=2147483647 OR length(note)>1000 OR p_action IS NULL THEN RAISE EXCEPTION 'Invalid listing request' USING errcode='22023'; END IF;
  -- Same lock as public hotel request and canonical reservation commands.
  SELECT * INTO STRICT p FROM public.bite_properties WHERE id=p_property FOR UPDATE;
- -- Recheck after obtaining lock; do not rely on client role or stale scope.
+ -- Recheck entry role after waiting on the property lock. Hold the
+ -- authoritative grant until commit; do not elevate or fall back after role changes.
+ IF is_admin THEN
+  PERFORM 1 FROM public.platform_admins WHERE user_id=actor FOR SHARE;
+  IF NOT FOUND OR NOT coalesce(public.is_platform_admin(),false) THEN RAISE EXCEPTION 'Listing access denied' USING errcode='42501'; END IF;
+ ELSIF coalesce(public.is_platform_admin(),false) THEN
+  RAISE EXCEPTION 'Listing access denied' USING errcode='42501';
+ END IF;
  owner:=coalesce(private.bite_property_role(p_property)='owner',false);
  IF NOT (is_admin OR owner) THEN RAISE EXCEPTION 'Listing access denied' USING errcode='42501'; END IF;
  IF p_channel='hotel' THEN

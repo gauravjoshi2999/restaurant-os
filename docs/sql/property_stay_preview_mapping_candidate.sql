@@ -38,8 +38,17 @@ END $f$;
 REVOKE ALL ON FUNCTION private.bite_public_target_stay_offers_v1(uuid,date,date,integer,integer),private.bite_owner_stay_preview_v1(uuid,date,date,integer,integer) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.bite_public_target_stay_offers_v1(uuid,date,date,integer,integer) TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.bite_owner_stay_preview_v1(uuid,date,date,integer,integer) TO authenticated;
+-- PostgreSQL 17 pre-bound SQL bodies resolve the narrowly granted private
+-- functions at installation. Anonymous execution does not require USAGE on
+-- the private schema, nor a public SECURITY DEFINER function.
+CREATE OR REPLACE FUNCTION public.bite_public_stay_availability(p_arrival date,p_departure date,p_adults integer,p_children integer)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
+RETURN private.bite_public_stay_availability(p_arrival,p_departure,p_adults,p_children);
+REVOKE ALL ON FUNCTION public.bite_public_stay_availability(date,date,integer,integer) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.bite_public_stay_availability(date,date,integer,integer) TO anon,authenticated;
 CREATE FUNCTION public.bite_public_target_stay_offers_v1(p_property uuid,p_arrival date,p_departure date,p_adults integer,p_children integer)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $f$ SELECT private.bite_public_target_stay_offers_v1(p_property,p_arrival,p_departure,p_adults,p_children) $f$;
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path=''
+RETURN private.bite_public_target_stay_offers_v1(p_property,p_arrival,p_departure,p_adults,p_children);
 CREATE FUNCTION public.bite_owner_stay_preview_v1(p_property uuid,p_arrival date,p_departure date,p_adults integer,p_children integer)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $f$ SELECT private.bite_owner_stay_preview_v1(p_property,p_arrival,p_departure,p_adults,p_children) $f$;
 REVOKE ALL ON FUNCTION public.bite_public_target_stay_offers_v1(uuid,date,date,integer,integer),public.bite_owner_stay_preview_v1(uuid,date,date,integer,integer) FROM PUBLIC,anon,authenticated;

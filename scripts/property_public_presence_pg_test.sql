@@ -12,7 +12,10 @@ CREATE TABLE public.bite_rooms(id uuid PRIMARY KEY,property_id uuid,room_type te
 CREATE TABLE public.bite_stays(id uuid PRIMARY KEY,property_id uuid,room_id uuid,status text,arrival date,departure date,room_occupied_from timestamptz,scheduled_arrival_at timestamptz,expected_checkout_at timestamptz);
 CREATE TABLE private.bite_public_room_types(property_id uuid,room_type text,nightly_rate numeric,PRIMARY KEY(property_id,room_type));
 CREATE TABLE private.bite_customer_stay_requests(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),customer_id uuid,request_id uuid,property_id uuid,room_type text,arrival date,departure date,adults integer,children integer,guest_name text,phone text,nightly_rate numeric,status text DEFAULT 'pending',created_at timestamptz DEFAULT now(),UNIQUE(customer_id,request_id));
-CREATE FUNCTION public.is_platform_admin() RETURNS boolean LANGUAGE sql STABLE SET search_path='' AS $f$ SELECT auth.uid()='11111111-1111-4111-8111-111111111111'::uuid $f$;
+-- Synthetic authoritative grant fixture for the canonical role-lock correction.
+CREATE TABLE public.platform_admins(user_id uuid PRIMARY KEY);
+INSERT INTO public.platform_admins VALUES ('11111111-1111-4111-8111-111111111111');
+CREATE FUNCTION public.is_platform_admin() RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $f$ SELECT EXISTS(SELECT 1 FROM public.platform_admins WHERE user_id=auth.uid()) $f$;
 CREATE OR REPLACE FUNCTION private.bite_property_role(p_property uuid)
  RETURNS text
  LANGUAGE sql
@@ -62,6 +65,40 @@ end;
 $function$
 ;
 CREATE TRIGGER restaurants_guard_approval_fields BEFORE UPDATE ON public.restaurants FOR EACH ROW EXECUTE FUNCTION public.guard_restaurant_approval_fields();
+-- Exact legacy second guard, including its existing menu/Active validation.
+CREATE TABLE public.menu_items(restaurant_id uuid,is_available boolean);
+INSERT INTO public.menu_items VALUES ('aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa',true),('cccccccc-1111-4111-8111-cccccccccccc',true);
+CREATE OR REPLACE FUNCTION public.guard_restaurant_publication()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if tg_op = 'UPDATE'
+     and new.is_published is distinct from old.is_published
+     and not public.is_platform_admin() then
+    raise exception 'Only the Platform Super Admin can publish or unpublish a restaurant.';
+  end if;
+
+  if new.is_published then
+    if new.status is distinct from 'Active' then
+      raise exception 'A restaurant must be Active before it can be published.';
+    end if;
+
+    if not exists (
+      select 1
+      from public.menu_items mi
+      where mi.restaurant_id = new.id
+        and mi.is_available = true
+    ) then
+      raise exception 'Add at least one available menu item before publishing this restaurant.';
+    end if;
+  end if;
+
+  return new;
+end;
+$function$;
+CREATE TRIGGER trg_guard_restaurant_publication BEFORE INSERT OR UPDATE ON public.restaurants FOR EACH ROW EXECUTE FUNCTION public.guard_restaurant_publication();
 create function private.bite_public_free_rooms(
  p_property public.bite_properties, p_type text, p_arrival date, p_departure date,
  p_adults integer, p_children integer
