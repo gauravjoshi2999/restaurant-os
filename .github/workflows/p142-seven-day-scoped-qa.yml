@@ -1,0 +1,43 @@
+name: Seven-day integrated business-cycle scoped QA
+on:
+  push:
+    branches: [qa/p142-seven-day-integrated-20261207]
+    paths:
+      - '.github/workflows/p142-seven-day-scoped-qa.yml'
+      - 'scripts/p142_seven_day_integrated_pg_test.sql'
+permissions:
+  contents: read
+jobs:
+  seven-day-ledger:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_p142_seven_day_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic_only_p142
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_p142_seven_day_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGDATABASE: bite_p142_seven_day_qa
+      PGPASSWORD: synthetic_only_p142
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install existing candidate schema in disposable service
+        run: |
+          for f in scripts/owner_pro_operations_pg_fixture.sql supabase/migrations/20261130022055_owner_professional_operations.sql supabase/migrations/20261118130000_owner_historical_date_entries.sql supabase/hotel_historical_receipt_dates.sql supabase/owner_accounting_review_candidate.sql supabase/owner_month_cash_integrity_candidate.sql supabase/owner_initial_money_opening_candidate.sql supabase/owner_expense_delete_candidate.sql supabase/owner_manual_cashbook_correction_candidate.sql supabase/owner_expense_payment_correction_candidate.sql supabase/owner_staff_payment_correction_candidate.sql supabase/owner_shared_expense_projection_candidate.sql; do
+            echo "Installing $f"
+            psql -X -q -v ON_ERROR_STOP=1 -f "$f"
+          done
+      - name: Verify seven-day combined canonical ledger and daily closing RPCs
+        run: psql -X -v ON_ERROR_STOP=1 -f scripts/p142_seven_day_integrated_pg_test.sql
