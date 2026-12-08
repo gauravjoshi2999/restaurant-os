@@ -22,6 +22,10 @@ fixture = "\n".join(line.replace("create temp table ", "create table " + schema 
                     for line in fixture.splitlines()
                     if (line.startswith("create temp table ") and "settlement_results" not in line)
                     or line.startswith("create function pg_temp."))
+fixture += f"\nalter table {schema}.bite_refund_jobs add foreign key(order_id) references {schema}.orders(id);\n"
+trigger_start = source.index("create or replace function public.bite_hold_draft_on_refund()")
+trigger_end = source.index("\ncommit;", trigger_start)
+refund_trigger = source[trigger_start:trigger_end].replace("public.", schema + ".")
 cmd = ["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1"]
 def sql(query):
     return subprocess.run(cmd, input=query, text=True, capture_output=True, check=True, timeout=25).stdout.strip()
@@ -34,7 +38,7 @@ def rec(k):
 def seed(k):
     return f"""insert into {schema}.orders values ('{uid(k*10+1)}','Completed','2020-01-02 10:00:00+05:30');
 insert into {schema}.order_financials values ('{uid(k*10+2)}','{uid(k*10+1)}','{uid(k*10+3)}','Own Platform',200,0,20,2,0,200,'paid','not_ready');"""
-def race(label, holder, waiter, expected, k, fee):
+def race(label, holder, waiter, expected, k, fee, status="draft", no_draft=False):
     # Keep A open until pg_blocking_pids confirms that a distinct B is blocked.
     a = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     b = None
@@ -74,9 +78,12 @@ def race(label, holder, waiter, expected, k, fee):
             raise AssertionError(err)
         actual = sql(f"""select count(*)||'|'||coalesce(sum(s.net_payable),0)||'|'||coalesce(sum(i.order_amount-i.commission_amount-i.provider_fee_actual-i.refund_amount),0)||'|'||coalesce(sum(i.provider_fee_actual),0)
 from {schema}.restaurant_settlements s join {schema}.restaurant_settlement_items i on i.settlement_id=s.id where s.restaurant_id='{uid(k*10+3)}';""")
-        if actual != f"1|{180-fee:.2f}|{180-fee:.2f}|{fee:.2f}":
+        if actual != ("0|0|0|0" if no_draft else f"1|{180-fee:.2f}|{180-fee:.2f}|{fee:.2f}"):
             raise AssertionError("financial mismatch: " + actual)
-        print(f"PASS {label}: {evidence}; {actual}", flush=True)
+        actual_status = sql(f"select status from {schema}.restaurant_settlements where restaurant_id='{uid(k*10+3)}';")
+        if actual_status != ("" if no_draft else status):
+            raise AssertionError("settlement status mismatch: " + actual_status)
+        print(f"PASS {label}: {evidence}; {actual}; status={actual_status or 'no draft'}", flush=True)
     finally:
         for proc in (b, a):
             if proc is not None and proc.poll() is None:
@@ -84,9 +91,25 @@ from {schema}.restaurant_settlements s join {schema}.restaurant_settlement_items
                 proc.wait(timeout=5)
 
 try:
-    sql(f"create schema {schema};" + fixture + body("record_order_payment_reconciliation") + body("create_weekly_settlement_draft") + "".join(seed(k) for k in (1,2,3)))
+    sql(f"create schema {schema};" + fixture + body("record_order_payment_reconciliation") + body("create_weekly_settlement_draft") + refund_trigger + "".join(seed(k) for k in range(1,8)))
     race("draft before reconciliation", draft(1), rec(1), "Order was already included", 1, 2)
     race("reconciliation before draft", rec(2), draft(2), None, 2, 7)
     race("simultaneous same-week drafts", draft(3), draft(3), "No eligible paid and completed", 3, 2)
+    sql(f"""create function {schema}.fixture_insert_refund(p_order uuid) returns integer language plpgsql as $begin
+      insert into {schema}.bite_refund_jobs values (p_order,'pending_approval','NOT_INITIATED',1);
+      return 1; end$;
+      create function {schema}.fixture_approve_refund(p_order uuid) returns integer language plpgsql as $begin
+      update {schema}.bite_refund_jobs set status='approved' where order_id=p_order;
+      return 1; end$;""")
+    def insert_refund(k):
+        return f"{schema}.fixture_insert_refund('{uid(k*10+1)}')"
+    def approve_refund(k):
+        return f"{schema}.fixture_approve_refund('{uid(k*10+1)}')"
+    for k in (6,7):
+        sql(f"insert into {schema}.bite_refund_jobs values ('{uid(k*10+1)}','rejected','NOT_INITIATED',1);")
+    race("draft before late refund insert", draft(4), insert_refund(4), None, 4, 2, "on_hold")
+    race("refund insert before draft", insert_refund(5), draft(5), "A refund requires reconciliation", 5, 2, no_draft=True)
+    race("draft before refund transition", draft(6), approve_refund(6), None, 6, 2, "on_hold")
+    race("refund transition before draft", approve_refund(7), draft(7), "A refund requires reconciliation", 7, 2, no_draft=True)
 finally:
     sql(f"drop schema if exists {schema} cascade;")
