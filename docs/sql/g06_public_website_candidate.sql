@@ -67,6 +67,15 @@ begin
  if not found then raise exception 'Property not found'; end if;
  if not a and not bite_growth_internal.owner_of(p_property,u) then raise exception 'Access denied' using errcode='42501'; end if;
  select * into s from bite_growth_internal.website where property_id=p_property for update;
+ -- Revalidate the entry role after waiting on the property/site locks. Hold the
+ -- authoritative Admin grant row until commit: deletion must serialize with
+ -- this review. A revoked Admin must not fall back to an Owner membership.
+ if a then
+  perform 1 from public.platform_admins where user_id=u for share;
+  if not found or not coalesce(public.is_platform_admin(),false) then raise exception 'Access denied' using errcode='42501'; end if;
+ elsif coalesce(public.is_platform_admin(),false) or not bite_growth_internal.owner_of(p_property,u) then
+  raise exception 'Access denied' using errcode='42501';
+ end if;
  rev:=coalesce(s.revision,0);
  if p_expected_revision is distinct from rev then raise exception 'Refresh review before saving' using errcode='40001'; end if;
  if p_action='submit' then
