@@ -1,0 +1,106 @@
+name: V1 publication scoped native Auth RLS
+on:
+  push:
+    branches: [fix/v1-publication-admin-lock-native-20261208]
+    paths:
+      - '.github/workflows/v1-publication-native-acceptance.yml'
+      - 'scripts/v1_publication_native_acceptance.mjs'
+      - 'docs/sql/property_public_presence_candidate.sql'
+      - 'docs/sql/property_stay_preview_mapping_candidate.sql'
+      - 'docs/sql/universal_property_directory_candidate.sql'
+permissions:
+  contents: read
+jobs:
+  native-publication:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BITE_OWNER_PRO_DISPOSABLE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: e332cb55f9c703cb99387f50e00c0ad0d95744c7
+          path: qa-growth
+          persist-credentials: false
+      - name: Configure the disposable runner directory
+        run: printf 'BITE_STACK_DIR=%s/bite-owner-pro-ci\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Install locked local-only test dependency
+        run: npm ci --prefix scripts/fixtures/owner-pro-supabase --ignore-scripts --no-audit --no-fund
+      - name: Prepare empty local native Supabase (no linked project)
+        run: |
+          set -euo pipefail
+          mkdir -p "$BITE_STACK_DIR"
+          supabase --workdir "$BITE_STACK_DIR" init
+          python - <<'PY'
+          import os, pathlib, re
+          path = pathlib.Path(os.environ['BITE_STACK_DIR']) / 'supabase/config.toml'
+          source = path.read_text()
+          source = re.sub(r'^project_id = .*$', 'project_id = "bite-owner-pro-ci"', source, flags=re.M)
+          source = source.replace('# auto_expose_new_tables = true', 'auto_expose_new_tables = false')
+          source = source.replace('[db.seed]\n# If enabled, seeds the database after migrations during a db reset.\nenabled = true', '[db.seed]\n# No copied or default seed data.\nenabled = false')
+          path.write_text(source)
+          PY
+          supabase --workdir "$BITE_STACK_DIR" start -x realtime,imgproxy,postgres-meta,studio,logflare,vector,supavisor >"$RUNNER_TEMP/owner-pro-stack.log" 2>&1
+          supabase --workdir "$BITE_STACK_DIR" status -o json >"$RUNNER_TEMP/owner-pro-local-credentials.json"
+          chmod 600 "$RUNNER_TEMP/owner-pro-local-credentials.json"
+      - name: Block and prove container internet egress is denied
+        run: bash scripts/owner_pro_supabase_network.sh
+      - name: Apply catalog, reviewed migrations and pinned disposable correction candidates
+        env:
+          BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+        run: node scripts/owner_pro_supabase_bootstrap.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
+      - name: Execute remaining new publication HTTP and targeted ACL regression only
+        env:
+          BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+          BITE_PUBLICATION_REMAINING_ONLY: '1'
+          BITE_PUBLICATION_RESTAURANT_ONLY: '1'
+        run: node scripts/v1_publication_native_acceptance.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
+      - name: Preserve synthetic integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v1-publication-native-${{ github.sha }}
+          path: artifacts/owner-professional-supabase/*.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop and discard the isolated services
+        if: always()
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$BITE_OWNER_PRO_DISPOSABLE" == 1 && "$BITE_STACK_DIR" == "$RUNNER_TEMP/bite-owner-pro-ci" ]]
+          trap 'rm -f "$RUNNER_TEMP/owner-pro-local-credentials.json" "$RUNNER_TEMP/owner-pro-edge.pid"' EXIT
+          if [ -f "$RUNNER_TEMP/owner-pro-edge.pid" ]; then kill "$(cat "$RUNNER_TEMP/owner-pro-edge.pid")" 2>/dev/null || true; fi
+          # The runner owns this isolated stack only. Keep the egress restriction
+          # in place during cleanup; never target a linked or hosted project.
+          if ! supabase --workdir "$BITE_STACK_DIR" stop --no-backup; then
+            sleep 2
+            if ! supabase --workdir "$BITE_STACK_DIR" stop --no-backup; then
+              echo 'CLI stop failed twice; discard only the named disposable stack.'
+              names=$(docker ps -a --format '{{.Names}}')
+              while IFS= read -r name; do
+                if [[ "$name" =~ ^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$ ]]; then docker rm -f -- "$name"; fi
+              done <<< "$names"
+            fi
+          fi
+          names=$(docker ps -a --format '{{.Names}}')
+          if grep -Eq '^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$' <<< "$names"; then
+            echo 'Disposable stack containers still exist' >&2
+            exit 1
+          fi
+          volumes=$(docker volume ls --format '{{.Name}}')
+          while IFS= read -r name; do
+            if [[ "$name" =~ ^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$ ]]; then docker volume rm -- "$name"; fi
+          done <<< "$volumes"
+          networks=$(docker network ls --format '{{.Name}}')
+          if grep -Fxq 'supabase_network_bite-owner-pro-ci' <<< "$networks"; then
+            docker network rm supabase_network_bite-owner-pro-ci
+          fi

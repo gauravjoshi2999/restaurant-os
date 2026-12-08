@@ -8,6 +8,7 @@
  const capabilities=Object.freeze({super_admin:Object.freeze([...primary.map(x=>x[0]),...secondary.map(x=>x[0])])});
  const custom=new Set(['overview','restaurants','orders','financials','platform-commission','platform-reports']);
  let ctx=null,serial=0,actor=null,current='overview',rows=[],offset=0,total=0,filter='all',search='',restaurantFilter='',tab='payments',detail=null,commission=null,report=null,commissionRequest=0,refreshTimer=null;
+ let businessView=false,businessType='all',businessSearch='',businessOffset=0,businessTotal=0,businessRows=0;
  const $=id=>document.getElementById(id);
  const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=v=>v==null?'Awaiting confirmation':new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR',maximumFractionDigits:2}).format(Number(v));
@@ -60,13 +61,14 @@
  async function open(id){
   if(!authorized()||!allowed(ctx.getAccess().role).includes(id))return;
   clearTimeout(refreshTimer);mount();const changed=current!==id;current=id;selectNav();if(changed)$('saMore').open=false;
-  if(changed){offset=0;filter='all';search='';restaurantFilter='';detail=null;document.querySelectorAll('.sa-workspace').forEach(n=>n.replaceChildren());document.querySelectorAll('.sa-advanced').forEach(n=>n.open=false);}
+  if(changed){businessView=false;businessType='all';businessSearch='';businessOffset=0;businessTotal=0;businessRows=0;offset=0;filter='all';search='';restaurantFilter='';detail=null;document.querySelectorAll('.sa-workspace').forEach(n=>n.replaceChildren());document.querySelectorAll('.sa-advanced').forEach(n=>n.open=false);}
   if(!custom.has(id))return;
   const token=++serial;
   try{
    if(id==='overview')await home(token);
    else if(id==='platform-commission')await commissions(token);
    else if(id==='platform-reports')await reports(token);
+   else if(id==='restaurants'&&businessView)await showBusinesses(token);
    else await listing(token);
   }catch(error){if(valid(token))failed(id,error);}
  }
@@ -93,6 +95,36 @@
   const readinessHost=document.createElement('div');readinessHost.id='saPilotReadiness';readinessHost.dataset.saUi='';
   host(current).append(readinessHost);
   void root.BitePilotReadiness?.mount?.({client:ctx.sb,container:readinessHost,isCurrent:()=>valid(token)&&current==='overview'});
+ }
+ async function showBusinesses(token){
+  loading(current,'All businesses');
+  const actions=button('Restaurant reviews','business-legacy')+button('Refresh','refresh');
+  try{
+   const data=await checked(ctx.sb.rpc('bite_admin_property_directory_v1',{p_type:businessType,p_search:businessSearch,p_offset:businessOffset}));
+   if(!valid(token)||current!=='restaurants'||!businessView)return;
+   if(!data||!Array.isArray(data.rows)||!Number.isSafeInteger(data.total_count)||data.total_count<0||data.rows.length>25)throw Error('Property directory response is incomplete.');
+   businessTotal=data.total_count;businessRows=data.rows.length;
+   const types=[['all','All types'],['restaurant','Restaurant Only'],['hotel','Hotel Only'],['hybrid','Hotel + Restaurant']];
+   const typeName=t=>types.find(x=>x[0]===t)?.[1]||'Unknown type';
+   const cards=data.rows.map(p=>{
+    const outletCount=p.outlet_count,publicCount=p.published_outlet_count,roomCount=p.configured_public_room_types,ownerCount=p.active_owner_count;
+    if(![outletCount,publicCount,roomCount,ownerCount].every(x=>Number.isSafeInteger(x)&&x>=0)||publicCount>outletCount||!Array.isArray(p.outlets))throw Error('Property directory status is incomplete.');
+    const food=p.business_type==='hotel'?'Not applicable':outletCount===0?'Outlet link required':publicCount+' of '+outletCount+' published';
+    const hotel=p.business_type==='restaurant'?'Not applicable':roomCount===0?'No public room types configured':roomCount+' public room type(s) configured · publication not verified';
+    return '<article class="sa-record"><div class="sa-record-top"><div><h2>'+esc(p.name)+'</h2><p>'+esc(typeName(p.business_type))+'</p></div>'+pill(ownerCount===1?'Owner linked':ownerCount===0?'Owner access missing':'Multiple owner assignments')+'</div><dl>'+field('Registered',when(p.created_at))+field('Restaurant listing',food)+field('Hotel listing',hotel)+'</dl>'+button('Public presence / review','business-presence',p.id)+p.outlets.map(o=>'<div class="sa-record-bottom"><span>'+esc(o.name)+' · '+esc(o.onboarding_status)+' · '+(o.published===true?'Published':'Not published')+'</span>'+button('Review outlet','detail','restaurants:'+o.id)+'</div>').join('')+(outletCount>p.outlets.length?'<p class="sa-footnote">More outlets are available in Restaurant reviews.</p>':'')+'</article>';
+   }).join('');
+   host(current).innerHTML=heading('All businesses','Registered properties · marketplace status is separate',actions)+'<form id="saBusinessFilters" class="sa-filters"><label>Business type<select name="type">'+types.map(([v,l])=>'<option value="'+v+'" '+(businessType===v?'selected':'')+'>'+l+'</option>').join('')+'</select></label><label>Search property<input name="search" type="search" maxlength="120" value="'+esc(businessSearch)+'"></label><button class="btn secondary" type="submit">Apply</button></form>'+status()+'<div class="sa-records">'+(cards||'<div class="sa-card sa-empty">No matching registered properties.</div>')+'</div><div class="sa-pagination">'+button('Previous','business-previous')+'<span>'+(businessRows===0?'0 records':(businessOffset+1)+'–'+Math.min(businessOffset+businessRows,businessTotal)+' of '+businessTotal)+'</span>'+button('Next','business-next')+'</div><p class="sa-footnote">Restaurant reviews also retain legacy outlets that are not linked to a property. Hotel room configuration alone does not establish owner consent, approval, or current availability.</p>';
+   const prev=host(current).querySelector('[data-sa-action=business-previous]'),next=host(current).querySelector('[data-sa-action=business-next]');
+   if(prev)prev.disabled=businessOffset===0;if(next)next.disabled=businessOffset+businessRows>=businessTotal;
+  }catch(error){
+   if(valid(token)&&current==='restaurants'&&businessView)host(current).innerHTML=heading('All businesses','Property directory unavailable',actions)+'<div class="sa-card sa-error" role="alert">'+esc(error.message||'Directory unavailable. Retry or open Restaurant reviews.')+'</div>'+status();
+  }
+ }
+ async function showBusinessPresence(id){
+  if(!authorized()||current!=='restaurants'||!businessView)return;
+  detail={kind:'business-presence',id};const token=++serial;const h=host(current);h.innerHTML=heading('Public presence','Verify listing states independently',button('Back to businesses','back'))+'<div class="sa-card" id="saBusinessPresence"></div>'+status();
+  const target=$('saBusinessPresence');if(!root.BitePublicPresence){target.textContent='Public presence controller unavailable. Refresh.';return;}
+  root.BitePublicPresence.mount(target,{client:ctx.sb,propertyId:id,isAdmin:true,isCurrent:()=>valid(token)&&current==='restaurants'&&businessView&&detail?.id===id,onReview:rid=>showDetail('restaurants',rid)});
  }
  async function listing(token){
   const type=current==='financials'?tab:current;
@@ -131,7 +163,7 @@
   const choices=type==='orders'&&filter!=='delayed'?(ctx.getState().restaurants||[]).filter(r=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(r?.id)&&typeof r?.name==='string').sort((a,b)=>a.name.localeCompare(b.name)):[];
   const restaurantPicker=type==='orders'&&filter!=='delayed'?'<label>Restaurant<select name="restaurant"><option value="">All restaurants</option>'+choices.map(r=>'<option value="'+esc(r.id)+'" '+(restaurantFilter===r.id?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label>':'';
   const tabs=current==='financials'?'<div class="sa-tabs" role="tablist" aria-label="Financial records">'+['payments','settlements','refunds'].map(t=>'<button type="button" role="tab" aria-selected="'+(tab===t)+'" data-sa-tab="'+t+'">'+t[0].toUpperCase()+t.slice(1)+'</button>').join('')+'</div>':'';
-  host(current).innerHTML=heading(titles[type],type==='orders'?'Website orders · Monitoring':type==='restaurants'?'Review restaurants and help owners sign in':'Collection, refunds and bank payouts have separate statuses')+tabs+'<form id="saListFilters" class="sa-filters"><label>Status<select name="filter">'+options.map(([v,l])=>'<option value="'+v+'" '+(v===filter?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+restaurantPicker+(['restaurants','orders'].includes(type)&&!(type==='orders'&&filter==='delayed')?'<label class="sa-search">'+(type==='restaurants'?'Search restaurant':'Search order code')+'<input name="search" type="search" maxlength="80" value="'+esc(search)+'" placeholder="Type to search"></label>':'')+'<button class="btn secondary" type="submit">Apply</button></form>'+(type==='orders'&&filter==='delayed'?'<p class="sa-footnote">Delayed orders use a platform-wide server alert rule. Restaurant and order-code filters are not applied to this view.</p>':'')+status()+'<div class="sa-records">'+(rows.length?rows.map(r=>record(type,r)).join(''):'<div class="sa-card sa-empty">No matching records.</div>')+'</div>'+pagination()+(['restaurants','financials'].includes(current)?button('More management tools','advanced',current):'');pageButtons();
+  host(current).innerHTML=heading(titles[type],type==='orders'?'Website orders · Monitoring':type==='restaurants'?'Review restaurants and help owners sign in':'Collection, refunds and bank payouts have separate statuses',type==='restaurants'?button('All businesses','businesses')+button('Refresh','refresh'):button('Refresh','refresh'))+tabs+'<form id="saListFilters" class="sa-filters"><label>Status<select name="filter">'+options.map(([v,l])=>'<option value="'+v+'" '+(v===filter?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+restaurantPicker+(['restaurants','orders'].includes(type)&&!(type==='orders'&&filter==='delayed')?'<label class="sa-search">'+(type==='restaurants'?'Search restaurant':'Search order code')+'<input name="search" type="search" maxlength="80" value="'+esc(search)+'" placeholder="Type to search"></label>':'')+'<button class="btn secondary" type="submit">Apply</button></form>'+(type==='orders'&&filter==='delayed'?'<p class="sa-footnote">Delayed orders use a platform-wide server alert rule. Restaurant and order-code filters are not applied to this view.</p>':'')+status()+'<div class="sa-records">'+(rows.length?rows.map(r=>record(type,r)).join(''):'<div class="sa-card sa-empty">No matching records.</div>')+'</div>'+pagination()+(['restaurants','financials'].includes(current)?button('More management tools','advanced',current):'');pageButtons();
  }
  function record(type,r){
   const id=type==='payments'?r.order_id:r.id;
@@ -212,14 +244,18 @@
  }
  function labelTables(id){for(const table of $(id)?.querySelectorAll('table')||[]){const labels=[...table.querySelectorAll('thead th')].map(t=>t.textContent);for(const row of table.querySelectorAll('tbody tr'))[...row.children].forEach((cell,i)=>cell.dataset.saLabel=labels[i]||'Details');}}
  async function navigate(id){if(!authorized()||!allowed(ctx.getAccess().role).includes(id))return;$('saMore').open=false;await ctx.navigate(id);}
- function clear(){restoreLanguage();serial++;commissionRequest++;clearTimeout(refreshTimer);actor=null;current='overview';tab='payments';offset=0;filter='all';search='';restaurantFilter='';rows=[];detail=null;commission=null;report=null;document.querySelectorAll('.sa-workspace').forEach(n=>n.replaceChildren());$('saMore')?.removeAttribute('open');if($('saAccount'))$('saAccount').textContent='';}
+ function clear(){businessView=false;businessType='all';businessSearch='';businessOffset=0;businessTotal=0;businessRows=0;restoreLanguage();serial++;commissionRequest++;clearTimeout(refreshTimer);actor=null;current='overview';tab='payments';offset=0;filter='all';search='';restaurantFilter='';rows=[];detail=null;commission=null;report=null;document.querySelectorAll('.sa-workspace').forEach(n=>n.replaceChildren());$('saMore')?.removeAttribute('open');if($('saAccount'))$('saAccount').textContent='';}
  function init(config){ctx=config;setInterval(()=>{if(authorized()&&document.visibilityState==='visible'&&['overview','orders','financials'].includes(current)&&!detail&&!document.activeElement?.closest('form'))void open(current);},60000);document.addEventListener('click',async e=>{
   const el=e.target.closest('[data-sa-route],[data-sa-attention],[data-sa-tab],[data-sa-action]');if(!el||!el.closest('[data-sa-ui]')||!authorized())return;
   if(el.dataset.saRoute){await navigate(el.dataset.saRoute);return;}
   if(el.dataset.saAttention){const dest=el.dataset.saAttention,f=el.dataset.filter;if(dest==='financials')tab=f;await navigate(dest);if(dest==='financials'){filter=f==='refunds'?'followup':f==='settlements'?'pending':'all';offset=0;await open(dest);}else if(f!=='all'){filter=f;offset=0;await open(dest);}return;}
   if(el.dataset.saTab){tab=el.dataset.saTab;filter='all';offset=0;detail=null;await open('financials');return;}
   const action=el.dataset.saAction,id=el.dataset.id;
-  if(['refresh','back'].includes(action)){detail=null;await open(current);}
+  if(action==='businesses'){businessView=true;businessType='all';businessSearch='';businessOffset=0;detail=null;await open('restaurants');}
+  else if(action==='business-presence'){await showBusinessPresence(id);}
+  else if(action==='business-legacy'){businessView=false;detail=null;offset=0;filter='all';search='';await open('restaurants');}
+  else if(action==='business-next'||action==='business-previous'){businessOffset=Math.max(0,businessOffset+(action==='business-next'?25:-25));await open('restaurants');}
+  else if(['refresh','back'].includes(action)){detail=null;await open(current);}
   else if(action==='detail'){const split=id.indexOf(':');await showDetail(id.slice(0,split),id.slice(split+1));}
   else if(action==='next'||action==='previous'){offset=Math.max(0,offset+(action==='next'?25:-25));await open(current);}
   else if(action==='advanced')await advanced(id);
@@ -235,7 +271,8 @@
   else if(action==='logout')await ctx.logout();
  });
  document.addEventListener('submit',async e=>{if(!e.target.closest('[data-sa-ui]')||!authorized())return;const f=e.target;
-  if(!['saListFilters','saRequestChanges','saCommissionForm','saReportForm'].includes(f.id))return;e.preventDefault();
+  if(!['saListFilters','saRequestChanges','saCommissionForm','saReportForm','saBusinessFilters'].includes(f.id))return;e.preventDefault();
+  if(f.id==='saBusinessFilters'){if(current!=='restaurants'||!businessView)return;businessType=f.elements.type.value;businessSearch=f.elements.search.value.trim();businessOffset=0;await open(current);return;}
   if(f.id==='saListFilters'){filter=f.elements.filter.value;search=(filter==='delayed'?'':f.elements.search?.value||'').trim();restaurantFilter=current==='orders'&&filter!=='delayed'?(f.elements.restaurant?.value||''):'';offset=0;await open(current);}
   else if(f.id==='saRequestChanges'){e.submitter.disabled=true;try{await review('request_changes',f.elements.note.value.trim());}finally{e.submitter.disabled=false;}}
   else if(f.id==='saCommissionForm')await saveCommission(f,e.submitter);
