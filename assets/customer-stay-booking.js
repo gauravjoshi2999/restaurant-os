@@ -4,6 +4,9 @@
   const dialog = document.getElementById('biteStayBooking');
   if (dialog?.dataset.rollout !== 'enabled' || typeof dialog.showModal !== 'function' || typeof sb === 'undefined' || !sb) return;
   const client = sb;
+  const params=new URLSearchParams(window.location.search);
+  const targetParam=params.get('direct')==='1'?null:params.get('stay_property');
+  const targetProperty=typeof targetParam==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(targetParam)?targetParam.toLowerCase():null;
 
   const searchForm = dialog.querySelector('[data-stay-search]');
   const requestForm = dialog.querySelector('[data-stay-request]');
@@ -256,7 +259,9 @@
       p_adults: Number(fields.get('adults')), p_children: Number(fields.get('children'))
     };
     try {
-      const offers = await rpc('bite_public_stay_availability', query);
+      if(targetParam!==null&&!targetProperty){setStatus('Invalid hotel link. Open Book Hotels from the BITE home page.');return;}
+      const offers = await rpc(targetProperty?'bite_public_target_stay_offers_v1':'bite_public_stay_availability',targetProperty?{...query,p_property:targetProperty}:query);
+      if(!Array.isArray(offers)||(targetProperty&&offers.some(o=>o.property_id!==targetProperty)))throw Error('Hotel offer scope unavailable.');
       if (version !== searchVersion || !dialog.open) return;
       setStatus(offers.length ? '' : 'No rooms are available for these dates and guest counts.');
       destinationField.hidden = !offers.length;
@@ -322,7 +327,8 @@
     searchForm.elements.arrival.max = indianDate(365);
     if (searchForm.elements.arrival.value < indianDate()) searchForm.elements.arrival.value = indianDate();
     updateDeparture();
-    dialog.showModal();
+    if(!dialog.open)dialog.showModal();
+    if(targetProperty)setStatus('Showing this hotel only. Choose dates and guest counts.');
     window.syncBiteBodyLock?.();
     void refreshHistory();
   }
@@ -351,4 +357,5 @@
     control.addEventListener('click', openBooking);
     control.hidden = false;
   }
+  if(targetProperty)openBooking();
 })();
