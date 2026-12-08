@@ -499,6 +499,16 @@
  function bookingWelcomeText(draft,location){
   return draft.base+'\n\nHotel location: '+bookingMapsUrl(location);
  }
+ // Manual external launch is not evidence that WhatsApp opened or delivered.
+ function requestBookingWhatsApp(draft,location,consent,openWindow){
+  if(consent!==true)throw Error('Guest contact permission is required.');
+  if(!draft||typeof draft.phone!=='string'||!/^[1-9]\d{7,14}$/.test(draft.phone))throw Error('Guest WhatsApp number unavailable.');
+  const message=bookingWelcomeText(draft,location);
+  try{
+   openWindow('https://wa.me/'+draft.phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+   return 'requested_not_confirmed';
+  }catch{return 'manual_copy';}
+ }
  function bookingMapStorageKey(userId,propertyId){
   if(!userId||!propertyId)return '';
   return 'bite_booking_map:'+encodeURIComponent(userId)+':'+encodeURIComponent(propertyId);
@@ -515,16 +525,25 @@
   if(url)root.localStorage.setItem(key,url);else root.localStorage.removeItem(key);
   return url;
  }
- function showBookingWelcome(draft){
+ function showBookingWelcome(draft,stayId){
   const scope=identity();
   editor('<section class="bh-form"><h2>Welcome message</h2><p>Review the hotel location and guest number before opening WhatsApp. No message is sent automatically.</p><label class="bh-field"><span>Verified hotel Maps link</span><input type="url" data-welcome-map value="'+esc(draft.map)+'" placeholder="Paste the hotel Google Maps link"></label><p class="bh-note">The suggested search link may not identify the exact hotel. Open it and verify or replace it with the correct pin.</p><div class="bh-actions"><button type="button" class="btn secondary" data-welcome-location>Open location</button></div><label class="bh-check"><input type="checkbox" data-welcome-confirm> I verified the hotel location and have permission to contact this guest.</label><label class="bh-field"><span>Message preview</span><textarea rows="12" readonly data-welcome-text></textarea></label><p>Guest WhatsApp number: '+esc(draft.phone?'+'+draft.phone:'Not verified — update guest contact or copy manually')+'</p><div class="bh-actions"><button type="button" class="btn secondary" data-welcome-copy disabled>Copy message</button><button type="button" class="btn" data-welcome-send disabled>Open WhatsApp</button>'+btn('close-editor','Close')+'</div>'+notice()+'</section>');
   const box=$('bhActionEditor'),field=box.querySelector('[data-welcome-map]'),check=box.querySelector('[data-welcome-confirm]'),preview=box.querySelector('[data-welcome-text]'),copy=box.querySelector('[data-welcome-copy]'),send=box.querySelector('[data-welcome-send]'),msg=box.querySelector('.bh-message');
-  const current=()=>box.isConnected&&identity()===scope&&has('reservations')&&['owner','manager'].includes(prop()?.role);
-  function refresh(){let value='';try{value=bookingWelcomeText(draft,field.value)}catch{}preview.value=value||draft.base;copy.disabled=!value||!check.checked;send.disabled=copy.disabled||!draft.phone;}
+  const current=()=>{
+   if(!workspaceReady||!box.isConnected||$('bhActionEditor')!==box||!$('reservations')?.classList.contains('active')||identity()!==scope||!has('reservations')||!['owner','manager'].includes(prop()?.role))return false;
+   try{const latest=bookingWelcome(data,prop(),stayId);return latest.phone===draft.phone&&latest.base===draft.base&&latest.map===draft.map;}catch{return false;}
+  };
+  function requireCurrent(){
+   if(current())return true;
+   check.checked=false;preview.value='';copy.disabled=send.disabled=true;
+   msg.textContent='Booking or access changed. Reopen the reservation before sharing.';
+   return false;
+  }
+  function refresh(){if(!requireCurrent())return;let value='';try{value=bookingWelcomeText(draft,field.value)}catch{}preview.value=value||draft.base;copy.disabled=!value||!check.checked;send.disabled=copy.disabled||!draft.phone;}
   field.addEventListener('input',()=>{check.checked=false;refresh()});check.addEventListener('change',refresh);refresh();
-  box.querySelector('[data-welcome-location]').addEventListener('click',()=>{if(!current())return;try{bookingWelcomeText(draft,field.value);root.open(new URL(field.value).href,'_blank','noopener,noreferrer')}catch(e){msg.textContent=e.message}});
-  copy.addEventListener('click',async()=>{if(!current()||!check.checked)return;try{await navigator.clipboard.writeText(bookingWelcomeText(draft,field.value));if(current())msg.textContent='Copied. Send only to the confirmed booking guest.'}catch(e){if(current()){preview.select();msg.textContent='Select and copy the message manually.'}}});
-  send.addEventListener('click',()=>{if(!current()||!check.checked||!draft.phone)return;try{const text=bookingWelcomeText(draft,field.value);root.open('https://wa.me/'+draft.phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer');msg.textContent='WhatsApp opened or requested. Check the recipient and tap Send there.'}catch(e){msg.textContent=e.message}});
+  box.querySelector('[data-welcome-location]').addEventListener('click',()=>{if(!requireCurrent())return;try{bookingWelcomeText(draft,field.value);root.open(new URL(field.value).href,'_blank','noopener,noreferrer')}catch(e){msg.textContent=e.message}});
+  copy.addEventListener('click',async()=>{if(!requireCurrent()||!check.checked)return;try{await navigator.clipboard.writeText(bookingWelcomeText(draft,field.value));if(requireCurrent())msg.textContent='Copied. Send only to the confirmed booking guest.'}catch(e){if(requireCurrent()){preview.select();msg.textContent='Select and copy the message manually.'}}});
+  send.addEventListener('click',()=>{if(!requireCurrent()||!check.checked||!draft.phone)return;try{const outcome=requestBookingWhatsApp(draft,field.value,check.checked,(...args)=>root.open(...args));if(outcome==='manual_copy'){preview.select();msg.textContent='WhatsApp could not be opened. Copy the message manually; no delivery is confirmed.';}else msg.textContent='WhatsApp opened or requested. Check the recipient and tap Send there.';}catch(e){msg.textContent=e.message}});
  }
  // Only open copies belonging to the guest on this saved reservation.
  function reservationDocumentGuest(workspace,property,stayId){
@@ -1112,7 +1131,7 @@
      if(!has('reservations')||!['owner','manager'].includes(prop()?.role))throw Error('Reservation access required.');
      const scope=identity(),fresh=await reload(false);if(!fresh||scope!==identity()||!$('reservations')?.classList.contains('active'))return;
      if(!has('reservations'))throw Error('Reservation access required.');
-     showBookingWelcome(bookingWelcome(data,prop(),id));
+     showBookingWelcome(bookingWelcome(data,prop(),id),id);
    }
    else if(action==='booking-advance-receipt'){
      if(!has('reservations')||!has('folios')||!['owner','manager'].includes(prop()?.role))throw Error('Booking payment access is required.');
@@ -1531,6 +1550,6 @@
  }
  function clear(){root.BiteOwnerSubscription?.clear();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
  async function refreshContext(switchOutlet=false){const id=prop()?.id;await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===id)||null;applyShell();if(switchOutlet)await ctx.switchProperty(id)}
- root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,bookingMapsUrl,readSavedBookingMap,saveBookingMap,reservationDocumentGuest,packageRoomRates,inclusivePackageQuote,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
+ root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,requestBookingWhatsApp,bookingMapsUrl,readSavedBookingMap,saveBookingMap,reservationDocumentGuest,packageRoomRates,inclusivePackageQuote,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
   getTabs:()=>C.tabs(prop(),restaurantAccess()).filter(t=>t.page==='more'||allowed()?.includes(t.page)),getMore:()=>[...C.hotel,...C.restaurant,...C.common,['settings','Settings','membership']].filter(r=>allowed()?.includes(r[0])).map(([page,label])=>[page,page==='expenses'&&expenseOnly()?'Record expense':label,'Open '+label,'›'])};
 })(typeof window!=='undefined'?window:globalThis);

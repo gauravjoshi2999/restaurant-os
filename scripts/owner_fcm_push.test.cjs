@@ -135,3 +135,23 @@ test('actual native sync uses captured outlet and never records token state from
  assert.equal(await pending,false);assert.equal(h.context.readPushSyncState().token,null);assert.equal(h.context.readPushSyncState().restaurantId,null);assert.equal(h.context.readPushSyncState().lastSync,0);
  const ok=pushSyncHarness();assert.equal(await ok.context.syncOwnerPushToken(true),true);assert.equal(ok.context.readPushSyncState().restaurantId,'restaurant-a');assert.equal(ok.calls.filter(c=>c.kind==='register').length,1);
 });
+
+test('P082 new paid notification body carries read-only Open, distinct from Accept and Reject',()=>{
+ assert.match(androidPatch,/\.setContentIntent\(activityIntent\(id,restaurant,isApproval\?"Approval":\(isOrder\|\|isPaymentConfirmed\)\?"Open":null\)\)/);
+ assert.match(androidPatch,/\("Open"\.equals\(action\)\|\|"Accepted"\.equals\(action\)\|\|"Rejected"\.equals\(action\)\)/);
+ assert.match(html,/if\(pending\.action==='Open'&&professional\)\{await openTarget\('all'\);return;\}/);
+});
+
+test('P082 payment-confirmed FCM routes read-only and preserves background open envelopes',()=>{
+ assert.match(androidPatch,/boolean isPaymentConfirmed="bite_payment_confirmed"\.equals\(data\.get\("event_type"\)\)/);
+ assert.match(androidPatch,/if\(\(isOrder\|\|isPaymentConfirmed\)&&\(id==null\|\|restaurant==null/);
+ assert.match(androidPatch,/if\(isOrder\)\{\s*NotificationCompat\.Action accept/);
+ const bridge=androidPatch.slice(androidPatch.indexOf('public void consumeOrderAction'),androidPatch.indexOf('// A pre-payment request'));
+ const generic=bridge.slice(bridge.indexOf('// Background FCM notification payloads'));
+ assert.match(generic,/"bite_order"\.equals\(event\)\|\|"bite_payment_confirmed"\.equals\(event\)/);
+ assert.match(generic,/validFcmNotificationId\(orderId\)&&validFcmNotificationId\(restaurantId\)/);
+ assert.match(generic,/result\.put\("action","Open"\)/);
+ assert.doesNotMatch(generic,/result\.put\("action",action\)/);
+ assert.match(generic,/clearFcmNotificationTarget\(intent\)/);
+ assert.match(androidPatch,/"orders"\.equals\(intent\.getStringExtra\("screen"\)\)&&"bite_approval_request"\.equals\(intent\.getStringExtra\("event_type"\)\)/);
+});

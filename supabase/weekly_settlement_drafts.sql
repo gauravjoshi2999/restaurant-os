@@ -84,6 +84,9 @@ declare
   v_refunds numeric(14,2);
   v_net numeric(14,2);
   v_count integer;
+  v_missing_fee integer;
+  v_updated integer;
+  v_items jsonb;
 begin
   if auth.uid() is null or not public.is_platform_admin() then
     raise exception 'Only a signed-in RestaurantOS Super Admin can prepare settlement drafts.';
@@ -110,38 +113,58 @@ begin
     raise exception 'A settlement draft already exists for this restaurant and week.';
   end if;
 
-  if exists (
-    select 1
+  -- Lock eligible orders and financial rows in stable order. Reconciliation
+  -- updates the same financial rows, so it cannot change values mid-draft.
+  -- Snapshot once: totals and items must never use independent live scans.
+  select count(*),
+    count(*) filter (where locked.provider_fee_actual is null),
+    coalesce(sum(locked.order_amount),0),
+    coalesce(sum(locked.commission_amount),0),
+    coalesce(sum(locked.provider_fee_actual),0),
+    coalesce(sum(locked.refund_amount),0),
+    coalesce(jsonb_agg(to_jsonb(locked) order by locked.order_financial_id),'[]'::jsonb)
+  into v_count, v_missing_fee, v_gross, v_commission, v_gateway, v_refunds, v_items
+  from (
+    select f.id as order_financial_id,
+      round(f.food_subtotal - f.restaurant_discount,2) as order_amount,
+      f.commission_amount, f.provider_fee_actual,
+      f.refund_amount_actual as refund_amount
     from public.order_financials f
     join public.orders o on o.id = f.order_id
     where f.restaurant_id = p_restaurant_id
       and f.channel = 'Own Platform'
       and o.status = 'Completed'
       and f.payment_status = 'paid'
-      and o.order_date::date between p_period_start and p_period_end
-      and f.provider_fee_actual is null
-  ) then
+      and (o.order_date at time zone 'Asia/Kolkata')::date between p_period_start and p_period_end
+      and f.settlement_status in ('not_ready','unsettled')
+    order by f.id
+    for no key update of f, o
+  ) locked;
+
+  if v_missing_fee > 0 then
     raise exception 'At least one eligible order is missing its actual payment gateway fee. Record the real fee before preparing settlement.';
   end if;
 
-  select
-    count(*),
-    coalesce(sum(f.food_subtotal - f.restaurant_discount),0),
-    coalesce(sum(f.commission_amount),0),
-    coalesce(sum(f.provider_fee_actual),0),
-    coalesce(sum(f.refund_amount_actual),0)
-  into v_count, v_gross, v_commission, v_gateway, v_refunds
-  from public.order_financials f
-  join public.orders o on o.id = f.order_id
-  where f.restaurant_id = p_restaurant_id
-    and f.channel = 'Own Platform'
-    and o.status = 'Completed'
-    and f.payment_status = 'paid'
-    and o.order_date::date between p_period_start and p_period_end
-    and f.settlement_status in ('not_ready','unsettled');
-
   if v_count = 0 then
     raise exception 'No eligible paid and completed Own Platform orders are available for this week.';
+  end if;
+
+  -- Hold the entire week, not just the disputed order: the unique weekly
+  -- settlement key would otherwise strand that order outside the batch.
+  -- An approved/retryable/in-flight refund is not an actual posted refund.
+  if exists (
+    select 1
+    from jsonb_to_recordset(v_items) as item(order_financial_id uuid)
+    join public.order_financials f on f.id = item.order_financial_id
+    join public.bite_refund_jobs j on j.order_id = f.order_id
+    where (
+      (j.status = 'rejected' and
+        coalesce(j.provider_status,'NOT_INITIATED') in ('NOT_INITIATED','REJECTED','CANCELLED','FAILED'))
+      or (j.status = 'succeeded' and j.provider_status = 'SUCCESS'
+          and f.refund_amount_actual = j.amount)
+    ) is not true
+  ) then
+    raise exception 'A refund requires reconciliation before this settlement week can be drafted.';
   end if;
 
   v_net := round(v_gross - v_commission - v_gateway - v_refunds,2);
@@ -165,27 +188,53 @@ begin
     settlement_id, order_financial_id, order_amount,
     commission_amount, provider_fee_actual, refund_amount
   )
-  select
-    v_settlement_id,
-    f.id,
-    round(f.food_subtotal - f.restaurant_discount,2),
-    f.commission_amount,
-    f.provider_fee_actual,
-    f.refund_amount_actual
-  from public.order_financials f
-  join public.orders o on o.id = f.order_id
-  where f.restaurant_id = p_restaurant_id
-    and f.channel = 'Own Platform'
-    and o.status = 'Completed'
-    and f.payment_status = 'paid'
-    and o.order_date::date between p_period_start and p_period_end
-    and f.settlement_status in ('not_ready','unsettled');
+  select v_settlement_id, item.order_financial_id, item.order_amount,
+    item.commission_amount, item.provider_fee_actual, item.refund_amount
+  from jsonb_to_recordset(v_items) as item(
+    order_financial_id uuid, order_amount numeric, commission_amount numeric,
+    provider_fee_actual numeric, refund_amount numeric
+  );
 
+  -- Defensive compare-and-set: unexpected same-transaction changes must abort
+  -- the entire draft, not publish stale header/item amounts.
   update public.order_financials f
   set settlement_status = 'included'
-  from public.restaurant_settlement_items si
+  from public.restaurant_settlement_items si, public.orders o
   where si.settlement_id = v_settlement_id
-    and si.order_financial_id = f.id;
+    and si.order_financial_id = f.id
+    and o.id = f.order_id
+    and f.restaurant_id = p_restaurant_id
+    and f.channel = 'Own Platform'
+    and o.status = 'Completed'
+    and (o.order_date at time zone 'Asia/Kolkata')::date between p_period_start and p_period_end
+    and f.payment_status = 'paid'
+    and f.settlement_status in ('not_ready','unsettled')
+    and round(f.food_subtotal - f.restaurant_discount,2) = si.order_amount
+    and f.commission_amount = si.commission_amount
+    and f.provider_fee_actual = si.provider_fee_actual
+    and f.refund_amount_actual = si.refund_amount;
+  get diagnostics v_updated = row_count;
+  if v_updated <> v_count then
+    raise exception 'Settlement inputs changed while drafting. No settlement was created; retry after reconciliation.';
+  end if;
+
+  -- Hold the entire week, not just the disputed order: the unique weekly
+  -- settlement key would otherwise strand that order outside the batch.
+  -- An approved/retryable/in-flight refund is not an actual posted refund.
+  if exists (
+    select 1
+    from jsonb_to_recordset(v_items) as item(order_financial_id uuid)
+    join public.order_financials f on f.id = item.order_financial_id
+    join public.bite_refund_jobs j on j.order_id = f.order_id
+    where (
+      (j.status = 'rejected' and
+        coalesce(j.provider_status,'NOT_INITIATED') in ('NOT_INITIATED','REJECTED','CANCELLED','FAILED'))
+      or (j.status = 'succeeded' and j.provider_status = 'SUCCESS'
+          and f.refund_amount_actual = j.amount)
+    ) is not true
+  ) then
+    raise exception 'A refund requires reconciliation before this settlement week can be drafted.';
+  end if;
 
   return v_settlement_id;
 end;
@@ -195,6 +244,52 @@ revoke execute on function public.create_weekly_settlement_draft(uuid,date,date)
   from public, anon;
 grant execute on function public.create_weekly_settlement_draft(uuid,date,date)
   to authenticated;
+
+-- A refund can be created or observed after a weekly draft has been made.
+-- Lock the canonical financial row even if no settlement item exists yet.
+-- This serializes with draft creation without locking the refund job in the
+-- draft reader. Never discard an actual refund or rewrite an issued snapshot.
+create or replace function public.bite_hold_draft_on_refund()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $refund_hold$
+declare
+  v_financial_id uuid;
+  v_refund numeric;
+begin
+  select f.id, f.refund_amount_actual into v_financial_id, v_refund
+  from public.order_financials f
+  where f.order_id = new.order_id
+  for no key update;
+  if not found then return new; end if;
+
+  update public.restaurant_settlements rs
+  set status = 'on_hold'
+  from public.restaurant_settlement_items si
+  where si.settlement_id = rs.id
+    and si.order_financial_id = v_financial_id
+    and rs.status in ('draft','pending','failed')
+    and (
+      v_refund is distinct from si.refund_amount
+      or ((
+        (new.status = 'rejected' and
+          coalesce(new.provider_status,'NOT_INITIATED') in ('NOT_INITIATED','REJECTED','CANCELLED','FAILED'))
+        or (new.status = 'succeeded' and new.provider_status = 'SUCCESS'
+          and v_refund = new.amount)
+      ) is not true)
+    );
+  -- Processing and paid rows are historical/in-flight provider evidence:
+  -- never claim that an external transfer was stopped or reversed.
+  return new;
+end;
+$refund_hold$;
+revoke all on function public.bite_hold_draft_on_refund() from public, anon, authenticated;
+drop trigger if exists bite_hold_draft_on_refund on public.bite_refund_jobs;
+create trigger bite_hold_draft_on_refund
+after insert or update of status, provider_status, amount on public.bite_refund_jobs
+for each row execute function public.bite_hold_draft_on_refund();
 
 commit;
 
