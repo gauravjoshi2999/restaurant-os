@@ -38,7 +38,7 @@ def run():
             assert page.locator('html').get_attribute('lang')=='hi'
             assert page.locator('[data-hi]').evaluate_all('(els)=>els.every(e=>e.textContent===e.dataset.hi)')
             assert page.locator('#step-setup').is_checked() and page.locator('#onboarding').is_checked()
-            assert page.locator('#answer h3').inner_text()=='à¤¤à¤¤à¥à¤à¤¾à¤² à¤®à¤¾à¤¨à¤µ à¤¸à¤®à¥à¤à¥à¤·à¤¾'
+            assert page.locator('#answer h3').inner_text()=='तत्काल मानव समीक्षा'
             assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'),width
             page.locator('#withdraw').click();assert not page.locator('#onboarding').is_checked() and not page.locator('#product_tips').is_checked()
             page.locator('[data-lang=en]').click();assert page.locator('#answer h3').inner_text()=='Urgent human review'
