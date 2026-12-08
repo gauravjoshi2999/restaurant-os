@@ -58,9 +58,10 @@ jobs:
         env:
           BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
         run: node scripts/owner_pro_supabase_bootstrap.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
-      - name: Execute new publication HTTP and catalog checks only
+      - name: Execute remaining new publication HTTP and targeted ACL regression only
         env:
           BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+          BITE_PUBLICATION_REMAINING_ONLY: '1'
         run: node scripts/v1_publication_native_acceptance.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
       - name: Preserve synthetic integration evidence
         if: always()
