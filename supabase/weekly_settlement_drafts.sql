@@ -138,7 +138,7 @@ begin
       and (o.order_date at time zone 'Asia/Kolkata')::date between p_period_start and p_period_end
       and f.settlement_status in ('not_ready','unsettled')
     order by f.id
-    for update of f, o
+    for no key update of f, o
   ) locked;
 
   if v_missing_fee > 0 then
@@ -147,6 +147,24 @@ begin
 
   if v_count = 0 then
     raise exception 'No eligible paid and completed Own Platform orders are available for this week.';
+  end if;
+
+  -- Hold the entire week, not just the disputed order: the unique weekly
+  -- settlement key would otherwise strand that order outside the batch.
+  -- An approved/retryable/in-flight refund is not an actual posted refund.
+  if exists (
+    select 1
+    from jsonb_to_recordset(v_items) as item(order_financial_id uuid)
+    join public.order_financials f on f.id = item.order_financial_id
+    join public.bite_refund_jobs j on j.order_id = f.order_id
+    where (
+      (j.status = 'rejected' and
+        coalesce(j.provider_status,'NOT_INITIATED') in ('NOT_INITIATED','REJECTED','CANCELLED','FAILED'))
+      or (j.status = 'succeeded' and j.provider_status = 'SUCCESS'
+          and f.refund_amount_actual = j.amount)
+    ) is not true
+  ) then
+    raise exception 'A refund requires reconciliation before this settlement week can be drafted.';
   end if;
 
   v_net := round(v_gross - v_commission - v_gateway - v_refunds,2);
@@ -200,6 +218,24 @@ begin
     raise exception 'Settlement inputs changed while drafting. No settlement was created; retry after reconciliation.';
   end if;
 
+  -- Hold the entire week, not just the disputed order: the unique weekly
+  -- settlement key would otherwise strand that order outside the batch.
+  -- An approved/retryable/in-flight refund is not an actual posted refund.
+  if exists (
+    select 1
+    from jsonb_to_recordset(v_items) as item(order_financial_id uuid)
+    join public.order_financials f on f.id = item.order_financial_id
+    join public.bite_refund_jobs j on j.order_id = f.order_id
+    where (
+      (j.status = 'rejected' and
+        coalesce(j.provider_status,'NOT_INITIATED') in ('NOT_INITIATED','REJECTED','CANCELLED','FAILED'))
+      or (j.status = 'succeeded' and j.provider_status = 'SUCCESS'
+          and f.refund_amount_actual = j.amount)
+    ) is not true
+  ) then
+    raise exception 'A refund requires reconciliation before this settlement week can be drafted.';
+  end if;
+
   return v_settlement_id;
 end;
 $$;
@@ -208,6 +244,52 @@ revoke execute on function public.create_weekly_settlement_draft(uuid,date,date)
   from public, anon;
 grant execute on function public.create_weekly_settlement_draft(uuid,date,date)
   to authenticated;
+
+-- A refund can be created or observed after a weekly draft has been made.
+-- Lock the canonical financial row even if no settlement item exists yet.
+-- This serializes with draft creation without locking the refund job in the
+-- draft reader. Never discard an actual refund or rewrite an issued snapshot.
+create or replace function public.bite_hold_draft_on_refund()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $refund_hold$
+declare
+  v_financial_id uuid;
+  v_refund numeric;
+begin
+  select f.id, f.refund_amount_actual into v_financial_id, v_refund
+  from public.order_financials f
+  where f.order_id = new.order_id
+  for no key update;
+  if not found then return new; end if;
+
+  update public.restaurant_settlements rs
+  set status = 'on_hold'
+  from public.restaurant_settlement_items si
+  where si.settlement_id = rs.id
+    and si.order_financial_id = v_financial_id
+    and rs.status in ('draft','pending','failed')
+    and (
+      v_refund is distinct from si.refund_amount
+      or ((
+        (new.status = 'rejected' and
+          coalesce(new.provider_status,'NOT_INITIATED') in ('NOT_INITIATED','REJECTED','CANCELLED','FAILED'))
+        or (new.status = 'succeeded' and new.provider_status = 'SUCCESS'
+          and v_refund = new.amount)
+      ) is not true)
+    );
+  -- Processing and paid rows are historical/in-flight provider evidence:
+  -- never claim that an external transfer was stopped or reversed.
+  return new;
+end;
+$refund_hold$;
+revoke all on function public.bite_hold_draft_on_refund() from public, anon, authenticated;
+drop trigger if exists bite_hold_draft_on_refund on public.bite_refund_jobs;
+create trigger bite_hold_draft_on_refund
+after insert or update of status, provider_status, amount on public.bite_refund_jobs
+for each row execute function public.bite_hold_draft_on_refund();
 
 commit;
 
