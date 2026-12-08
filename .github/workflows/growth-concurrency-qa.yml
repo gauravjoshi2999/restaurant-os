@@ -1,0 +1,52 @@
+name: Growth scoped native concurrency QA
+on:
+  push:
+    branches: [growth/acceptance-concurrency]
+    paths:
+      - '.github/workflows/growth-concurrency-qa.yml'
+      - 'scripts/growth_concurrency_qa.py'
+      - 'docs/sql/g06_public_website_candidate.sql'
+      - 'docs/sql/g06_v1_publication_admin_lock_candidate.sql'
+permissions:
+  contents: read
+jobs:
+  growth-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_growth_concurrency_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_growth_concurrency_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bite_growth_concurrency_qa
+      BITE_GROWTH_DISPOSABLE: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2277a8380b0032773861089cd36f6878ff6e6139
+          path: qa-baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 76ec2db0d517fe28a096ee00a021a103a20523ce
+          path: qa-v1
+          persist-credentials: false
+      - name: Execute only new actual two-session races and before-after regression
+        run: python3 -u scripts/growth_concurrency_qa.py
