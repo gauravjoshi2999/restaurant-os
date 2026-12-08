@@ -5,6 +5,7 @@ const TYPES=['hotel','restaurant','hybrid'];
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const key=u=>'bite_g04_setup:'+u;
 const clean=v=>String(v??'').normalize('NFKC').trim();
+const storage=()=>{try{return root.localStorage;}catch{return null;}};
 const norm=v=>clean(v).toLowerCase();
 const validName=v=>typeof v==='string'&&clean(v).length>0&&clean(v).length<=120&&!/[\x00-\x1f\x7f]/.test(v);
 function enabled(search){const q=new URLSearchParams(search);return q.getAll('bite_growth').length===1&&q.get('bite_growth')==='setup';}
@@ -40,7 +41,7 @@ function forget(storage,s){if(!s)return false;try{storage.removeItem(key(s.user)
 function restore(d,ctx){
  const s=scope(ctx,root.location.search);
  if(!s||s.property)return d;
- const r=recover(root.localStorage,s);
+ const r=recover(storage(),s);
  return ['draft','pending'].includes(r.kind)?{...d,name:r.name,business_type:r.type,capabilities:[...root.BiteCapabilities.defaults[r.type]]}:d;
 }
 function csv(input){
@@ -62,9 +63,9 @@ const HEAD={menu:['name','category','price','dietary_type'],rooms:['number','roo
 function safeText(s,max){return s.length>0&&s.length<=max&&!/^[=+\-@]/.test(clean(s))&&!/[\x00-\x1f\x7f]/.test(s);}
 function price(s){return /^(?:0|[1-9]\d{0,5})(?:\.\d{1,2})?$/.test(s)&&Number(s)>0;}
 function preview(kind,input,existing=null){
- const header=HEAD[kind];if(!header)return {error:'kind',rows:[]};
+ const header=Object.hasOwn(HEAD,kind)?HEAD[kind]:null;if(!header)return {error:'kind',rows:[]};
  let rows;try{rows=csv(input);}catch(e){return {error:e.message,rows:[]};}
- if(rows.length<2||rows[0].map(norm).join(',')!==header.join(','))return {error:'header',rows:[]};
+ if(rows.length<2||rows[0].length!==header.length||rows[0].some((v,i)=>norm(v)!==header[i]))return {error:'header',rows:[]};
  const counts=new Map();for(const r of rows.slice(1))counts.set(norm(r[0]),(counts.get(norm(r[0]))||0)+1);
  const known=Array.isArray(existing)?new Set(existing.map(norm)):null;
  const results=rows.slice(1).map((values,i)=>{
@@ -97,7 +98,7 @@ async function read(ctx,s,kind){
   const r=await ctx.sb.from('restaurants').select('id,onboarding_status,status,is_published,onboarding_rejection_reason').eq('id',s.outlet).maybeSingle();
   return !r.error&&r.data?.id===s.outlet?r.data:null;
  }
- if(kind==='menu'&&!s.outlet||kind==='rooms'&&s.type==='restaurant'||!HEAD[kind])return null;
+ if(kind==='menu'&&!s.outlet||kind==='rooms'&&s.type==='restaurant'||!Object.hasOwn(HEAD,kind))return null;
  const menu=kind==='menu',col=menu?'name':'number';
  const r=await ctx.sb.from(menu?'menu_items':'bite_rooms').select(col).eq(menu?'restaurant_id':'property_id',menu?s.outlet:s.property).limit(1000);
  return !r.error&&Array.isArray(r.data)&&r.data.length<1000&&r.data.every(x=>typeof x[col]==='string')?r.data.map(x=>x[col]):null;
@@ -113,16 +114,16 @@ function mount(host,ctx,draft){
  el('h2','Self-service setup');
  el('p','Use the existing account and Save configuration. No separate registration, import or publish action is created here.');
  if(!s.property){
-  const rec=recover(root.localStorage,s);
+  const rec=recover(storage(),s);
   el('p',rec.kind==='pending'?'An earlier creation request is pending. Keep its original name and type; retry through the existing setup.':rec.kind==='blocked'?'Saved progress cannot be read. Do not create another property until the earlier request is checked.':rec.kind==='draft'?'Saved name/type restored when setup opens. Review business details again.':'You may remember only business name and type on this device. No contact, tax, menu or room file is stored.');
   btn('Remember setup on this device',()=>{
    if(!current())return;
    const f=host.querySelector('form[data-hotel-form="setup"]');
    const type=f?.querySelector('input[name="business_type"]:checked')?.value||draft.business_type;
    const name=f?.querySelector('input[name="name"]')?.value??draft.name;
-   status.textContent=remember(root.localStorage,s,{type,name})?'Name and type saved. Contact/tax details must be reviewed again.':'Not saved. Check pending request or browser storage.';
+   status.textContent=remember(storage(),s,{type,name})?'Name and type saved. Contact/tax details must be reviewed again.':'Not saved. Check pending request or browser storage.';
   });
-  btn('Forget remembered name/type',()=>{if(current())status.textContent=forget(root.localStorage,s)?'Remembered name/type cleared. Existing pending request is untouched.':'Could not clear saved progress.';});
+  btn('Forget remembered name/type',()=>{if(current())status.textContent=forget(storage(),s)?'Remembered name/type cleared. Existing pending request is untouched.':'Could not clear saved progress.';});
  }
  const type=s.type||draft.business_type;
  const list=el('p',type==='hotel'?'Hotel public listing is not verified by this workflow.':!s.outlet?'No verified restaurant outlet linked yet. Account creation does not publish a listing.':'Listing status has not been checked.');
@@ -158,6 +159,7 @@ function mount(host,ctx,draft){
  }
  host.append(box);
 }
-const api={enabled,scope,recover,remember,forget,restore,csv,preview,listing,read,mount};
+function complete(ctx,user){if(enabled(root.location.search)&&ctx.getUser()?.id===user)forget(storage(),{user});}
+const api={enabled,scope,recover,remember,forget,restore,csv,preview,listing,read,mount,complete};
 if(typeof module==='object'&&module.exports)module.exports=api;else root.BiteGrowthSetup=api;
 })(typeof window!=='undefined'?window:globalThis);
