@@ -149,6 +149,24 @@ begin
     raise exception 'No eligible paid and completed Own Platform orders are available for this week.';
   end if;
 
+  -- Hold the entire week, not just the disputed order: the unique weekly
+  -- settlement key would otherwise strand that order outside the batch.
+  -- An approved/retryable/in-flight refund is not an actual posted refund.
+  if exists (
+    select 1
+    from jsonb_to_recordset(v_items) as item(order_financial_id uuid)
+    join public.order_financials f on f.id = item.order_financial_id
+    join public.bite_refund_jobs j on j.order_id = f.order_id
+    where (
+      (j.status = 'rejected' and
+        coalesce(j.provider_status,'NOT_INITIATED') in ('NOT_INITIATED','REJECTED','CANCELLED','FAILED'))
+      or (j.status = 'succeeded' and j.provider_status = 'SUCCESS'
+          and f.refund_amount_actual = j.amount)
+    ) is not true
+  ) then
+    raise exception 'A refund requires reconciliation before this settlement week can be drafted.';
+  end if;
+
   v_net := round(v_gross - v_commission - v_gateway - v_refunds,2);
 
   if v_net < 0 then

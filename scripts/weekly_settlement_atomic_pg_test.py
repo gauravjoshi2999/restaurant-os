@@ -23,6 +23,7 @@ create temp table restaurant_settlement_items(settlement_id uuid,order_financial
 create function pg_temp.fixture_uid() returns uuid language sql as $$select '00000000-0000-0000-0000-000000000139'::uuid$$;
 create function pg_temp.fixture_admin() returns boolean language sql as $$select current_setting('bite.fixture_admin',true)='on'$$;
 set local bite.fixture_admin='on';
+create temp table bite_refund_jobs(order_id uuid primary key,status text,provider_status text,amount numeric) on commit drop;
 create temp table settlement_results(test text primary key,result text) on commit drop;
 """
 tests = r"""insert into pg_temp.orders values ('00000000-0000-0000-0000-000000000001','Completed','2020-01-02 10:00:00+05:30'),('00000000-0000-0000-0000-000000000004','Completed','2019-12-31 19:00:00+00'),('00000000-0000-0000-0000-000000000007','Completed','2020-01-02 10:00:00+05:30'),('00000000-0000-0000-0000-000000000009','Cancelled','2020-01-02 10:00:00+05:30'),('00000000-0000-0000-0000-000000000011','Completed','2020-01-08 10:00:00+05:30');
@@ -107,3 +108,33 @@ select * from pg_temp.settlement_results order by test;
 rollback;
 """
 subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1"], input=fixture + body("record_order_payment_reconciliation") + body("create_weekly_settlement_draft") + tests, text=True, check=True)
+
+
+# Independent refund-hold scenario: do not silently omit disputed orders from
+# the unique restaurant/week batch. This runs in a separate disposable transaction.
+refund_hold_tests = r"""insert into pg_temp.orders values ('00000000-0000-0000-0000-000000000001','Completed','2020-01-02 10:00:00+05:30'),('00000000-0000-0000-0000-000000000004','Completed','2020-01-02 10:00:00+05:30');
+insert into pg_temp.order_financials values
+('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000003','Own Platform',200,0,20,0,0,200,'paid','not_ready'),
+('00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000003','Own Platform',100,0,10,0,0,100,'paid','not_ready');
+insert into pg_temp.bite_refund_jobs values ('00000000-0000-0000-0000-000000000004','pending_approval','NOT_INITIATED',1);
+do $test$ declare c record; sid uuid; begin
+for c in select * from (values ('pending_approval','NOT_INITIATED'),('approved','NOT_INITIATED'),('processing','PENDING'),('submitted','ONHOLD'),('failed','FAILED'),('rejected','PENDING'),('succeeded','SUCCESS')) as x(s,p) loop
+ update pg_temp.bite_refund_jobs set status=c.s,provider_status=c.p;
+ begin
+  perform pg_temp.create_weekly_settlement_draft('00000000-0000-0000-0000-000000000003','2020-01-01','2020-01-07');
+  raise exception 'unexpected_success';
+ exception when others then
+  if sqlerrm not like 'A refund requires reconciliation%' then raise; end if;
+ end;
+ if exists(select 1 from pg_temp.restaurant_settlements) or exists(select 1 from pg_temp.restaurant_settlement_items) or (select count(*) from pg_temp.order_financials where settlement_status='not_ready')<>2 then raise exception 'partial settlement or order mutation';end if;
+ insert into pg_temp.settlement_results values ('hold '||c.s||' / '||c.p,'PASS: entire week unchanged');
+end loop;
+update pg_temp.bite_refund_jobs set status='rejected',provider_status='NOT_INITIATED';
+sid:=pg_temp.create_weekly_settlement_draft('00000000-0000-0000-0000-000000000003','2020-01-01','2020-01-07');
+if (select count(*) from pg_temp.restaurant_settlement_items where settlement_id=sid)<>2 or not exists(select 1 from pg_temp.restaurant_settlements where id=sid and net_payable=270) then raise exception 'resolved draft incorrect';end if;
+insert into pg_temp.settlement_results values ('rejected no initiation / canonical full week','PASS: 270.00');
+end $test$;
+select * from pg_temp.settlement_results order by test;
+rollback;
+"""
+subprocess.run(["psql", "-X", "-v", "ON_ERROR_STOP=1"], input=fixture + body("create_weekly_settlement_draft") + refund_hold_tests, text=True, check=True)
