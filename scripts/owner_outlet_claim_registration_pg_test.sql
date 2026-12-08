@@ -192,6 +192,16 @@ declare admin boolean:=public.is_platform_admin();begin
  end if;return new;
 end$function$
 ;
+CREATE OR REPLACE FUNCTION private.bite_staff_can(p_property uuid, p_permission text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+ select auth.uid() is not null and coalesce(private.bite_property_role(p_property)='owner' or
+ (private.bite_property_role(p_property) is not null and p_permission=any(private.bite_staff_permissions(p_property))),false)
+$function$
+;
 CREATE OR REPLACE FUNCTION private.bite_can(p_property uuid, p_capability text)
  RETURNS boolean
  LANGUAGE sql
@@ -259,16 +269,7 @@ AS $function$
  case when p_type='hybrid' then array['room_service','charge_to_room'] else '{}'::text[] end
 $function$
 ;
-CREATE OR REPLACE FUNCTION private.bite_staff_can(p_property uuid, p_permission text)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO ''
-AS $function$
- select auth.uid() is not null and coalesce(private.bite_property_role(p_property)='owner' or
- (private.bite_property_role(p_property) is not null and p_permission=any(private.bite_staff_permissions(p_property))),false)
-$function$
-;
+
 CREATE OR REPLACE FUNCTION private.bite_support_scope_owner(p_property uuid, p_restaurant uuid, p_owner uuid)
  RETURNS boolean
  LANGUAGE sql
