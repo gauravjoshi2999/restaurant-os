@@ -30,7 +30,7 @@ async function catalog(){
 async function dataInventory(){
  // Existing columns only, so additive columns do not masquerade as a data mutation.
  // All contents here are synthetic; only hashes and counts are emitted.
- return rows("select n.nspname schema,c.relname name,array_agg(a.attname order by a.attnum) columns from pg_class c join pg_namespace n on n.oid=c.relnamespace join pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped where c.relkind in ('r','p') and (n.nspname in ('public','private','bite_private') or (n.nspname='auth' and c.relname='users') or (n.nspname='storage' and c.relname in ('objects','buckets'))) group by 1,2 order by 1,2");
+ return rows("select n.nspname schema,c.relname name,array_agg(a.attname::text order by a.attnum) columns from pg_class c join pg_namespace n on n.oid=c.relnamespace join pg_attribute a on a.attrelid=c.oid and a.attnum>0 and not a.attisdropped where c.relkind in ('r','p') and (n.nspname in ('public','private','bite_private') or (n.nspname='auth' and c.relname='users') or (n.nspname='storage' and c.relname in ('objects','buckets'))) group by 1,2 order by 1,2");
 }
 async function dataFingerprint(inventory){
  const list=[];
