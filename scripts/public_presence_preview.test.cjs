@@ -1,0 +1,10 @@
+'use strict';
+const {test}=require('node:test'),assert=require('node:assert/strict');
+require('../assets/public-presence.js');
+const P=globalThis.BitePublicPresence,id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const args={arrival:'2026-12-10',departure:'2026-12-11',adults:'2',children:'0'};
+const offer={property_id:id,name:'<Hotel>',address:'Public address',room_type:'Deluxe',nightly_rate:1200};
+test('scoped preview validates dates and counts',()=>{assert.deepEqual(P.previewArgs(id,args),{p_property:id,p_arrival:'2026-12-10',p_departure:'2026-12-11',p_adults:2,p_children:0});for(const changes of [{arrival:'2026-02-30'},{departure:'2026-12-10'},{adults:'0'},{children:''}])assert.throws(()=>P.previewArgs(id,{...args,...changes}));});
+test('private preview is labeled and escapes public profile fields',()=>{const m=P.previewModel({version:1,property_id:id,published:false,offers:[offer]},id);const html=P.previewMarkup(m);assert.match(html,/PRIVATE PREVIEW/);assert.match(html,/&lt;Hotel&gt;/);assert.doesNotMatch(html,/Request this room/);});
+test('reject cross-property or private payload fields',()=>{const data={version:1,property_id:id,published:true,offers:[offer]};assert.throws(()=>P.previewModel({...data,offers:[{...offer,property_id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'}]},id));assert.throws(()=>P.previewModel({...data,offers:[{...offer,room_number:'101'}]},id));});
+test('mapping review flags linked record without inventing identity',()=>{const html=P.mappingMarkup({version:1,property_id:id,outlet_count:0,candidates:[{id,name:'<Food>',already_linked:true,shared_active_owner:false}]},id);assert.match(html,/Already linked/);assert.match(html,/Owner match not verified/);assert.match(html,/No automatic merge/);assert.match(html,/&lt;Food&gt;/);});

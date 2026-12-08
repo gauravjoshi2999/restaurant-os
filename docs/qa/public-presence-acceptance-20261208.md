@@ -30,3 +30,7 @@ The attached Deep Research report remains the source. No production scenario is 
 | PP24 | Subscription state separate; preserve history/expiry safe | No price/entitlement changes; actual approved channel policy and integrated acceptance pending |
 
 Release decisions: legacy already-published food rows are not retroactively assigned consent. Existing configured hotel offers require actual owner consent and Admin review before activation; no real records were modified. Full production compatibility, migration/advisor review, exact integrated CI, P140 recovery, provider/device/operator acceptance required. No paid resources.
+
+## 8 December — additional evidence
+
+PP02/PP21: read-only production aggregate found 2 missing outlet links, zero missing active owners, zero duplicate links; one name-only candidate, zero unlinked candidates with shared verified owner. Added admin-only mapping review; no claim or link mutation. PP09/PP16/PP18: 30 new isolated checks include date-specific shared projection, private preview access, published target equality, whitelist, blocked/occupied/adjacent room dates. PP10/PP12: actual customer history/withdrawal and owner queue bodies exercised with fixture authorization dependencies; pending request remains after publication pause, repeated withdrawal shows same state. PP11 full canonical confirmation and concurrent reservation acceptance remain pending. Do not infer actual device or live acceptance.

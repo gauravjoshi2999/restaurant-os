@@ -22,7 +22,7 @@
     if(['published','pending_review','approved_unpublished'].includes(h.state))keys.push(action('hotel',null,'pause',h.revision,'Pause hotel listing','Withdraw hotel publication consent and stop new public requests. Existing requests and stays remain.'));
    }
    const status=h.state==='published'?(h.published_eligible?'Published — eligible; dates and capacity apply':'Published setting saved — currently ineligible'):states[h.state];
-   sections.push({title:'Hotel listing',status,info:h.configured_room_types+' configured room type(s). '+(h.ready?'Profile and room setup available.':'Complete public address and an active room type/rate in Reservations.'),note:typeof h.note==='string'?h.note:'',keys});
+   sections.push({title:'Hotel listing',status,info:h.configured_room_types+' configured room type(s). '+(h.ready?'Profile and room setup available.':'Complete public address and an active room type/rate in Reservations.'),note:typeof h.note==='string'?h.note:'',keys,hotelPreview:true,link:h.published_eligible?'customer.html?stay_property='+encodeURIComponent(propertyId):null,linkLabel:'Open actual customer hotel search'});
   }
   const seen=new Set();
   for(const o of d.restaurants){
@@ -36,7 +36,7 @@
    sections.push({title:'Restaurant · '+o.name,status:o.published?(o.consent?'Published — area and hours apply':'Published — owner consent not recorded; review required'):'Not published',info:'Approval: '+o.approval+' · Owner consent: '+(o.consent?'Recorded':'Not verified')+(!isAdmin&&!o.can_manage?' · Verified outlet owner access required':''),note:typeof o.reason==='string'?o.reason:'',keys,link:o.published?'customer.html?direct=1&restaurant='+encodeURIComponent(o.id):null,reviewOutlet:isAdmin?o.id:null});
   }
   if(d.business_type!=='hotel'&&!d.restaurants.length)sections.push({title:'Restaurant listing',status:'Outlet link required',info:'Your software account is separate from public marketplace access.',keys:[]});
-  return {propertyId,name:d.name,isAdmin,sections,actions};
+  return {propertyId,name:d.name,isAdmin,sections,actions,hotelPreview:hotelApplies,mappingReview:isAdmin&&d.business_type!=='hotel'&&d.restaurants.length===0};
  }
  async function read(client,propertyId,isAdmin){
   const r=await client.rpc('bite_property_public_presence_v1',{p_property:propertyId});if(r.error)throw r.error;return model(r.data,propertyId,isAdmin);
@@ -46,17 +46,48 @@
   if(a.verb==='request_changes'&&(typeof note!=='string'||note.trim().length<5||note.trim().length>1000))throw Error('Enter a reason (5–1000 characters).');
   return {p_property:m.propertyId,p_channel:a.channel,p_outlet:a.outlet,p_action:a.verb,p_expected:a.rev,p_note:a.verb==='request_changes'?note.trim():''};
  }
+ function previewArgs(propertyId,fields){
+  if(!uuid(propertyId))throw Error('Property scope unavailable.');
+  const a=String(fields.arrival||''),z=String(fields.departure||''),adults=Number(fields.adults),children=Number(fields.children);
+  const date=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v;
+  const nights=(Date.parse(z)-Date.parse(a))/86400000;
+  if(!date(a)||!date(z)||nights<1||nights>30||!Number.isInteger(adults)||adults<1||adults>20||!Number.isInteger(children)||children<0||children>20||String(fields.children??'').trim()==='')throw Error('Choose valid dates and guest counts.');
+  return {p_property:propertyId,p_arrival:a,p_departure:z,p_adults:adults,p_children:children};
+ }
+ function previewModel(d,propertyId){
+  if(d?.version!==1||d.property_id!==propertyId||typeof d.published!=='boolean'||!Array.isArray(d.offers)||d.offers.length>100)throw Error('Preview response could not be verified.');
+  for(const o of d.offers)if(o.property_id!==propertyId||typeof o.name!=='string'||typeof o.address!=='string'||typeof o.room_type!=='string'||!Number.isFinite(Number(o.nightly_rate))||Number(o.nightly_rate)<=0||Object.keys(o).sort().join(',')!=='address,name,nightly_rate,property_id,room_type')throw Error('Preview offer scope or fields are invalid.');
+  return {published:d.published,offers:d.offers};
+ }
+ function previewForm(pro=false){
+  const today=new Date(Date.now()+19800000).toISOString().slice(0,10),tomorrow=new Date(Date.now()+19800000+86400000).toISOString().slice(0,10);
+  return '<form '+(pro?'data-form="public-presence-preview"':'data-presence-preview-form')+'><h3>Hotel customer preview</h3><p>Read-only · Choose dates and guests. This cannot create a booking.</p><div class="form-grid"><label>Arrival<input type="date" name="arrival" value="'+today+'" required></label><label>Departure<input type="date" name="departure" value="'+tomorrow+'" required></label><label>Adults<input name="adults" type="number" min="1" max="20" value="2" required></label><label>Children<input name="children" type="number" min="0" max="20" value="0" required></label></div><button type="submit" class="btn secondary">Check preview</button></form>';
+ }
+ function previewMarkup(m){
+  const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
+  return '<p><strong>'+esc(m.published?'Published — date-specific customer projection':'PRIVATE PREVIEW — not visible to customers')+'</strong></p>'+(m.offers.length?m.offers.map(o=>'<article><strong>'+esc(o.name+' · '+o.room_type)+'</strong><p>'+esc(money.format(Number(o.nightly_rate)))+' per night, plus GST if applicable</p><p>'+esc(o.address)+'</p></article>').join(''):'<p>No eligible rooms for these dates and guest counts.</p>');
+ }
+ function mappingMarkup(d,propertyId){
+  if(d?.version!==1||d.property_id!==propertyId||!revision(d.outlet_count)||!Array.isArray(d.candidates)||d.candidates.length>25)throw Error('Mapping review could not be verified.');
+  for(const c of d.candidates)if(!uuid(c.id)||typeof c.name!=='string'||typeof c.already_linked!=='boolean'||typeof c.shared_active_owner!=='boolean')throw Error('Mapping candidate invalid.');
+  return '<p><strong>Outlet mapping review (read-only)</strong></p><p>Same-name matches are leads, not identity verification. Verify ownership and property identity before linking. No automatic merge.</p>'+(d.candidates.length?d.candidates.map(c=>'<p>'+esc(c.name)+' · '+esc(c.already_linked?'Already linked':'Unlinked')+' · '+esc(c.shared_active_owner?'Shared active owner found; verify identity':'Owner match not verified')+'</p>').join(''):'<p>No same-name candidates found. Use verified onboarding/support.</p>');
+ }
  function render(m,makeButton,makeReview){
-  return '<p>Software registration, approval and customer website publication are separate. Availability depends on dates, capacity, service area and hours.</p>'+m.sections.map(s=>'<section style="margin-top:12px;padding:12px;border:1px solid #ddd;border-radius:10px;overflow-wrap:anywhere"><strong>'+esc(s.title)+'</strong><p><b>'+esc(s.status)+'</b></p><p>'+esc(s.info)+'</p>'+(s.note?'<p>'+esc(s.note)+'</p>':'')+(s.link?'<p><a href="'+esc(s.link)+'" target="_blank" rel="noopener">Open actual restaurant customer page</a></p>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap">'+s.keys.map(k=>{const a=m.actions.find(x=>x.key===k);return makeButton(a.label,k)}).join('')+(s.reviewOutlet&&makeReview?makeReview(s.reviewOutlet):'')+'</div></section>').join('');
+  return '<p>Software registration, approval and customer website publication are separate. Availability depends on dates, capacity, service area and hours.</p>'+m.sections.map(s=>'<section style="margin-top:12px;padding:12px;border:1px solid #ddd;border-radius:10px;overflow-wrap:anywhere"><strong>'+esc(s.title)+'</strong><p><b>'+esc(s.status)+'</b></p><p>'+esc(s.info)+'</p>'+(s.note?'<p>'+esc(s.note)+'</p>':'')+(s.link?'<p><a href="'+esc(s.link)+'" target="_blank" rel="noopener">'+esc(s.linkLabel||'Open actual restaurant customer page')+'</a></p>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap">'+s.keys.map(k=>{const a=m.actions.find(x=>x.key===k);return makeButton(a.label,k)}).join('')+(s.reviewOutlet&&makeReview?makeReview(s.reviewOutlet):'')+'</div></section>').join('');
  }
  // The same safe read/command adapter mounts in legacy settings and Admin detail.
  function mount(target,{client,propertyId,isAdmin=false,isCurrent,onReview}){
   let current=null,seq=0,busy=false;
   const alive=()=>target.isConnected&&isCurrent();
   const control=(l,k)=>'<button type="button" class="btn secondary" data-presence-action="'+esc(k)+'">'+esc(l)+'</button>';
-  const renderCurrent=()=>{target.innerHTML='<h2>BITE Public Presence</h2><button type="button" class="btn secondary" data-presence-action="refresh">Refresh status</button><p role="status" data-presence-message></p>'+render(current,control,onReview?id=>'<button type="button" class="btn secondary" data-presence-review="'+esc(id)+'">Review restaurant</button>':null);};
+  const renderCurrent=()=>{target.innerHTML='<h2>BITE Public Presence</h2><button type="button" class="btn secondary" data-presence-action="refresh">Refresh status</button><p role="status" data-presence-message></p>'+render(current,control,onReview?id=>'<button type="button" class="btn secondary" data-presence-review="'+esc(id)+'">Review restaurant</button>':null)+(current.hotelPreview?previewForm()+'<div data-presence-preview-output role="status"></div>':'')+(current.mappingReview?'<div data-presence-mapping-output role="status">Checking mapping candidates…</div>':'');};
   const error=e=>{if(alive()){current=null;target.innerHTML='<h2>BITE Public Presence</h2><p role="alert">'+esc(e?.message||'Current public status unavailable. No change confirmed.')+'</p>'+control('Retry status','refresh');}};
-  async function load(){const ticket=++seq;if(!alive())return;current=null;target.innerHTML='<h2>BITE Public Presence</h2><p role="status">Checking current server status…</p>';try{const m=await read(client,propertyId,isAdmin);if(alive()&&ticket===seq){current=m;renderCurrent();}}catch(e){if(ticket===seq)error(e);}}
+  async function load(){const ticket=++seq;if(!alive())return;current=null;target.innerHTML='<h2>BITE Public Presence</h2><p role="status">Checking current server status…</p>';try{const m=await read(client,propertyId,isAdmin);if(alive()&&ticket===seq){current=m;renderCurrent();if(m.mappingReview){const out=target.querySelector('[data-presence-mapping-output]');try{const r=await client.rpc('bite_admin_outlet_mapping_review_v1',{p_property:propertyId});if(r.error)throw r.error;if(alive()&&ticket===seq&&out?.isConnected)out.innerHTML=mappingMarkup(r.data,propertyId);}catch(e){if(alive()&&ticket===seq&&out?.isConnected)out.textContent='Mapping status unavailable. Refresh; no change made.';}}}}catch(e){if(ticket===seq)error(e);}}
+  target.addEventListener('submit',async e=>{
+   const form=e.target;if(!form.matches('[data-presence-preview-form]')||!current?.hotelPreview||busy||!alive())return;
+   e.preventDefault();const out=target.querySelector('[data-presence-preview-output]'),ticket=seq,b=form.querySelector('button');busy=true;b.disabled=true;out.textContent='Checking preview…';
+   try{const payload=previewArgs(propertyId,Object.fromEntries(new FormData(form)));const r=await client.rpc('bite_owner_stay_preview_v1',payload);if(r.error)throw r.error;if(alive()&&seq===ticket&&out.isConnected)out.innerHTML=previewMarkup(previewModel(r.data,propertyId));}catch(e){if(alive()&&seq===ticket&&out.isConnected)out.textContent=e.message||'Preview unavailable.';}finally{busy=false;if(b.isConnected)b.disabled=false;}
+  });
   target.addEventListener('click',async e=>{
    const b=e.target.closest('[data-presence-action],[data-presence-review]');if(!b||!target.contains(b)||busy||!alive())return;
    if(b.dataset.presenceReview){if(current?.sections.some(s=>s.reviewOutlet===b.dataset.presenceReview))onReview?.(b.dataset.presenceReview);return;}
@@ -69,5 +100,5 @@
   });
   void load();
  }
- root.BitePublicPresence={model,read,args,render,mount};
+ root.BitePublicPresence={model,read,args,render,mount,previewArgs,previewModel,previewForm,previewMarkup,mappingMarkup};
 })(typeof window!=='undefined'?window:globalThis);
