@@ -1,0 +1,42 @@
+name: BITE Scoped Public Booking Concurrency
+on:
+  push:
+    branches: [qa/public-presence-booking-race-20261209]
+    paths:
+      - 'scripts/public_presence_booking_race.cjs'
+      - '.github/workflows/public-presence-booking-race.yml'
+permissions:
+  contents: read
+jobs:
+  canonical-public-booking-race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BITE_ALLOW_DISPOSABLE_PG: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned PostgreSQL client
+        run: npm install --no-save --ignore-scripts --package-lock=false pg@8.23.1
+      - name: Run only new public booking concurrency checks
+        run: node scripts/public_presence_booking_race.cjs

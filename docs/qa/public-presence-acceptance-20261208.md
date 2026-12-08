@@ -34,3 +34,7 @@ Release decisions: legacy already-published food rows are not retroactively assi
 ## 8 December — additional evidence
 
 PP02/PP21: read-only production aggregate found 2 missing outlet links, zero missing active owners, zero duplicate links; one name-only candidate, zero unlinked candidates with shared verified owner. Added admin-only mapping review; no claim or link mutation. PP09/PP16/PP18: 30 new isolated checks include date-specific shared projection, private preview access, published target equality, whitelist, blocked/occupied/adjacent room dates. PP10/PP12: actual customer history/withdrawal and owner queue bodies exercised with fixture authorization dependencies; pending request remains after publication pause, repeated withdrawal shows same state. PP11 full canonical confirmation and concurrent reservation acceptance remain pending. Do not infer actual device or live acceptance.
+
+## 9 December evidence
+
+CI 48017968415 terminal 22/22; 1631/1631 Node and targeted hotel link Chromium PASS. PP02/PP21 actual link blocked: no shared-owner unlinked candidate even without name matching. PP11 dedicated two-session canonical test staged, not yet executed. All other production acceptance states unchanged.
