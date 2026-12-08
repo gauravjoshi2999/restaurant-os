@@ -106,9 +106,9 @@ async function read(ctx,s,kind){
 function mount(host,ctx,draft){
  if(!host)return;host.querySelector('#biteGrowthSetup')?.remove();
  const s=scope(ctx,root.location.search);if(!s)return;
- const doc=host.ownerDocument,box=doc.createElement('section');box.id='biteGrowthSetup';box.className='bh-panel bh-form';
+ const doc=host.ownerDocument,box=doc.createElement('section');box.id='biteGrowthSetup';box.className='bh-panel bh-form';Object.assign(box.style,{minWidth:'0',maxWidth:'100%',overflowWrap:'anywhere',gridTemplateColumns:'minmax(0,1fr)'});
  const el=(tag,text,parent=box)=>{const n=doc.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n;};
- const btn=(text,fn,parent=box)=>{const b=el('button',text,parent);b.type='button';b.className='btn secondary';b.addEventListener('click',fn);return b;};
+ const btn=(text,fn,parent=box)=>{const b=el('button',text,parent);b.type='button';b.className='btn secondary';Object.assign(b.style,{maxWidth:'100%',minWidth:'0',whiteSpace:'normal',overflowWrap:'anywhere'});b.addEventListener('click',fn);return b;};
  const current=()=>box.isConnected&&JSON.stringify(scope(ctx,root.location.search))===JSON.stringify(s);
  const status=el('p','Setup assistant · preview only');status.setAttribute('role','status');
  el('h2','Self-service setup');
@@ -127,23 +127,24 @@ function mount(host,ctx,draft){
  }
  const type=s.type||draft.business_type;
  const list=el('p',type==='hotel'?'Hotel public listing is not verified by this workflow.':!s.outlet?'No verified restaurant outlet linked yet. Account creation does not publish a listing.':'Listing status has not been checked.');
+ let listingSerial=0;
  if(s.outlet)btn('Check website listing',async()=>{
-  if(!current())return;list.textContent='Checking current listing…';
-  try{const row=await read(ctx,s,'listing');if(!current())return;const state=listing(row);
+  if(!current())return;const ticket=++listingSerial;list.textContent='Checking current listing…';
+  try{const row=await read(ctx,s,'listing');if(!current()||listingSerial!==ticket)return;const state=listing(row);
    list.textContent={unknown:'Listing status unavailable. Try again.',pending:'Pending admin review; not published.',changes:'Changes requested; not published.',suspended:'Suspended; not published.',approved:'Approved; publication remains separate.',published:'Recorded as published. Open customer website to check visibility.'}[state];
    if(state==='changes'&&row?.onboarding_rejection_reason)list.append(doc.createTextNode(' '+row.onboarding_rejection_reason));
    if(state==='published'){const a=el('a',' Open customer listing',list);a.href='customer.html?direct=1&restaurant='+encodeURIComponent(s.outlet);}
-  }catch{if(current())list.textContent='Listing status unavailable. Try again.';}
+  }catch{if(current()&&listingSerial===ticket)list.textContent='Listing status unavailable. Try again.';}
  });
  for(const kind of (type==='hybrid'?['menu','rooms']:type==='hotel'?['rooms']:['menu'])){
-  const section=el('div',undefined);section.className='bh-panel';
+  const section=el('div',undefined);section.className='bh-panel';Object.assign(section.style,{minWidth:'0',maxWidth:'100%',overflowWrap:'anywhere'});
   el('h3',kind==='menu'?'Menu CSV preview':'Rooms CSV preview',section);
   el('p','Columns: '+HEAD[kind].join(',')+'. Maximum 500 rows. Prices in INR; use positive amounts with up to two decimal places. Menu diet: veg, egg or nonveg. Preview never saves records.',section);
-  const area=el('textarea',undefined,section);area.rows=4;area.maxLength=100000;area.setAttribute('aria-label',kind+' CSV text');area.style.width='100%';
-  const file=el('input',undefined,section);file.type='file';file.accept='.csv,text/csv';file.setAttribute('aria-label',kind+' CSV file');
+  const area=el('textarea',undefined,section);area.rows=4;area.maxLength=100000;area.setAttribute('aria-label',kind+' CSV text');Object.assign(area.style,{width:'100%',maxWidth:'100%',minWidth:'0'});
+  const file=el('input',undefined,section);file.type='file';file.accept='.csv,text/csv';file.setAttribute('aria-label',kind+' CSV file');Object.assign(file.style,{width:'100%',maxWidth:'100%',minWidth:'0'});
   const output=el('div',undefined,section);output.setAttribute('role','status');let serial=0;
   area.addEventListener('input',()=>{serial++;output.replaceChildren();});
-  file.addEventListener('change',async()=>{const ticket=++serial;output.replaceChildren();const f=file.files?.[0];if(!current()||!f)return;if(f.size>100000){output.textContent='CSV file too large.';return;}try{const text=await f.text();if(current()&&serial===ticket){area.value=text;output.textContent='File loaded locally. Select Preview.';}}catch{if(current()&&serial===ticket)output.textContent='Could not read CSV.';}});
+  file.addEventListener('change',async()=>{const ticket=++serial;output.replaceChildren();area.value='';const f=file.files?.[0];if(!current()||!f)return;if(f.size>100000){output.textContent='CSV file too large.';return;}try{const text=await f.text();if(current()&&serial===ticket){area.value=text;output.textContent='File loaded locally. Select Preview.';}}catch{if(current()&&serial===ticket)output.textContent='Could not read CSV.';}});
   btn('Preview and check duplicates',async()=>{
    if(!current())return;const ticket=++serial,input=area.value;output.textContent='Checking…';
    let existing=null;try{existing=await read(ctx,s,kind);}catch{}
