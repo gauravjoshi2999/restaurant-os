@@ -172,7 +172,11 @@
  }
  function preferredProperty(userId){
   let saved;try{saved=localStorage.getItem('bite_property_v1:'+userId)}catch{}
-  return properties.find(p=>p.id===saved)||properties[0]||null;
+  const selected=properties.find(p=>p.id===saved);
+  // Reload can interrupt the caller after a successful switch. Clear only
+  // when the fresh server context confirms the exact saved property.
+  if(selected)try{const key='bite_new_property_request:'+userId;const pending=JSON.parse(localStorage.getItem(key)||'null');if(pending?.propertyId===selected.id)localStorage.removeItem(key)}catch{}
+  return selected||properties[0]||null;
  }
  function setProperty(property){
   root.BiteOwnerSubscription?.clear();
@@ -1300,10 +1304,19 @@
      const pid=prop().id;await command('config',setupDraft);await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===pid);applyShell();await ctx.navigate('overview');
     }
    }else if(type==='property'){
-    const key='bite_new_property_request:'+ctx.getUser().id;let attempt=JSON.parse(localStorage.getItem(key)||'null');
+    const ownerId=ctx.getUser().id,originProperty=ctx.getAccess().property?.id;
+    const key='bite_new_property_request:'+ownerId;let attempt=JSON.parse(localStorage.getItem(key)||'null');
     if(attempt&&attempt.signature!==JSON.stringify(f))throw Error('Previous property request pending. Restore its name/type.');
     if(!attempt){attempt={id:crypto.randomUUID(),signature:JSON.stringify(f)};localStorage.setItem(key,JSON.stringify(attempt))}
-    const result=await ctx.sb.rpc('bite_create_property',{p_name:f.name,p_type:f.type,p_request:attempt.id});if(result.error)throw result.error;localStorage.removeItem(key);await loadContext();ctx.getAccess().properties=properties;await ctx.switchProperty(result.data);
+    const current=()=>ctx.getUser()?.id===ownerId&&ctx.getAccess().property?.id===originProperty&&form.isConnected;
+    const result=await ctx.sb.rpc('bite_create_property',{p_name:f.name,p_type:f.type,p_request:attempt.id});if(result.error)throw result.error;
+    if(!current())return;
+    if(!result.data||(attempt.propertyId&&attempt.propertyId!==result.data))throw Error('Property creation result could not be verified. Retry the same request.');
+    attempt.propertyId=result.data;localStorage.setItem(key,JSON.stringify(attempt));
+    await loadContext();if(!current())return;
+    if(!properties.some(p=>p.id===result.data))throw Error('Property saved; access refresh pending. Retry the same request.');
+    ctx.getAccess().properties=properties;await ctx.switchProperty(result.data);
+    if(ctx.getUser()?.id===ownerId)localStorage.removeItem(key);
    }else if(type==='group'){
     const ids=new FormData(form).getAll('room_ids');if(!ids.length)throw Error('Select at least one room.');
     const packageMode=!!f.package_rent?.trim();
