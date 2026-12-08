@@ -2,6 +2,10 @@
 -- PostgreSQL/RLS/advisor acceptance, H01, P140, V1 release gates and approval.
 -- Reuse canonical properties, active owner memberships, linked restaurants,
 -- platform admin authorization and audit. No property/menu/finance writes.
+-- Requires exact reviewed V1 #465 public-presence contract (075cfc5e1fdb1ee09abf80e4d060ee34af330242).
+-- Missing dependency must fail installation. Hybrid website requires both channels eligible;
+-- existing independent channel publication is untouched. Legacy food without recorded consent
+-- is not eligible for this new website; existing V1 food visibility is not changed.
 begin;
 create schema bite_growth_internal;
 revoke all on schema bite_growth_internal from public,anon,authenticated;
@@ -31,9 +35,18 @@ create function bite_growth_internal.eligible(s bite_growth_internal.website) re
 language sql stable security invoker set search_path='' as $$
  select s.consent and exists(select 1 from public.bite_properties p where p.id=s.property_id and p.name=s.name and p.business_type=s.business_type)
  and bite_growth_internal.owner_of(s.property_id,s.submitted_by)
- and (s.business_type='hotel' and s.outlet_id is null or s.business_type in ('restaurant','hybrid') and exists(
-  select 1 from public.bite_property_outlets o join public.restaurants r on r.id=o.restaurant_id
-  where o.property_id=s.property_id and o.restaurant_id=s.outlet_id and r.is_published and r.status='Active' and r.onboarding_status='approved'))
+ -- The V1 #465 channel lifecycle is authoritative. This record reviews website
+ -- content only; it cannot authorize food ordering or hotel marketplace publication.
+ and case when s.business_type in ('hotel','hybrid')
+   then private.bite_hotel_public_listing_enabled_v1(s.property_id) else true end
+ and case when s.business_type in ('restaurant','hybrid') then exists(
+  select 1 from public.bite_property_outlets o
+  join private.bite_restaurant_public_consent_v1 c
+    on c.property_id=o.property_id and c.restaurant_id=o.restaurant_id
+  where o.property_id=s.property_id and o.restaurant_id=s.outlet_id
+    and c.consent and private.bite_food_consent_valid_v1(o.restaurant_id)
+    and public.is_restaurant_public(o.restaurant_id))
+  else s.business_type='hotel' and s.outlet_id is null end
 $$;
 create function bite_growth_internal.site_status(p_property uuid) returns jsonb
 language plpgsql stable security definer set search_path='' as $$
