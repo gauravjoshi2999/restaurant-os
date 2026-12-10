@@ -1,0 +1,51 @@
+name: P141 pre-namespace legacy cold bridge
+on:
+  push:
+    branches: [qa/weekly-claim-order-20261210]
+    paths:
+      - '.github/workflows/p141-legacy-cold-bridge.yml'
+      - 'scripts/p141_legacy_root_bridge.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  legacy-cold-bridge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      LEGACY_SHA: 6fa843d0584f9ebe497ae2721e425200153faffe
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.LEGACY_SHA }}
+          path: legacy-source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-cold-release-pair-0a52979c740823cfe9c0c05450c9cff4bfad7f32
+          run-id: 48548811190
+          github-token: ${{ github.token }}
+          path: prior-pair
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser tooling
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Retain exact legacy root assets; execute new cold bridge only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C legacy-source rev-parse HEAD)" = "$LEGACY_SHA"
+          BITE_DEPLOY_SHA="$LEGACY_SHA" python legacy-source/scripts/build_static_site.py
+          python scripts/p141_legacy_root_bridge.py --pair prior-pair --legacy legacy-source/dist/site --out artifacts/legacy-cold-bridge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p141-legacy-cold-bridge-${{ github.sha }}
+          path: artifacts/legacy-cold-bridge/
+          if-no-files-found: error
+          retention-days: 14

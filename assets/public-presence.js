@@ -36,7 +36,7 @@
    sections.push({title:'Restaurant · '+o.name,status:o.published?(o.consent?'Published — area and hours apply':'Published — owner consent not recorded; review required'):'Not published',info:'Approval: '+o.approval+' · Owner consent: '+(o.consent?'Recorded':'Not verified')+(!isAdmin&&!o.can_manage?' · Verified outlet owner access required':''),note:typeof o.reason==='string'?o.reason:'',keys,link:o.published?'customer.html?direct=1&restaurant='+encodeURIComponent(o.id):null,reviewOutlet:isAdmin?o.id:null});
   }
   if(d.business_type!=='hotel'&&!d.restaurants.length)sections.push({title:'Restaurant listing',status:'Outlet link required',info:'Your software account is separate from public marketplace access.',keys:[]});
-  return {propertyId,name:d.name,isAdmin,sections,actions,hotelPreview:hotelApplies,mappingReview:isAdmin&&d.business_type!=='hotel'&&d.restaurants.length===0};
+  return {propertyId,name:d.name,isAdmin,sections,actions,hotelPreview:hotelApplies,mappingReview:isAdmin&&d.business_type!=='hotel'&&d.restaurants.length===0,claimRequired:!isAdmin&&d.business_type!=='hotel'&&d.restaurants.length===0};
  }
  async function read(client,propertyId,isAdmin){
   const r=await client.rpc('bite_property_public_presence_v1',{p_property:propertyId});if(r.error)throw r.error;return model(r.data,propertyId,isAdmin);
@@ -67,6 +67,22 @@
   const money=new Intl.NumberFormat('en-IN',{style:'currency',currency:'INR'});
   return '<p><strong>'+esc(m.published?'Published — date-specific customer projection':'PRIVATE PREVIEW — not visible to customers')+'</strong></p>'+(m.offers.length?m.offers.map(o=>'<article><strong>'+esc(o.name+' · '+o.room_type)+'</strong><p>'+esc(money.format(Number(o.nightly_rate)))+' per night, plus GST if applicable</p><p>'+esc(o.address)+'</p></article>').join(''):'<p>No eligible rooms for these dates and guest counts.</p>');
  }
+ function claimModel(d,propertyId){
+  const states=['Open','In Progress','Resolved','Closed'];
+  if(!uuid(propertyId)||d?.version!==1||d.property_id!==propertyId||typeof d.linked!=='boolean'||!(d.ticket_id===null&&d.status===null||uuid(d.ticket_id)&&states.includes(d.status)))throw Error('Ownership review status could not be verified.');
+  return {propertyId,linked:d.linked,ticketId:d.ticket_id,status:d.status,active:['Open','In Progress'].includes(d.status)};
+ }
+ function claimResult(d,propertyId){
+  if(d?.version!==1||d.property_id!==propertyId||!uuid(d.ticket_id)||!['Open','In Progress','Resolved','Closed'].includes(d.status)||typeof d.replayed!=='boolean')throw Error('Ownership review request was not verified. Retry the same request.');
+  return d;
+ }
+ function claimMarkup(m,button){
+  if(!m)return '<p>Ownership review status unavailable. Refresh status before requesting review.</p>';
+  if(m.linked)return '<p>Outlet is linked. Refresh the public listing status.</p>';
+  return '<p><strong>Existing restaurant? Request ownership verification.</strong> This sends a private support ticket. It does not grant access, link an outlet or publish anything. Do not send passwords, guest IDs or bank/card details.</p>'+(m.ticketId?'<p>Support ticket '+esc(m.ticketId)+' · '+esc(m.status)+'. A closed ticket does not verify ownership.</p>':'')+(m.active?'<p>Review request already recorded. Follow up in Help &amp; Support.</p>':button('Request ownership review'));
+ }
+ async function readClaim(client,propertyId){const r=await client.rpc('bite_outlet_claim_status_v1',{p_property:propertyId});if(r.error)throw r.error;return claimModel(r.data,propertyId);}
+ async function requestClaim(client,propertyId,requestId){if(!uuid(propertyId)||!uuid(requestId))throw Error('Ownership request scope unavailable.');const r=await client.rpc('bite_request_outlet_claim_v1',{p_property:propertyId,p_request:requestId});if(r.error)throw r.error;return claimResult(r.data,propertyId);}
  function mappingMarkup(d,propertyId){
   if(d?.version!==1||d.property_id!==propertyId||!revision(d.outlet_count)||!Array.isArray(d.candidates)||d.candidates.length>25)throw Error('Mapping review could not be verified.');
   for(const c of d.candidates)if(!uuid(c.id)||typeof c.name!=='string'||typeof c.already_linked!=='boolean'||typeof c.shared_active_owner!=='boolean')throw Error('Mapping candidate invalid.');
@@ -76,13 +92,13 @@
   return '<p>Software registration, approval and customer website publication are separate. Availability depends on dates, capacity, service area and hours.</p>'+m.sections.map(s=>'<section style="margin-top:12px;padding:12px;border:1px solid #ddd;border-radius:10px;overflow-wrap:anywhere"><strong>'+esc(s.title)+'</strong><p><b>'+esc(s.status)+'</b></p><p>'+esc(s.info)+'</p>'+(s.note?'<p>'+esc(s.note)+'</p>':'')+(s.link?'<p><a href="'+esc(s.link)+'" target="_blank" rel="noopener">'+esc(s.linkLabel||'Open actual restaurant customer page')+'</a></p>':'')+'<div style="display:flex;gap:8px;flex-wrap:wrap">'+s.keys.map(k=>{const a=m.actions.find(x=>x.key===k);return makeButton(a.label,k)}).join('')+(s.reviewOutlet&&makeReview?makeReview(s.reviewOutlet):'')+'</div></section>').join('');
  }
  // The same safe read/command adapter mounts in legacy settings and Admin detail.
- function mount(target,{client,propertyId,isAdmin=false,isCurrent,onReview}){
-  let current=null,seq=0,busy=false;
+ function mount(target,{client,propertyId,isAdmin=false,isCurrent,onReview,ownerId}){
+  let current=null,claim=null,seq=0,busy=false;
   const alive=()=>target.isConnected&&isCurrent();
   const control=(l,k)=>'<button type="button" class="btn secondary" data-presence-action="'+esc(k)+'">'+esc(l)+'</button>';
-  const renderCurrent=()=>{target.innerHTML='<h2>BITE Public Presence</h2><button type="button" class="btn secondary" data-presence-action="refresh">Refresh status</button><p role="status" data-presence-message></p>'+render(current,control,onReview?id=>'<button type="button" class="btn secondary" data-presence-review="'+esc(id)+'">Review restaurant</button>':null)+(current.hotelPreview?previewForm()+'<div data-presence-preview-output role="status"></div>':'')+(current.mappingReview?'<div data-presence-mapping-output role="status">Checking mapping candidates…</div>':'');};
+  const renderCurrent=()=>{target.innerHTML='<h2>BITE Public Presence</h2><button type="button" class="btn secondary" data-presence-action="refresh">Refresh status</button><p role="status" data-presence-message></p>'+render(current,control,onReview?id=>'<button type="button" class="btn secondary" data-presence-review="'+esc(id)+'">Review restaurant</button>':null)+(current.hotelPreview?previewForm()+'<div data-presence-preview-output role="status"></div>':'')+(current.mappingReview?'<div data-presence-mapping-output role="status">Checking mapping candidates…</div>':'')+(current.claimRequired?'<section data-presence-claim-output role="status">Checking ownership review…</section>':'');};
   const error=e=>{if(alive()){current=null;target.innerHTML='<h2>BITE Public Presence</h2><p role="alert">'+esc(e?.message||'Current public status unavailable. No change confirmed.')+'</p>'+control('Retry status','refresh');}};
-  async function load(){const ticket=++seq;if(!alive())return;current=null;target.innerHTML='<h2>BITE Public Presence</h2><p role="status">Checking current server status…</p>';try{const m=await read(client,propertyId,isAdmin);if(alive()&&ticket===seq){current=m;renderCurrent();if(m.mappingReview){const out=target.querySelector('[data-presence-mapping-output]');try{const r=await client.rpc('bite_admin_outlet_mapping_review_v1',{p_property:propertyId});if(r.error)throw r.error;if(alive()&&ticket===seq&&out?.isConnected)out.innerHTML=mappingMarkup(r.data,propertyId);}catch(e){if(alive()&&ticket===seq&&out?.isConnected)out.textContent='Mapping status unavailable. Refresh; no change made.';}}}}catch(e){if(ticket===seq)error(e);}}
+  async function load(){const ticket=++seq;if(!alive())return;current=null;target.innerHTML='<h2>BITE Public Presence</h2><p role="status">Checking current server status…</p>';try{const m=await read(client,propertyId,isAdmin);if(alive()&&ticket===seq){current=m;claim=null;renderCurrent();if(m.claimRequired){const out=target.querySelector('[data-presence-claim-output]');try{const c=await readClaim(client,propertyId);if(alive()&&ticket===seq&&out?.isConnected){claim=c;out.innerHTML=claimMarkup(c,l=>uuid(ownerId)?control(l,'request-claim'):'<p>Reload the Owner workspace to request ownership review.</p>');}}catch(e){if(alive()&&ticket===seq&&out?.isConnected)out.textContent='Ownership review unavailable. Refresh status.';}}if(m.mappingReview){const out=target.querySelector('[data-presence-mapping-output]');try{const r=await client.rpc('bite_admin_outlet_mapping_review_v1',{p_property:propertyId});if(r.error)throw r.error;if(alive()&&ticket===seq&&out?.isConnected)out.innerHTML=mappingMarkup(r.data,propertyId);}catch(e){if(alive()&&ticket===seq&&out?.isConnected)out.textContent='Mapping status unavailable. Refresh; no change made.';}}}}catch(e){if(ticket===seq)error(e);}}
   target.addEventListener('submit',async e=>{
    const form=e.target;if(!form.matches('[data-presence-preview-form]')||!current?.hotelPreview||busy||!alive())return;
    e.preventDefault();const out=target.querySelector('[data-presence-preview-output]'),ticket=seq,b=form.querySelector('button');busy=true;b.disabled=true;out.textContent='Checking preview…';
@@ -92,6 +108,13 @@
    const b=e.target.closest('[data-presence-action],[data-presence-review]');if(!b||!target.contains(b)||busy||!alive())return;
    if(b.dataset.presenceReview){if(current?.sections.some(s=>s.reviewOutlet===b.dataset.presenceReview))onReview?.(b.dataset.presenceReview);return;}
    const k=b.dataset.presenceAction;if(k==='refresh'){await load();return;}
+   if(k==='request-claim'){
+    if(!current?.claimRequired||!claim||claim.active||claim.linked||!uuid(ownerId))return;
+    if(!root.confirm('Send BITE a private ownership review request? No access or publication will change.')||!alive())return;
+    busy=true;target.querySelectorAll('button').forEach(x=>x.disabled=true);
+    const key='bite_claim_request:'+ownerId+':'+propertyId;
+    try{let request=root.localStorage.getItem(key);if(!request){request=root.crypto.randomUUID();root.localStorage.setItem(key,request);}await requestClaim(client,propertyId,request);if(alive()){if(root.localStorage.getItem(key)===request)root.localStorage.removeItem(key);await load();}}catch(e){if(alive()){const out=target.querySelector('[data-presence-claim-output]');claim=null;if(out)out.textContent='Request not confirmed. Refresh and retry safely. '+(e.message||'');}}finally{busy=false;if(alive())target.querySelectorAll('button').forEach(x=>x.disabled=false);}return;
+   }
    const a=current?.actions.find(x=>x.key===k);if(!a)return;
    let note='';if(a.verb==='request_changes'){note=root.prompt('Explain the required changes (5–1000 characters):');if(note===null)return;}
    if(!root.confirm(a.description)||!alive())return;
@@ -100,5 +123,5 @@
   });
   void load();
  }
- root.BitePublicPresence={model,read,args,render,mount,previewArgs,previewModel,previewForm,previewMarkup,mappingMarkup};
+ root.BitePublicPresence={model,read,args,render,mount,previewArgs,previewModel,previewForm,previewMarkup,mappingMarkup,claimModel,claimResult,claimMarkup,readClaim,requestClaim};
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,57 @@
+name: P141 Owner cache compatibility delta
+on:
+  push:
+    branches: [qa/weekly-claim-order-20261210]
+    paths:
+      - '.github/workflows/p141-owner-cache-delta.yml'
+      - 'scripts/p141_owner_cache_delta.py'
+      - 'assets/owner-pro-core.js'
+      - 'assets/public-presence.js'
+      - 'assets/owner-pro-restaurant.js'
+      - 'assets/owner-pro-restaurant.css'
+      - 'index.html'
+permissions:
+  contents: read
+jobs:
+  owner-cache-delta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FALLBACK_SHA: 64ba7cc7c5eff09f62e58ac7d81d81464f9fed4c
+      BEFORE_SHA: ce8ecfa9db6c5304324877277f701e89d7e605c8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.FALLBACK_SHA }}
+          path: fallback-source
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BEFORE_SHA }}
+          path: before-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare existing pinned Chromium test tooling
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Check exact sources and run only new cache delta
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C fallback-source rev-parse HEAD)" = "$FALLBACK_SHA"
+          test "$(git -C before-source rev-parse HEAD)" = "$BEFORE_SHA"
+          node --check assets/owner-pro-core.js
+          node --check assets/public-presence.js
+          python scripts/p141_owner_cache_delta.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p141-owner-cache-delta-${{ github.sha }}
+          path: artifacts/p141-owner-cache/evidence.json
+          if-no-files-found: error
+          retention-days: 14

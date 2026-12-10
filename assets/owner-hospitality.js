@@ -629,7 +629,7 @@
  function mountPublicPresence(target){
   const p=prop();if(!target||p?.role!=='owner'||!root.BitePublicPresence)return;
   target.querySelector('#biteLegacyPublicPresence')?.remove();const host=document.createElement('section');host.id='biteLegacyPublicPresence';host.className='bh-panel';target.prepend(host);const scope=identity();
-  root.BitePublicPresence.mount(host,{client:ctx.sb,propertyId:p.id,isCurrent:()=>identity()===scope&&prop()?.role==='owner'&&ctx.getAccess().role==='owner'});
+  root.BitePublicPresence.mount(host,{client:ctx.sb,propertyId:p.id,ownerId:ctx.getUser()?.id,isCurrent:()=>identity()===scope&&prop()?.role==='owner'&&ctx.getAccess().role==='owner'});
  }
  function renderPage(id){
   if(!prop()&&id!=='business-modules'){void ctx.navigate('business-modules');return}
