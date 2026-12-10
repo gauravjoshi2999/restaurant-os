@@ -1,0 +1,18 @@
+'use strict';
+const assert=require('node:assert/strict'),test=require('node:test'),fs=require('node:fs'),vm=require('node:vm');
+const input=process.argv[2]||require('node:path').join(__dirname,'../assets/owner-pro-restaurant.js');
+const full=fs.readFileSync(input,'utf8');
+const section=full.match(/\/\/ BEGIN BITE ORDER CONTROLS\n([\s\S]*?)\/\/ END BITE ORDER CONTROLS/);
+assert.ok(section,'exact controls source must exist');
+const c=vm.createContext({});vm.runInContext(section[1]+'\nthis.api={boundedPrep,suggestPrepMinutes,orderGesture,gestureComplete,pendingRingSelection};',c);
+const a=c.api;
+const paid={id:'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',paid:true,originalStatus:'Received',lines:[{qty:2}]};
+const big={...paid,lines:[{qty:12}]};
+const preparing={...paid,id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',originalStatus:'Preparing'};
+test('existing saved ETA is preserved and heuristic remains bounded',()=>{assert.equal(a.suggestPrepMinutes({...big,eta:17},[preparing]),17);assert.equal(a.suggestPrepMinutes({...big,lines:[{qty:100000}]},Array(20).fill(preparing)),100);assert.equal(a.boundedPrep(0),5);assert.equal(a.boundedPrep(200),120);});
+test('more portions and paid kitchen load raise suggestion',()=>{assert.equal(a.suggestPrepMinutes(paid,[]),20);assert.equal(a.suggestPrepMinutes(big,[]),30);assert.equal(a.suggestPrepMinutes(big,[preparing]),35);});
+test('unknown quantity, unpaid and terminal queue entries do not fabricate kitchen load',()=>{assert.equal(a.suggestPrepMinutes({...paid,lines:[{qty:null}]},[{...preparing,paid:false},{...preparing,originalStatus:'Ready'},paid]),20);});
+test('left acceptance and right ready require exact endpoints',()=>{assert.equal(a.gestureComplete(paid,'Received','left',0),true);assert.equal(a.gestureComplete(paid,'Received','left',1),false);assert.equal(a.gestureComplete(preparing,'Preparing','right','100'),true);assert.equal(a.gestureComplete(preparing,'Preparing','left',0),false);});
+test('unpaid, terminal and changed status cannot complete gesture',()=>{for(const o of [{...paid,paid:false},{...paid,originalStatus:'Ready'},{...paid,originalStatus:'Cancelled'},{...paid,originalStatus:'Accepted'}])assert.equal(a.gestureComplete(o,'Received','left',0),false);});
+test('ring selection deduplicates and excludes unpaid, preparing, terminal and malformed ids',()=>{const rows=[paid,paid,preparing,{...paid,id:'invalid'},{...paid,id:'cccccccc-cccc-4ccc-8ccc-cccccccccccc',paid:false},{...paid,id:'dddddddd-dddd-4ddd-8ddd-dddddddddddd',originalStatus:'Accepted'}];assert.equal(JSON.stringify(a.pendingRingSelection(rows,1000,0)),JSON.stringify([paid.id,'dddddddd-dddd-4ddd-8ddd-dddddddddddd']));});
+test('ring selection fails closed when snapshot is stale or from future',()=>{for(const readAt of [undefined,NaN,1001,-34000])assert.equal(a.pendingRingSelection([paid],1000,readAt).length,0);assert.equal(a.pendingRingSelection([paid],1000,-33999).length,1);});

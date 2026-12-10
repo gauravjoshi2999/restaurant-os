@@ -1231,7 +1231,22 @@ function biteOrderAddress(snapshot){
  const parts=[snapshot.address_line,snapshot.landmark,snapshot.city,snapshot.state,snapshot.postal_code].filter(v=>typeof v==='string'&&v.trim());
  return parts.join(', ');
 }
-function biteBuildFullOrderMarkup(order,items,history,details,refund,paymentIntent=null,paymentUnavailable=false,refundUnavailable=false){
+// BEGIN BITE CUSTOMER PREPARATION
+function bitePreparationEstimate(order,projection){
+ if(order?.status!=='Preparing'||!projection||projection.order_id!==order.id||
+ !Number.isInteger(projection.eta_minutes)||projection.eta_minutes<5||projection.eta_minutes>120||
+ typeof projection.ready_at!=='string'||!/T.*(?:Z|[+-]\d\d:\d\d)$/i.test(projection.ready_at))return null;
+ const readyAt=Date.parse(projection.ready_at);
+ return Number.isFinite(readyAt)?{minutes:projection.eta_minutes,readyAt}:null;
+}
+// END BITE CUSTOMER PREPARATION
+function bitePreparationMarkup(order,projection){
+ const estimate=bitePreparationEstimate(order,projection);
+ if(!estimate)return '';
+ const time=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',hour:'numeric',minute:'2-digit',day:'numeric',month:'short'}).format(new Date(estimate.readyAt));
+ return '<section class="bite-detail-panel" data-bite-preparation-estimate><div class="bite-detail-panel-title"><h3>Estimated food ready time</h3></div><strong>'+safe(time)+' IST</strong><p class="bite-detail-muted">Restaurant preparation estimate, not a guaranteed delivery time. Updates when the restaurant revises its estimate.</p></section>';
+}
+function biteBuildFullOrderMarkup(order,items,history,details,refund,paymentIntent=null,paymentUnavailable=false,refundUnavailable=false,preparation=null){
  const status=String(order.status||'Received');
  const statusLabel=status==='Completed'?'Order was delivered':status==='Cancelled'?'Order was cancelled':status==='Rejected'?'Order was declined':'Order status: '+status;
  const address=biteOrderAddress(details?.delivery_address_snapshot);
@@ -1255,7 +1270,7 @@ function biteBuildFullOrderMarkup(order,items,history,details,refund,paymentInte
   '<div class="bite-detail-itemlist"><div class="bite-detail-items-heading">Your items</div>'+lineItems+'</div></section>'+
   '<section class="bite-detail-panel bite-detail-bill-panel"><div class="bite-detail-panel-title"><div class="bite-detail-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3z"/><path d="M9 9h6M9 13h6"/></svg></div><h3>Bill Summary</h3><button type="button" data-bite-detail-invoice="'+safe(order.id)+'" aria-label="Download receipt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 17v3h16v-3"/></svg><span>Bill</span></button></div>'+
   '<div class="bite-detail-bill">'+summary+'<div class="bite-detail-moneyline bite-detail-grandtotal"><span>Order total</span><strong>'+money(amount)+'</strong></div>'+reconciliation+'</div></section>'+
-  paymentCard+
+  bitePreparationMarkup(order,preparation)+paymentCard+
   (refundCard?'<section class="bite-detail-panel bite-detail-refund">'+refundCard+'</section>':'')+
   '<section class="bite-detail-panel"><div class="bite-detail-panel-title"><div class="bite-detail-heading-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.5"/></svg></div><h3>Delivery details</h3></div><div class="bite-detail-customer">'+(name?'<strong>'+safe(name)+'</strong>':'')+(phone?'<span>'+safe(phone)+'</span>':'')+'</div>'+
   (order.delivery_type==='pickup'?'<div class="bite-detail-address">Self pickup at the restaurant</div>':address?'<div class="bite-detail-address"><span aria-hidden="true">⌖</span> '+safe(address)+'</div>':'<div class="bite-detail-address">Delivery address not available for this order.</div>')+'</section>'+
@@ -1306,15 +1321,25 @@ async function biteOpenFullOrderDetails(orderId,quiet=false){
    paymentResult.data[0].customer_id===customerId?paymentResult.data[0]:null;
   // Fresh customer-owned row overrides stale order-list snapshot while details stay open.
   const freshOrder={...order,status:orderResult.data.status,amount:orderResult.data.amount,order_date:orderResult.data.order_date};
+  let preparation=null;
+  if(freshOrder.status==='Preparing'){
+   // Optional capability on mixed-version deployments. RPC exposes only owned ETA.
+   try{
+    const result=await sb.rpc('bite_customer_preparation_v1',{p_order_id:orderId});
+    if(!current())return;
+    if(!result.error)preparation=result.data;
+   }catch{if(!current())return;}
+  }
+  if(!current())return;
   const markup=biteBuildFullOrderMarkup(freshOrder,itemsResult.data||[],historyResult.data||[],orderResult.data,
-   refundResult.error?null:refundResult.data,matchedPayment,!!paymentResult.error||!!(paymentResult.data?.length>1),!!refundResult.error);
+   refundResult.error?null:refundResult.data,matchedPayment,!!paymentResult.error||!!(paymentResult.data?.length>1),!!refundResult.error,preparation);
   if(!quiet||markup!==biteFullOrderLastMarkup){
    $('biteDetailPageContent').innerHTML=markup;biteFullOrderLastMarkup=markup;
   }
   Object.assign(order,{status:freshOrder.status,amount:freshOrder.amount,order_date:freshOrder.order_date});
  }catch(error){
   if(current()&&!quiet)$('biteDetailPageContent').innerHTML='<div class="bite-detail-page-error"><strong>Order details could not be loaded.</strong><p>'+safe(error.message||'Please try again.')+'</p><button type="button" id="biteDetailRetry">Try again</button></div>';
-  if(current()&&quiet)console.warn('Latest order detail refresh unavailable');
+  if(current()&&quiet){$('biteDetailPageContent')?.querySelector('[data-bite-preparation-estimate]')?.remove();biteFullOrderLastMarkup=null;console.warn('Latest order detail refresh unavailable');}
  }
 }
 $('biteDetailBack')?.addEventListener?.('click',biteLeaveFullOrderDetails);

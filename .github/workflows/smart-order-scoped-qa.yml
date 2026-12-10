@@ -1,0 +1,138 @@
+name: Smart Order ETA and native QA
+on:
+  push:
+    branches:
+      - review/smart-order-experience-20261210
+    paths:
+      - .github/workflows/smart-order-scoped-qa.yml
+permissions:
+  contents: read
+jobs:
+  eta-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_smart_eta_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: --health-cmd "pg_isready -U postgres -d bite_smart_eta_qa" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGDATABASE: bite_smart_eta_qa
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      BITE_ALLOW_DISPOSABLE_PG: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - run: npm ci --prefix scripts/fixtures/owner-pro-supabase --ignore-scripts --no-audit --no-fund
+      - name: Verify actual CLI-named migration against reviewed candidate
+        run: |
+          set -euo pipefail
+          supabase --version
+          cmp scripts/fixtures/smart_order_eta_candidate.sql supabase/migrations/20261210080231_smart_order_eta.sql
+          sha256sum supabase/migrations/20261210080231_smart_order_eta.sql
+          echo "BITE_ETA_SQL=$GITHUB_WORKSPACE/supabase/migrations/20261210080231_smart_order_eta.sql" >> "$GITHUB_ENV"
+          echo "BITE_QA_PG_MODULE=$GITHUB_WORKSPACE/scripts/fixtures/owner-pro-supabase/node_modules/pg" >> "$GITHUB_ENV"
+      - name: New scoped ETA database tests only
+        run: node scripts/smart_order_eta_pg_test.cjs
+  eta-ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: New ETA source regressions only
+        run: |
+          node --check assets/owner-pro-restaurant.js
+          node --test scripts/smart_order_eta_ui.test.cjs
+  native-compile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/bite-android-apk
+          path: qa-scaffold
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Build credential-free isolated Capacitor scaffold
+        working-directory: qa-scaffold/android-app
+        run: |
+          set -euo pipefail
+          git -C .. rev-parse HEAD
+          node - <<'NODE'
+          const fs=require('fs');
+          const p=JSON.parse(fs.readFileSync('package.json'));
+          for(const group of ['dependencies','devDependencies'])for(const key of Object.keys(p[group]||{}))p[group][key]=p[group][key].replace(/^\^/,'');
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2));
+          const config=JSON.parse(fs.readFileSync('capacitor.config.json'));
+          delete config.server;config.appId='in.bite.partner.qa';config.appName='Bite isolated compile QA';
+          fs.writeFileSync('capacitor.config.json',JSON.stringify(config,null,2));
+          fs.mkdirSync('www',{recursive:true});fs.writeFileSync('www/index.html','<!doctype html><title>Isolated compile only</title>');
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install cap add android
+          npx --no-install cap sync android
+          python3 patch_bite_native.py
+      - name: Compile exact candidate Java templates with real Android and Firebase libraries
+        working-directory: qa-scaffold/android-app
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import ast, os, pathlib
+          src=pathlib.Path(os.environ['GITHUB_WORKSPACE'])/'android-app/patch_bite_fcm.py'
+          parsed=ast.parse(src.read_text())
+          templates={}
+          for node in parsed.body:
+              if isinstance(node,ast.Assign):
+                  for target in node.targets:
+                      if isinstance(target,ast.Name) and target.id in ('plugin','service_code'):
+                          templates[target.id]=ast.literal_eval(node.value)
+          assert set(templates)=={'plugin','service_code'}
+          java=list(pathlib.Path('android/app/src/main/java').rglob('MainActivity.java'))
+          assert len(java)==1
+          dest=java[0].parent
+          for key,name in [('plugin','BiteOwnerPushPlugin.java'),('service_code','BiteFirebaseMessagingService.java')]:
+              (dest/name).write_text(templates[key].replace('PACKAGE','in.bite.partner.qa',1))
+          assert 'syncPendingOrderRing' in (dest/'BiteOwnerPushPlugin.java').read_text()
+          gradle=pathlib.Path('android/app/build.gradle')
+          s=gradle.read_text()
+          assert 'dependencies {' in s
+          gradle.write_text(s.replace('dependencies {',"dependencies {\n    implementation platform('com.google.firebase:firebase-bom:35.1.0')\n    implementation 'com.google.firebase:firebase-messaging'\n",1))
+          # Match the existing production generator's minimum SDK correction.
+          import re
+          variables=pathlib.Path('android/variables.gradle')
+          s=variables.read_text()
+          m=re.search(r'(minSdkVersion\s*=\s*)(\d+)',s)
+          assert m
+          if int(m.group(2))<24:
+              variables.write_text(s[:m.start(2)]+'24'+s[m.end(2):])
+          assert not pathlib.Path('android/app/google-services.json').exists()
+          PY
+          cd android
+          ./gradlew --no-daemon :app:compileDebugJavaWithJavac
+          echo 'Native candidate Java compilation only; no Firebase configuration, signing, installation or runtime test.'
