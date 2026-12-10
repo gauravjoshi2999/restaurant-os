@@ -172,7 +172,11 @@
  }
  function preferredProperty(userId){
   let saved;try{saved=localStorage.getItem('bite_property_v1:'+userId)}catch{}
-  return properties.find(p=>p.id===saved)||properties[0]||null;
+  const selected=properties.find(p=>p.id===saved);
+  // Reload can interrupt the caller after a successful switch. Clear only
+  // when the fresh server context confirms the exact saved property.
+  if(selected)try{const key='bite_new_property_request:'+userId;const pending=JSON.parse(localStorage.getItem(key)||'null');if(pending?.propertyId===selected.id)localStorage.removeItem(key)}catch{}
+  return selected||properties[0]||null;
  }
  function setProperty(property){
   root.BiteOwnerSubscription?.clear();
@@ -622,6 +626,11 @@
   const g=data.guests.find(g=>g.id===s.guest_id),r=data.rooms.find(r=>r.id===s.room_id),f=data.folios.find(f=>f.stay_id===s.id),group=data.groups.find(g=>g.id===s.group_id);
   return `<article class="bh-record" data-hotel-search-card="${esc([g?.full_name,g?.phone,r?.number,s.status,group?.name].join(' ').toLowerCase())}"><div><strong>${esc(g?.full_name||'Guest')}</strong><span class="bh-chip ${esc(s.status)}">${esc(tag||s.status)}</span><p>Room ${esc(r?.number||'—')} · ${esc(s.arrival)}${s.arrival_time?' · '+esc(String(s.arrival_time).slice(0,5)):''} → ${esc(s.departure)}${group?'<br>Group: '+esc(group.name)+' · individual room folio':''}</p></div><div class="bh-actions">${s.status==='reserved'?(s.arrival<=today()?btn('checkin','Check in',s.id):'')+btn('reservation-modify','Modify reservation',s.id):''}${f?btn('folio','View folio',f.id):''}${['reserved','in_house'].includes(s.status)?btn('stay-options','Manage stay',s.id):''}${receiptAction&&s.status==='reserved'&&has('folios')&&['owner','manager'].includes(prop()?.role)?btn('booking-advance-receipt',group?'Group advance receipt':'Advance receipt',s.id)+(root.BiteOwnerAccess?.can('payment_entry')!==false?btn('reservation-advance','Record advance',s.id):''):''}${receiptAction&&s.status==='reserved'&&has('reservations')&&['owner','manager'].includes(prop()?.role)?btn('booking-welcome','Welcome message',s.id):''}${receiptAction&&canOpenReservationDocuments(s.id)?btn('reservation-documents','Guest ID copies',s.id):''}</div></article>`;
  }
+ function mountPublicPresence(target){
+  const p=prop();if(!target||p?.role!=='owner'||!root.BitePublicPresence)return;
+  target.querySelector('#biteLegacyPublicPresence')?.remove();const host=document.createElement('section');host.id='biteLegacyPublicPresence';host.className='bh-panel';target.prepend(host);const scope=identity();
+  root.BitePublicPresence.mount(host,{client:ctx.sb,propertyId:p.id,isCurrent:()=>identity()===scope&&prop()?.role==='owner'&&ctx.getAccess().role==='owner'});
+ }
  function renderPage(id){
   if(!prop()&&id!=='business-modules'){void ctx.navigate('business-modules');return}
   if(id==='overview'){if(!prop()){void ctx.navigate('business-modules');return}renderHome();return}
@@ -684,7 +693,7 @@
   if(id==='folios'){renderFolios();return}
   if(id==='reports'){renderReports(target);return}
   if(id==='settings'){
-   target.innerHTML=header('Settings','Manage this property and its enabled business modules.')+`<article class="bh-panel"><h2>${esc(prop().name)}</h2><p>${esc(prop().address)}</p><p>${esc(prop().phone)}</p>${prop().can_configure?btn('modules','Business Modules'):stateCard('Only the property owner can change modules.')}</article>`;root.BiteOwnerOperations?.settings(target);root.BiteHotelAccounts?.settings(target);renderHousekeepingPreference();root.BiteOwnerAccess?.settings(target);return;
+   target.innerHTML=header('Settings','Manage this property and its enabled business modules.')+`<article class="bh-panel"><h2>${esc(prop().name)}</h2><p>${esc(prop().address)}</p><p>${esc(prop().phone)}</p>${prop().can_configure?btn('modules','Business Modules'):stateCard('Only the property owner can change modules.')}</article>`;root.BiteOwnerOperations?.settings(target);root.BiteHotelAccounts?.settings(target);renderHousekeepingPreference();root.BiteOwnerAccess?.settings(target);mountPublicPresence(target);return;
   }
   if(id==='hr'){renderStaffAccess(target);root.BiteHotelAccounts?.mountStaffLedger?.(target);return}
   if(id==='expenses'){
@@ -1314,10 +1323,19 @@
      const pid=prop().id;await command('config',setupDraft);await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===pid);applyShell();await ctx.navigate('overview');
     }
    }else if(type==='property'){
-    const key='bite_new_property_request:'+ctx.getUser().id;let attempt=JSON.parse(localStorage.getItem(key)||'null');
+    const ownerId=ctx.getUser().id,originProperty=ctx.getAccess().property?.id;
+    const key='bite_new_property_request:'+ownerId;let attempt=JSON.parse(localStorage.getItem(key)||'null');
     if(attempt&&attempt.signature!==JSON.stringify(f))throw Error('Previous property request pending. Restore its name/type.');
     if(!attempt){attempt={id:crypto.randomUUID(),signature:JSON.stringify(f)};localStorage.setItem(key,JSON.stringify(attempt))}
-    const result=await ctx.sb.rpc('bite_create_property',{p_name:f.name,p_type:f.type,p_request:attempt.id});if(result.error)throw result.error;localStorage.removeItem(key);await loadContext();ctx.getAccess().properties=properties;await ctx.switchProperty(result.data);
+    const current=()=>ctx.getUser()?.id===ownerId&&ctx.getAccess().property?.id===originProperty&&form.isConnected;
+    const result=await ctx.sb.rpc('bite_create_property',{p_name:f.name,p_type:f.type,p_request:attempt.id});if(result.error)throw result.error;
+    if(!current())return;
+    if(!result.data||(attempt.propertyId&&attempt.propertyId!==result.data))throw Error('Property creation result could not be verified. Retry the same request.');
+    attempt.propertyId=result.data;localStorage.setItem(key,JSON.stringify(attempt));
+    await loadContext();if(!current())return;
+    if(!properties.some(p=>p.id===result.data))throw Error('Property saved; access refresh pending. Retry the same request.');
+    ctx.getAccess().properties=properties;await ctx.switchProperty(result.data);
+    if(ctx.getUser()?.id===ownerId)localStorage.removeItem(key);
    }else if(type==='group'){
     const ids=new FormData(form).getAll('room_ids');if(!ids.length)throw Error('Select at least one room.');
     const packageMode=!!f.package_rent?.trim();
@@ -1541,14 +1559,14 @@
  function postedOrder(id){return data.entries.find(e=>e.source_order_id===id)||null}
  async function augmentPage(id){
   if(!prop())return;
-  if(id==='settings'&&restaurantAccess()){await reload();root.BiteOwnerOperations?.settings($('settings'));root.BiteHotelAccounts?.settings($('settings'));renderHousekeepingPreference();root.BiteOwnerAccess?.settings($('settings'))}
+  if(id==='settings'&&restaurantAccess()){await reload();root.BiteOwnerOperations?.settings($('settings'));root.BiteHotelAccounts?.settings($('settings'));renderHousekeepingPreference();root.BiteOwnerAccess?.settings($('settings'));mountPublicPresence($('settings'))}
   root.BiteOwnerAccess?.apply?.($(''+id)||document);
   if(!restaurantAccess())return;
   if(id==='hr'&&prop().can_configure){await reload();let box=$('bitePropertyStaffAccess');if(!box){box=document.createElement('div');box.id='bitePropertyStaffAccess';box.className='bh-workspace bh-panel';$('hr').append(box)}renderStaffAccess(box,true)}
   if(id==='hr')root.BiteHotelAccounts?.mountStaffLedger?.($('hr'));
   if(id==='reports'&&has('folios')){await reload();let box=$('biteHotelReports');if(!box){box=document.createElement('div');box.id='biteHotelReports';box.className='bh-workspace';$('reports').append(box)}renderReports(box)}
  }
- function clear(){root.BiteOwnerSubscription?.clear();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
+ function clear(){$('biteLegacyPublicPresence')?.remove();root.BiteOwnerSubscription?.clear();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
  async function refreshContext(switchOutlet=false){const id=prop()?.id;await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===id)||null;applyShell();if(switchOutlet)await ctx.switchProperty(id)}
  root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,requestBookingWhatsApp,bookingMapsUrl,readSavedBookingMap,saveBookingMap,reservationDocumentGuest,packageRoomRates,inclusivePackageQuote,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
   getTabs:()=>C.tabs(prop(),restaurantAccess()).filter(t=>t.page==='more'||allowed()?.includes(t.page)),getMore:()=>[...C.hotel,...C.restaurant,...C.common,['settings','Settings','membership']].filter(r=>allowed()?.includes(r[0])).map(([page,label])=>[page,page==='expenses'&&expenseOnly()?'Record expense':label,'Open '+label,'›'])};

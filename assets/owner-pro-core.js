@@ -433,8 +433,10 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     const p=context.getAccess()?.property;if(!p?.id)return false;
     const result=await context.sb.from('bite_property_ui_preferences').select('owner_workspace').eq('property_id',p.id).maybeSingle();
     if(request!==syncRequest)return false;
-    // Absent migration or denied preference leaves the stable Owner app available.
-    return !result.error&&result.data?.owner_workspace==='professional';
+    // Only a genuinely absent rollout schema permits compatibility fallback.
+    // A network or permission error is not a verified legacy preference.
+    if(result.error){if(['42P01','42703','PGRST204','PGRST205'].includes(result.error.code))return false;throw result.error;}
+    return result.data?.owner_workspace==='professional';
   }
   async function sync(options={}){
     const request=++syncRequest,a=ctx?.getAccess?.(),user=ctx?.getUser?.(),scopeKey=signature(ctx);
