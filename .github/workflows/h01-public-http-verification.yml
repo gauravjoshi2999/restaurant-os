@@ -1,0 +1,83 @@
+name: H01 remaining public HTTP verification
+on:
+  push:
+    branches: ['docs/h01-hosting-qa-evidence-20261210']
+    paths: ['.github/workflows/h01-public-http-verification.yml']
+permissions: {}
+jobs:
+  public-read-only:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - name: Check deployed bytes and HTTP caching, then legacy public origins
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, re, urllib.request, urllib.error, urllib.parse
+          class SameOrigin(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, req, fp, code, msg, headers, newurl):
+                  a,b=urllib.parse.urlsplit(req.full_url),urllib.parse.urlsplit(newurl)
+                  if (a.scheme,a.netloc)!=(b.scheme,b.netloc):
+                      raise ValueError("Unexpected cross-origin redirect")
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          opener=urllib.request.build_opener(SameOrigin())
+          qa="https://bite-h01-qa.pages.dev"
+          deployed_b="https://5dcb03bc.bite-h01-qa.pages.dev"
+          legacy="https://gauravjoshi2999.github.io/restaurant-os"
+          assets={
+              "/restaurant-os/__bite_release/83217638c895f81868101837f6533b36c92ecffd/assets/probe.js":"83217638c895f81868101837f6533b36c92ecffd6a44d81ed229013db274d971",
+              "/restaurant-os/__bite_release/5b9949ff0c0bdb6ce5ef44e47bb5c3b0c982bb88/assets/probe.js":"5b9949ff0c0bdb6ce5ef44e47bb5c3b0c982bb888ce93faac17f251c64fc7888",
+              "/restaurant-os/assets/legacy-probe.js":"20cc346f50b070a5226a2554e6be055208b920d6b98867cd92972eed987de5f2",
+          }
+          results={}
+          def get(url):
+              req=urllib.request.Request(url,headers={"User-Agent":"BITE-H01-read-only-QA","Accept-Encoding":"identity"})
+              with opener.open(req,timeout=12) as res:
+                  body=res.read(2_000_001)
+                  if len(body)>2_000_000: raise ValueError("Response too large")
+                  cc=res.headers.get("Cache-Control","")
+                  print("HTTP",res.status,urllib.parse.urlsplit(res.url).path,"Cache-Control:",cc,"CF-Cache-Status:",res.headers.get("CF-Cache-Status","absent"),flush=True)
+                  if res.status!=200: raise ValueError("HTTP not 200")
+                  return body,cc
+          def check(name,fn):
+              try:
+                  fn()
+                  results[name]="PASS"
+              except Exception as e:
+                  results[name]="FAIL"
+                  print(name,type(e).__name__,str(e)[:200],flush=True)
+              print(name,results[name],flush=True)
+          def require(condition,description):
+              if not condition: raise ValueError(description)
+          def asset(host,path,want):
+              data,cc=get(host+path)
+              actual=hashlib.sha256(data).hexdigest()
+              print("SHA256",actual,flush=True)
+              require(actual==want,"Deployed bytes differ")
+              directives={x.strip().lower() for x in cc.split(",")}
+              if "__bite_release/" in path:
+                  require({"public","max-age=31536000","immutable"}.issubset(directives) and not ({"no-store","no-cache","private"} & directives),"Immutable cache policy mismatch")
+              else:
+                  require("no-store" in directives,"Legacy alias must be no-store")
+          def headers(path):
+              _,cc=get(qa+path)
+              require("no-store" in {x.strip().lower() for x in cc.split(",")},"Mutable path cache mismatch")
+          def old_route(path,marker):
+              data,_=get(legacy+path)
+              require(marker in data,"Expected application marker absent")
+          for label,host in [("current",qa),("retained_B",deployed_b)]:
+              for i,(path,want) in enumerate(assets.items(),1):
+                  check(f"{label}_asset_{i}",lambda host=host,path=path,want=want:asset(host,path,want))
+          for path in ["/","/restaurant-os/room-guest","/restaurant-os/h01-probe-version.json"]:
+              check("cache:"+path,lambda path=path:headers(path))
+          check("legacy_printed_menu_route",lambda:old_route("/menu-qr.html?restaurant=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",b"Restaurant Menu"))
+          check("legacy_qr_print_route",lambda:old_route("/menu-qr-card.html",b"Print Menu QR"))
+          check("legacy_customer_route",lambda:old_route("/customer.html",b'bite-customer-build'))
+          # Candidate Smart Room path is absent from current main; this is an explicit
+          # reachability observation, not evidence that a real QR was ever issued.
+          check("candidate_room_guest_origin",lambda:old_route("/room-guest.html",b"BITE Smart Room"))
+          print("H01_HTTP_RESULTS",json.dumps(results,sort_keys=True),flush=True)
+          print("H01_HTTP_SUMMARY",sum(v=="PASS" for v in results.values()),"/",len(results),flush=True)
+          print("No production writes, auth, provider calls, deployments or rollback. Actual issued QR and candidate cutover acceptance remain separate.",flush=True)
+          raise SystemExit(0 if all(v=="PASS" for v in results.values()) else 1)
+          PY
