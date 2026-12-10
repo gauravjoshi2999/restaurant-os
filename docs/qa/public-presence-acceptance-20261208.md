@@ -4,12 +4,12 @@ The attached Deep Research report remains the source. No production scenario is 
 
 | ID | Required end-to-end behavior | Current scoped evidence / outstanding |
 |---|---|---|
-| PP01 | New restaurant registration appears in Universal Admin; hidden while draft | Directory native 26/26 projection; actual registration/auth/browser E2E pending |
-| PP02 | Missing outlet shows Outlet link required, no disappearance | Directory and presence projection tested; actual mapping/claim pending |
+| PP01 | New restaurant registration appears in Universal Admin; hidden while draft | Native signup, confirmed login, restaurant registration and Admin directory PASS. Full operator signup and live visibility are gated. |
+| PP02 | Missing outlet shows Outlet link required, no disappearance | Native directory and review ticket PASS for an unlinked property. Real ownership evidence and an authorized property-to-outlet link are outstanding. |
 | PP03 | Approved but unpublished excluded from public feed | Existing food approval preserved; presence native fixture; actual storefront E2E pending |
 | PP04 | Published food visible subject to filters; exact customer preview | Canonical is_restaurant_public retained; direct existing customer link; full storefront/filters E2E pending |
 | PP05 | Paused restaurant absent from public feed/direct ordering | Native atomic unpublish and republish denial; direct-order/checkout E2E pending |
-| PP06 | Hotel-only registration appears in Admin; not automatically public | Native projection/draft gate; actual first setup E2E pending |
+| PP06 | Hotel-only registration appears in Admin; not automatically public | Native hotel registration and Admin directory PASS. First setup by an actual operator and release acceptance are outstanding. |
 | PP07 | Hotel draft excluded from search | Native before/after actual search function PASS |
 | PP08 | Published hotel/date/guest search correct room/rate | Native actual search/capacity/rate PASS |
 | PP09 | Published hotel without inventory no false offer | Existing free-room function retained; explicit date/no inventory and concurrency acceptance pending |
@@ -23,9 +23,9 @@ The attached Deep Research report remains the source. No production scenario is 
 | PP17 | Cross-tenant access denied | Native scoped owner/staff denial PASS; full device/native auth acceptance pending |
 | PP18 | Anonymous public RPC whitelisted only | Existing hotel search projection retained; anonymous private status and command denied; complete public payload/privacy review pending |
 | PP19 | Checkout revokes private Guest Mode independently | Existing Smart Room gates unchanged; do not repeat verified scoped cases; integrated acceptance pending |
-| PP20 | Same registration retry no duplicate property | Preserve #464 tested recovery candidate; actual combined acceptance pending |
-| PP21 | Potential duplicate existing business claim/review, no silent merge | Pending verified claim workflow; no synthetic merge |
-| PP22 | Admin/owner action audit actor/time/reason | Native event count PASS; actual support audit exposure/review pending |
+| PP20 | Same registration retry no duplicate property | Same-request registration returned the same property ID for restaurant, hotel and hybrid in native Auth/REST. Actual device interruption and recovery retain their separate scope. |
+| PP21 | Potential duplicate existing business claim/review, no silent merge | The signed-in Owner's claim opened one support ticket. Parallel retries returned that ticket. Outlet links and publication events stayed at zero. An authorized reviewer still needs genuine ownership evidence before mapping. |
+| PP22 | Admin/owner action audit actor/time/reason | The synthetic claim created one Opened event attributed to its Owner. Earlier publication and consent audit evidence keeps its scope. Actual operator review remains outstanding. |
 | PP23 | No first publication without real owner consent | Native hotel and first-food-publication guard PASS; legacy consent reconciliation and all write paths pending |
 | PP24 | Subscription state separate; preserve history/expiry safe | No price/entitlement changes; actual approved channel policy and integrated acceptance pending |
 
@@ -54,3 +54,7 @@ PP02/PP21: read-only production aggregate found 2 missing outlet links, zero mis
 ### 9 December — Owner Claim source closure and combined integration
 
 - PP01/PP02/PP06/PP20/PP21: 28/28 isolated PostgreSQL actual registration/support routine assertions and 6/6 new scoped frontend checks terminal PASS (claim evidence 83943446, CI 48160018731), previous 96/11 and booking 7/7 preserved. Source claim delta transferred to combined base dc97ba38. New native Auth/REST integrated claim acceptance pending. Genuine ownership review and authorized mapping remain blocked; no automatic membership/link/publication. Existing PP11 and Customer food scoped closures remain closed. All 24 cases retained; no full production acceptance inferred.
+
+### 10 December — Integrated Owner Claim evidence
+
+The [native job 147814331727](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/48161334272/job/147814331727) on `c4cf5dce` closed three native groups for registration, support persistence and retries/access checks. The [SQL review 48536145296](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/48536145296/job/149115898157) on `fcef5f5d` closed the isolated grant, rollback and advisor delta. The [Chrome job 149119793803](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/48537268963/job/149119793803) on `9221c06d` verified the Admin list displays the correct scope for the property-only claim. Genuine ownership, approval to link the outlet, and actual operator acceptance are still required. The 28 PostgreSQL checks, six frontend checks, Booking and Customer Food were preserved without reruns.
