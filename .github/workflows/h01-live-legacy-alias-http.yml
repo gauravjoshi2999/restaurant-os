@@ -1,0 +1,31 @@
+name: H01 actual legacy public alias HTTP evidence
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-live-legacy-alias-http.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  legacy-alias-http:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-legacy-cold-bridge-037545fe5639e90f168fd113db17a497599e3844
+          run-id: 48549535866
+          github-token: ${{ github.token }}
+          path: prior-bridge
+      - name: Check actual static legacy HTTP bytes only
+        run: python3 scripts/h01_live_legacy_alias_http.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: h01-actual-legacy-alias-evidence-${{ github.sha }}
+          path: artifacts/h01-live-legacy-aliases/
+          if-no-files-found: warn
+          retention-days: 14
