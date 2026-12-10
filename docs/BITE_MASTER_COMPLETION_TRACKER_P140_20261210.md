@@ -12,4 +12,6 @@ Continues `8bf67434`. Prior verified Cashfree, Google and Firebase results retai
 
 ## Mobile configuration comparison
 
-An offline comparison for the remaining deployed configuration checks is ready for the owner’s handset. Twelve synthetic checks passed with a simulated decryption process. The production comparison has not run. A result here covers only the compared configuration and cannot close Hosted Runtime, Full RTO or Privacy Acceptance.
+The original offline comparison passed 12 synthetic checks with simulated decryption. On 10 December the owner then ran it on the trusted handset against digests entered from the selected production project. Both Cashfree fields matched (2/2). Close this deployed credential-pair comparison and retain the prior, separate live authentication result without rerunning it.
+
+Firebase returned INCONCLUSIVE_ENCODING_OR_VALUE. Neither the archived byte stream nor its compact JSON encoding matched the supplied digest. The historical secret-setting representation is unverified. Preserve the prior active-key and archived-token authentication PASS. Deployed Firebase configuration parity remains open. Hosted Runtime, Full RTO and Privacy Acceptance retain the statuses above.
