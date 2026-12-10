@@ -448,7 +448,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     clear(false);generation++;
     host=realDocument.createElement('div');host.id='biteOwnerProfessional';host.lang='hi';host.className='bite-owner-professional-host';
     const shadow=host.attachShadow({mode:'open'});
-    for(const file of ['owner-pro.css','owner-pro-hotel.css','owner-pro-restaurant.css','owner-pro-operations.css']){const link=realDocument.createElement('link');link.rel='stylesheet';link.href=new URL(file==='owner-pro-operations.css'?file+'?v=20261207-attendance':file,assetBase).href;shadow.append(link);}
+    for(const file of ['owner-pro.css','owner-pro-hotel.css','owner-pro-restaurant.css','owner-pro-operations.css']){const link=realDocument.createElement('link');link.rel='stylesheet';link.href=new URL(file==='owner-pro-operations.css'?file+'?v=20261207-attendance':file==='owner-pro-restaurant.css'?file+'?v=20261210-smart-order1':file,assetBase).href;shadow.append(link);}
     const shell=realDocument.createElement('div');shell.innerHTML='<a href="#main" class="skip">मुख्य स्क्रीन पर जाएँ</a><div id="app"></div><dialog id="dialog" aria-labelledby="modal-title"></dialog><div id="request-status" class="request-status" role="status" hidden></div><div class="toast" id="toast" role="status" aria-live="polite"></div>';shadow.append(shell);
     const main=realDocument.getElementById('mainApp');main.append(host);main.dataset.ownerProfessional='true';realDocument.body.classList.add('bite-owner-professional');
     app=makeApp(shadow);app._mountedKey=app.scope().key;const language=app.s.uiLanguage;try{root.localStorage.setItem('bite_owner_boot_language',language);}catch{}root.biteSetOwnerBootLanguage?.(language);
