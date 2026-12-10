@@ -9,3 +9,7 @@ Continues `8bf67434`. Prior verified Cashfree, Google and Firebase results retai
 | Privacy Acceptance | OPEN. Final disposition is unconfirmed. |
 
 **P140/F2 remains YELLOW.** Commercial release remains NO-GO. H01, G09, Zero Additional Cost and the V1 Scope Freeze remain in force.
+
+## Mobile configuration comparison
+
+An offline comparison for the remaining deployed configuration checks is ready for the owner’s handset. Twelve synthetic checks passed with a simulated decryption process. The production comparison has not run. A result here covers only the compared configuration and cannot close Hosted Runtime, Full RTO or Privacy Acceptance.
