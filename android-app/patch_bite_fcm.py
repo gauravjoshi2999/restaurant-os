@@ -134,9 +134,11 @@ public class BiteOwnerPushPlugin extends Plugin {
   private android.media.AudioManager pendingAudio;
   private String pendingKey="",blockedKey="";
   private boolean ringPaused=false,ringDestroyed=false;
+  private long ringGeneration=0;
   private final Runnable ringExpiry=()->stopPendingRing(false);
 
   private void stopPendingRing(boolean clearBlock){
+    ringGeneration++;
     ringHandler.removeCallbacks(ringExpiry);
     if(pendingRing!=null){try{pendingRing.stop();}catch(Exception ignored){}pendingRing=null;}
     if(pendingAudio!=null&&pendingFocus!=null&&Build.VERSION.SDK_INT>=26){
@@ -193,10 +195,11 @@ public class BiteOwnerPushPlugin extends Plugin {
              .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
              .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
           pendingAudio=am;
+          final long generation=++ringGeneration;
           pendingFocus=new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
              .setAudioAttributes(attrs).setWillPauseWhenDucked(true)
              .setOnAudioFocusChangeListener(change->{
-               if(change!=android.media.AudioManager.AUDIOFOCUS_GAIN){
+               if(ringGeneration==generation&&change!=android.media.AudioManager.AUDIOFOCUS_GAIN){
                  blockedKey=pendingKey;stopPendingRing(false);
                }
              },ringHandler).build();
