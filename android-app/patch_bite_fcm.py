@@ -125,6 +125,99 @@ import android.provider.Settings;
 
 @CapacitorPlugin(name="BiteOwnerPush")
 public class BiteOwnerPushPlugin extends Plugin {
+
+  // Foreground-only renewal of a bounded alert for the authenticated WebView's
+  // freshly read paid pending queue. Never start a foreground service from FCM.
+  private final android.os.Handler ringHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+  private android.media.Ringtone pendingRing;
+  private android.media.AudioFocusRequest pendingFocus;
+  private android.media.AudioManager pendingAudio;
+  private String pendingKey="",blockedKey="";
+  private boolean ringPaused=false,ringDestroyed=false;
+  private final Runnable ringExpiry=()->stopPendingRing(false);
+
+  private void stopPendingRing(boolean clearBlock){
+    ringHandler.removeCallbacks(ringExpiry);
+    if(pendingRing!=null){try{pendingRing.stop();}catch(Exception ignored){}pendingRing=null;}
+    if(pendingAudio!=null&&pendingFocus!=null&&Build.VERSION.SDK_INT>=26){
+      try{pendingAudio.abandonAudioFocusRequest(pendingFocus);}catch(Exception ignored){}
+    }
+    pendingFocus=null;pendingAudio=null;pendingKey="";
+    if(clearBlock)blockedKey="";
+  }
+
+  @Override protected void handleOnPause(){
+    ringPaused=true;stopPendingRing(false);super.handleOnPause();
+  }
+  @Override protected void handleOnResume(){
+    super.handleOnResume();ringPaused=false;
+    // The authenticated JS queue must renew; do not replay stale native extras.
+  }
+  @Override protected void handleOnDestroy(){
+    ringDestroyed=true;stopPendingRing(true);super.handleOnDestroy();
+  }
+
+  @PluginMethod
+  public void syncPendingOrderRing(PluginCall call){
+    final String key=call.getString("key","");
+    final Integer lease=call.getInt("lease_ms",0);
+    if(getActivity()==null){call.resolve();return;}
+    getActivity().runOnUiThread(()->{
+      try{
+        if(key==null||key.isEmpty()||lease==null||lease<=0){
+          stopPendingRing(true);call.resolve();return;
+        }
+        if(!key.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$")
+           ||lease>35000||Build.VERSION.SDK_INT<28||ringPaused||ringDestroyed
+           ||getActivity()==null||getActivity().isFinishing()||getActivity().isDestroyed()||!getActivity().hasWindowFocus()){
+          stopPendingRing(false);call.resolve();return;
+        }
+        android.app.NotificationManager nm=(android.app.NotificationManager)getContext().getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        android.app.KeyguardManager kg=(android.app.KeyguardManager)getContext().getSystemService(android.content.Context.KEYGUARD_SERVICE);
+        android.media.AudioManager am=(android.media.AudioManager)getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+        if(nm==null||kg==null||kg.isKeyguardLocked()||am==null||!nm.areNotificationsEnabled()
+            ||(Build.VERSION.SDK_INT>=33&&getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            ||nm.getCurrentInterruptionFilter()!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            ||am.getRingerMode()!=android.media.AudioManager.RINGER_MODE_NORMAL
+            ||am.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION)<=0){
+          stopPendingRing(false);call.resolve();return;
+        }
+        android.app.NotificationChannel channel=nm.getNotificationChannel("bite_owner_new_orders_v1");
+        if(channel==null||channel.getImportance()<android.app.NotificationManager.IMPORTANCE_DEFAULT||channel.getSound()==null){
+          stopPendingRing(false);call.resolve();return;
+        }
+        if(key.equals(blockedKey)){call.resolve();return;}
+        if(!key.equals(pendingKey)||pendingRing==null){
+          stopPendingRing(false);
+          final android.media.AudioAttributes attrs=new android.media.AudioAttributes.Builder()
+             .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+          pendingAudio=am;
+          pendingFocus=new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+             .setAudioAttributes(attrs).setWillPauseWhenDucked(true)
+             .setOnAudioFocusChangeListener(change->{
+               if(change!=android.media.AudioManager.AUDIOFOCUS_GAIN){
+                 blockedKey=pendingKey;stopPendingRing(false);
+               }
+             },ringHandler).build();
+          pendingKey=key;
+          if(am.requestAudioFocus(pendingFocus)!=android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
+            blockedKey=key;stopPendingRing(false);call.resolve();return;
+          }
+          pendingRing=android.media.RingtoneManager.getRingtone(getContext(),channel.getSound());
+          if(pendingRing==null){blockedKey=key;stopPendingRing(false);call.resolve();return;}
+          pendingRing.setAudioAttributes(attrs);
+          pendingRing.setLooping(true);
+          pendingRing.play();
+        }
+        ringHandler.removeCallbacks(ringExpiry);
+        ringHandler.postDelayed(ringExpiry,lease);
+        call.resolve();
+      }catch(Exception ignored){
+        blockedKey=key;stopPendingRing(false);call.resolve();
+      }
+    });
+  }
   @PluginMethod
   public void enable(PluginCall call) {
     FirebaseMessaging.getInstance().setAutoInitEnabled(true);
@@ -249,6 +342,7 @@ public class BiteOwnerPushPlugin extends Plugin {
 
   @PluginMethod
   public void disable(PluginCall call) {
+    if(getActivity()!=null)getActivity().runOnUiThread(()->stopPendingRing(true));
     FirebaseMessaging.getInstance().setAutoInitEnabled(false);
     FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task -> {
       if (task.isSuccessful()) call.resolve();
