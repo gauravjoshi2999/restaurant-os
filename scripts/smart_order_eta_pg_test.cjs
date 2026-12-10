@@ -37,11 +37,11 @@ async function main(){
  await db.query("insert into bite_property_members(property_id,user_id,role,permissions)values($1,$2,'owner','{}'),($3,$4,'owner','{}'),($1,$5,'cashier',array['orders_manage','online_food_orders'])",[ids.pid,ids.owner,ids.pid2,ids.other,ids.staff]);
  const owner=await connect('authenticated',ids.owner),peer=await connect('authenticated',ids.owner),other=await connect('authenticated',ids.other),staff=await connect('authenticated',ids.staff),customer=await connect('authenticated',ids.customer),stranger=await connect('authenticated',ids.stranger),anon=await connect('anon');
  const flag=await value(owner,'select public.bite_owner_restaurant_contract_v1($1,$2) as value',[ids.rid,ids.pid]);assert.equal(flag.order_eta_adjustment,true);assert.equal(flag.atomic_pos,true);passed.push('Existing contract preserved and new ETA capability available');
- async function order({paid=true,history=true,preparation=true,status='Received',demo=false}={}){
+ async function order({paid=true,history=true,preparation=true,demo=false}={}){
   const id=randomUUID();
-  await db.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,delivery_type,created_by,customer_id,is_demo)values($1,$2,$3,'Own Platform',100,$4,'pickup',$5,$6,$7)",[id,ids.rid,'ETA-'+id,status,ids.owner,ids.customer,demo]);
+  await db.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,delivery_type,created_by,customer_id,is_demo)values($1,$2,$3,'Own Platform',100,$4,'pickup',$5,$6,$7)",[id,ids.rid,'ETA-'+id,'Received',ids.owner,ids.customer,demo]);
   await db.query("insert into order_financials(order_id,restaurant_id,channel,customer_payable_amount,payment_status,is_demo) values($1,$2,'Own Platform',100,$3,$4)",[id,ids.rid,paid?'paid':'unpaid',demo]);
-  if(paid&&!demo&&status==='Received'&&preparation)await action(owner,id,'Received','accept',{eta:20,note:'private synthetic note'});
+  if(paid&&!demo&&preparation)await action(owner,id,'Received','accept',{eta:20,note:'private synthetic note'});
   else if(preparation)await db.query("insert into bite_owner_order_preparation(order_id,restaurant_id,eta_minutes,internal_note,updated_by) values($1,$2,20,'private synthetic note',$3)",[id,ids.rid,ids.owner]);
   if(history)await db.query("insert into order_status_history(order_id,restaurant_id,to_status,changed_at)values($1,$2,'Preparing',now()-interval '2 minutes')",[id,ids.rid]);
   return id;
@@ -74,8 +74,13 @@ async function main(){
  await fail(()=>adjust(other,valid),/access|required|permitted/i);await fail(()=>adjust(staff,valid),/Owner|required|permitted/i);await fail(()=>adjust(owner,valid,randomUUID(),ids.rid,ids.pid2),/permitted/i);await fail(()=>adjust(anon,valid),/permission denied/i);
  await db.query('update bite_property_members set active=false where user_id=$1 and property_id=$2',[ids.owner,ids.pid]);await fail(()=>adjust(owner,valid),/permitted/i);await db.query('update bite_property_members set active=true where user_id=$1 and property_id=$2',[ids.owner,ids.pid]);
  passed.push('Wrong tenant, property, staff, anonymous and revoked membership rejected');
- const unpaid=await order({paid:false,status:'Preparing'}),demo=await order({demo:true,status:'Preparing'}),missing=await order({history:false});
- await fail(()=>adjust(owner, {id:unpaid,status:'Preparing',eta:25,expected_updated_at:'2026-12-10T00:00:00Z'}),/paid/i);
+ // Produce Preparing using the actual canonical transition first. The negative
+ // payment signal is changed only inside this disposable synthetic fixture.
+ const unpaid=await order(),demo=await order({demo:true,preparation:false,history:false}),missing=await order({history:false});
+ await db.query("update order_financials set payment_status='unpaid' where order_id=$1",[unpaid]);
+ const unpaidPayload=await payload(unpaid,25);
+ await fail(()=>adjust(owner,unpaidPayload),/paid/i);
+ await fail(()=>adjust(owner,{id:demo,status:'Preparing',eta:25,expected_updated_at:null}),/no longer preparing/i);
  assert.equal(await projection(customer,unpaid),null);assert.equal(await projection(customer,demo),null);assert.equal(await projection(customer,missing),null);
  const miss=await payload(missing,25);await fail(()=>adjust(owner,miss),/start unavailable/);
  passed.push('Unpaid, demo and missing canonical history do not expose customer ETA');
