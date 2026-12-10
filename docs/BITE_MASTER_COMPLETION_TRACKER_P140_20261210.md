@@ -6,7 +6,7 @@ Continues `8bf67434`. Prior verified Cashfree, Google and Firebase results retai
 | --- | --- |
 | Hosted Runtime | BLOCKED. No eligible zero-additional-cost private target is available. |
 | Full RTO | NOT MEASURED. Working objective set under delegated authority: 2 hours (7,200 seconds), from initiating recovery through final required service readiness and reconciliation. |
-| Privacy Acceptance | OPEN. Final disposition is unconfirmed. |
+| Privacy Acceptance | Former Windows recovery laptop: ACCEPTED by the owner after completing the privacy check. Record the separate restore target’s cleanup or retention when the hosted rehearsal takes place. |
 
 **P140/F2 remains YELLOW.** Commercial release remains NO-GO. H01, G09, Zero Additional Cost and the V1 Scope Freeze remain in force.
 
@@ -16,4 +16,4 @@ The original offline comparison passed 12 synthetic checks with simulated decryp
 
 **Firebase deployed configuration comparison — PASS (owner handset, 10 December 2026, 23:39 IST).** The initial byte and compact-JSON comparisons returned INCONCLUSIVE_ENCODING_OR_VALUE. The subsequent offline Firebase-only check returned MATCH_SAME_FIELDS. One serialization with the same parsed service-account fields as the encrypted backup matched the SHA-256 digest the owner supplied for the deployed secret. This resolves the earlier inconclusive comparison. The exact formatting variant was not reported. Retain the existing active-key and archived authentication results, Google configuration and fresh-login acceptance, and Cashfree 2/2 and live authentication results.
 
-This check covered configuration parity only. Hosted reprovision, end-to-end message delivery and the full recovery time were outside this run. The three recovery gates above remain open. No prior PASS was rerun in processing this evidence. Only the outcome is recorded here.
+This check covered configuration parity only. Hosted reprovision, end-to-end message delivery and the full recovery time were outside this run. No prior PASS was rerun in processing this evidence. Only the outcome is recorded here.
