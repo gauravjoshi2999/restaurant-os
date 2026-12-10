@@ -1,0 +1,28 @@
+name: Smart Order scoped QA
+on:
+  push:
+    branches:
+      - review/smart-order-experience-20261210
+    paths:
+      - assets/owner-pro-restaurant.js
+      - assets/owner-pro-restaurant.css
+      - android-app/patch_bite_fcm.py
+      - scripts/owner_pro_order_controls.test.cjs
+      - .github/workflows/smart-order-scoped-qa.yml
+permissions:
+  contents: read
+jobs:
+  controls:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Parse actual integrated frontend and native generator
+        run: |
+          node --check assets/owner-pro-restaurant.js
+          python3 -m py_compile android-app/patch_bite_fcm.py
+      - name: Only new smart-order controls tests
+        run: node --test scripts/owner_pro_order_controls.test.cjs
