@@ -1,0 +1,37 @@
+name: Smart Room printed URL rollback rehearsal
+on:
+  push:
+    branches: [qa/weekly-claim-order-20261210]
+    paths:
+      - '.github/workflows/smart-room-static-rollback.yml'
+      - 'scripts/rehearse_smart_room_static_rollback.py'
+      - 'scripts/build_static_site.py'
+      - 'room-guest.html'
+      - 'assets/room-qr-entry.js'
+permissions:
+  contents: read
+jobs:
+  static-rollback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      PRIOR_SHA: 64ba7cc7c5eff09f62e58ac7d81d81464f9fed4c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.PRIOR_SHA }}
+          path: prior-source
+          persist-credentials: false
+      - name: Package each exact revision with its own build script
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C prior-source rev-parse HEAD)" = "$PRIOR_SHA"
+          BITE_DEPLOY_SHA="$GITHUB_SHA" python3 scripts/build_static_site.py
+          BITE_DEPLOY_SHA="$PRIOR_SHA" python3 prior-source/scripts/build_static_site.py
+      - name: Reopen the original printed path after rollback and return
+        run: python3 scripts/rehearse_smart_room_static_rollback.py dist/site "$GITHUB_SHA" prior-source/dist/site "$PRIOR_SHA"
