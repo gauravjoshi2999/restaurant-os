@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BITE Ring QA — offline</title><style>body{margin:0;padding:24px;font:16px system-ui;color:#17241c;background:#f6faf7}main{max-width:420px;margin:auto}button{width:100%;padding:14px;border:1px solid #176e46;border-radius:10px;margin:6px 0;font:inherit;background:white;color:#176e46}#start{background:#176e46;color:white}pre{white-space:pre-wrap;font:13px monospace;background:white;padding:12px;border-radius:8px}h1{font-size:24px}small{color:#47584d}</style></head>
+<body><main><h1>BITE Ring QA</h1><p><strong>OFFLINE · SYNTHETIC ONLY</strong></p><p>This is a separate debug app, not Bite Partner. No login, order, payment, network or Firebase push.</p>
+<button id="perm">1. Allow notifications</button><button id="start">2. Start synthetic pending ring</button><button id="two">Add second synthetic pending order</button><button id="one">Acknowledge one pending order</button><button id="stop">3. Acknowledge all / stop sound</button>
+<p>After starting, lock and unlock the phone, then return to this screen. The foreground alert should resume if Android allows sound. This does not test actual FCM delivery or continuous locked-screen ringing.</p><pre id="log" aria-live="polite">Not started</pre><small id="version"></small></main>
+<script>
+'use strict';
+const root=document.getElementById('log'),lines=[],a='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',restaurant='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+let pending=[],busy=false,enabled=false,last='';
+const note=s=>{lines.push(new Date().toLocaleTimeString()+' '+s);root.textContent=lines.slice(-12).join('\n')};
+const bridge=()=>window.Capacitor?.Plugins?.BiteOwnerPush;
+async function tick(force=false){
+ if(busy)return;
+ const key=enabled&&pending.length&&document.visibilityState==='visible'?restaurant+':'+[...pending].sort().join(','):'';
+ busy=true;
+ try{await bridge().syncPendingOrderRing({key,lease_ms:key?6000:0});
+  if(force||key!==last)note(key?'Renewed local bridge: '+pending.length+' pending':'Local bridge stop requested');
+  last=key;
+ }catch{note('Native bridge unavailable; do not treat this as a pass');}
+ finally{busy=false;}
+}
+document.getElementById('perm').onclick=async()=>{try{const r=await window.Capacitor.Plugins.BiteOrderAlerts.enable();note('Notification permission: '+String(r.granted));}catch{note('Permission request failed');}};
+document.getElementById('start').onclick=()=>{enabled=true;pending=[a];note('Synthetic order pending');void tick(true)};
+document.getElementById('two').onclick=()=>{if(enabled){pending=[a,b];void tick(true)}};
+document.getElementById('one').onclick=()=>{pending=pending.slice(1);void tick(true)};
+document.getElementById('stop').onclick=()=>{enabled=false;pending=[];void tick(true)};
+document.addEventListener('visibilitychange',()=>{note('Visibility: '+document.visibilityState);void tick(true)});
+window.addEventListener('focus',()=>void tick(true));
+setInterval(tick,2000);
+document.getElementById('version').textContent='Candidate: BUILD_SHA';
+</script></body></html>
