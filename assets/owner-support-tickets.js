@@ -172,7 +172,7 @@
      history.ontoggle=()=>{if(history.open)void openHistory();else{historyVersion++;timeline.replaceChildren(historyNotice);historyNotice.textContent='';}};
      card.append(history);
      if(admin){
-      card.append(node('small',row.restaurant_id?'Restaurant '+row.restaurant_id:'Hotel property '+(row.property_id||'scope unavailable')));
+      card.append(node('small',row.restaurant_id?'Restaurant '+row.restaurant_id:'Property '+(row.property_id||'scope unavailable')));
       const st=control('select','status','Status',statuses),reply=control('textarea','response','Bite response');
       reply.input.required=false;reply.input.maxLength=2000;reply.input.rows=3;reply.input.value=row.admin_response||'';st.input.value=row.status;
       const result=node('p');result.setAttribute('role','status');let saving=false;

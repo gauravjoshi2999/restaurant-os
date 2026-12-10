@@ -1,0 +1,29 @@
+name: Admin claim ticket scope
+on:
+  push:
+    branches: [qa/weekly-claim-order-20261210]
+    paths:
+      - 'assets/owner-support-tickets.js'
+      - 'scripts/fixtures/admin-claim-ticket-scope.html'
+      - '.github/workflows/admin-claim-ticket-scope.yml'
+permissions:
+  contents: read
+jobs:
+  admin-ticket-card:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Render the Admin support cards with synthetic rows in Chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-background-networking \
+            --virtual-time-budget=3000 --dump-dom \
+            "file://$GITHUB_WORKSPACE/scripts/fixtures/admin-claim-ticket-scope.html" > "$RUNNER_TEMP/admin-claim-cards.html"
+          grep -F '<output id="verdict">PASS</output>' "$RUNNER_TEMP/admin-claim-cards.html" || {
+            grep -oE '<output id="verdict">[^<]*</output>' "$RUNNER_TEMP/admin-claim-cards.html" >&2
+            exit 1
+          }
