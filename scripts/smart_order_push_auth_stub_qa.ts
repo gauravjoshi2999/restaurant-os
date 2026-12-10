@@ -52,7 +52,15 @@ async function account(){
 const owner=await account(),other=await account(),staff=await account(),outsider=await account();
 const rid=crypto.randomUUID(),rid2=crypto.randomUUID();
 ok(await admin.from("restaurants").insert([{id:rid,name:"Synthetic push A",city:"QA",created_by:owner.id},{id:rid2,name:"Synthetic push B",city:"QA",created_by:other.id}]),"synthetic restaurants");
-ok(await admin.from("restaurant_members").upsert([{restaurant_id:rid,user_id:owner.id,role:"owner"},{restaurant_id:rid2,user_id:other.id,role:"owner"},{restaurant_id:rid,user_id:staff.id,role:"staff"}],{onConflict:"restaurant_id,user_id"}),"scoped memberships");
+// Native restaurant_creator_membership trigger already creates each owner.
+// Do not reinsert/update the protected owner assignment through a service-role
+// upsert. Only add the synthetic staff row and verify the canonical mapping.
+ok(await admin.from("restaurant_members").insert({restaurant_id:rid,user_id:staff.id,role:"staff"}),"synthetic staff assignment");
+const mappings=ok(await admin.from("restaurant_members").select("restaurant_id,user_id,role"),"creator membership trigger");
+assert.equal(mappings.length,3);
+assert.ok(mappings.some(x=>x.restaurant_id===rid&&x.user_id===owner.id&&x.role==="owner"));
+assert.ok(mappings.some(x=>x.restaurant_id===rid2&&x.user_id===other.id&&x.role==="owner"));
+assert.ok(mappings.some(x=>x.restaurant_id===rid&&x.user_id===staff.id&&x.role==="staff"));
 const counts=async()=>{const out={};for(const t of ["orders","order_financials","bite_owner_push_events"]){const r=await admin.from(t).select("id",{count:"exact",head:true});if(r.error){const q=await admin.from(t).select("order_id",{count:"exact",head:true});assert.equal(q.error,null,t);out[t]=q.count;}else out[t]=r.count;}return out;};
 const before=await counts();
 const realServe=Deno.serve;
