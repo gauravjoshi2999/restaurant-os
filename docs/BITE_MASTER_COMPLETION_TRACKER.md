@@ -2282,3 +2282,9 @@ Resume the combined batch when a stable private target becomes available and its
 ## 11 December 2026 — previously used WSL2 recovery laptop available again
 
 The owner clarified that the same laptop previously used for BITE recovery with Ubuntu under WSL2 and Docker is available. This supersedes the earlier mobile-only availability report. The phone screenshot showed 13G free disk, 3.61 GiB available RAM and no QEMU. Prior operator cleanup included unregistering Ubuntu, so the historical laptop tests do not establish that a distribution or Docker is available today. First check the current local WSL inventory before any setup. Existing scoped results, including 6/6 synthetic services, stand. The integrated private restore, archive-to-ready RTO and final privacy acceptance remain unexecuted. No archive transfer, production change or new spend in this update.
+
+## 11 December 2026 — owner laptop runtime images ready; encrypted recovery sources located
+
+The operator photograph shows `P140 PUBLIC IMAGES READY` and the local WSL shell prompt after the version-pinned seven-image preparation loop. The earlier interrupted public pull was retried. Image preparation on the owner laptop is complete. Historical 6/6 native synthetic runtime and prior scoped acceptances are retained and were not rerun.
+
+Read-only metadata on the owner's designated backup Drive located the separate 6 December database and Storage ciphertexts (sizes match retained operator evidence), the Vault ciphertext and the encrypted configuration/Edge ZIP. Archive contents, the master key and provider credentials were not accessed. This documents input discovery only. Owner-local transfer, integrated isolated restore, uninterrupted full RTO and disposition for this run have no execution evidence at this checkpoint. P140/F2 remains open. No production changes, new resources, private file links in the tracker or extra cost.
