@@ -31,10 +31,32 @@ def run(args, data=None, timeout=30):
     return subprocess.run(args, input=data, text=True, capture_output=True,
                           timeout=timeout, check=False)
 
+def error_category(message):
+    lower = message.lower()
+    codes = re.findall(r"(?:sqlstate[ :]*|error:\s+)([0-9A-Z]{5})\b", message, re.I)
+    for code in codes:
+        if code.upper() in {"42501","28P01","28000","3D000","3F000","42704","42P01","42883","23505","55000","0A000"}:
+            return "SQLSTATE_" + code.upper()
+    for needle, label in (
+        ("password authentication failed", "DB_AUTH"),
+        ("permission denied", "PERMISSION"),
+        ("must be superuser", "PERMISSION"),
+        ("does not exist", "MISSING_OBJECT"),
+        ("connection refused", "CONNECTION_REFUSED"),
+        ("no such container", "MISSING_CONTAINER"),
+        ("address already in use", "ADDRESS_IN_USE"),
+        ("out of memory", "OOM"),
+        ("timeout", "TIMEOUT"),
+        ("invalid", "INVALID_CONFIG"),
+    ):
+        if needle in lower:
+            return label
+    return "UNCLASSIFIED"
+
 def docker(*args, data=None, timeout=30):
     p = run(["docker", *args], data, timeout)
     if p.returncode:
-        raise RuntimeError("Docker command failed")
+        raise RuntimeError("Docker " + args[0] + " failed [" + error_category(p.stderr) + "]")
     return p.stdout
 
 def require(ok, reason):
@@ -72,10 +94,43 @@ def verify_network():
         require(name in IMAGES, "unexpected network member")
         verify(name, inspect(name), running=False)
 
-def sql(body, database="postgres"):
+def sql(body, database="postgres", actor="postgres"):
+    require(actor in ("postgres","supabase_admin"), "unexpected SQL actor")
     return docker("exec", "-i", DB, "sh", "-c",
-                  'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql -X -h 127.0.0.1 -U postgres -d "$1" -Atq -v ON_ERROR_STOP=1',
-                  "sh", database, data=body, timeout=60)
+                  'export PGPASSWORD="$POSTGRES_PASSWORD"; exec psql -X -w -h db -U "$2" -d "$1" -Atq -v ON_ERROR_STOP=1 -v VERBOSITY=verbose',
+                  "sh", database, actor, data=body, timeout=60)
+
+def role_login(role, database="postgres", wrong=False):
+    p = run(["docker","exec",DB,"sh","-c",
+             'export PGPASSWORD="$POSTGRES_PASSWORD" PGCONNECT_TIMEOUT=5; if [ "$3" = wrong ]; then export PGPASSWORD="p140-synthetic-wrong-password"; fi; exec psql -X -w -h db -U "$1" -d "$2" -Atq -v ON_ERROR_STOP=1 -c "SELECT current_user"',
+             "probe",role,database,"wrong" if wrong else "correct"], timeout=10)
+    return p.returncode == 0 and p.stdout.strip() == role
+
+def prepare_roles():
+    # Authenticate as the existing image administrator; never alter that role.
+    admin_ok = role_login("supabase_admin")
+    if admin_ok and role_login("supabase_admin",wrong=True):
+        raise RuntimeError("synthetic admin authentication accepts wrong password")
+    print("P140 EXISTING ADMIN LOGIN " + ("PASS" if admin_ok else "BLOCKED"),flush=True)
+    role_ok = {}
+    for role in ("authenticator","pgbouncer","supabase_auth_admin","supabase_storage_admin"):
+        ok = role_login(role)
+        if not ok and admin_ok:
+            try:
+                # Only existing, allowlisted non-superuser/non-replication roles.
+                flags = sql("SELECT CASE WHEN NOT rolsuper AND NOT rolreplication AND rolcanlogin THEN 1 ELSE 0 END FROM pg_roles WHERE rolname='"+role+"';",actor="supabase_admin").strip()
+                require(flags=="1","unsafe target role")
+                sql("\\getenv pgpass POSTGRES_PASSWORD\nALTER ROLE "+role+" PASSWORD :'pgpass';\n",actor="supabase_admin")
+                ok = role_login(role)
+            except RuntimeError as e:
+                print("P140 ROLE "+role+" "+str(e),flush=True)
+        if ok and role_login(role,wrong=True):
+            raise RuntimeError("synthetic service role accepts wrong password")
+        role_ok[role]=ok
+        print("P140 ROLE "+role+" "+("PASS" if ok else "BLOCKED"),flush=True)
+    role_ok["supabase_admin"]=admin_ok
+    role_ok["metadata_admin"]=admin_ok and role_login("supabase_admin","_supabase")
+    return role_ok
 
 def b64(b):
     return base64.urlsafe_b64encode(b).decode().rstrip("=")
@@ -176,17 +231,8 @@ END $guard$;
     jwt=derive("jwt")
     anon=token(jwt,"anon")
     service=token(jwt,"service_role")
-    # All role credentials are newly created local lab credentials.
-    sql(r"""\getenv pgpass POSTGRES_PASSWORD
-ALTER ROLE authenticator PASSWORD :'pgpass';
-ALTER ROLE pgbouncer PASSWORD :'pgpass';
-ALTER ROLE supabase_auth_admin PASSWORD :'pgpass';
-ALTER ROLE supabase_storage_admin PASSWORD :'pgpass';
-ALTER ROLE supabase_admin PASSWORD :'pgpass';
-ALTER SCHEMA _realtime OWNER TO supabase_admin;
-GRANT CONNECT, CREATE ON DATABASE _supabase TO supabase_admin;
-""")
-    sql("ALTER SCHEMA _supavisor OWNER TO supabase_admin;\n","_supabase")
+    # Keep existing schema ownership; the authenticated existing superuser has access.
+    role_ok=prepare_roles()
     configs = {
       "p140-auth": {
         "GOTRUE_API_HOST":"0.0.0.0","GOTRUE_API_PORT":9999,"API_EXTERNAL_URL":"http://p140-auth:9999",
@@ -225,7 +271,17 @@ GRANT CONNECT, CREATE ON DATABASE _supabase TO supabase_admin;
         "POOLER_TENANT_ID":"p140","POOLER_DEFAULT_POOL_SIZE":5,"POOLER_MAX_CLIENT_CONN":20,
         "POOLER_POOL_MODE":"transaction","DB_POOL_SIZE":3},
     }
-    failed=set()
+    dependencies={
+        "p140-auth":("supabase_auth_admin",),
+        "p140-rest":("authenticator",),
+        "p140-storage":("supabase_storage_admin",),
+        "realtime-dev.supabase-realtime":("supabase_admin",),
+        "p140-edge":(),
+        "p140-pooler":("pgbouncer","metadata_admin"),
+    }
+    failed={name for name,roles in dependencies.items() if not all(role_ok.get(r,False) for r in roles)}
+    for name in sorted(failed):
+        print(name+" ROLE PREREQUISITE BLOCKED",flush=True)
     with tempfile.TemporaryDirectory(prefix="p140-synthetic-") as tmp:
         root=Path(tmp)
         edge=root/"main"
@@ -256,6 +312,8 @@ if !Supavisor.Tenants.get_tenant_by_external_id(params["external_id"]) do
 end
 """)
         for name, conf in configs.items():
+            if name in failed:
+                continue
             try:
                 if name=="realtime-dev.supabase-realtime":
                     start(name,conf,("-s","-g","--","/app/run.sh","/app/bin/server"),"/usr/bin/tini")
@@ -266,9 +324,9 @@ end
                           files=[(pool,"/tmp/p140-pooler.exs")])
                 else:
                     start(name,conf,("postgrest",) if name=="p140-rest" else ())
-            except (RuntimeError,subprocess.TimeoutExpired):
+            except (RuntimeError,subprocess.TimeoutExpired) as e:
                 failed.add(name)
-                print(name+" START BLOCKED",flush=True)
+                print(name+" START BLOCKED "+(str(e) if isinstance(e,RuntimeError) else "TIMEOUT"),flush=True)
     probes={
        "p140-auth":lambda:http("p140-auth",9999,"/health"),
        "p140-rest":lambda:http("p140-rest",3000,"/"),
@@ -297,6 +355,13 @@ end
     verify_network()
     print("P140 SERVICE TOPOLOGY CHECK PASS",flush=True)
     for name in probes:
+        if name not in passed:
+            c=inspect(name)
+            if c:
+                logs=run(["docker","logs","--tail","80",name],timeout=10)
+                state=c.get("State",{})
+                category="OOM" if state.get("OOMKilled") else error_category(logs.stdout+"\n"+logs.stderr)
+                print(name+" DIAGNOSTIC "+category+" EXIT="+str(state.get("ExitCode",0)),flush=True)
         print(name+" "+("PASS" if name in passed else "BLOCKED"),flush=True)
     print(f"P140 SYNTHETIC SERVICE READINESS {len(passed)}/6",flush=True)
     print("NO PRIVATE RESTORE - FULL RTO AND PRIVACY NOT CERTIFIED",flush=True)
