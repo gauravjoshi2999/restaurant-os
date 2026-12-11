@@ -4,7 +4,7 @@ Continues `8bf67434`. Prior verified Cashfree, Google and Firebase results retai
 
 | Gate | Result |
 | --- | --- |
-| Hosted Runtime | BLOCKED. On 11 December the owner’s mobile Cloud Billing project page showed no linked billing account. The separate trial signup reached payment-method verification. Activation, usable credit and a zero-cost restore host are unconfirmed. The owner identified a different laptop. Its current Windows configuration falls below the supported Docker Desktop requirements. No private restore target has been provisioned in this batch. |
+| Hosted Runtime | BLOCKED. On 11 December the owner’s mobile Cloud Billing project page showed no linked billing account. The separate trial signup reached payment-method verification. Activation, usable credit and a zero-cost restore host are unconfirmed. The owner identified a different laptop. Its current Windows configuration falls below the supported Docker Desktop requirements. On 11 December the owner authorized pausing the synthetic-only demo lab. Supabase reported the lab INACTIVE and the production project ACTIVE_HEALTHY. A separate empty project was quoted at $0/month. Target provisioning and the timed private rehearsal remain pending. |
 | Full RTO | NOT MEASURED. Working objective set under delegated authority: 2 hours (7,200 seconds), from initiating recovery through final required service readiness and reconciliation. |
 | Privacy Acceptance | Former Windows recovery laptop: ACCEPTED by the owner after completing the privacy check. Record the separate restore target’s cleanup or retention when the hosted rehearsal takes place. |
 
