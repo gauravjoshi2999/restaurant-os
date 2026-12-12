@@ -1,0 +1,111 @@
+name: BITE coordinated Edge source pair and payment worker delta
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths:
+      - '.github/workflows/bite-edge-release-pair.yml'
+      - 'scripts/bite_edge_release_pair.py'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  payment-worker-delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      DENO_NO_UPDATE_CHECK: '1'
+      DENO_NO_PROMPT: '1'
+      LEGACY: b42dd2332d7aa6da32dbb072b005f4d3d135a69c
+      SOURCE: 5aee76fde8a67c40cd45c6c30311d4ae5bb15650
+      LOCK_SHA: 4bd0bc1a0849bddb63f7225f19913ba947f1d3750e805a515f250d5b7c01d6c4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.LEGACY }}
+          path: prior-tree
+          persist-credentials: false
+          sparse-checkout: supabase/functions
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE }}
+          path: candidate-tree
+          persist-credentials: false
+          sparse-checkout: supabase/functions
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-backend-REVIEW-ONLY-78a3942b593abcaaa5beade9ccf4ddafea048c89
+          run-id: 48994651155
+          github-token: ${{ github.token }}
+          path: prior-evidence
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.9
+      - name: Reconstruct deployed paths and verify both pinned source sets
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C prior-tree rev-parse HEAD)" = "$LEGACY"
+          test "$(git -C candidate-tree rev-parse HEAD)" = "$SOURCE"
+          export GIT_ALTERNATE_OBJECT_DIRECTORIES="$PWD/prior-tree/.git/objects:$PWD/candidate-tree/.git/objects"
+          python3 scripts/bite_edge_release_pair.py pair
+          (cd pair && sha256sum --check SHA256SUMS)
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,subprocess,zipfile
+          from pathlib import Path
+          for label,tree,rev,digest in [
+              ('prior','prior-tree','LEGACY','cf4e028c572f554fd61c88f4e8d52dce48c233007c29be8d5606a40cb1da7dae'),
+              ('candidate','candidate-tree','SOURCE','f8b4c1e39a602cfee49b950db3f37c7e009c0608a52f79a6f5be2b3fb0b0cf21')]:
+              p=Path('pair/edge-'+label+'-source.zip')
+              assert hashlib.sha256(p.read_bytes()).hexdigest()==digest
+              with zipfile.ZipFile(p) as z:
+                  m=json.loads(z.read('manifest.json'))
+                  assert m['source_revision']==os.environ[rev] and not m['release_authorized'] and not m['rollback_accepted']
+                  assert {s for s,verify in m['preserve_verify_jwt'].items() if not verify}=={'bite-owner-feedback','bite-order-maintenance','cashfree-webhook'}
+                  for name,oid in m['git_input_blobs'].items():
+                      rel='_shared/paid-subscription-cashfree.mjs' if label=='prior' and name.endswith('/paid-subscription-cashfree.mjs') else name
+                      src='supabase/functions/'+rel
+                      assert subprocess.check_output(['git','-C',tree,'rev-parse','HEAD:'+src],text=True).strip()==oid,src
+                      if label=='candidate':
+                          assert subprocess.check_output(['git','rev-parse','HEAD:'+src],text=True).strip()==oid,src
+                          assert (Path(tree)/src).read_bytes()==z.read(src)
+          with zipfile.ZipFile('prior-evidence/BITE-H01-BACKEND-REVIEW-ONLY.zip') as z:
+              lock=z.read('deno.lock')
+          assert hashlib.sha256(lock).hexdigest()==os.environ['LOCK_SHA']
+          Path('pair/deno.lock').write_bytes(lock)
+          print('BITE_EDGE_SOURCE_PAIR_VERIFIED prior=18 candidate=19 functions=12 excluded_sandbox=true')
+          PY
+      - name: Resolve only the two additional production entries with the reviewed lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DENO_DIR="$RUNNER_TEMP/deno-edge-delta"
+          cd "$RUNNER_TEMP"
+          lock="$GITHUB_WORKSPACE/pair/deno.lock"
+          for slug in bite-order-maintenance cashfree-webhook; do
+            entry="$GITHUB_WORKSPACE/candidate-tree/supabase/functions/$slug/index.ts"
+            deno info --json --frozen --lock="$lock" "$entry" > graph.json
+            python3 - "$entry" <<'PY'
+          import json,sys,pathlib
+          entry=pathlib.Path(sys.argv[1]).resolve()
+          g=json.load(open('graph.json'))
+          assert entry.as_uri() in g['roots']
+          assert not any(m.get('error') for m in g['modules'])
+          actual={m['specifier'] for m in g['modules'] if m['specifier'].startswith('file:')}
+          expected={entry.as_uri(),(entry.parents[1]/'_shared/live-checkout-durable.mjs').as_uri()}
+          if entry.parent.name=='cashfree-webhook':
+              expected.add((entry.parent/'refund-event-sync.mjs').as_uri())
+          assert actual==expected,(actual,expected)
+          print('BITE_EDGE_DELTA_GRAPH_RESOLVED',entry.parent.name,len(g['modules']))
+          PY
+          done
+          echo "$LOCK_SHA  $lock" | sha256sum --check -
+          echo 'BITE_EDGE_PAYMENT_DELTA_PASS entries=2 handlers_called=0 production_mutation=false rollback_accepted=false'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bite-edge-source-pair-review-${{ github.sha }}
+          path: pair/
+          if-no-files-found: error
+          retention-days: 14
