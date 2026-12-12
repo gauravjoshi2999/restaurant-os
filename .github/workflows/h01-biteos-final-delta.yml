@@ -1,0 +1,121 @@
+name: H01 biteos root runtime and public probe diagnostics
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-biteos-final-delta.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  public-probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Check each public path independently without redirects or credentials
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,urllib.request,urllib.error
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          opener=urllib.request.build_opener(NoRedirect())
+          origin="https://biteos.pages.dev"
+          expected={"/":"1b2c78ccea7a636fd75b77b0066cce6b696094e43a562952b7398f23c49925fa","/h01-host-proof.txt":"1b89f4df763a1a9bdb460ab3ad5ed863a0fc97ed53fb023435c1e1dbc2c610ba","/robots.txt":"331ea9090db0c9f6f597bd9840fd5b171830f6e0b3ba1cb24dfa91f0c95aedc1"}
+          results=[]
+          for path,digest in expected.items():
+              row={"path":path}
+              try:
+                  try:r=opener.open(urllib.request.Request(origin+path,headers={"Accept-Encoding":"identity"}),timeout=20)
+                  except urllib.error.HTTPError as e:r=e
+                  with r:
+                      row.update(status=r.status,server=r.headers.get("Server","")[:80],cf_ray_present=bool(r.headers.get("CF-Ray")),cf_mitigated=r.headers.get("cf-mitigated","")[:80],exact_url=r.geturl()==origin+path)
+                      if r.status==200:
+                          raw=r.read(4097)
+                          row["body_match"]=len(raw)<=4096 and hashlib.sha256(raw).hexdigest()==digest
+                          row["headers_match"]=all(("noindex" in r.headers.get("X-Robots-Tag","").lower(),"no-store" in r.headers.get("Cache-Control","").lower(),r.headers.get("Referrer-Policy","").lower()=="no-referrer",r.headers.get("X-Content-Type-Options","").lower()=="nosniff"))
+                      else:row["body_match"]=False;row["headers_match"]=False
+              except (OSError,urllib.error.URLError) as e:row.update(error_type=type(e).__name__,body_match=False,headers_match=False)
+              row["pass"]=row.get("status")==200 and row.get("exact_url") and row.get("body_match") and row.get("headers_match")
+              print("H01_BITEOS_PUBLIC_DIAGNOSTIC",json.dumps(row,sort_keys=True),flush=True)
+              results.append(row)
+          n=sum(bool(r["pass"]) for r in results)
+          print("H01_BITEOS_PUBLIC_DIAGNOSTIC_SUMMARY",n,len(results),flush=True)
+          assert n==len(results),"Public proof remains blocked; preserve owner browser acceptance separately"
+          PY
+  new-root-runtime:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-biteos-address-REVIEW-ONLY-81c8955dfa6e9366dc89643cb0979efe583d9f65
+          run-id: 48983025472
+          github-token: ${{ github.token }}
+          path: review-package
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install previously used exact Wrangler version
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/h01-cli"
+          npm install --prefix "$RUNNER_TEMP/h01-cli" --no-audit --no-fund --save-exact wrangler@4.172.1
+          echo "H01_WRANGLER_BIN=$RUNNER_TEMP/h01-cli/node_modules/.bin/wrangler" >> "$GITHUB_ENV"
+      - name: Verify only new root routing on actual local Pages runtime
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,signal,subprocess,tempfile,time,urllib.request,urllib.error,urllib.parse,zipfile
+          root=pathlib.Path("review-package")
+          archive=root/"BITE-H01-baseline-REVIEW-ONLY.zip"
+          manifest=json.loads((root/"baseline-review-manifest.json").read_text())
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          assert sha(archive.read_bytes())==manifest["archive_sha256"]=="87a99d0cddab36781e9f86c673a7bf45992855cc985164eaaaa0658fce8a20c7"
+          assert manifest["release_authorized"] is False and manifest["accepted_fallback"] is False
+          files=manifest["files"]
+          assert len(files)==1360
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+          base="http://127.0.0.1:8788"
+          def get(path):
+              try:r=opener.open(urllib.request.Request(base+path,headers={"Accept-Encoding":"identity"}),timeout=5)
+              except urllib.error.HTTPError as e:r=e
+              with r:return r.status,r.headers,r.read()
+          with tempfile.TemporaryDirectory(prefix="h01-root-") as work:
+              work=pathlib.Path(work);site=work/"site"
+              with zipfile.ZipFile(archive) as z:
+                  assert sorted(z.namelist())==sorted(files)
+                  for name,digest in files.items():
+                      path=pathlib.PurePosixPath(name)
+                      assert not path.is_absolute() and ".." not in path.parts
+                      raw=z.read(name);assert sha(raw)==digest
+                      target=site/name;target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(raw)
+              assert not (site/"functions").exists() and not (site/"_worker.js").exists()
+              env={k:v for k,v in os.environ.items() if not k.startswith(("CLOUDFLARE_","CF_","WRANGLER_"))}
+              env.update(HOME=str(work/"home"),XDG_CONFIG_HOME=str(work/"config"),WRANGLER_SEND_METRICS="false",CI="true")
+              pathlib.Path(env["HOME"]).mkdir()
+              with (work/"wrangler.log").open("w") as log:
+                  proc=subprocess.Popen([os.environ["H01_WRANGLER_BIN"],"pages","dev",str(site),"--ip","127.0.0.1","--port","8788","--compatibility-date","2026-12-01"],cwd=work,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
+                  try:
+                      for _ in range(60):
+                          if proc.poll() is not None:raise RuntimeError("Wrangler exited")
+                          try:
+                              if get("/restaurant-os/h01-release-review.json")[0]==200:break
+                          except (OSError,urllib.error.URLError):pass
+                          time.sleep(.5)
+                      else:raise RuntimeError("Local server not ready")
+                      status,headers,_=get("/")
+                      assert status==302 and urllib.parse.urljoin(base+"/",headers.get("Location",""))==base+"/restaurant-os/customer",f"root status={status} location={headers.get('Location')}"
+                      status,headers,raw=get("/restaurant-os/customer")
+                      assert status==200 and sha(raw)==files["restaurant-os/customer.html"],"Wrong customer target"
+                      assert "no-store" in headers.get("Cache-Control","") and "noindex" in headers.get("X-Robots-Tag","")
+                      assert b"https://biteos.pages.dev/restaurant-os/customer" in raw
+                      print("H01_BITEOS_NEW_ROOT_RUNTIME_PASS",json.dumps({"root_status":302,"customer_status":200,"exact_target_bytes":True,"no_store_noindex":True,"old_suites_rerun":0,"release_authorized":False}),flush=True)
+                  finally:
+                      if proc.poll() is None:
+                          os.killpg(proc.pid,signal.SIGTERM)
+                          try:proc.wait(timeout=10)
+                          except subprocess.TimeoutExpired:os.killpg(proc.pid,signal.SIGKILL);proc.wait(timeout=5)
+          PY
