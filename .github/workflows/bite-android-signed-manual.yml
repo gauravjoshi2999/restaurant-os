@@ -268,7 +268,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      CANDIDATE_SHA: 5aee76fde8a67c40cd45c6c30311d4ae5bb15650
+      CANDIDATE_SHA: 15119c5b4d33b26a228de1d8d73cae9026766975
       SCAFFOLD_SHA: 6cae765ff8ef183e1263e46d2655041abc55f1db
       STAGE_ORIGIN: ${{ vars.BITE_STAGING_WEB_ORIGIN }}
       STAGE_BACKEND: ${{ vars.BITE_STAGING_BACKEND_ORIGIN }}
@@ -321,6 +321,13 @@ jobs:
           assert m["candidate_sha"]==env["CANDIDATE_SHA"]
           assert m["web_origin"]==env["STAGE_ORIGIN"] and m["backend_origin"]==env["STAGE_BACKEND"]
           assert m["synthetic_only"] is True and m["production_access"] is False and m["release_authorized"] is False
+          # A previously approved manifest can outlive the web release it describes.
+          marker=env["STAGE_ORIGIN"]+"/restaurant-os/bite-deploy-version.json"
+          request=urllib.request.Request(marker,headers={"Cache-Control":"no-cache","Accept-Encoding":"identity"})
+          with urllib.request.build_opener(NoRedirect()).open(request,timeout=20) as resp:
+              version=resp.read(1025)
+              assert resp.status==200 and resp.geturl()==marker and len(version)<=1024
+          assert json.loads(version)=={"sha":env["CANDIDATE_SHA"]},"Staging web release changed"
           print("BITE_ISOLATED_PARTNER_ENVIRONMENT_ATTESTATION_MATCH")
           PY
       - uses: actions/checkout@v4
