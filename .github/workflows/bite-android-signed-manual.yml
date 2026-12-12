@@ -277,7 +277,9 @@ jobs:
       STAGE_CERT_SHA256: ${{ vars.BITE_STAGING_ANDROID_CERT_SHA256 }}
       STAGE_APPROVED: ${{ vars.BITE_STAGING_APPROVED }}
       STAGE_PUBLIC_ARTIFACT_APPROVED: ${{ vars.BITE_STAGING_PUBLIC_ARTIFACT_APPROVED }}
-      ORIGINAL_PARTNER_CERT_SHA256: ${{ vars.BITE_ORIGINAL_PARTNER_CERT_SHA256 }}
+      # Public signing certificate from verified in.bite.partner v3 and v18.
+      # A staging variable must never be able to redefine the production identity.
+      ORIGINAL_PARTNER_CERT_SHA256: 'a1e9c24b1bf379fa264fcddfae77766fa1d5be9681c8f65a638aaa654b0f9b3b'
     steps:
       - name: Require explicit verified isolated environment before building
         shell: bash
@@ -304,7 +306,6 @@ jobs:
           assert re.fullmatch(r"[a-z][a-z0-9-]{4,29}",env["STAGE_FIREBASE_PROJECT"])
           assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_MANIFEST_SHA256"])
           assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_CERT_SHA256"])
-          assert re.fullmatch(r"[0-9a-f]{64}",env["ORIGINAL_PARTNER_CERT_SHA256"]),"Verify original Partner certificate before staging"
           assert env["STAGE_CERT_SHA256"]!=env["ORIGINAL_PARTNER_CERT_SHA256"],"Do not use original production signing identity for staging"
           # Independent operator review must approve the staging manifest hash.
           # An attestation is not by itself a proof of network isolation.
@@ -416,6 +417,17 @@ jobs:
           NODE
           cd android
           ./gradlew --no-daemon :app:assembleRelease
+          python3 - <<'PY'
+          import json,os,zipfile
+          with zipfile.ZipFile("app/build/outputs/apk/release/app-release-unsigned.apk") as apk:
+              name="assets/capacitor.config.json"
+              if apk.namelist().count(name)!=1:
+                  raise SystemExit("Missing or duplicated packaged app config")
+              config=json.loads(apk.read(name))
+          url=os.environ["STAGE_ORIGIN"]+"/restaurant-os/?bite_app=partner&bite_version="+str(int(os.environ["VERSION_CODE"]))
+          if config["appId"]!="in.bite.partner" or config["server"]["url"]!=url or config["server"].get("cleartext") or config.get("android",{}).get("allowMixedContent"):
+              raise SystemExit("Packaged Partner destination or transport mismatch")
+          PY
       - name: Sign with isolated staging key and verify exact certificate
         working-directory: qa-scaffold/android-app
         shell: bash
@@ -431,6 +443,13 @@ jobs:
           trap 'rm -f "$key"' EXIT
           test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          # Check the actual alias before signing any bytes, even if a credential
+          # was misfiled in the staging environment. Never log the certificate.
+          actual="$(keytool -exportcert -alias "$KEY_ALIAS" -keystore "$key" -storepass:env KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f1)"
+          test "$actual" = "$STAGE_CERT_SHA256" && test "$actual" != "$ORIGINAL_PARTNER_CERT_SHA256" || {
+            echo "::error::Staging signer is not the approved independent certificate."
+            exit 1
+          }
           tool="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
           test -x "$tool"
           unsigned=android/app/build/outputs/apk/release/app-release-unsigned.apk
@@ -440,6 +459,7 @@ jobs:
           "$tool" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$out" "$RUNNER_TEMP/bite-stage-aligned.apk"
           cert="$("$tool" verify --print-certs "$out" | awk '/certificate SHA-256 digest:/ {print $NF}' | tr '[:upper:]' '[:lower:]' | sort -u)"
           test "$cert" = "$STAGE_CERT_SHA256"
+          test "$cert" != "$ORIGINAL_PARTNER_CERT_SHA256"
           "$(dirname "$tool")/aapt" dump badging "$out" | grep "^package: name='in.bite.partner'"
           mkdir -p "$GITHUB_WORKSPACE/artifacts/partner-isolated-review"
           cp "$out" "$GITHUB_WORKSPACE/artifacts/partner-isolated-review/BITE-Partner-STAGING.apk"
