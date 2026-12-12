@@ -2,6 +2,11 @@ name: Bite Android signed APK (manual and automatic)
 on:
   workflow_dispatch:
     inputs:
+      isolated_partner:
+        description: 'Build the exact isolated Partner candidate (approved staging only; never production)'
+        required: false
+        default: false
+        type: boolean
       version_code:
         description: 'Android version code (increase for each installable update)'
         required: false
@@ -15,6 +20,7 @@ permissions:
   contents: read
 jobs:
   android-debug:
+    if: github.ref == 'refs/heads/main' && !inputs.isolated_partner
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -253,3 +259,194 @@ jobs:
           name: bite-${{ matrix.app }}-debug-apk
           path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+  exact-isolated-partner:
+    # Existing main builds are untouched. This candidate is explicitly selected
+    # from the review branch and requires independently approved staging.
+    if: github.event_name == 'workflow_dispatch' && inputs.isolated_partner && github.ref == 'refs/heads/fix/h01-canonical-room-link-20261210'
+    environment: bite-partner-staging
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      CANDIDATE_SHA: 5aee76fde8a67c40cd45c6c30311d4ae5bb15650
+      SCAFFOLD_SHA: 6cae765ff8ef183e1263e46d2655041abc55f1db
+      STAGE_ORIGIN: ${{ vars.BITE_STAGING_WEB_ORIGIN }}
+      STAGE_BACKEND: ${{ vars.BITE_STAGING_BACKEND_ORIGIN }}
+      STAGE_FIREBASE_PROJECT: ${{ vars.BITE_STAGING_FIREBASE_PROJECT_ID }}
+      STAGE_MANIFEST_SHA256: ${{ vars.BITE_STAGING_WEB_MANIFEST_SHA256 }}
+      STAGE_CERT_SHA256: ${{ vars.BITE_STAGING_ANDROID_CERT_SHA256 }}
+      STAGE_APPROVED: ${{ vars.BITE_STAGING_APPROVED }}
+    steps:
+      - name: Require explicit verified isolated environment before building
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,re,urllib.parse,urllib.request
+          env=os.environ
+          assert env["STAGE_APPROVED"]=="approved","Staging owner approval missing"
+          def checked_origin(s):
+              u=urllib.parse.urlsplit(s)
+              assert u.scheme=="https" and u.hostname and not u.username and not u.password and not u.port
+              assert u.path=="" and not u.query and not u.fragment and s=="https://"+u.hostname
+              return u.hostname
+          web=checked_origin(env["STAGE_ORIGIN"])
+          backend=checked_origin(env["STAGE_BACKEND"])
+          assert web.endswith(".pages.dev") and web not in {"biteos.pages.dev","bite-h01-qa.pages.dev"},"Use a separately approved isolated application host, not the live address or existing probe"
+          assert backend.endswith(".supabase.co") and backend!="wedbgpybbgsszcmffoha.supabase.co","Production backend forbidden"
+          assert re.fullmatch(r"[a-z][a-z0-9-]{4,29}",env["STAGE_FIREBASE_PROJECT"])
+          assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_MANIFEST_SHA256"])
+          assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_CERT_SHA256"])
+          # Independent operator review must approve the staging manifest hash.
+          # An attestation is not by itself a proof of network isolation.
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):return None
+          url=env["STAGE_ORIGIN"]+"/restaurant-os/bite-staging-release.json"
+          req=urllib.request.Request(url,headers={"User-Agent":"BITE-Partner-StagingVerifier/1.0","Accept-Encoding":"identity"})
+          with urllib.request.build_opener(NoRedirect()).open(req,timeout=20) as r:
+              raw=r.read(65537)
+              assert r.status==200 and r.geturl()==url and len(raw)<=65536
+          assert hashlib.sha256(raw).hexdigest()==env["STAGE_MANIFEST_SHA256"],"Unapproved staging manifest bytes"
+          m=json.loads(raw)
+          assert m["candidate_sha"]==env["CANDIDATE_SHA"]
+          assert m["web_origin"]==env["STAGE_ORIGIN"] and m["backend_origin"]==env["STAGE_BACKEND"]
+          assert m["synthetic_only"] is True and m["production_access"] is False and m["release_authorized"] is False
+          print("BITE_ISOLATED_PARTNER_ENVIRONMENT_ATTESTATION_MATCH")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SCAFFOLD_SHA }}
+          path: qa-scaffold
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate-source
+          persist-credentials: false
+          sparse-checkout: |
+            android-app/patch_bite_fcm.py
+            assets/bite-selected-icon.png
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pin native candidate and exact Partner identity
+        working-directory: qa-scaffold/android-app
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          test "$(git -C "$GITHUB_WORKSPACE/qa-scaffold" rev-parse HEAD)" = "$SCAFFOLD_SHA"
+          test "$(git -C "$GITHUB_WORKSPACE/candidate-source" rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(git hash-object patch_bite_native.py)" = a04bba839cfa1ebc0f0d1eef7c3eba673c8a63c2
+          test "$(git hash-object "$GITHUB_WORKSPACE/candidate-source/android-app/patch_bite_fcm.py")" = 381cfc0e48e5a1acb00b3733e6ec201df65a62dd
+          node - <<'NODE'
+          const fs=require('fs');
+          const version=Number(process.env.VERSION_CODE);
+          if(!Number.isSafeInteger(version)||version<1||version>2100000000)throw Error('Explicit valid version_code required');
+          const cfg=JSON.parse(fs.readFileSync('capacitor.config.json'));
+          cfg.appId='in.bite.partner';
+          cfg.appName='BITE Partner STAGING';
+          const url=new URL('/restaurant-os/',process.env.STAGE_ORIGIN);
+          url.searchParams.set('bite_app','partner');
+          url.searchParams.set('bite_version',String(version));
+          cfg.server={url:url.toString(),cleartext:false};
+          cfg.android={...(cfg.android||{}),allowMixedContent:false};
+          fs.writeFileSync('capacitor.config.json',JSON.stringify(cfg,null,2));
+          const p=JSON.parse(fs.readFileSync('package.json'));
+          for(const group of ['dependencies','devDependencies'])for(const key of Object.keys(p[group]||{}))p[group][key]=p[group][key].replace(/^\^/,'');
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2));
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install cap add android
+          npx --no-install cap sync android
+          python3 patch_bite_native.py
+          cp "$GITHUB_WORKSPACE/candidate-source/android-app/patch_bite_fcm.py" patch_bite_fcm.py
+      - name: Apply only isolated Firebase client configuration
+        working-directory: qa-scaffold/android-app
+        shell: bash
+        env:
+          BITE_FIREBASE_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.BITE_STAGING_FIREBASE_CONFIG_BASE64 }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import base64,json,os
+          raw=base64.b64decode(os.environ["BITE_FIREBASE_GOOGLE_SERVICES_JSON_BASE64"],validate=True)
+          config=json.loads(raw)
+          assert config["project_info"]["project_id"]==os.environ["STAGE_FIREBASE_PROJECT"],"Wrong Firebase project"
+          matches=[c for c in config["client"] if c.get("client_info",{}).get("android_client_info",{}).get("package_name")=="in.bite.partner"]
+          assert len(matches)==1,"Exact Partner registration required"
+          print("BITE_STAGING_FIREBASE_CLIENT_MATCH")
+          PY
+          python3 patch_bite_fcm.py
+          test -s android/app/google-services.json
+          service="$(find android/app/src/main/java -name BiteFirebaseMessagingService.java -print -quit)"
+          bridge="$(find android/app/src/main/java -name BiteOwnerPushPlugin.java -print -quit)"
+          test -s "$service" && test -s "$bridge"
+          grep -Fq 'bite_owner_new_orders_v1' "$service"
+          grep -Fq 'blockedKey=pendingKey;stopPendingRing(false);' "$bridge"
+      - name: Build exact staging candidate without release secrets
+        working-directory: qa-scaffold/android-app
+        shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs=require('fs');const p='android/app/build.gradle';let s=fs.readFileSync(p,'utf8');const v=Number(process.env.VERSION_CODE);
+          if(!Number.isSafeInteger(v)||v<1||!(/versionCode\s+\d+/.test(s)))throw Error('Version code missing');
+          s=s.replace(/versionCode\s+\d+/,'versionCode '+v);fs.writeFileSync(p,s);
+          NODE
+          cd android
+          ./gradlew --no-daemon :app:assembleRelease
+      - name: Sign with isolated staging key and verify exact certificate
+        working-directory: qa-scaffold/android-app
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BITE_STAGING_ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BITE_STAGING_ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.BITE_STAGING_ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.BITE_STAGING_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$RUNNER_TEMP/bite-isolated-stage.jks"
+          trap 'rm -f "$key"' EXIT
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$key"
+          tool="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -1)"
+          test -x "$tool"
+          unsigned=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$unsigned"
+          "$(dirname "$tool")/zipalign" -f -p 4 "$unsigned" "$RUNNER_TEMP/bite-stage-aligned.apk"
+          out="$RUNNER_TEMP/bite-stage-signed.apk"
+          "$tool" sign --ks "$key" --ks-key-alias "$KEY_ALIAS" --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$out" "$RUNNER_TEMP/bite-stage-aligned.apk"
+          cert="$("$tool" verify --print-certs "$out" | awk '/certificate SHA-256 digest:/ {print $NF}' | tr '[:upper:]' '[:lower:]' | sort -u)"
+          test "$cert" = "$STAGE_CERT_SHA256"
+          "$(dirname "$tool")/aapt" dump badging "$out" | grep "^package: name='in.bite.partner'"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/partner-isolated-review"
+          cp "$out" "$GITHUB_WORKSPACE/artifacts/partner-isolated-review/BITE-Partner-STAGING.apk"
+          cd "$GITHUB_WORKSPACE/artifacts/partner-isolated-review"
+          sha256sum BITE-Partner-STAGING.apk > SHA256SUMS.txt
+          printf 'Candidate: %s\nScaffold: %s\nSTAGING ONLY: isolated signing identity; do not install over operational Partner. No live release or FCM acceptance.\n' "$CANDIDATE_SHA" "$SCAFFOLD_SHA" > BUILD.txt
+          echo 'BITE_EXACT_ISOLATED_PARTNER_SIGNED_BUILD_VERIFIED'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bite-partner-STAGING-ONLY-${{ github.sha }}
+          path: artifacts/partner-isolated-review/
+          if-no-files-found: error
+          retention-days: 3
+      - name: Delete transient Firebase configuration and signing files
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$GITHUB_WORKSPACE/qa-scaffold/android-app/android/app/google-services.json" "$RUNNER_TEMP/bite-isolated-stage.jks" "$RUNNER_TEMP/bite-stage-aligned.apk" "$RUNNER_TEMP/bite-stage-signed.apk"
