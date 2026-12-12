@@ -276,6 +276,8 @@ jobs:
       STAGE_MANIFEST_SHA256: ${{ vars.BITE_STAGING_WEB_MANIFEST_SHA256 }}
       STAGE_CERT_SHA256: ${{ vars.BITE_STAGING_ANDROID_CERT_SHA256 }}
       STAGE_APPROVED: ${{ vars.BITE_STAGING_APPROVED }}
+      STAGE_PUBLIC_ARTIFACT_APPROVED: ${{ vars.BITE_STAGING_PUBLIC_ARTIFACT_APPROVED }}
+      ORIGINAL_PARTNER_CERT_SHA256: ${{ vars.BITE_ORIGINAL_PARTNER_CERT_SHA256 }}
     steps:
       - name: Require explicit verified isolated environment before building
         shell: bash
@@ -285,6 +287,7 @@ jobs:
           import hashlib,json,os,re,urllib.parse,urllib.request
           env=os.environ
           assert env["STAGE_APPROVED"]=="approved","Staging owner approval missing"
+          assert env["STAGE_PUBLIC_ARTIFACT_APPROVED"]=="approved","Public-repository staging APK delivery must be explicitly approved"
           def checked_origin(s):
               u=urllib.parse.urlsplit(s)
               assert u.scheme=="https" and u.hostname and not u.username and not u.password and not u.port
@@ -293,10 +296,16 @@ jobs:
           web=checked_origin(env["STAGE_ORIGIN"])
           backend=checked_origin(env["STAGE_BACKEND"])
           assert web.endswith(".pages.dev") and web not in {"biteos.pages.dev","bite-h01-qa.pages.dev"},"Use a separately approved isolated application host, not the live address or existing probe"
-          assert backend.endswith(".supabase.co") and backend!="wedbgpybbgsszcmffoha.supabase.co","Production backend forbidden"
+          # Deny known production and both private recovery origins by digest.
+          # A separately reviewed HTTPS local-test endpoint is also permitted.
+          blocked={"60d0e0b2fe5e5a7e6888072f70c3b7f006930852d8d17206453700024c362098","1f1d6ed73393e71d3955b0f186cbd219ed442989c46329a5d7d28a24aa38a8f0","bd7049be248c7a76092b8958760d4a1467bb9dabf41a9890ed573cd664c53a25"}
+          assert hashlib.sha256(env["STAGE_BACKEND"].encode()).hexdigest() not in blocked,"Production and recovery backends forbidden"
+          assert backend!=web,"Separate independently verified backend required"
           assert re.fullmatch(r"[a-z][a-z0-9-]{4,29}",env["STAGE_FIREBASE_PROJECT"])
           assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_MANIFEST_SHA256"])
           assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_CERT_SHA256"])
+          assert re.fullmatch(r"[0-9a-f]{64}",env["ORIGINAL_PARTNER_CERT_SHA256"]),"Verify original Partner certificate before staging"
+          assert env["STAGE_CERT_SHA256"]!=env["ORIGINAL_PARTNER_CERT_SHA256"],"Do not use original production signing identity for staging"
           # Independent operator review must approve the staging manifest hash.
           # An attestation is not by itself a proof of network isolation.
           class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -325,7 +334,6 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             android-app/patch_bite_fcm.py
-            assets/bite-selected-icon.png
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
