@@ -1,9 +1,13 @@
+import { webOrigin, rejectOrigin } from "../_shared/bite-web-origin.mjs";
 import {claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
-const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
-const respond=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
 Deno.serve(async(req)=>{
+ const configuredOrigin=Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN");
+ const origin=webOrigin(req,configuredOrigin);
+ if(!origin)return rejectOrigin();
+ const cors={"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
+ const respond=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return respond({error:"Method not allowed"},405);
  const bearer=req.headers.get("authorization")||"";

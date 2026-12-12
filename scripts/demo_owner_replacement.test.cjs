@@ -68,7 +68,7 @@ function setup(options={}){
   }}
  };
  let handler;
- const context={Deno:{serve:fn=>handler=fn,env:{get:key=>({
+ const context={...require('../supabase/functions/_shared/bite-web-origin.mjs'),Deno:{serve:fn=>handler=fn,env:{get:key=>({
   SUPABASE_URL:'https://qa.invalid',SUPABASE_ANON_KEY:'anon-fixture',SUPABASE_SERVICE_ROLE_KEY:'service-fixture'
  })[key]}},createClient:(url,key)=>key==='anon-fixture'?authClient:service,
   Response,Request,Uint8Array,crypto:webcrypto,console,Date};

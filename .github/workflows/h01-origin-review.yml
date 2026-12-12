@@ -1,0 +1,29 @@
+name: H01 web origin transition review
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths:
+      - '.github/workflows/h01-origin-review.yml'
+      - 'scripts/h01_web_origin.test.cjs'
+      - 'scripts/h01_pages_links.py'
+      - 'supabase/functions/_shared/bite-web-origin.mjs'
+permissions:
+  contents: read
+jobs:
+  offline-origin:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build synthetic origin locally
+        env:
+          BITE_DEPLOY_SHA: ${{ github.sha }}
+          BITE_VERIFIED_PAGES_ORIGIN: https://bite-ci-synthetic.pages.dev
+        run: python3 scripts/build_static_site.py
+      - name: Exercise offline origin and return handlers
+        run: node --test --test-reporter=tap scripts/h01_web_origin.test.cjs

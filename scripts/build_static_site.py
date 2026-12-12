@@ -17,6 +17,10 @@ if len(sha) == 40 and all(ch in '0123456789abcdef' for ch in sha):
   if page.is_file():
    page.write_text(page.read_text(encoding='utf-8').replace('__BITE_BUILD_SHA__', sha), encoding='utf-8')
  (out/'bite-deploy-version.json').write_text(json.dumps({'sha': sha}), encoding='utf-8')
+pages_origin = os.environ.get('BITE_VERIFIED_PAGES_ORIGIN')
+if pages_origin is not None:
+ from h01_pages_links import apply_pages_links
+ apply_pages_links(out, pages_origin, sha)
 assert (out/'index.html').is_file()
 assert (out/'menu-qr.html').is_file() and (out/'menu-qr-card.html').is_file()
 assert (out/'room-qr-card.html').is_file() and (out/'room-guest.html').is_file()
