@@ -46,7 +46,7 @@ jobs:
         shell: bash
         run: |
           python3 - <<'PY'
-          import hashlib,json,os,zipfile
+          import hashlib,json,os,subprocess,tempfile,zipfile
           from pathlib import Path
           out=Path("artifacts/h01-approved-address")
           manifest=json.loads((out/"baseline-review-manifest.json").read_text())
@@ -61,7 +61,13 @@ jobs:
               assert z.testzip() is None
               assert json.loads(read("bite-deploy-version.json"))=={"sha":sha}
               assert origin+"/restaurant-os/customer" in read("customer.html")
-              assert origin+"/restaurant-os/customer?direct=1" in read(ns+"assets/bite-direct-order.js")
+              # The query is constructed at runtime by URL.searchParams, not a source literal.
+              with tempfile.TemporaryDirectory() as tmp:
+                  helper=Path(tmp)/"bite-direct-order.cjs"
+                  helper.write_bytes(z.read("restaurant-os/"+ns+"assets/bite-direct-order.js"))
+                  fixture="10000000-0000-4000-8000-000000000001"
+                  result=subprocess.check_output(["node","-e","console.log(require(process.argv[1]).directRestaurantUrl(process.argv[2]))",str(helper),fixture],text=True).strip()
+                  assert result==origin+"/restaurant-os/customer?direct=1&restaurant="+fixture, "Packaged direct order URL differs"
               assert origin+"/restaurant-os/index.html" in read(ns+"assets/owner-hotel-accounts.js")
               assert origin+"/restaurant-os/delivery?token=" in read("index.html")
               for page in ("room-guest.html","room-qr-card.html"):
