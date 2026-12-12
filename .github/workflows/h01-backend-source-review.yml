@@ -52,11 +52,25 @@ jobs:
           test "${#entries[@]}" = 10
           deno cache --lock=deno.lock "${entries[@]}"
           test -s deno.lock
-          # Verify each graph against the frozen cache. No Edge handler is executed.
+          # Deno 2.9 cache does not support --cached-only. Inspect the native
+          # graph with a frozen lock; this resolves imports but runs no handler.
+          deno info --help | grep -- --frozen > /dev/null
+          lock_before=$(sha256sum deno.lock)
           for entry in "${entries[@]}"; do
-            deno cache --cached-only --frozen --lock=deno.lock "$entry"
-            echo "H01_NATIVE_GRAPH_PASS $entry"
+            deno info --json --frozen --lock=deno.lock "$entry" > "$RUNNER_TEMP/h01-module-graph.json"
+            python3 - "$entry" "$RUNNER_TEMP/h01-module-graph.json" <<'PY'
+          import json,pathlib,sys
+          graph=json.load(open(sys.argv[2]))
+          target=pathlib.Path(sys.argv[1]).resolve().as_uri()
+          modules=graph.get("modules",[])
+          assert target in graph.get("roots",[]),target
+          assert modules and any(m.get("specifier")==target for m in modules),target
+          assert not any(m.get("error") for m in modules),"unresolved module graph"
+          print("H01_NATIVE_GRAPH_PASS",sys.argv[1],len(modules),flush=True)
+          PY
           done
+          test "$(sha256sum deno.lock)" = "$lock_before"
+          rm -f "$RUNNER_TEMP/h01-module-graph.json"
       - name: Seal review artifact, never deploy
         shell: bash
         run: |
@@ -68,7 +82,7 @@ jobs:
           assert m["release_authorized"] is False and len(m["files"])==20 and len(m["entrypoints"])==10
           assert all(sha(root/p)==v["sha256"] for p,v in m["files"].items())
           m["dependency_lock_sha256"]=sha(root/"deno.lock")
-          m["native_cached_graphs_pass"]=10
+          m["native_frozen_graphs_pass"]=10
           m["typecheck_or_runtime_acceptance"]=False
           mpath.write_text(json.dumps(m,indent=2,sort_keys=True)+"\n")
           paths=sorted([*m["files"],"review-manifest.json","deno.lock"])
@@ -82,7 +96,7 @@ jobs:
               assert sorted(z.namelist())==paths and z.testzip() is None
               assert all(hashlib.sha256(z.read(p)).hexdigest()==sha(root/p) for p in paths)
           (out/"review-manifest.json").write_bytes(mpath.read_bytes())
-          print("H01_NATIVE_BACKEND_REVIEW_PASS",json.dumps({"native_cached_graphs":10,"source_files":20,"archive_sha256":sha(archive),"lock_sha256":m["dependency_lock_sha256"],"old_suites_rerun":0,"release_authorized":False,"production_mutation":False},sort_keys=True),flush=True)
+          print("H01_NATIVE_BACKEND_REVIEW_PASS",json.dumps({"native_frozen_graphs":10,"source_files":20,"archive_sha256":sha(archive),"lock_sha256":m["dependency_lock_sha256"],"old_suites_rerun":0,"release_authorized":False,"production_mutation":False},sort_keys=True),flush=True)
           PY
       - uses: actions/upload-artifact@v4
         with:
