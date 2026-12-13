@@ -1,0 +1,29 @@
+name: H01 Cloudflare preview delivery for immutable release assets
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-verify-asset-preview.yml', 'scripts/h01_verify_asset_preview.py']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify-preview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-dashboard-pair-REVIEW-ONLY-37c34e73094227683ac1327db329cf07f275f640
+          run-id: 49060280338
+          github-token: ${{ github.token }}
+          path: dashboard
+      - name: Compare pinned public assets on the immutable Cloudflare Preview address
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/h01_pages_asset_preview.py dashboard "$RUNNER_TEMP/preview.zip"
+          echo "677a1ad1bbda61ef291b007e110b59e459b5bea03c64b07593248d0aa76c36b7  $RUNNER_TEMP/preview.zip" | sha256sum -c -
+          python3 scripts/h01_verify_asset_preview.py

@@ -1,0 +1,20 @@
+name: H01 legacy QR transition review contract
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-legacy-transition-review.yml']
+permissions:
+  contents: read
+jobs:
+  transition-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test new legacy transition contract only
+        run: |
+          node --test scripts/h01_legacy_transition_contract.test.cjs
+          echo H01_LEGACY_TRANSITION_CONTRACT_5_PASS
+          echo Synthetic destination only, no redirect, credentials, deployment or old suites rerun.

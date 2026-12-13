@@ -1,15 +1,19 @@
+import { webOrigin, rejectOrigin } from "../_shared/bite-web-origin.mjs";
 // The paid verification endpoint accepts an attempt ID, not payment evidence.
 // Only the server reads the frozen quote and asks Cashfree to verify it.
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const cors = {
- 'access-control-allow-origin':'https://gauravjoshi2999.github.io',
- 'access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
- 'access-control-allow-methods':'POST, OPTIONS',
- 'cache-control':'no-store'
-};
-function reply(status,data){return Response.json(data,{status,headers:cors});}
 export function createPaidVerificationHandler({authenticate,loadAttempt,record,close,adapter,subscriptionStatus,env=()=>undefined}){
  return async request=>{
+  const configuredOrigin=env?.("BITE_VERIFIED_PAGES_ORIGIN");
+  const origin=webOrigin(request,configuredOrigin);
+  if(!origin)return rejectOrigin();
+  const cors = {
+   'access-control-allow-origin':origin,'vary':'Origin',
+   'access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
+   'access-control-allow-methods':'POST, OPTIONS',
+   'cache-control':'no-store'
+  };
+  function reply(status,data){return Response.json(data,{status,headers:cors});}
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers:cors});
   if(request.method!=='POST')return reply(405,{error:'Use POST'});
   const token=request.headers.get('authorization')??'';

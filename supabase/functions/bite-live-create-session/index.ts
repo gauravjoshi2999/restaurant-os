@@ -1,9 +1,13 @@
+import { webOrigin, rejectOrigin, pagesOrigin, LEGACY_ORIGIN } from "../_shared/bite-web-origin.mjs";
 import {claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
-const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
-const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
 Deno.serve(async req=>{
+ const configuredOrigin=Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN");
+ const origin=webOrigin(req,configuredOrigin);
+ if(!origin)return rejectOrigin();
+ const cors={"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
+ const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  if(Deno.env.get("BITE_LIVE_CHECKOUT_ENABLED")!=="true")return json({error:"Live checkout is not enabled; sandbox testing remains available"},503);
@@ -78,7 +82,7 @@ Deno.serve(async req=>{
  const contact=intent.customer_snapshot||profile;
  if(!contact?.phone)return json({error:"Customer phone required"},409);
  const amount=Number(intent.amount);if(!Number.isFinite(amount)||amount<1||amount>1000000||intent.currency!=="INR")return json({error:"Invalid checkout amount"},409);
- const payload={order_id:cfId,order_amount:amount,order_currency:"INR",order_expiry_time:new Date(Date.now()+20*60*1000).toISOString(),customer_details:{customer_id:user.id,customer_name:contact.full_name||"Customer",customer_phone:contact.phone,customer_email:user.email||"customer@example.com"},order_meta:{return_url:"https://gauravjoshi2999.github.io/restaurant-os/customer.html?live_checkout_return="+encodeURIComponent(id)}};
+ const payload={order_id:cfId,order_amount:amount,order_currency:"INR",order_expiry_time:new Date(Date.now()+20*60*1000).toISOString(),customer_details:{customer_id:user.id,customer_name:contact.full_name||"Customer",customer_phone:contact.phone,customer_email:user.email||"customer@example.com"},order_meta:{return_url:origin+(origin===LEGACY_ORIGIN?"/restaurant-os/customer.html":"/restaurant-os/customer")+"?live_checkout_return="+encodeURIComponent(id)}};
  // Claim the exact observed intent state before making an external request.
  // A zero-row UPDATE is not success: cancellation or another claim may have won.
  let claimTime:string;
@@ -134,6 +138,11 @@ Deno.serve(async req=>{
   return json({error:"Cashfree order has expired. Check status then start a new checkout.",status:"expired"},409);
  }
  if(data.order_status!=="ACTIVE")return json({error:"Cashfree status uncertain. Verify payment before retrying.",status:"payment_check_required"},409);
+ // A successful idempotent replay can refer to a session minted on the other host.
+ // During migration require the exact return URL even after a conflict + GET.
+ const returnedUrl=data.order_meta?.return_url;
+ if((pagesOrigin(configuredOrigin)||returnedUrl!=null)&&returnedUrl!==payload.order_meta.return_url)
+  return json({error:"Payment return address could not be confirmed. Check payment status.",status:"payment_check_required"},409);
  const expiryMs=Date.parse(String(data.order_expiry_time||""));
  if(!Number.isFinite(expiryMs))return json({error:"Cashfree expiry was not supplied. Payment session withheld.",status:"payment_check_required"},409);
  if(expiryMs<Date.now()+5*60*1000)return json({error:"Cashfree order is too close to expiry. Check or cancel the previous checkout.",status:"session_expiring"},409);

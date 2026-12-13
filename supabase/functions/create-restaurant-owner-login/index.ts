@@ -1,6 +1,5 @@
+import { webOrigin, rejectOrigin } from "../_shared/bite-web-origin.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
-const C={"Access-Control-Allow-Origin":"https://gauravjoshi2999.github.io","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
-const out=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...C,"Content-Type":"application/json"}});
 const clean=(v:unknown)=>String(v||"").trim().replace(/[ \-()]/g,"");
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALIAS_DOMAIN="@restaurantos.test";
@@ -10,10 +9,13 @@ function temporaryPassword(){
  return Array.from(bytes,b=>chars[b%chars.length]).join("");
 }
 Deno.serve(async(req:Request)=>{
+ const configuredOrigin=Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN");
+ const origin=webOrigin(req,configuredOrigin);
+ if(!origin)return rejectOrigin();
+ const C={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-supabase-api-version","Access-Control-Allow-Methods":"POST, OPTIONS","Vary":"Origin"};
+ const out=(status:number,body:Record<string,unknown>)=>new Response(JSON.stringify(body),{status,headers:{...C,"Content-Type":"application/json"}});
  if(req.method==="OPTIONS")return new Response("ok",{headers:C});
  if(req.method!=="POST")return out(405,{error:"Method not allowed."});
- if(req.headers.get("origin")&&req.headers.get("origin")!=="https://gauravjoshi2999.github.io")
-  return out(403,{error:"Origin not allowed."});
  try {
   const h=req.headers.get("Authorization")||"",token=h.replace(/^Bearer\s+/i,"");
   const url=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_ANON_KEY")||"",

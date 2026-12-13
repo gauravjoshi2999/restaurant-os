@@ -1,0 +1,22 @@
+name: P139 Super Admin refund approval isolation
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['scripts/p139_approval_ui.py', '.github/workflows/p139-approval-ui.yml', 'assets/super-admin-workspace.js']
+permissions:
+  contents: read
+jobs:
+  decision:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node --check assets/super-admin-workspace.js
+          sha256sum assets/super-admin-workspace.js
+          python3 -m venv "$RUNNER_TEMP/approval"
+          "$RUNNER_TEMP/approval/bin/pip" install 'playwright==1.55.0'
+          CHROMIUM_PATH="$(command -v google-chrome)" "$RUNNER_TEMP/approval/bin/python" scripts/p139_approval_ui.py

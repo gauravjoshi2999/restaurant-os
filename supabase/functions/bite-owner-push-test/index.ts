@@ -1,9 +1,7 @@
+import { webOrigin, rejectOrigin } from "../_shared/bite-web-origin.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 declare const EdgeRuntime:{waitUntil(p:Promise<unknown>):void};
 
-const origin="https://gauravjoshi2999.github.io";
-const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};
-const result=(json:unknown,status=200)=>new Response(JSON.stringify(json),{status,headers:{...headers,"Content-Type":"application/json"}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 function b64url(value:Uint8Array|string){
  const bytes=typeof value==="string"?new TextEncoder().encode(value):value;
@@ -29,9 +27,13 @@ async function fcmAccessToken(account:{client_email:string,private_key:string}){
  return payload.access_token as string;
 }
 Deno.serve(async(req:Request)=>{
+ const configuredOrigin=Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN");
+ const origin=webOrigin(req,configuredOrigin);
+ if(!origin)return rejectOrigin();
+ const headers={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info,x-supabase-api-version","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};
+ const result=(json:unknown,status=200)=>new Response(JSON.stringify(json),{status,headers:{...headers,"Content-Type":"application/json"}});
  if(req.method==="OPTIONS")return new Response("ok",{headers});
  if(req.method!=="POST")return result({error:"Method not allowed"},405);
- if(req.headers.get("origin")&&req.headers.get("origin")!==origin)return result({error:"Origin not allowed"},403);
  const token=(req.headers.get("authorization")||"").replace(/^Bearer\s+/i,"").trim();
  if(token.length<30)return result({error:"Owner login required"},401);
  const url=Deno.env.get("SUPABASE_URL")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";

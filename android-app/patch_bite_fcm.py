@@ -444,6 +444,9 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
       .setContentIntent(activityIntent(id,restaurant,isApproval?"Approval":(isOrder||isPaymentConfirmed)?"Open":null))
       .setAutoCancel(true);
     if(isOrder){
+      // Reusing the same active order card must not replay sound or vibration.
+      // A different order tag (or a missing card) still alerts normally.
+      builder.setOnlyAlertOnce(true);
       NotificationCompat.Action accept=new NotificationCompat.Action.Builder(
          0,"Accept",activityIntent(id,restaurant,"Accepted"))
         .setAuthenticationRequired(true).build();

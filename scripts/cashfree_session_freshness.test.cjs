@@ -12,7 +12,7 @@ async function run({attemptAge=null,providerRef=null,createdAge=null,providerAge
   return q;
  };
  const client={auth:{getUser:async()=>({data:{user:{id:'customer-1',email:'qa@example.invalid'}},error:null})},from:query};
- const ctx={Deno:{serve:fn=>handler=fn,env:{get:k=>({SUPABASE_URL:'https://qa.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',BITE_LIVE_CHECKOUT_ENABLED:'true',CASHFREE_APP_ID:'app',CASHFREE_SECRET_KEY:'secret'})[k]}},createClient:()=>client,Response,Request,AbortSignal,console,JSON,Date,Math,Number,String,encodeURIComponent,
+ const ctx={...require('../supabase/functions/_shared/bite-web-origin.mjs'),Deno:{serve:fn=>handler=fn,env:{get:k=>({SUPABASE_URL:'https://qa.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',BITE_LIVE_CHECKOUT_ENABLED:'true',CASHFREE_APP_ID:'app',CASHFREE_SECRET_KEY:'secret'})[k]}},createClient:()=>client,Response,Request,AbortSignal,console,JSON,Date,Math,Number,String,encodeURIComponent,
  fetch:async(url,opts={})=>{
   providerCalls++;
   if((opts.method||'GET')==='POST'){

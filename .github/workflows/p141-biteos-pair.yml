@@ -1,0 +1,43 @@
+name: P141 biteos rollback pair for P139
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/p141-biteos-pair.yml', 'scripts/p141_biteos_pair.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      BITE_DEPLOY_SHA: 15119c5b4d33b26a228de1d8d73cae9026766975
+      BITE_VERIFIED_PAGES_ORIGIN: https://biteos.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BITE_DEPLOY_SHA }}
+          path: candidate
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-biteos-address-REVIEW-ONLY-81c8955dfa6e9366dc89643cb0979efe583d9f65
+          run-id: 48983025472
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Package both directions with the same immutable modules and legacy paths
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate rev-parse HEAD)" = "$BITE_DEPLOY_SHA"
+          test "$(git hash-object scripts/p141_release_pair.py)" = "5e6c3eca98910eb921f153d4f8d070a4ced59ff7"
+          python3 candidate/scripts/build_static_site.py
+          python3 scripts/p141_biteos_pair.py prior/BITE-H01-baseline-REVIEW-ONLY.zip candidate/dist/site "$BITE_DEPLOY_SHA" pair
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p141-biteos-REVIEW-ONLY-${{ env.BITE_DEPLOY_SHA }}
+          path: pair/
+          if-no-files-found: error
+          retention-days: 14

@@ -31,3 +31,10 @@ test('Order action authentication and ID-specific intents are preserved',()=>{
  assert.match(patch,/getActivity\(this,requestCode,open,/);
  assert.match(patch,/FLAG_UPDATE_CURRENT\|PendingIntent\.FLAG_IMMUTABLE/);
 });
+
+test('Same active order card must not replay notification sound; new order tags remain independent',()=>{
+ assert.match(patch,/if\(isOrder\)\{\s*(?:\/\/[^\n]*\n\s*)*builder\.setOnlyAlertOnce\(true\);\s*NotificationCompat\.Action accept=/);
+ assert.equal((patch.match(/\.setOnlyAlertOnce\(true\)/g)||[]).length,1,'only the FCM order branch changes alert behavior');
+ assert.match(patch,/String notificationTag=isOrder\?"bite-order-"\+id:/);
+ assert.match(patch,/manager\.notify\(notificationTag,0,builder\.build\(\)\)/);
+});

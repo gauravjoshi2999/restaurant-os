@@ -1,18 +1,19 @@
+import { webOrigin, rejectOrigin } from "../_shared/bite-web-origin.mjs";
 import {createClient} from "npm:@supabase/supabase-js@2.95.0";
 import {summarizePushHealth} from "./summary.mjs";
 
 // Read-only health report for ONE authenticated restaurant Owner.
 // "sent" means submitted to FCM, NEVER delivered to an Android device.
-const origin="https://gauravjoshi2999.github.io";
-const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};
-const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async req=>{
+ const configuredOrigin=Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN");
+ const origin=webOrigin(req,configuredOrigin);
+ if(!origin)return rejectOrigin();
+ const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info,x-supabase-api-version","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};
+ const reply=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json","Cache-Control":"no-store",...cors}});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return reply({error:"Method not allowed"},405);
- if(req.headers.get("origin")&&req.headers.get("origin")!==origin)
-  return reply({error:"Origin not allowed"},403);
  if(Number(req.headers.get("content-length")||0)>1024)
   return reply({error:"Request too large"},413);
  const bearer=req.headers.get("authorization")||"";

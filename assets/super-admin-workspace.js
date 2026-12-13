@@ -159,7 +159,7 @@
   if(!valid(token))return;if(response.error)throw response.error;
   rows=attention?(response.data.rows||[]):response.data||[];
   total=attention?Number(response.data.total_count):response.count??rows.length;
-  const options=type==='restaurants'?[['all','All'],['pending','Pending review'],['active','Active'],['paused','Paused'],['unassigned','Owner unassigned']]:type==='orders'?[['all','All'],['active','Active'],['delayed','Delayed'],['completed','Completed'],['cancelled','Cancelled']]:type==='payments'?[['all','All'],['paid','Paid'],['pending','Pending'],['refunded','Refunded'],['partially_refunded','Partially refunded']]:type==='settlements'?[['all','All'],['pending','Pending'],['draft','Draft'],['approved','Approved'],['paid','Paid']]:[['all','All'],['followup','Needs follow-up'],['pending_approval','Requested'],['approved','Approved'],['processing','Processing'],['submitted','Submitted'],['refunded','Refunded'],['failed','Needs attention'],['rejected','Rejected']];
+  const options=type==='restaurants'?[['all','All'],['pending','Pending review'],['active','Active'],['paused','Paused'],['unassigned','Owner unassigned']]:type==='orders'?[['all','All'],['active','Active'],['delayed','Delayed'],['completed','Completed'],['cancelled','Cancelled']]:type==='payments'?[['all','All'],['paid','Paid'],['pending','Pending'],['refunded','Refunded'],['partially_refunded','Partially refunded']]:type==='settlements'?[['all','All'],['pending','Pending'],['draft','Draft'],['approved','Approved'],['paid','Paid']]:[['all','All'],['followup','Needs follow-up'],['pending_approval','Requested'],['approved','Approved'],['processing','Processing'],['submitted','Submitted'],['succeeded','Refunded'],['failed','Needs attention'],['rejected','Rejected']];
   const choices=type==='orders'&&filter!=='delayed'?(ctx.getState().restaurants||[]).filter(r=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(r?.id)&&typeof r?.name==='string').sort((a,b)=>a.name.localeCompare(b.name)):[];
   const restaurantPicker=type==='orders'&&filter!=='delayed'?'<label>Restaurant<select name="restaurant"><option value="">All restaurants</option>'+choices.map(r=>'<option value="'+esc(r.id)+'" '+(restaurantFilter===r.id?'selected':'')+'>'+esc(r.name)+'</option>').join('')+'</select></label>':'';
   const tabs=current==='financials'?'<div class="sa-tabs" role="tablist" aria-label="Financial records">'+['payments','settlements','refunds'].map(t=>'<button type="button" role="tab" aria-selected="'+(tab===t)+'" data-sa-tab="'+t+'">'+t[0].toUpperCase()+t.slice(1)+'</button>').join('')+'</div>':'';
@@ -195,13 +195,78 @@
  function renderOrder(){
   const {o,f,items,history,job}=detail;
   const fees=f?.provider_fee_actual,refund=Number(f?.refund_amount_actual||0),share=f&&fees!=null?Number(f.customer_payable_amount)+Number(f.platform_discount||0)-Number(f.commission_amount)-Number(fees)-refund:null;
-  host(current).innerHTML=heading(job?'Refund details':o.order_code,restaurantName(o.restaurant_id),button('Back to list','back'))+status()+'<div class="sa-detail-grid"><section class="sa-card"><h2>'+esc(job?o.order_code:'Order details')+'</h2><dl>'+field('Order status',o.status)+field('Created',when(o.order_date))+field('Customer',o.customer_name)+field('Phone',o.customer_phone)+field('Service',o.delivery_type)+'</dl>'+(job?'<h3>Refund</h3><dl>'+field('Requested amount',money(job.amount))+field('Request status',job.status)+field('Gateway status',job.provider_status==='NOT_INITIATED'?'Not initiated — verified Cashfree refund list empty':job.provider_status||'Awaiting update')+field(job.provider_status==='NOT_INITIATED'?'Bite refund tracking reference':'Gateway refund reference',job.provider_refund_id)+field('Last checked',when(job.provider_checked_at))+field('Reason',job.reason)+'</dl>':'<h3>Order items</h3>'+items.map(i=>'<div class="sa-menu-row"><span>'+esc(i.item_name)+' × '+esc(i.quantity)+'</span><strong>'+money(i.line_total)+'</strong></div>').join(''))+'</section><section class="sa-card"><h2>Payment breakdown</h2><dl>'+field('Customer payment',f?.payment_status||'Not recorded')+field('Total',money(f?.customer_payable_amount))+field('Bite commission',money(f?.commission_amount))+field('Actual gateway fee',money(fees))+field('Ledger-recorded refund',money(f?.refund_amount_actual))+field('Restaurant payable',money(share))+field('Settlement',f?.settlement_status||'Not recorded')+'</dl><p class="sa-footnote">Restaurant payable is a ledger amount. Bank payout requires separate confirmation.</p><div class="sa-actions">'+button('Check status','check-provider',job?'refund':'payment')+button('Review issue','support')+'</div><p id="saProviderResult" class="sa-provider-result" role="status"></p></section></div><section class="sa-card"><h2>'+(job?'Refund timeline':'Order timeline')+'</h2><ol class="sa-timeline">'+(job?'<li><b>Request received</b><span>'+esc(when(job.created_at))+'</span></li>'+(job.approved_at?'<li><b>Approved</b><span>'+esc(when(job.approved_at))+'</span></li>':'')+'<li><b>'+esc(job.status==='refunded'?'Marked refunded in Bite':job.status==='failed'?'Needs attention':'Awaiting completion')+'</b><span>'+esc(job.provider_status==='NOT_INITIATED'?'No Cashfree refund initiated as of last check':job.provider_status||'Provider confirmation pending')+'</span><p>Cashfree and customer bank credit require independent verification.</p></li>':history.map(h=>'<li><b>'+esc(h.to_status)+'</b><span>'+esc(when(h.changed_at))+'</span>'+(h.note?'<p>'+esc(h.note)+'</p>':'')+'</li>').join('')||'<li>No status history recorded.</li>')+'</ol></section>';
+  host(current).innerHTML=heading(job?'Refund details':o.order_code,restaurantName(o.restaurant_id),button('Back to list','back'))+status()+'<div class="sa-detail-grid"><section class="sa-card"><h2>'+esc(job?o.order_code:'Order details')+'</h2><dl>'+field('Order status',o.status)+field('Created',when(o.order_date))+field('Customer',o.customer_name)+field('Phone',o.customer_phone)+field('Service',o.delivery_type)+'</dl>'+(job?'<h3>Refund</h3><dl>'+field('Requested amount',money(job.amount))+field('Request status',job.status)+field('Gateway status',job.provider_status==='NOT_INITIATED'?'Not initiated — verified Cashfree refund list empty':job.provider_status||'Awaiting update')+field(job.provider_status==='NOT_INITIATED'?'Bite refund tracking reference':'Gateway refund reference',job.provider_refund_id)+field('Last checked',when(job.provider_checked_at))+field('Reason',job.reason)+'</dl>':'<h3>Order items</h3>'+items.map(i=>'<div class="sa-menu-row"><span>'+esc(i.item_name)+' × '+esc(i.quantity)+'</span><strong>'+money(i.line_total)+'</strong></div>').join(''))+'</section><section class="sa-card"><h2>Payment breakdown</h2><dl>'+field('Customer payment',f?.payment_status||'Not recorded')+field('Total',money(f?.customer_payable_amount))+field('Bite commission',money(f?.commission_amount))+field('Actual gateway fee',money(fees))+field('Ledger-recorded refund',money(f?.refund_amount_actual))+field('Restaurant payable',money(share))+field('Settlement',f?.settlement_status||'Not recorded')+'</dl><p class="sa-footnote">Restaurant payable is a ledger amount. Bank payout requires separate confirmation.</p><div class="sa-actions">'+button('Check status','check-provider',job?'refund':'payment')+(manualRefund(detail)?button('Review full refund approval','approve-refund',job.id):'')+button('Review issue','support')+'</div><p id="saProviderResult" class="sa-provider-result" role="status"></p></section></div><section class="sa-card"><h2>'+(job?'Refund timeline':'Order timeline')+'</h2><ol class="sa-timeline">'+(job?'<li><b>Request received</b><span>'+esc(when(job.created_at))+'</span></li>'+(job.approved_at?'<li><b>'+(job.status==='rejected'?'Rejected':'Approved')+'</b><span>'+esc(when(job.approved_at))+'</span></li>':'')+'<li><b>'+esc(job.status==='succeeded'?'Marked refunded in Bite':job.status==='rejected'?'Request rejected':job.status==='failed'?'Needs attention':'Awaiting completion')+'</b><span>'+esc(job.provider_status==='NOT_INITIATED'?'No Cashfree refund initiated as of last check':job.provider_status||'Provider confirmation pending')+'</span><p>Cashfree and customer bank credit require independent verification.</p></li>':history.map(h=>'<li><b>'+esc(h.to_status)+'</b><span>'+esc(when(h.changed_at))+'</span>'+(h.note?'<p>'+esc(h.note)+'</p>':'')+'</li>').join('')||'<li>No status history recorded.</li>')+'</ol></section>';
  }
  function renderSettlement(){const r=detail.r;host(current).innerHTML=heading('Settlement details',restaurantName(r.restaurant_id),button('Back to list','back'))+status()+'<section class="sa-card"><dl>'+field('Period',r.period_start+' – '+r.period_end)+field('Recorded status',r.status)+field('Gross order value',money(r.gross_order_value))+field('Commission',money(r.commission_total))+field('Actual gateway fees',money(r.provider_fees_actual))+field('Ledger-recorded refunds',money(r.refunds_actual))+field('Net payable',money(r.net_payable))+field('Recorded amount paid',money(r.amount_paid))+field('Provider reference',r.provider_reference)+field('Recorded paid at',when(r.paid_at))+'</dl><p>Drafts do not send money. A recorded paid status, UTR or collection does not independently confirm restaurant bank credit.</p>'+button('Refresh recorded status','settlement-refresh')+button('Provider evidence tools','advanced','financials')+'</section>';}
  async function review(action,note=''){
   if(!detail||detail.kind!=='restaurants')return;const d=detail,token=serial;
   if(!confirm(({approve:'Approve this restaurant? Publishing remains a separate step.',publish:'Publish this approved restaurant on the customer website?',pause:'Pause this listing on the customer website?',request_changes:'Send these changes to the restaurant owner?'})[action]))return;
   try{await checked(ctx.sb.rpc('bite_super_admin_review_v1',{p_restaurant_id:d.id,p_action:action,p_note:note,p_expected_updated_at:d.r.updated_at}));if(!valid(token))return;await ctx.reload({silent:true,throwOnError:true});if(!authorized()||current!=='restaurants')return;await showDetail('restaurants',d.id);message('Saved and added to the audit log.');}catch(e){if(valid(token))message(e.message,true);}
+ }
+ // The existing RPC records a decision only. The payment worker is separate.
+ let decidingRefund=false;
+ function paise(value){
+  if(!['string','number'].includes(typeof value)||!/^\d+(?:\.\d{1,2})?$/.test(String(value)))return null;
+  const [whole,cents='']=String(value).split('.');
+  const n=Number(whole)*100+Number(cents.padEnd(2,'0'));
+  return Number.isSafeInteger(n)?n:null;
+ }
+ function manualRefund(d){
+  if(d?.kind!=='refunds'||!d.job||!d.o||!d.f)return false;
+  const {job:j,o,f}=d,amount=paise(j.amount);
+  return !!j.id&&j.id===d.id&&j.status==='pending_approval'&&j.attempts===0&&
+   j.approved_at===null&&j.approved_by===null&&j.auto_authorized_at===null&&j.auto_rule===null&&
+   !!j.updated_at&&!!j.provider_checked_at&&j.provider_status==='NOT_INITIATED'&&
+   /^bite_rf_[0-9a-f]{32}$/.test(j.provider_refund_id)&&
+   !!o.id&&!!o.order_code&&!!o.customer_id&&!!o.restaurant_id&&!!f.id&&
+   j.order_id===o.id&&j.customer_id===o.customer_id&&j.restaurant_id===o.restaurant_id&&
+   o.is_demo===false&&o.channel==='Own Platform'&&['Cancelled','Rejected'].includes(o.status)&&
+   f.order_id===o.id&&f.restaurant_id===o.restaurant_id&&f.is_demo===false&&f.channel===o.channel&&
+   f.currency==='INR'&&f.payment_status==='paid'&&f.settlement_status==='not_ready'&&
+   paise(f.refund_amount_actual)===0&&amount>0&&paise(o.amount)===amount&&paise(f.customer_payable_amount)===amount;
+ }
+ async function reviewRefund(el){
+  const d=detail,token=serial,reviewer=actor;
+  const here=()=>valid(token)&&actor===reviewer&&current==='financials'&&tab==='refunds'&&detail===d&&el.isConnected;
+  if(decidingRefund||el.disabled||!here()||!manualRefund(d)||el.dataset.id!==d.id)return;
+  const amount=money(d.job.amount);
+  if(!root.confirm('Record Super Admin approval for the full '+amount+' refund on order '+d.o.order_code+'?\n\nConfirm only if you verified the original payment method and zero extra charges for this order. This records a decision only. Sending funds requires a separate step.'))return;
+  if(!here())return;
+  decidingRefund=true;el.disabled=true;
+  let submitted=false;
+  try{
+   message('Checking the paid order and all existing Cashfree refunds…');
+   const proof=await checked(ctx.sb.functions.invoke('bite-auto-refund',{body:{action:'preflight',order_id:d.o.id}}));
+   if(!here())return;
+   if(proof?.status!=='preflight'||proof.result!=='PAID_MATCHES_NO_REFUND'||proof.existing_refund_count!==0||
+      proof.existing_refund_status!==null||proof.refund_sent!==false||proof.refund_created!==false||proof.live_refunds_enabled!==false)
+    throw Error('review');
+   const one=(table,id)=>checked(ctx.sb.from(table).select('*').eq('id',id).single());
+   const [job,o,f,items,session]=await Promise.all([
+    one('bite_refund_jobs',d.id),one('orders',d.o.id),one('order_financials',d.f.id),
+    checked(ctx.sb.from('restaurant_settlement_items').select('order_financial_id').eq('order_financial_id',d.f.id).limit(1)),
+    checked(ctx.sb.auth.getUser())
+   ]);
+   if(!here())return;
+   if(!manualRefund({...d,job,o,f})||job.updated_at!==d.job.updated_at||job.provider_refund_id!==d.job.provider_refund_id||
+      job.order_id!==d.o.id||job.customer_id!==d.o.customer_id||job.restaurant_id!==d.o.restaurant_id||
+      paise(job.amount)!==paise(d.job.amount)||o.order_code!==d.o.order_code||o.status!==d.o.status||f.id!==d.f.id||
+      !Array.isArray(items)||items.length!==0||session?.user?.id!==reviewer)throw Error('review');
+   submitted=true;
+   await checked(ctx.sb.rpc('bite_admin_refund_decision',{p_job_id:d.id,p_approve:true,
+    p_note:'Manual full refund approval after paid order and empty provider refund list check.'}));
+   if(!here())return;
+   const saved=await one('bite_refund_jobs',d.id);
+   if(!here())return;
+   if(saved?.id!==d.id||saved.status!=='approved'||saved.approved_by!==reviewer||!saved.approved_at||
+      saved.order_id!==job.order_id||saved.provider_refund_id!==job.provider_refund_id||paise(saved.amount)!==paise(job.amount)||
+      saved.attempts!==0||saved.provider_status!=='NOT_INITIATED')throw Error('readback');
+   d.job=saved;renderOrder();
+   message('Super Admin approval recorded. No refund sent by this action. Verify Cashfree and bank status separately.');
+  }catch{
+   if(here())message(submitted?'Decision unconfirmed. Reopen this refund and check its saved status before any further action.':
+    'Approval blocked. Check the payment, refund history, settlement and admin session. Reopen the request to review.',true);
+  }finally{decidingRefund=false;}
  }
  async function providerCheck(buttonNode){
   if(!detail?.o)return;const d=detail,token=serial;buttonNode.disabled=true;const target=$('saProviderResult');target.textContent='Checking existing provider records…';
@@ -264,6 +329,7 @@
   else if(action==='cancel-changes')$('saRequestChanges').hidden=true;
   else if(action==='reset-owner')await ctx.resetOwner(id);
   else if(action==='create-owner')ctx.createOwner(id);
+  else if(action==='approve-refund')await reviewRefund(el);
   else if(action==='check-provider')await providerCheck(el);
   else if(action==='settlement-refresh')await showDetail('settlements',detail.id);
   else if(action==='support')await navigate('support');
