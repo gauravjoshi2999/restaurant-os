@@ -1,0 +1,61 @@
+name: H01 and P141 paired callback review
+on:
+  push:
+    branches: ['review/h01-p141-callback-pair-20261214']
+    paths: ['scripts/p141_pages_callback_pair.py', 'scripts/p141_pages_callback_browser.py', '.github/workflows/p141-pages-callback-review.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  callback:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      FORWARD: '0613f50535f7e655fd73e4fa8430b605bcdde986'
+      BACK: '991955695382f1a1c5ade376bd3dcc684ac47698'
+      BITE_VERIFIED_PAGES_ORIGIN: https://biteos.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.FORWARD }}
+          path: forward
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BACK }}
+          path: back
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-dashboard-pair-REVIEW-ONLY-37c34e73094227683ac1327db329cf07f275f640
+          run-id: 49060280338
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Bind both review archives to independent checkouts
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C forward rev-parse HEAD)" = "$FORWARD"
+          test "$(git -C back rev-parse HEAD)" = "$BACK"
+          for src in forward back; do
+            cmp scripts/h01_customer_auth.js "$src/scripts/h01_customer_auth.js"
+            cmp scripts/h01_pages_links.py "$src/scripts/h01_pages_links.py"
+          done
+          BITE_DEPLOY_SHA="$FORWARD" python3 forward/scripts/build_static_site.py
+          BITE_DEPLOY_SHA="$BACK" python3 back/scripts/build_static_site.py
+          python3 scripts/p141_pages_callback_pair.py prior forward/dist/site back/dist/site out
+      - name: Cross the two versions in offline Chrome without provider access
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/review"
+          "$RUNNER_TEMP/review/bin/pip" install --quiet 'playwright==1.55.0'
+          CHROMIUM_PATH="$(command -v google-chrome)" "$RUNNER_TEMP/review/bin/python" scripts/p141_pages_callback_browser.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p141-callback-pair-REVIEW-ONLY-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
