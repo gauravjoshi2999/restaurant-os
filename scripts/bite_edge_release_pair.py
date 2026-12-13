@@ -97,7 +97,7 @@ def git_blob(oid):
     return raw
 
 
-def render(pins, prior):
+def render(pins, prior, observed=OBSERVED):
     files = {}
     for name, oid in pins.items():
         raw = git_blob(oid)
@@ -107,7 +107,7 @@ def render(pins, prior):
             raw = raw.replace(alias, b"./paid-subscription-cashfree.mjs")
         files[name] = raw
     roots = {p for p in files if p.endswith("/index.ts")}
-    require(roots == {s + "/index.ts" for s in OBSERVED}, "Incorrect entrypoints")
+    require(roots == {s + "/index.ts" for s in observed}, "Incorrect entrypoints")
     require(all("sandbox" not in p for p in files), "Unexpected sandbox source")
     # Check reachability of the pinned local files only. This is not a runtime
     # check of remote packages, import maps, hosted auth or Edge secrets.
@@ -128,14 +128,14 @@ def render(pins, prior):
     return files
 
 
-def seal(dest, label, revision, files, pins):
+def seal(dest, label, revision, files, pins, observed=OBSERVED):
     entries = {"supabase/functions/" + name: data for name, data in files.items()}
     manifest = {
         "source_revision": revision, "profile": label,
         "release_authorized": False, "rollback_accepted": False,
         "contains_secrets_or_runtime_config": False,
-        "observed_prior_versions": {k: v for k, (v, _) in OBSERVED.items()},
-        "preserve_verify_jwt": {k: j for k, (_, j) in OBSERVED.items()},
+        "observed_prior_versions": {k: v for k, (v, _) in observed.items()},
+        "preserve_verify_jwt": {k: j for k, (_, j) in observed.items()},
         "git_input_blobs": pins,
         "local_adapter_rewrites": sorted(LOCAL_ADAPTERS) if label == "prior" else [],
         "sha256": {p: sha256(data).hexdigest() for p, data in entries.items()},
