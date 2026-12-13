@@ -281,110 +281,39 @@ jobs:
       # A staging variable must never be able to redefine the production identity.
       ORIGINAL_PARTNER_CERT_SHA256: 'a1e9c24b1bf379fa264fcddfae77766fa1d5be9681c8f65a638aaa654b0f9b3b'
     steps:
-      - name: Require explicit verified isolated environment before building
+      - name: Require operator approval and verify the staging identity
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I - <<'PY'
+          import hashlib, os, re
+          env=os.environ
+          if env["STAGE_APPROVED"]!="approved" or env["STAGE_PUBLIC_ARTIFACT_APPROVED"]!="approved":
+              raise SystemExit("Both staging and artifact distribution require explicit approval")
+          if hashlib.sha256(env["STAGE_FIREBASE_PROJECT"].encode()).hexdigest()!="eacd0ee8dd23f9543c5e51e326ec34f37525d94cff46bdf2b873ebbbcf4e46fa":
+              raise SystemExit("Use only the verified Partner staging project")
+          cert=env["STAGE_CERT_SHA256"]
+          if not re.fullmatch(r"[0-9a-f]{64}", cert) or cert==env["ORIGINAL_PARTNER_CERT_SHA256"]:
+              raise SystemExit("Independent staging certificate required")
+          PY
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          path: readback
+          sparse-checkout: |
+            scripts/partner_staging_readback.py
+          sparse-checkout-cone-mode: false
+      - name: Verify the deployed Partner entry, backend, signup policy and real preflights
+        working-directory: readback
         shell: bash
         env:
           VERSION_CODE: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import hashlib,json,os,re,urllib.parse,urllib.request
-          env=os.environ
-          assert env["STAGE_APPROVED"]=="approved","Staging owner approval missing"
-          assert env["STAGE_PUBLIC_ARTIFACT_APPROVED"]=="approved","Public-repository staging APK delivery must be explicitly approved"
-          def checked_origin(s):
-              u=urllib.parse.urlsplit(s)
-              assert u.scheme=="https" and u.hostname and not u.username and not u.password and not u.port
-              assert u.path=="" and not u.query and not u.fragment and s=="https://"+u.hostname
-              return u.hostname
-          web=checked_origin(env["STAGE_ORIGIN"])
-          backend=checked_origin(env["STAGE_BACKEND"])
-          assert web.endswith(".pages.dev") and web not in {"biteos.pages.dev","bite-h01-qa.pages.dev"},"Use a separately approved isolated application host, not the live address or existing probe"
-          # Deny known production and both private recovery origins by digest.
-          # A separately reviewed HTTPS local-test endpoint is also permitted.
-          blocked={"60d0e0b2fe5e5a7e6888072f70c3b7f006930852d8d17206453700024c362098","1f1d6ed73393e71d3955b0f186cbd219ed442989c46329a5d7d28a24aa38a8f0","bd7049be248c7a76092b8958760d4a1467bb9dabf41a9890ed573cd664c53a25"}
-          assert hashlib.sha256(env["STAGE_BACKEND"].encode()).hexdigest() not in blocked,"Production and recovery backends forbidden"
-          assert backend!=web,"Separate independently verified backend required"
-          assert re.fullmatch(r"[a-z][a-z0-9-]{4,29}",env["STAGE_FIREBASE_PROJECT"])
-          # Fail before accessing build inputs if the staging project drifts.
-          if hashlib.sha256(env["STAGE_FIREBASE_PROJECT"].encode()).hexdigest()!="eacd0ee8dd23f9543c5e51e326ec34f37525d94cff46bdf2b873ebbbcf4e46fa":
-              raise SystemExit("Use only the verified Partner staging project")
-          assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_MANIFEST_SHA256"])
-          assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_CERT_SHA256"])
-          assert env["STAGE_CERT_SHA256"]!=env["ORIGINAL_PARTNER_CERT_SHA256"],"Do not use original production signing identity for staging"
-          # Independent operator review must approve the staging manifest hash.
-          # An attestation is not by itself a proof of network isolation.
-          class NoRedirect(urllib.request.HTTPRedirectHandler):
-              def redirect_request(self,*args,**kwargs):return None
-          url=env["STAGE_ORIGIN"]+"/restaurant-os/bite-staging-release.json"
-          req=urllib.request.Request(url,headers={"User-Agent":"BITE-Partner-StagingVerifier/1.0","Accept-Encoding":"identity"})
-          with urllib.request.build_opener(NoRedirect()).open(req,timeout=20) as r:
-              raw=r.read(65537)
-              assert r.status==200 and r.geturl()==url and len(raw)<=65536
-          assert hashlib.sha256(raw).hexdigest()==env["STAGE_MANIFEST_SHA256"],"Unapproved staging manifest bytes"
-          m=json.loads(raw)
-          assert m["candidate_sha"]==env["CANDIDATE_SHA"]
-          assert m["web_origin"]==env["STAGE_ORIGIN"] and m["backend_origin"]==env["STAGE_BACKEND"]
-          assert m["synthetic_only"] is True and m["production_access"] is False and m["release_authorized"] is False
-          # A previously approved manifest can outlive the web release it describes.
-          marker=env["STAGE_ORIGIN"]+"/restaurant-os/bite-deploy-version.json"
-          request=urllib.request.Request(marker,headers={"Cache-Control":"no-cache","Accept-Encoding":"identity"})
-          with urllib.request.build_opener(NoRedirect()).open(request,timeout=20) as resp:
-              version=resp.read(1025)
-              assert resp.status==200 and resp.geturl()==marker and len(version)<=1024
-          assert json.loads(version)=={"sha":env["CANDIDATE_SHA"]},"Staging web release changed"
-          # Both the entry page and its restaurant-cover helper contain a
-          # backend origin in the release package. Never sign on metadata alone.
-          def stage_document(url, limit, allowed_types):
-              request=urllib.request.Request(url,headers={"Cache-Control":"no-cache","Accept-Encoding":"identity"})
-              with urllib.request.build_opener(NoRedirect()).open(request,timeout=20) as response:
-                  data=response.read(limit+1)
-                  if (response.status!=200 or response.geturl()!=url or len(data)>limit
-                          or response.headers.get_content_type() not in allowed_types):
-                      raise SystemExit("Unexpected Partner staging response")
-                  return data
-
-          def verify_partner_targets(html,covers,approved):
-              # Pins are derived from the 15119c5b candidate in artifact 16630084306.
-              # Allow only the two endpoint literals and the public client key to change.
-              def single(pattern,data):
-                  found=re.findall(pattern,data)
-                  if len(found)!=1:
-                      raise SystemExit("Missing or ambiguous Partner client setting")
-                  return found[0]
-
-              def digest(data):
-                  return hashlib.sha256(data).hexdigest()
-
-              app=single(rb"const SUPABASE_URL='([^']+)';",html)
-              key=single(rb"const SUPABASE_KEY='([^']+)';",html)
-              fallback=single(rb"origin='(https://[^']+)'",covers)
-              if digest(app) in blocked or digest(fallback) in blocked:
-                  raise SystemExit("Protected backend in Partner web bytes")
-              if (app!=approved or fallback!=approved
-                  or not re.fullmatch(rb"https://[a-z0-9.-]+",approved)):
-                  raise SystemExit("Partner page or cover origin differs from approved staging")
-              if (not re.fullmatch(rb"sb_publishable_[A-Za-z0-9_-]+",key)
-                      or digest(key)=="6756b7e2e3442da127e5b01e1cd011e1187a245aa2eca685c4d7e121c9bd4925"):
-                  raise SystemExit("Isolated Partner publishable key required")
-              page=html.replace(app,b"<STAGE_ORIGIN>").replace(key,b"<STAGE_PUBLIC_KEY>")
-              helper=covers.replace(fallback,b"<STAGE_ORIGIN>")
-              if (digest(page)!="96d2311799ac03577bb9c6ed56249c974cab1fc0fe3d29999740015d46e2d5af"
-                      or digest(helper)!="75cc93ebb69eaac018a475b1939147520ba5ce2cbc79337bf795fc33c65d3c21"):
-                  raise SystemExit("Unexpected changes to pinned Partner web sources")
-
-          version_code=env["VERSION_CODE"]
-          if not re.fullmatch(r"[1-9][0-9]{0,9}",version_code) or int(version_code)>2100000000:
-              raise SystemExit("Invalid Partner version code")
-          root=env["STAGE_ORIGIN"]+"/restaurant-os/"
-          entry=root+"?bite_app=partner&bite_version="+version_code
-          cover_url=root+"__bite_release/"+env["CANDIDATE_SHA"]+"/assets/bite-restaurant-covers.js?v=20261113-covers1"
-          verify_partner_targets(stage_document(entry,1048576,{"text/html"}),
-                                 stage_document(cover_url,16384,{"text/javascript","application/javascript"}),
-                                 env["STAGE_BACKEND"].encode())
-          print("BITE_PARTNER_WEB_BACKEND_PINS_MATCH")
-          print("BITE_ISOLATED_PARTNER_ENVIRONMENT_ATTESTATION_MATCH")
-          PY
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "3d00e29c554654f93c4f07b1e665bfa8050dbb4b1a9bc05f3ba3bd175bcc0776  scripts/partner_staging_readback.py" | sha256sum -c -
+          python3 -I scripts/partner_staging_readback.py signing
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.SCAFFOLD_SHA }}
