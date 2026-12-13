@@ -1,0 +1,205 @@
+{
+  "schema_version": 1,
+  "scope": "Public repository source review only; no private records, production connection or execution instructions",
+  "review_only": true,
+  "release_authorized": false,
+  "rollback_accepted": false,
+  "source_revision": "3e3b9b44cb2e47db3c752eeb22584b1135aef575",
+  "source_tree": "bbc935d068742a7fcba5a5dc13506ba1b87212de",
+  "sql_sources": [
+    {
+      "order": 1,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_expense_delete_candidate.sql",
+      "git_blob": "f4c3504d20c56f94bf6c111489d1474ab2a1b7b4",
+      "bytes": 5414
+    },
+    {
+      "order": 2,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_historical_reference_correction_candidate.sql",
+      "git_blob": "080b38e8c0a795cb9fde568666d75e7d1700babf",
+      "bytes": 11450
+    },
+    {
+      "order": 3,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_manual_cashbook_correction_candidate.sql",
+      "git_blob": "4629794878091661fa7b294723a123d4217ce785",
+      "bytes": 9869
+    },
+    {
+      "order": 4,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_expense_payment_correction_candidate.sql",
+      "git_blob": "0750f86c06fee4bfa9c551411efd3f908c09ec0d",
+      "bytes": 11877
+    },
+    {
+      "order": 5,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_prearrival_atomic_review_candidate.sql",
+      "git_blob": "6d506180420269e85d18a9694c12ee7750b3a088",
+      "bytes": 5385
+    },
+    {
+      "order": 6,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_accounting_review_candidate.sql",
+      "git_blob": "1422f7a3990e0dbd49cdf684ceb74b2b144186de",
+      "bytes": 23781
+    },
+    {
+      "order": 7,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_month_cash_integrity_candidate.sql",
+      "git_blob": "5250739e6311a78ef83e1f374ed7497a75da1262",
+      "bytes": 6352
+    },
+    {
+      "order": 8,
+      "phase": "reviewed-prerequisite",
+      "path": "docs/sql/smart_room_active_stay_candidate.sql",
+      "git_blob": "d10f96cc0869f5a81eeb180aa734933ef9ca85ab",
+      "bytes": 15757
+    },
+    {
+      "order": 9,
+      "phase": "reviewed-prerequisite",
+      "path": "docs/sql/smart_room_guest_food_candidate.sql",
+      "git_blob": "b5362a7280de08149baafb6d47971a07fcbff770",
+      "bytes": 23528
+    },
+    {
+      "order": 10,
+      "phase": "reviewed-prerequisite",
+      "path": "docs/sql/smart_room_guest_assistance_candidate.sql",
+      "git_blob": "9bd0281a0667f7bf4b9cde026c6eae2719a44fd8",
+      "bytes": 20295
+    },
+    {
+      "order": 11,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_staff_payment_correction_candidate.sql",
+      "git_blob": "33aa31930474e21b40096305e046ed326be2a835",
+      "bytes": 11728
+    },
+    {
+      "order": 12,
+      "phase": "reviewed-prerequisite",
+      "path": "supabase/owner_hr_integrity_candidate.sql",
+      "git_blob": "56806e8bc3b99b2208dafdc27754c99006f768a3",
+      "bytes": 22844
+    },
+    {
+      "order": 13,
+      "phase": "reviewed-prerequisite",
+      "path": "docs/sql/hotel_checkin_receivers_candidate.sql",
+      "git_blob": "297f5070a4afb376b609a8bf9fca972adcfef177",
+      "bytes": 2368
+    },
+    {
+      "order": 14,
+      "phase": "reviewed-delta",
+      "path": "docs/sql/hotel_manual_ota_reference_candidate.sql",
+      "git_blob": "5be038c23099829c2b5695dc4ecb21317e5e685e",
+      "bytes": 2181
+    },
+    {
+      "order": 15,
+      "phase": "reviewed-delta",
+      "path": "supabase/owner_shared_expense_projection_candidate.sql",
+      "git_blob": "7a46f40b03293157436e050fe34c0bbd4ffd4207",
+      "bytes": 1147
+    },
+    {
+      "order": 16,
+      "phase": "reviewed-delta",
+      "path": "docs/sql/universal_property_directory_candidate.sql",
+      "git_blob": "c27b8b7740f009a5682a727ee8afa5fd1c64811b",
+      "bytes": 3196
+    },
+    {
+      "order": 17,
+      "phase": "reviewed-delta",
+      "path": "docs/sql/property_public_presence_candidate.sql",
+      "git_blob": "5e232facd06c52b39bc0ae9d3296947963a39563",
+      "bytes": 19727
+    },
+    {
+      "order": 18,
+      "phase": "reviewed-delta",
+      "path": "docs/sql/property_stay_preview_mapping_candidate.sql",
+      "git_blob": "5aefd2f11723003a41a574fb5780adf183f2ede1",
+      "bytes": 8122
+    },
+    {
+      "order": 19,
+      "phase": "reviewed-delta",
+      "path": "docs/sql/live_checkout_durable_guard_candidate.sql",
+      "git_blob": "1bee0a4246781b63cf53be949d8503d98da86967",
+      "bytes": 8995
+    },
+    {
+      "order": 20,
+      "phase": "reviewed-delta",
+      "path": "supabase/verified_refund_observation_candidate.sql",
+      "git_blob": "fc36a3e7f78faeaee954c0b3fe951151c4350b43",
+      "bytes": 5197
+    },
+    {
+      "order": 21,
+      "phase": "reviewed-delta",
+      "path": "supabase/weekly_settlement_drafts.sql",
+      "git_blob": "9d8713fcadf90dd644332605bca8365a69f636ed",
+      "bytes": 11837
+    },
+    {
+      "order": 22,
+      "phase": "reviewed-delta",
+      "path": "supabase/migrations/20261210080231_smart_order_eta.sql",
+      "git_blob": "ceb9283e2952912532fd2e0a1a73cf9e84a13462",
+      "bytes": 6660
+    },
+    {
+      "order": 23,
+      "phase": "reviewed-delta",
+      "path": "docs/sql/owner_outlet_claim_candidate.sql",
+      "git_blob": "712a1d7df49a933ad65e1fa93783206af7259b1f",
+      "bytes": 5220
+    }
+  ],
+  "sql_review_evidence": {
+    "bootstrap": "scripts/owner_pro_supabase_bootstrap.mjs",
+    "delta": "scripts/v1_production_only_migration_delta.mjs",
+    "isolated_delta_run": 48995340397,
+    "existing_baseline_review": "docs/qa/v1-release-migration-crosswalk-20261209.json"
+  },
+  "excluded": [
+    "Previously reviewed baseline migrations; no replay",
+    "Sandbox-only SQL and fixtures",
+    "Separate P139 hold candidate from PR #488; independent review and authorization required"
+  ],
+  "web_pair": {
+    "run": 49147658257,
+    "artifact": 16690068667,
+    "artifact_sha256": "002ad531f18dba3b969c42337ac705f345bc955d5e3d3ed1a1161acd5032500b",
+    "candidate_source": "0613f50535f7e655fd73e4fa8430b605bcdde986",
+    "fallback_source": "991955695382f1a1c5ade376bd3dcc684ac47698",
+    "review_only": true
+  },
+  "edge_pair": {
+    "run": 49148176652,
+    "artifact": 16690611820,
+    "artifact_sha256": "14a8af6b31b853bd49967a088356fc6f479317c3c33bc26f9a7ad2a7ac433f08",
+    "candidate_source": "e929983f04cbd4df1de812942ebc65dc0230f039",
+    "function_count": 15,
+    "review_only": true
+  },
+  "invariants": [
+    "Do not downgrade to prior legacy-origin Edge sources while Pages clients remain active.",
+    "Web fallback must retain dual-origin compatible backend, exact Auth redirects and cached asset namespaces.",
+    "Prior isolated transaction rollback evidence is not post-commit production rollback approval.",
+    "Revalidate the exact target and all required release gates before any deployment or migration."
+  ]
+}
