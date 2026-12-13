@@ -306,9 +306,9 @@ jobs:
           assert hashlib.sha256(env["STAGE_BACKEND"].encode()).hexdigest() not in blocked,"Production and recovery backends forbidden"
           assert backend!=web,"Separate independently verified backend required"
           assert re.fullmatch(r"[a-z][a-z0-9-]{4,29}",env["STAGE_FIREBASE_PROJECT"])
-          # Original project used by both archived signed Partner releases.
-          if hashlib.sha256(env["STAGE_FIREBASE_PROJECT"].encode()).hexdigest()=="824b55030ac43913d25c9e5069cac7bdaa283363aa58ec2de8b56c991dad63f5":
-              raise SystemExit("Production Firebase project forbidden for staging")
+          # Fail before accessing build inputs if the staging project drifts.
+          if hashlib.sha256(env["STAGE_FIREBASE_PROJECT"].encode()).hexdigest()!="eacd0ee8dd23f9543c5e51e326ec34f37525d94cff46bdf2b873ebbbcf4e46fa":
+              raise SystemExit("Use only the verified Partner staging project")
           assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_MANIFEST_SHA256"])
           assert re.fullmatch(r"[0-9a-f]{64}",env["STAGE_CERT_SHA256"])
           assert env["STAGE_CERT_SHA256"]!=env["ORIGINAL_PARTNER_CERT_SHA256"],"Do not use original production signing identity for staging"
@@ -453,19 +453,20 @@ jobs:
           import base64,hashlib,json,os
           raw=base64.b64decode(os.environ["BITE_FIREBASE_GOOGLE_SERVICES_JSON_BASE64"],validate=True)
           config=json.loads(raw)
-          assert config["project_info"]["project_id"]==os.environ["STAGE_FIREBASE_PROJECT"],"Wrong Firebase project"
+          if config["project_info"]["project_id"]!=os.environ["STAGE_FIREBASE_PROJECT"]:
+              raise SystemExit("Wrong Firebase project")
           matches=[c for c in config["client"] if c.get("client_info",{}).get("android_client_info",{}).get("package_name")=="in.bite.partner"]
-          assert len(matches)==1,"Exact Partner registration required"
-          # A changed project label alone cannot isolate a production sender.
-          def verify_isolated_firebase(sender,app_id):
-              if (not sender.isascii() or not sender.isdigit()
-                      or not app_id.startswith("1:"+sender+":android:") or not app_id.split(":")[-1]):
-                  raise SystemExit("Partner Firebase client and sender do not agree")
-              if (hashlib.sha256(sender.encode()).hexdigest()=="c09939032017c5083914d023cd643251c38e592a99ce9faa6e72b9a2d485d07f"
-                      or hashlib.sha256(app_id.encode()).hexdigest()=="4114a7c6b8e07a276744b1be55260135e123a57f70dcb502781558a1d801a686"):
-                  raise SystemExit("Production Firebase sender or app forbidden for staging")
-          verify_isolated_firebase(str(config["project_info"]["project_number"]),
-                                   matches[0]["client_info"]["mobilesdk_app_id"])
+          if len(matches)!=1:
+              raise SystemExit("Exact Partner registration required")
+          # Pin the two identities read from the registered Android app and FCM v1 console.
+          def verify_registered_client(sender_digest,app_digest):
+              if (sender_digest!="21045ba9dbef3b5e573f20addc41988fe688b3ada4ad40d59ec22734ab6fad44"
+                      or app_digest!="09b50ce7b491388f384862efde9b0cb5f3d53ab481860a019feee1d9b29d1915"):
+                  raise SystemExit("Firebase client differs from verified Partner staging")
+          sender=str(config["project_info"]["project_number"])
+          app_id=matches[0]["client_info"]["mobilesdk_app_id"]
+          verify_registered_client(hashlib.sha256(sender.encode()).hexdigest(),
+                                   hashlib.sha256(app_id.encode()).hexdigest())
           print("BITE_STAGING_FIREBASE_CLIENT_MATCH")
           PY
           python3 patch_bite_fcm.py
