@@ -268,7 +268,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      CANDIDATE_SHA: 15119c5b4d33b26a228de1d8d73cae9026766975
+      CANDIDATE_SHA: dd998a38d45c290a03c024d5bbee59aea0cd05a4
       SCAFFOLD_SHA: 6cae765ff8ef183e1263e46d2655041abc55f1db
       STAGE_ORIGIN: ${{ vars.BITE_STAGING_WEB_ORIGIN }}
       STAGE_BACKEND: ${{ vars.BITE_STAGING_BACKEND_ORIGIN }}
@@ -302,7 +302,7 @@ jobs:
           persist-credentials: false
           path: readback
           sparse-checkout: |
-            scripts/partner_staging_readback.py
+            scripts/partner_staging_v20_readback.py
           sparse-checkout-cone-mode: false
       - name: Verify the deployed Partner entry, backend, signup policy and real preflights
         working-directory: readback
@@ -312,8 +312,9 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          echo "3d00e29c554654f93c4f07b1e665bfa8050dbb4b1a9bc05f3ba3bd175bcc0776  scripts/partner_staging_readback.py" | sha256sum -c -
-          python3 -I scripts/partner_staging_readback.py signing
+          test "$VERSION_CODE" = 20
+          echo "5244d5adda70ccffe04f7e0c6c25f7b0c545b33013b737bc13d27bb767b8cde0  scripts/partner_staging_v20_readback.py" | sha256sum -c -
+          python3 -I scripts/partner_staging_v20_readback.py signing
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.SCAFFOLD_SHA }}
@@ -326,6 +327,7 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             android-app/patch_bite_fcm.py
+            scripts/owner_android_multiple_notifications.test.cjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
@@ -337,6 +339,13 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Verify only the scoped native notification regression
+        working-directory: candidate-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          node --test --test-name-pattern='Same active order card must not replay' scripts/owner_android_multiple_notifications.test.cjs
       - name: Pin native candidate and exact Partner identity
         working-directory: qa-scaffold/android-app
         shell: bash
@@ -347,7 +356,7 @@ jobs:
           test "$(git -C "$GITHUB_WORKSPACE/qa-scaffold" rev-parse HEAD)" = "$SCAFFOLD_SHA"
           test "$(git -C "$GITHUB_WORKSPACE/candidate-source" rev-parse HEAD)" = "$CANDIDATE_SHA"
           test "$(git hash-object patch_bite_native.py)" = a04bba839cfa1ebc0f0d1eef7c3eba673c8a63c2
-          test "$(git hash-object "$GITHUB_WORKSPACE/candidate-source/android-app/patch_bite_fcm.py")" = 381cfc0e48e5a1acb00b3733e6ec201df65a62dd
+          test "$(git hash-object "$GITHUB_WORKSPACE/candidate-source/android-app/patch_bite_fcm.py")" = 8f5cf70145bf5d547b2602dffe4a3e108ddce15b
           node - <<'NODE'
           const fs=require('fs');
           const version=Number(process.env.VERSION_CODE);
@@ -404,6 +413,7 @@ jobs:
           bridge="$(find android/app/src/main/java -name BiteOwnerPushPlugin.java -print -quit)"
           test -s "$service" && test -s "$bridge"
           grep -Fq 'bite_owner_new_orders_v1' "$service"
+          grep -Fq 'builder.setOnlyAlertOnce(true);' "$service"
           grep -Fq 'blockedKey=pendingKey;stopPendingRing(false);' "$bridge"
       - name: Build exact staging candidate without release secrets
         working-directory: qa-scaffold/android-app
