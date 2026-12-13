@@ -1,0 +1,23 @@
+name: Verify isolated Partner hosting and Supabase origin
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/partner-staging-readback.yml', 'scripts/partner_staging_readback.py']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/partner_staging_readback.py
+          sparse-checkout-cone-mode: false
+      - name: Verify the public staging bytes, signup setting and three Edge preflights
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 -I scripts/partner_staging_readback.py readback
