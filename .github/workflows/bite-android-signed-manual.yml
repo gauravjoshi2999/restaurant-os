@@ -283,6 +283,8 @@ jobs:
     steps:
       - name: Require explicit verified isolated environment before building
         shell: bash
+        env:
+          VERSION_CODE: ${{ inputs.version_code }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -328,6 +330,56 @@ jobs:
               version=resp.read(1025)
               assert resp.status==200 and resp.geturl()==marker and len(version)<=1024
           assert json.loads(version)=={"sha":env["CANDIDATE_SHA"]},"Staging web release changed"
+          # Both the entry page and its restaurant-cover helper contain a
+          # backend origin in the release package. Never sign on metadata alone.
+          def stage_document(url, limit, allowed_types):
+              request=urllib.request.Request(url,headers={"Cache-Control":"no-cache","Accept-Encoding":"identity"})
+              with urllib.request.build_opener(NoRedirect()).open(request,timeout=20) as response:
+                  data=response.read(limit+1)
+                  if (response.status!=200 or response.geturl()!=url or len(data)>limit
+                          or response.headers.get_content_type() not in allowed_types):
+                      raise SystemExit("Unexpected Partner staging response")
+                  return data
+
+          def verify_partner_targets(html,covers,approved):
+              # Pins are derived from the 15119c5b candidate in artifact 16630084306.
+              # Allow only the two endpoint literals and the public client key to change.
+              def single(pattern,data):
+                  found=re.findall(pattern,data)
+                  if len(found)!=1:
+                      raise SystemExit("Missing or ambiguous Partner client setting")
+                  return found[0]
+
+              def digest(data):
+                  return hashlib.sha256(data).hexdigest()
+
+              app=single(rb"const SUPABASE_URL='([^']+)';",html)
+              key=single(rb"const SUPABASE_KEY='([^']+)';",html)
+              fallback=single(rb"origin='(https://[^']+)'",covers)
+              if digest(app) in blocked or digest(fallback) in blocked:
+                  raise SystemExit("Protected backend in Partner web bytes")
+              if (app!=approved or fallback!=approved
+                  or not re.fullmatch(rb"https://[a-z0-9.-]+",approved)):
+                  raise SystemExit("Partner page or cover origin differs from approved staging")
+              if (not re.fullmatch(rb"sb_publishable_[A-Za-z0-9_-]+",key)
+                      or digest(key)=="6756b7e2e3442da127e5b01e1cd011e1187a245aa2eca685c4d7e121c9bd4925"):
+                  raise SystemExit("Isolated Partner publishable key required")
+              page=html.replace(app,b"<STAGE_ORIGIN>").replace(key,b"<STAGE_PUBLIC_KEY>")
+              helper=covers.replace(fallback,b"<STAGE_ORIGIN>")
+              if (digest(page)!="96d2311799ac03577bb9c6ed56249c974cab1fc0fe3d29999740015d46e2d5af"
+                      or digest(helper)!="75cc93ebb69eaac018a475b1939147520ba5ce2cbc79337bf795fc33c65d3c21"):
+                  raise SystemExit("Unexpected changes to pinned Partner web sources")
+
+          version_code=env["VERSION_CODE"]
+          if not re.fullmatch(r"[1-9][0-9]{0,9}",version_code) or int(version_code)>2100000000:
+              raise SystemExit("Invalid Partner version code")
+          root=env["STAGE_ORIGIN"]+"/restaurant-os/"
+          entry=root+"?bite_app=partner&bite_version="+version_code
+          cover_url=root+"__bite_release/"+env["CANDIDATE_SHA"]+"/assets/bite-restaurant-covers.js?v=20261113-covers1"
+          verify_partner_targets(stage_document(entry,1048576,{"text/html"}),
+                                 stage_document(cover_url,16384,{"text/javascript","application/javascript"}),
+                                 env["STAGE_BACKEND"].encode())
+          print("BITE_PARTNER_WEB_BACKEND_PINS_MATCH")
           print("BITE_ISOLATED_PARTNER_ENVIRONMENT_ATTESTATION_MATCH")
           PY
       - uses: actions/checkout@v4
