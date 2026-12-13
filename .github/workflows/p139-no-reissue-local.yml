@@ -1,0 +1,30 @@
+name: P139 isolated no-reissue guard
+on:
+  push:
+    branches: ['fix/p139-no-reissue-guard-20261213']
+    paths:
+      - 'docs/sql/p139_no_reissue_candidate.sql'
+      - 'scripts/p139_no_reissue_local.sql'
+      - '.github/workflows/p139-no-reissue-local.yml'
+permissions:
+  contents: read
+jobs:
+  hold:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Run only the held-job transition against local PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          pg_bin="$(pg_config --bindir)"
+          db="$(mktemp -d)"
+          trap '"$pg_bin/pg_ctl" -D "$db/data" -m immediate -w stop >/dev/null 2>&1 || true' EXIT
+          "$pg_bin/initdb" -D "$db/data" --auth-local=trust --auth-host=reject --no-locale -E UTF8 >/dev/null
+          "$pg_bin/pg_ctl" -D "$db/data" -o "-c listen_addresses='' -k $db" -l "$db/postgres.log" -w start
+          "$pg_bin/createdb" -h "$db" p139_local_hold_review
+          "$pg_bin/psql" -X -v ON_ERROR_STOP=1 -h "$db" -d p139_local_hold_review -f scripts/p139_no_reissue_local.sql
