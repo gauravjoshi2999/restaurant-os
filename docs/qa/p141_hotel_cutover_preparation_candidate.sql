@@ -26,24 +26,28 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $f$
 DECLARE actor uuid:=auth.uid(); scope private.bite_hotel_cutover_scope_v1;
  p public.bite_properties; h private.bite_hotel_publication_v1; actor_role text;
 BEGIN
- SELECT * INTO scope FROM private.bite_hotel_cutover_scope_v1 WHERE property_id=p_property;
+ -- NULL is an explicit read-only discovery request by the single bound Admin.
+ -- Owners still need their current exact property. No directory or user IDs returned.
+ SELECT * INTO scope FROM private.bite_hotel_cutover_scope_v1
+ WHERE (p_property IS NOT NULL AND property_id=p_property)
+    OR (p_property IS NULL AND actor=admin_id);
  IF NOT FOUND OR actor IS NULL THEN
   RAISE EXCEPTION 'Preparation access denied' USING errcode='42501';
  END IF;
  IF actor=scope.owner_id AND NOT coalesce(public.is_platform_admin(),false)
-    AND EXISTS(SELECT 1 FROM public.bite_property_members m WHERE m.property_id=p_property AND m.user_id=actor AND m.role='owner' AND m.active) THEN
+    AND EXISTS(SELECT 1 FROM public.bite_property_members m WHERE m.property_id=scope.property_id AND m.user_id=actor AND m.role='owner' AND m.active) THEN
   actor_role:='owner';
  ELSIF actor=scope.admin_id AND coalesce(public.is_platform_admin(),false)
-    AND NOT EXISTS(SELECT 1 FROM public.bite_property_members m WHERE m.property_id=p_property AND m.user_id=actor AND m.role='owner' AND m.active) THEN
+    AND NOT EXISTS(SELECT 1 FROM public.bite_property_members m WHERE m.property_id=scope.property_id AND m.user_id=actor AND m.role='owner' AND m.active) THEN
   actor_role:='admin';
  ELSE
   RAISE EXCEPTION 'Preparation access denied' USING errcode='42501';
  END IF;
- SELECT * INTO STRICT p FROM public.bite_properties WHERE id=p_property;
+ SELECT * INTO STRICT p FROM public.bite_properties WHERE id=scope.property_id;
  IF p.business_type NOT IN ('hotel','hybrid') THEN
   RAISE EXCEPTION 'Hotel preparation unavailable' USING errcode='42501';
  END IF;
- SELECT * INTO h FROM private.bite_hotel_publication_v1 WHERE property_id=p_property;
+ SELECT * INTO h FROM private.bite_hotel_publication_v1 WHERE property_id=scope.property_id;
  RETURN jsonb_build_object('version',1,'mode','preparation_only','property_id',p.id,
   'name',p.name,'actor_role',actor_role,'revision',coalesce(h.revision,0),
   'state',CASE coalesce(h.state,'draft')
