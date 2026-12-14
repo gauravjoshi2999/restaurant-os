@@ -1,0 +1,48 @@
+name: P141 legacy preparation cache-compatible pair
+on:
+  push:
+    branches: ['fix/h01-additional-pages-callers-20261214']
+    paths: ['.github/workflows/p141-legacy-preparation-cache.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 24cb9a1bee5e6a068d97ee14d20c7980074be409
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 2e77fffb8d0662e942c2afda2cf0e19a17b32005
+          path: fallback
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-legacy-preparation-REVIEW-ONLY-9a67c796991bb6bd9ca852d6be4413caef5ae1ae
+          run-id: 49329752349
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Verify exact cache-compatible delta only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
+          test "$(git -C candidate rev-parse HEAD)" = 24cb9a1bee5e6a068d97ee14d20c7980074be409
+          test "$(git -C fallback rev-parse HEAD)" = 2e77fffb8d0662e942c2afda2cf0e19a17b32005
+          BITE_DEPLOY_SHA=24cb9a1bee5e6a068d97ee14d20c7980074be409 python3 candidate/scripts/build_static_site.py
+          BITE_DEPLOY_SHA=2e77fffb8d0662e942c2afda2cf0e19a17b32005 python3 fallback/scripts/build_static_site.py
+          python3 scripts/p141_legacy_preparation_cache.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p141-legacy-cache-REVIEW-ONLY-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14
