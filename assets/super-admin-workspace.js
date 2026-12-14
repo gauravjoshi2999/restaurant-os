@@ -93,6 +93,24 @@
   const readinessHost=document.createElement('div');readinessHost.id='saPilotReadiness';readinessHost.dataset.saUi='';
   host(current).append(readinessHost);
   void root.BitePilotReadiness?.mount?.({client:ctx.sb,container:readinessHost,isCurrent:()=>valid(token)&&current==='overview'});
+  if(root.BiteHotelCutoverPreparationReview){
+    const prepHost=document.createElement('section');prepHost.className='sa-card';prepHost.dataset.saUi='';
+    const openPrep=document.createElement('button');openPrep.type='button';openPrep.className='btn secondary';
+    openPrep.textContent='Review hotel cutover preparation';prepHost.append(openPrep);host(current).append(prepHost);
+    const isCurrent=()=>valid(token)&&current==='overview'&&prepHost.isConnected;
+    openPrep.addEventListener('click',async()=>{
+      if(!isCurrent()||openPrep.disabled)return;openPrep.disabled=true;
+      try{
+        const data=await root.BiteHotelCutoverPreparationReview.discoverAdmin(ctx.sb);
+        if(!isCurrent())return;
+        root.BiteHotelCutoverPreparationReview.mount(prepHost,{client:ctx.sb,propertyId:data.property_id,role:'admin',isCurrent,initial:data});
+      }catch(_){
+        if(!isCurrent())return;
+        let note=prepHost.querySelector('[role=status]');if(!note){note=document.createElement('p');note.setAttribute('role','status');prepHost.append(note);}
+        note.textContent='Preparation scope unavailable. No change confirmed.';openPrep.disabled=false;
+      }
+    });
+  }
  }
  async function listing(token){
   const type=current==='financials'?tab:current;

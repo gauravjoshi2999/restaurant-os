@@ -115,7 +115,49 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   }
   function releaseCoverPreview(){if(S.coverPreview)root.URL.revokeObjectURL(S.coverPreview);S.coverPreview=null;}
   const original={};for(const id of Object.keys(A.routes))if(A.routes[id].module==='shell')original[id]=A.routes[id].render;
-  changed('property-profile',()=>errorPanel('restaurant')+errorPanel('preferences')+original['property-profile']()+A.note(S.restaurant?'Restaurant name/address में बदलाव Platform Admin approval से लागू होगा। Contact और property details की saved confirmation अलग दिखेगी।':'Property details केवल इस property पर लागू होंगी।')+(S.restaurant?restaurantPublicPanel():''));
+  let hotelPrep=null,hotelPrepScope=null,hotelPrepBusy=false,hotelPrepMessage='';
+  const prep=()=>root.BiteHotelCutoverPreparationReview;
+  const prepEligible=()=>!!prep()&&A.can('settings')&&A.ctx.getAccess().role==='owner'&&
+    !A.ctx.getAccess().isPlatformAdmin&&property()?.role==='owner'&&['hotel','hybrid'].includes(property()?.business_type);
+  const prepCurrent=scope=>A.current(scope)&&prepEligible()&&A.view==='property-profile';
+  function prepPanel(){
+    if(!prepEligible())return '';
+    const scope=A.scope(),state=hotelPrepScope&&A.current(hotelPrepScope)?hotelPrep:null;
+    const same=hotelPrepScope&&A.current(hotelPrepScope);
+    return P('Hotel listing preparation',A.note('Preparation only: existing listing, booking requests and food services stay unchanged.')+
+      (same&&hotelPrepMessage?A.note(hotelPrepMessage):'')+
+      (prep().valid(state,scope.propertyId,'owner')?'<p>'+E(prep().states[state.state])+'</p>'+
+        prep().allowed(state).map(key=>btn(prep().labels[key][0],'legacy-hotel-prep-command',{key},'secondary')).join(''):'')+
+      btn('Refresh preparation status','legacy-hotel-prep-read',{},'secondary'));
+  }
+  A.on('legacy-hotel-prep-read',async()=>{
+    requireOwner();const scope=A.scope();if(!prepCurrent(scope)||hotelPrepBusy)return;
+    hotelPrepBusy=true;hotelPrepScope=scope;hotelPrep=null;hotelPrepMessage='Checking preparation status…';A.refresh();
+    try{
+      const state=await prep().read(A.ctx.sb,scope.propertyId,'owner');
+      if(prepCurrent(scope)){hotelPrep=state;hotelPrepMessage='Verified preparation status. No public activation performed.';}
+    }catch(_){if(prepCurrent(scope))hotelPrepMessage='Preparation unavailable. No change confirmed.';}
+    finally{hotelPrepBusy=false;if(prepCurrent(scope))A.refresh();}
+  },'settings');
+  A.on('legacy-hotel-prep-command',({key})=>{
+    requireOwner();const scope=A.scope(),before=hotelPrep;
+    if(!prepCurrent(scope)||hotelPrepBusy||!hotelPrepScope||!A.current(hotelPrepScope)||
+       !prep().valid(before,scope.propertyId,'owner')||!prep().allowed(before).includes(key))throw Error('Refresh preparation status first.');
+    A.confirm({title:prep().labels[key][0],body:A.note(prep().labels[key][1]),label:prep().labels[key][0],
+      onConfirm:()=>A.mutate('legacy-hotel-prep',async()=>{
+        if(!prepCurrent(scope)||hotelPrepBusy||hotelPrep!==before)throw Error('Preparation scope changed.');
+        hotelPrepBusy=true;hotelPrep=null;hotelPrepMessage='Recording preparation action…';A.refresh();
+        try{
+          const result=await prep().write(A.ctx.sb,scope.propertyId,'owner',before,key);
+          if(!prepCurrent(scope))throw Error('Preparation scope changed.');
+          const verified=await prep().read(A.ctx.sb,scope.propertyId,'owner');
+          if(!prepCurrent(scope)||verified.revision!==result.revision||verified.state!==result.state)throw Error('Preparation readback changed.');
+          hotelPrep=verified;hotelPrepMessage='Preparation action verified. Public activation not performed.';
+        }catch(_){hotelPrep=null;hotelPrepMessage='Result unconfirmed. Refresh before taking any further action.';throw Error(hotelPrepMessage);}
+        finally{hotelPrepBusy=false;if(prepCurrent(scope))A.refresh();}
+      },{close:true,permission:'settings',success:'Preparation action verified. Public activation not performed.'})});
+  },'settings');
+  changed('property-profile',()=>prepPanel()+errorPanel('restaurant')+errorPanel('preferences')+original['property-profile']()+A.note(S.restaurant?'Restaurant name/address में बदलाव Platform Admin approval से लागू होगा। Contact और property details की saved confirmation अलग दिखेगी।':'Property details केवल इस property पर लागू होंगी।')+(S.restaurant?restaurantPublicPanel():''));
   changed('business-modules',()=>disableFields(original['business-modules'](),A.s.mode==='hotel'?['roomService']:[],A.s.mode==='hotel'?'इस hotel में restaurant outlet और POS capability अभी जुड़ी नहीं हैं। Room-food billing के लिए approved outlet setup चाहिए।':''));
   changed('operating-hours',()=>S.errors.restaurant?errorPanel('restaurant'):!S.restaurant?A.empty('Restaurant outlet उपलब्ध नहीं है','Opening hours और delivery settings के लिए approved restaurant outlet चाहिए।'):operatingPanel());
   changed('hotel-settings',()=>disableFields(original['hotel-settings'](),['businessStart','dayUse'],'कार्यदिवस की सीमा 11:00 IST है। Same-day stay की उपलब्धता server booking contract से तय होगी।'));
