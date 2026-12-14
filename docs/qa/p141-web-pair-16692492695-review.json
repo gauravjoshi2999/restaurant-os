@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "scope": "P141 source selection for review only. No deployment or migration authority.",
+  "review_only": true,
+  "release_authorized": false,
+  "accepted_fallback": false,
+  "rollback_accepted": false,
+  "remote_deployment": false,
+  "reviewed_from": "f3ec88101bb2efbdc51c9d92b1ef95cff37205c9",
+  "project": "biteos.pages.dev",
+  "sql_lock": {
+    "path": "docs/qa/v1-release-source-lock-20261214.json",
+    "git_blob": "2d0455f99349a527ac1d2b111e0c7cdcb7c4414e",
+    "source_count": 23
+  },
+  "superseded_web_artifact": 16690068667,
+  "web_pair": {
+    "review_only": true,
+    "run": 49152807146,
+    "job": 151203343113,
+    "packaging_commit": "ab9a4d6cc909a2beaa71253fec88333a6c9cd685",
+    "artifact": 16692492695,
+    "artifact_sha256": "7d7538a01719fcb41844a6a054762dd71641ce0b0447d23bdd4a36bd2e704d25",
+    "candidate_source": "984bcbd0d9da54634c1602f9102077852279ef54",
+    "candidate_zip_sha256": "6e9c406a4770f56f4ded8b48b9dc66e8666bfd9694e3494967a3965e3764e067",
+    "fallback_source": "991955695382f1a1c5ade376bd3dcc684ac47698",
+    "fallback_zip_sha256": "6c9ddd5c68acbd691f5e3b854aefbd902dee6433e2f132692d014724cecf9619"
+  },
+  "edge_pair": {
+    "run": 49148176652,
+    "artifact": 16690611820,
+    "artifact_sha256": "14a8af6b31b853bd49967a088356fc6f479317c3c33bc26f9a7ad2a7ac433f08",
+    "candidate_source": "e929983f04cbd4df1de812942ebc65dc0230f039",
+    "function_count": 15,
+    "review_only": true
+  },
+  "preserve_live": [
+    "bite-owner-push-health@7",
+    "P139 #488"
+  ],
+  "durable_checkout": {
+    "required_sql_source": 19,
+    "service_only_rpcs": [
+      "bite_claim_live_checkout_v1",
+      "bite_record_live_checkout_paid_conflict_v1",
+      "bite_record_live_checkout_unpaid_v1"
+    ],
+    "consumers": [
+      "bite-live-cancel-checkout",
+      "bite-live-create-session",
+      "bite-live-verify-checkout",
+      "bite-order-maintenance",
+      "cashfree-webhook"
+    ],
+    "required_before_activation": "Compatible database, reviewed grants, coordinated provider and Edge clearance"
+  },
+  "invariants": [
+    "Do not downgrade to prior legacy-origin Edge sources while Pages clients remain active.",
+    "Web fallback must retain dual-origin compatible backend, exact Auth redirects and cached asset namespaces.",
+    "Prior isolated transaction rollback evidence is not post-commit production rollback approval.",
+    "Revalidate the exact target and all required release gates before any deployment or migration."
+  ]
+}
