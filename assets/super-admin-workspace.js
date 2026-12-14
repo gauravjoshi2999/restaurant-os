@@ -124,7 +124,9 @@
   if(!authorized()||current!=='restaurants'||!businessView)return;
   detail={kind:'business-presence',id};const token=++serial;const h=host(current);h.innerHTML=heading('Public presence','Verify listing states independently',button('Back to businesses','back'))+'<div class="sa-card" id="saBusinessPresence"></div>'+status();
   const target=$('saBusinessPresence');if(!root.BitePublicPresence){target.textContent='Public presence controller unavailable. Refresh.';return;}
-  root.BitePublicPresence.mount(target,{client:ctx.sb,propertyId:id,isAdmin:true,isCurrent:()=>valid(token)&&current==='restaurants'&&businessView&&detail?.id===id,onReview:rid=>showDetail('restaurants',rid)});
+  const isCurrent=()=>valid(token)&&authorized()&&current==='restaurants'&&businessView&&detail?.id===id;
+  const ordinary=()=>{if(isCurrent()&&target.isConnected)root.BitePublicPresence.mount(target,{client:ctx.sb,propertyId:id,isAdmin:true,isCurrent,onReview:rid=>showDetail('restaurants',rid)});};
+  if(root.BiteHotelCutoverPreparationReview)void root.BiteHotelCutoverPreparationReview.mountIfEligible(target,{client:ctx.sb,propertyId:id,role:'admin',isCurrent},ordinary);else ordinary();
  }
  async function listing(token){
   const type=current==='financials'?tab:current;

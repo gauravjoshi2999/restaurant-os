@@ -5,7 +5,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   const D=A.dom,E=A.e,F=A.field,P=A.panel,B=A.badge,btn=A.btn,nav=A.nav;
   const T=(hi,en)=>A.s.uiLanguage==='en'?en:hi;
   A.form('save-interface-language',v=>{requireOwner();if(!['hi','en'].includes(v.language))throw Error('Invalid language');const scope=A.scope();root.localStorage.setItem('bite_owner_ui_language:'+scope.userId+':'+scope.propertyId,v.language);try{root.localStorage.setItem('bite_owner_boot_language',v.language);}catch{}root.biteSetOwnerBootLanguage?.(v.language);A.s.uiLanguage=v.language;A.refresh();A.toast(T('भाषा सेव हो गई','Language saved'));},'settings');
-  const S={presence:null,presenceClaim:null,presencePreview:null,loaded:false,preferences:null,restaurant:null,members:[],membersVerified:false,auditVerified:false,catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
+  const S={presence:null,presenceClaim:null,presencePreview:null,cutover:null,cutoverScope:null,cutoverBlocked:false,loaded:false,preferences:null,restaurant:null,members:[],membersVerified:false,auditVerified:false,catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
   const footer=(label='सेव करें')=>'<div class="form-actions">'+btn('रद्द करें','close-modal',{},'secondary')+'<button class="btn primary" type="submit">'+E(label)+'</button></div>';
   const property=()=>A.ctx.getAccess().property;
   const restaurantOwner=()=>{const a=A.ctx.getAccess();return !a.isPlatformAdmin&&(a.memberships||[]).some(m=>m.restaurant_id===a.restaurantId&&m.role==='owner');};
@@ -51,7 +51,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       if(A.can('settings'))await A.recoverRequest('preferences',async id=>!!(await query(A.ctx.sb.from('bite_owner_preference_events').select('request_id').eq('property_id',p.id).eq('request_id',id).maybeSingle(),scope)));
       if(data.preferences.logoPath){const {data:url}=A.ctx.sb.storage.from('bite-property-logos').getPublicUrl(data.preferences.logoPath);A.s.property.logo=url.publicUrl;}
     });
-    if(request.view==='property-profile'&&A.can('settings')&&root.BitePublicPresence)task('public-presence',async()=>{S.presence=null;S.presencePreview=null;const data=await A.rpc('bite_property_public_presence_v1',{p_property:p.id});A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,p.id,false);await loadPresenceClaim(scope);});
+    if(request.view==='property-profile'&&A.can('settings')&&root.BitePublicPresence)task('public-presence',()=>loadPublicPresence(scope));
     if(scope.restaurantId)task('restaurant',async()=>{
       const r=await query(A.ctx.sb.from('restaurants').select('id,name,city,address,phone,email,contact_person,public_description,cuisine_tags,cover_image_path,cover_image_updated_at,opening_time,closing_time,is_temporarily_closed,temporary_closure_until,delivery_paused,accepts_delivery,accepts_pickup,default_delivery_fee,free_delivery_above,minimum_order_amount,estimated_prep_minutes,accepts_scheduled_delivery,scheduled_lead_minutes,scheduled_horizon_days,owner_open_weekdays,updated_at').eq('id',scope.restaurantId).single(),scope);
       if(r.id!==scope.restaurantId)throw Error('Restaurant scope invalid.');S.restaurant=r;Object.assign(A.s.property,{city:r.city||'',email:r.email||''});
@@ -123,14 +123,67 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     if(!S.presence?.claimRequired)return;
     try{const data=await A.rpc('bite_outlet_claim_status_v1',{p_property:scope.propertyId});A.assertCurrent(scope);S.presenceClaim=root.BitePublicPresence.claimModel(data,scope.propertyId);}catch(e){A.assertCurrent(scope);S.presenceClaim=null;}
   }
+  const cutover=()=>root.BiteHotelCutoverPreparationReview;
+  function cutoverScopeCurrent(scope){return A.current(scope)&&A.can('settings')&&property()?.role==='owner'&&['hotel','hybrid'].includes(property()?.business_type);}
+  async function loadPublicPresence(scope){
+    A.assertCurrent(scope);
+    S.presence=null;S.presencePreview=null;S.presenceClaim=null;
+    S.cutover=null;S.cutoverScope=scope;S.cutoverBlocked=false;
+    if(cutover()&&cutoverScopeCurrent(scope)){
+      try{
+        const value=await cutover().probe(A.ctx.sb,scope.propertyId,'owner');
+        A.assertCurrent(scope);
+        if(value){
+          if(!cutoverScopeCurrent(scope))throw Error('Preparation scope changed.');
+          S.cutover=value;return;
+        }
+      }catch(_){
+        A.assertCurrent(scope);S.cutoverBlocked=true;throw Error('Preparation status unavailable. Refresh before changing listing controls.');
+      }
+    }
+    const data=await A.rpc('bite_property_public_presence_v1',{p_property:scope.propertyId});
+    A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,scope.propertyId,false);await loadPresenceClaim(scope);
+  }
+  function cutoverPanel(){
+    if(!S.cutoverScope||!cutoverScopeCurrent(S.cutoverScope))return null;
+    const x=S.cutover,review=cutover();
+    const refresh=btn('Refresh preparation status','public-presence-refresh',{},'secondary');
+    const explanation=A.note(T('यह केवल भविष्य की listing transition की सहमति है। वर्तमान listing, booking requests और food services इस तैयारी से नहीं बदलते।','Preparation only. Current listing, booking requests and food services do not change.'));
+    if(S.cutoverBlocked)return P('Hotel cutover preparation',explanation+A.note('Preparation status unavailable or changed. Refresh before taking another action.','warning')+refresh);
+    if(!review||!review.valid(x,S.cutoverScope.propertyId,'owner'))return null;
+    return P('Hotel cutover preparation — not public listing',explanation+'<p>'+E(review.states[x.state])+'</p>'+A.note(x.ready?'Hotel profile and rate prerequisites available.':'Hotel readiness has not been established.')+review.allowed(x).map(key=>btn(review.labels[key][0],'hotel-cutover-preparation-command',{key},'secondary')).join('')+refresh);
+  }
+  A.on('hotel-cutover-preparation-command',({key})=>{
+    requireOwner();
+    const scope=A.scope(),review=cutover(),before=S.cutover;
+    if(!review||S.cutoverBlocked||!S.cutoverScope||!cutoverScopeCurrent(scope)||!cutoverScopeCurrent(S.cutoverScope)||!review.valid(before,scope.propertyId,'owner')||!review.allowed(before).includes(key))throw Error('Refresh preparation status first.');
+    A.confirm({title:review.labels[key][0],body:A.note(review.labels[key][1]),label:review.labels[key][0],
+      onConfirm:()=>A.mutate('hotel-cutover-preparation',async()=>{
+        A.assertCurrent(scope);
+        if(!cutoverScopeCurrent(scope)||S.cutover!==before||S.cutoverBlocked)throw Error('Preparation scope changed. Refresh first.');
+        S.cutover=null;S.cutoverBlocked=true;S.presence=null;A.refresh();
+        try{
+          const result=await review.write(A.ctx.sb,scope.propertyId,'owner',before,key);
+          A.assertCurrent(scope);
+          const verified=await review.read(A.ctx.sb,scope.propertyId,'owner');
+          A.assertCurrent(scope);
+          if(!cutoverScopeCurrent(scope)||verified.revision!==result.revision||verified.state!==result.state)throw Error('Preparation readback changed.');
+          S.cutover=verified;S.cutoverScope=scope;S.cutoverBlocked=false;delete S.errors['public-presence'];
+        }catch(_){
+          A.assertCurrent(scope);S.cutover=null;S.cutoverBlocked=true;
+          throw Error('Preparation action unconfirmed. Refresh and review server status; do not repeat blindly.');
+        }finally{if(A.current(scope))A.refresh();}
+      },{close:true,permission:'settings',success:'Preparation action verified. Public activation not performed.'})});
+  },'settings');
   function publicPresencePanel(){
+    const preparation=cutoverPanel();if(preparation!==null)return preparation;
     if(!A.can('settings'))return '';
     const m=S.presence;
     return P('BITE Public Presence',!m||S.errors['public-presence']||m.propertyId!==A.scope().propertyId?A.note(T('वर्तमान public status अभी verify नहीं हुआ।','Current public status is unverified.'),'warning')+btn('Refresh status','public-presence-refresh',{},'secondary'):root.BitePublicPresence.render(m,(label,key)=>btn(label,'public-presence-command',{key},'secondary'))+btn('Refresh status','public-presence-refresh',{},'secondary')+(m.hotelPreview?root.BitePublicPresence.previewForm(true)+(S.presencePreview?root.BitePublicPresence.previewMarkup(S.presencePreview):''):'')+(m.claimRequired?root.BitePublicPresence.claimMarkup(S.presenceClaim,label=>btn(label,'public-presence-claim',{},'secondary'))+(S.presenceClaim?.ticketId?btn('Help & Support','navigate',{id:'support'},'secondary'):''):''));
   }
   A.on('public-presence-claim',()=>{requireOwner();const scope=A.scope();if(!S.presence?.claimRequired||S.presence.propertyId!==scope.propertyId||!S.presenceClaim||S.presenceClaim.propertyId!==scope.propertyId||S.presenceClaim.active||S.presenceClaim.linked)throw Error('Refresh ownership review status first.');A.confirm({title:'Request ownership review',body:A.note('This creates a private support ticket only. BITE must verify ownership separately. No access, mapping or publication is granted.'),label:'Send review request',onConfirm:()=>A.mutate('outlet-claim',async()=>{const result=await A.idempotent('outlet-claim',{property:scope.propertyId},async id=>root.BitePublicPresence.claimResult(await A.rpc('bite_request_outlet_claim_v1',{p_property:scope.propertyId,p_request:id}),scope.propertyId));A.assertCurrent(scope);await loadPresenceClaim(scope);A.refresh();return result;},{close:true,permission:'settings',success:'Ownership review ticket recorded. No outlet linked.'})});},'settings');
   A.form('public-presence-preview',async v=>{requireOwner();const scope=A.scope();if(!S.presence?.hotelPreview||S.presence.propertyId!==scope.propertyId)throw Error('Refresh listing status first.');S.presencePreview=null;A.refresh();const data=await A.rpc('bite_owner_stay_preview_v1',root.BitePublicPresence.previewArgs(scope.propertyId,v));A.assertCurrent(scope);S.presencePreview=root.BitePublicPresence.previewModel(data,scope.propertyId);A.refresh();},'settings');
-  A.on('public-presence-refresh',async()=>{requireOwner();const scope=A.scope();S.presence=null;S.presencePreview=null;A.refresh();try{const data=await A.rpc('bite_property_public_presence_v1',{p_property:scope.propertyId});A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,scope.propertyId,false);await loadPresenceClaim(scope);delete S.errors['public-presence'];}catch(e){A.assertCurrent(scope);S.errors['public-presence']=e.message;throw e;}finally{if(A.current(scope))A.refresh();}},'settings');
+  A.on('public-presence-refresh',async()=>{requireOwner();const scope=A.scope();S.presence=null;S.presencePreview=null;S.cutover=null;S.cutoverScope=scope;S.cutoverBlocked=true;A.refresh();try{await loadPublicPresence(scope);delete S.errors['public-presence'];}catch(e){A.assertCurrent(scope);S.errors['public-presence']=e.message;throw e;}finally{if(A.current(scope))A.refresh();}},'settings');
   A.on('public-presence-command',({key})=>{requireOwner();const scope=A.scope(),m=S.presence,a=m?.actions.find(x=>x.key===key);if(!a||m.propertyId!==scope.propertyId||S.errors['public-presence'])throw Error('Refresh listing status first.');const payload=root.BitePublicPresence.args(m,key);A.confirm({title:a.label,body:A.note(a.description),label:a.label,onConfirm:()=>A.mutate('public-presence',async()=>{A.assertCurrent(scope);S.presence=null;S.presencePreview=null;try{await A.rpc('bite_property_listing_command_v1',payload);}finally{A.assertCurrent(scope);try{const data=await A.rpc('bite_property_public_presence_v1',{p_property:scope.propertyId});A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,scope.propertyId,false);delete S.errors['public-presence'];}catch(e){S.errors['public-presence']=e.message;}if(A.current(scope))A.refresh();}},{close:true,permission:'settings',success:'Listing status updated. Refresh if needed.'})});},'settings');
   changed('property-profile',()=>publicPresencePanel()+errorPanel('restaurant')+errorPanel('preferences')+original['property-profile']()+A.note(S.restaurant?'Restaurant name/address में बदलाव Platform Admin approval से लागू होगा। Contact और property details की saved confirmation अलग दिखेगी।':'Property details केवल इस property पर लागू होंगी।')+(S.restaurant?restaurantPublicPanel():''));
   changed('business-modules',()=>disableFields(original['business-modules'](),A.s.mode==='hotel'?['roomService']:[],A.s.mode==='hotel'?'इस hotel में restaurant outlet और POS capability अभी जुड़ी नहीं हैं। Room-food billing के लिए approved outlet setup चाहिए।':''));
