@@ -83,6 +83,11 @@ BEGIN
  IF p.business_type NOT IN ('hotel','hybrid') THEN
   RAISE EXCEPTION 'Hotel preparation unavailable' USING errcode='42501';
  END IF;
+ -- Serialize BOTH presence and absence of grants during this rare preparation
+ -- command. Row locks alone cannot protect a missing grant. Never wait for
+ -- a conflicting role writer: NOWAIT aborts the transaction (55P03); refresh.
+ -- Review contention/lock order independently before production use.
+ LOCK TABLE public.bite_property_members, public.platform_admins IN SHARE MODE NOWAIT;
  -- Lock actual authorization rows; the existing canonical command rechecks role.
  PERFORM 1 FROM public.bite_property_members m WHERE m.property_id=p.id
    AND m.user_id=scope.owner_id AND m.role='owner' AND m.active FOR SHARE;
@@ -101,6 +106,14 @@ BEGIN
  ELSE
   RAISE EXCEPTION 'Preparation access denied' USING errcode='42501';
  END IF;
+ -- Withdrawal/abort remain available to the still-authorized actor even if
+ -- the other party has lost access. Advancing requires BOTH distinct roles.
+ IF p_action IN ('submit','approve','confirm') AND (
+   NOT is_owner OR NOT is_admin
+   OR EXISTS(SELECT 1 FROM public.platform_admins a WHERE a.user_id=scope.owner_id)
+   OR EXISTS(SELECT 1 FROM public.bite_property_members m WHERE m.property_id=p.id
+       AND m.user_id=scope.admin_id AND m.role='owner' AND m.active)
+ ) THEN RAISE EXCEPTION 'Distinct current Owner and Admin required' USING errcode='42501'; END IF;
  SELECT * INTO h FROM private.bite_hotel_publication_v1 WHERE property_id=p.id FOR UPDATE;
  current_revision:=coalesce(h.revision,0);current_state:=coalesce(h.state,'draft');
  IF current_revision<>p_expected THEN

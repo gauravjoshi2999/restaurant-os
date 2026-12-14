@@ -1,0 +1,73 @@
+-- Isolated preparation delta only. Executed after pinned legacy fixture setup.
+-- All data belongs to the disposable CI database, never production.
+\set ON_ERROR_STOP on
+SELECT pg_temp.ok(to_regprocedure('public.bite_property_listing_command_v1(uuid,text,uuid,text,integer,text)') IS NULL,'ordinary listing command not exposed');
+SELECT pg_temp.ok(NOT has_function_privilege('authenticated','private.bite_property_listing_command_v1(uuid,text,uuid,text,integer,text)','EXECUTE'),'ordinary private command not callable');
+SELECT pg_temp.ok(NOT has_function_privilege('anon','public.bite_hotel_cutover_preparation_read_v1(uuid)','EXECUTE') AND NOT has_function_privilege('anon','public.bite_hotel_cutover_preparation_command_v1(uuid,text,integer)','EXECUTE'),'anonymous prep ACL');
+SELECT pg_temp.ok(NOT has_table_privilege('authenticated','private.bite_hotel_cutover_scope_v1','SELECT,INSERT,UPDATE,DELETE') AND NOT has_table_privilege('authenticated','private.bite_hotel_publication_v1','SELECT,INSERT,UPDATE,DELETE'),'private consent and binding ACL');
+SELECT pg_temp.ok((SELECT bool_and(c.relrowsecurity) FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='private' AND c.relname IN ('bite_hotel_cutover_scope_v1','bite_hotel_publication_v1','bite_public_presence_events_v1')),'private RLS');
+SELECT pg_temp.ok((SELECT count(*)=2 AND bool_and(NOT p.prosecdef) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname IN ('bite_hotel_cutover_preparation_read_v1','bite_hotel_cutover_preparation_command_v1')),'two public invoker wrappers');
+SELECT pg_temp.ok((SELECT count(*)=0 FROM private.bite_hotel_publication_v1),'no fabricated consent at install');
+SELECT pg_temp.ok((SELECT count(*)=0 FROM private.bite_hotel_cutover_scope_v1),'no automatic binding at install');
+INSERT INTO private.bite_hotel_cutover_scope_v1(property_id,owner_id,admin_id) VALUES
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','11111111-1111-4111-8111-111111111111');
+SELECT set_config('qa.before_offers',public.bite_public_stay_availability(current_date+1,current_date+2,2,0)::text,true);
+SELECT set_config('qa.before_routes',(SELECT md5(string_agg(pg_get_functiondef(p.oid),'' ORDER BY n.nspname,p.proname)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','private') AND p.proname IN ('bite_public_stay_availability','bite_customer_stay_request','is_restaurant_public','guard_restaurant_publication','guard_restaurant_approval_fields')),true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_read_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$,'42501');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','submit',0)$q$,'42501');
+SELECT set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_read_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')$q$,'42501');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_read_v1(NULL)$q$,'42501');
+SELECT set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_read_v1(NULL)$q$,'42501');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_read_v1('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb')$q$,'42501');
+SELECT pg_temp.ok(public.bite_hotel_cutover_preparation_read_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')->>'state'='not_started','owner initial');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','confirm',0)$q$,'42501');
+SELECT pg_temp.ok(public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','submit',0)->>'state'='consent_recorded','owner submit only');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','submit',0)$q$,'40001');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','approve',1)$q$,'42501');
+RESET ROLE;
+SELECT pg_temp.ok(public.bite_public_stay_availability(current_date+1,current_date+2,2,0)::text=current_setting('qa.before_offers'),'legacy availability unchanged after submit');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+SELECT pg_temp.ok(public.bite_hotel_cutover_preparation_read_v1(NULL)->>'property_id'='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bound admin read discovery');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1(NULL,'approve',1)$q$,'42501');
+RESET ROLE;
+-- Reproduce a role overlap without changing any application record.
+INSERT INTO public.platform_admins VALUES('22222222-2222-4222-8222-222222222222');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','approve',1)$q$,'42501');
+RESET ROLE;
+DELETE FROM public.platform_admins WHERE user_id='22222222-2222-4222-8222-222222222222';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.ok(public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','approve',1)->>'state'='admin_reviewed','separate admin approves');
+RESET ROLE;
+SELECT pg_temp.ok(public.bite_public_stay_availability(current_date+1,current_date+2,2,0)::text=current_setting('qa.before_offers'),'legacy availability unchanged after approval');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+RESET ROLE;
+INSERT INTO public.bite_property_members VALUES('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','11111111-1111-4111-8111-111111111111','owner',true);
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','confirm',2)$q$,'42501');
+RESET ROLE;
+DELETE FROM public.bite_property_members WHERE property_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' AND user_id='11111111-1111-4111-8111-111111111111';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.ok(public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','confirm',2)->>'state'='confirmed_for_cutover','same owner confirms future cutover');
+SELECT pg_temp.ok((public.bite_hotel_cutover_preparation_read_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')->>'public_route_changed')::boolean=false,'no false publication claim');
+RESET ROLE;
+SELECT pg_temp.ok(public.bite_public_stay_availability(current_date+1,current_date+2,2,0)::text=current_setting('qa.before_offers'),'legacy availability unchanged after confirmation');
+SELECT pg_temp.ok((SELECT count(*)=3 FROM private.bite_public_presence_events_v1),'three events only');
+SELECT pg_temp.ok((SELECT state='published' AND revision=3 AND consent_by='22222222-2222-4222-8222-222222222222' AND reviewed_by='11111111-1111-4111-8111-111111111111' FROM private.bite_hotel_publication_v1 WHERE property_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'canonical state and distinct actors');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.ok(public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','withdraw',3)->>'state'='preparation_aborted','owner withdraw terminal');
+SELECT pg_temp.denied($q$SELECT public.bite_hotel_cutover_preparation_command_v1('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','submit',0)$q$,'40001');
+RESET ROLE;
+SELECT pg_temp.ok((SELECT state='paused' AND revision=4 AND consent_by IS NULL AND reviewed_by IS NULL FROM private.bite_hotel_publication_v1 WHERE property_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),'withdraw clears authorization');
+SELECT pg_temp.ok(public.bite_public_stay_availability(current_date+1,current_date+2,2,0)::text=current_setting('qa.before_offers'),'legacy availability unchanged after withdrawal');
+SELECT pg_temp.ok((SELECT md5(string_agg(pg_get_functiondef(p.oid),'' ORDER BY n.nspname,p.proname)) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','private') AND p.proname IN ('bite_public_stay_availability','bite_customer_stay_request','is_restaurant_public','guard_restaurant_publication','guard_restaurant_approval_fields'))=current_setting('qa.before_routes'),'legacy route and food guard definitions unchanged');
+SELECT pg_temp.ok((SELECT is_published FROM public.restaurants WHERE id='cccccccc-1111-4111-8111-cccccccccccc'),'existing food stays published');
+SELECT pg_temp.ok((SELECT count(*)=0 FROM private.bite_customer_stay_requests),'no stay requests created');
+ROLLBACK;
+\echo P141_PREPARATION_SQL_DELTA_PASS
