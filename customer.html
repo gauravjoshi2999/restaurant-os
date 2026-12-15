@@ -840,6 +840,7 @@ async function openAccountView(targetSubpage){
  if(accountRequestId!==customerAccountViewSequence)return;
  if(error||!data.session){showAuth('login');return;}
  const accountUserId=data.session.user.id;
+ if(!biteStageCustomerAllowed(accountUserId)){ $('sessionLabel').textContent='Customer authorization is not confirmed.';return; }
  if(activeCustomerId&&activeCustomerId!==accountUserId)return;
  showCustomerView('account');
  window.BiteCustomerExtras?.renderAccountExtras();
@@ -1093,7 +1094,7 @@ function orderActionsMarkup(o){
  return '<div class="orderactions" role="group" aria-label="Actions for order '+code+'">'+primary.join('')+
   '<details class="order-more bite-order-ellipsis"><summary aria-label="More actions for order '+code+'" title="More actions"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg></summary><div class="order-more-items">'+secondary.join('')+'</div></details></div>';
 }
-async function loadMyOrders(){const orderRequestId=++customerOrderViewSequence;if(BITE_SANDBOX_CHECKOUT)biteRefreshSandboxStatus();
+async function loadMyOrders(){if(!biteStageCustomerAllowed(activeCustomerId)){ $('ordersList').textContent='Customer authorization is not confirmed.';return; }const orderRequestId=++customerOrderViewSequence;if(BITE_SANDBOX_CHECKOUT)biteRefreshSandboxStatus();
  // Supabase RPC and session hydration run concurrently; RLS still gates rows.
  const orderRpc=sb.rpc('list_my_customer_orders');
  const {data:sessionData}=await sb.auth.getSession();if(orderRequestId!==customerOrderViewSequence)return;if(!sessionData.session){showAuth('login');return;}const requestedCustomerId=sessionData.session.user.id;if(!biteCurrentOrderRequest(orderRequestId,requestedCustomerId))return;const box=$('ordersList');
@@ -1618,7 +1619,41 @@ function completeCustomerLoginUi(session){
  $('customerPassword').value='';$('customerPasswordConfirm').value='';$('authError').textContent='';
  return true;
 }
-function setCustomerSession(session){const user=session?.user;const nextUserId=user?.id||null;
+// Isolated staging requires the existing explicitly designated Customer.
+ // Do not use editable metadata, empty memberships or login alone as a role.
+ let biteStageRoleSequence=0,biteStageCustomerId=null;
+ const biteStageRoleRequired=()=>SUPABASE_URL==='https://rflbrfljrjyhvlnhsscq.supabase.co';
+ const biteStageCustomerAllowed=id=>!biteStageRoleRequired()||Boolean(id&&id===biteStageCustomerId);
+ function setCustomerSession(session){
+  const seq=++biteStageRoleSequence;
+  if(!biteStageRoleRequired())return applyCustomerSession(session);
+  const id=session?.user?.id;
+  biteStageCustomerId=null;
+  if(!id)return applyCustomerSession(null);
+  if(activeCustomerId!==id)applyCustomerSession(null);
+  $('sessionLabel').textContent='Checking Customer authorization…';
+  $('loginBtn').textContent='Logout';
+  $('myOrdersBtn').classList.add('hidden');
+  // Supabase auth state callback must return before starting a new API request.
+  setTimeout(async()=>{
+   if(seq!==biteStageRoleSequence)return;
+   try{
+    const {data,error}=await sb.rpc('bite_website_role_status_v1');
+    if(seq!==biteStageRoleSequence)return;
+    if(error||data?.version!==1||data.staging_only!==true||data.authorized!==true||data.role!=='customer')throw Error('No approved Customer role');
+    const current=await sb.auth.getSession();
+    if(seq!==biteStageRoleSequence)return;
+    if(current.error||current.data.session?.user?.id!==id)throw Error('Account changed');
+    biteStageCustomerId=id;applyCustomerSession(current.data.session);
+   }catch{
+    if(seq!==biteStageRoleSequence)return;
+    biteStageCustomerId=null;applyCustomerSession(null);
+    $('sessionLabel').textContent='Customer role not authorized in staging. Use the designated existing account.';
+    $('loginBtn').textContent='Logout';
+   }
+  },0);
+ }
+ function applyCustomerSession(session){const user=session?.user;const nextUserId=user?.id||null;
  completeCustomerLoginUi(session);
  if(activeCustomerId!==nextUserId){
   // A direct Account A -> Account B switch must be as private as logout.
@@ -2022,7 +2057,7 @@ async function openCheckout(){
  const checkoutRestaurantId=activeRestaurant?.id||null;
  const checkoutCartSignature=biteCheckoutCartSignature(checkoutRestaurantId,cartEntries());
  if(activeRestaurant&&BiteDiscovery.isClosed(activeRestaurant)&&!window.BiteSchedule?.canSchedule?.(activeRestaurant)){openCartModal();return;}
- window.BiteCheckoutUX?.resetResult?.();const {data,error}=await sb.auth.getSession();if(!biteCheckoutOpenMatches(checkoutSequence,checkoutRestaurantId,checkoutCartSignature))return;if(error)throw error;if(!data.session){resumeCheckoutAfterLogin=true;showAuth('login');return;}if(pendingLiveCheckout){
+ window.BiteCheckoutUX?.resetResult?.();const {data,error}=await sb.auth.getSession();if(!biteCheckoutOpenMatches(checkoutSequence,checkoutRestaurantId,checkoutCartSignature))return;if(error)throw error;if(!data.session){resumeCheckoutAfterLogin=true;showAuth('login');return;}if(!biteStageCustomerAllowed(data.session.user.id)){ $('sessionLabel').textContent='Customer authorization is not confirmed.';return; }if(pendingLiveCheckout){
   // Reopening the SAME frozen cart returns to its restaurant confirmation status.
   // A changed cart still uses the existing safe cancel-and-start-fresh flow.
   if(pendingLiveCheckout.confirmationRequired&&!pendingLiveCheckout.started&&
