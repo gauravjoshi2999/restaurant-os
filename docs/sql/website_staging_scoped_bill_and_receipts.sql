@@ -24,7 +24,7 @@ BEGIN
 END $pre$;
 CREATE TEMP TABLE stage_bill_before ON COMMIT DROP AS SELECT
  (SELECT md5(coalesce(string_agg(to_jsonb(o)::text,'|' ORDER BY o.id),'')) FROM public.orders o) AS order_digest,
- (SELECT md5(coalesce(string_agg(to_jsonb(f)::text,'|' ORDER BY f.id),'')) FROM public.order_financials f) AS financial_digest,
+ (SELECT md5(coalesce(string_agg(to_jsonb(financial_row)::text,'|' ORDER BY financial_row.id),'')) FROM public.order_financials financial_row) AS financial_digest,
  (SELECT count(*) FROM auth.users) AS users;
 DO $patch$
 DECLARE src text;a text;b text;
@@ -254,7 +254,7 @@ DO $post$
 DECLARE t text;n bigint;f text;r text;
 BEGIN
  IF (SELECT order_digest FROM pg_temp.stage_bill_before) IS DISTINCT FROM (SELECT md5(coalesce(string_agg(to_jsonb(o)::text,'|' ORDER BY o.id),'')) FROM public.orders o)
- OR (SELECT financial_digest FROM pg_temp.stage_bill_before) IS DISTINCT FROM (SELECT md5(coalesce(string_agg(to_jsonb(f)::text,'|' ORDER BY f.id),'')) FROM public.order_financials f)
+ OR (SELECT financial_digest FROM pg_temp.stage_bill_before) IS DISTINCT FROM (SELECT md5(coalesce(string_agg(to_jsonb(financial_row)::text,'|' ORDER BY financial_row.id),'')) FROM public.order_financials financial_row)
  OR (SELECT users FROM pg_temp.stage_bill_before)<>(SELECT count(*) FROM auth.users)
  OR has_schema_privilege('authenticated','private','USAGE') THEN RAISE EXCEPTION 'Prior QA state changed'; END IF;
  FOREACH t IN ARRAY ARRAY['public.bite_properties','public.bite_property_outlets','public.bite_outlet_applications','public.platform_admins','bite_partner_stage_private.website_secondary_identity','private.bite_property_trials','private.bite_trial_pos_bills','private.bite_paid_subscription_bill_usage','private.bite_paid_subscription_attempts','private.bite_paid_subscription_receipts','private.bite_paid_subscription_terms','public.bite_folio_entries','public.restaurant_order_payments','public.restaurant_order_refunds','public.restaurant_supplier_payments','public.restaurant_employee_payments','public.restaurant_customer_ledger_entries','private.owner_expense_allocations','private.owner_operation_requests','public.bite_owner_restaurant_requests','public.bite_owner_pos_issue_details','public.bite_owner_room_pos_snapshots','public.bite_refund_jobs','storage.objects']::text[] LOOP
