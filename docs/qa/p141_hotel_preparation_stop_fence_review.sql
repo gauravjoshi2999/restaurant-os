@@ -6,7 +6,7 @@
 -- and rollback-only phase A envelope 300ef0cba8f828a4f54a7932cdc79641efe69b38.
 -- Never retrofit onto a live preparation scope or run alongside the original.
 -- The existing source lock and original review artifacts remain untouched.
--- Source-level proposal only: new concurrency/withdrawal/activation checks,
+-- Release still requires exact concurrency/withdrawal/activation checks,
 -- review of the derived phase A and a private recovery decision are required.
 -- No other locked source, source 17 food/route patches, scope binding,
 -- actor impersonation, consent, historical backfill or provider operations.
@@ -217,6 +217,8 @@ END $f$;
 REVOKE ALL ON FUNCTION private.bite_property_public_presence_v1(uuid),private.bite_property_listing_command_v1(uuid,text,uuid,text,integer,text) FROM PUBLIC,anon,authenticated;
 -- END exact source 17 lines 139-229
 -- BEGIN derived preparation candidate with one-way stop
+-- Scope-specific ACL changes only. The locked source 17 text is unchanged.
+-- Never rely on schema USAGE alone for the two public invoker wrappers.
 -- REVIEW CANDIDATE ONLY; NOT a production migration or deployment authorization.
 -- Run only within a separately approved atomic phase, after source 17's exact
 -- private-only ranges 1-64 and 139-229, from immutable lock 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e.
@@ -309,7 +311,7 @@ BEGIN
   'public_visibility_verified',false,
   'legacy_withdrawal_requires_separate_action',true);
 END $f$;
-REVOKE ALL ON FUNCTION private.bite_hotel_cutover_preparation_read_v1(uuid) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.bite_hotel_cutover_preparation_read_v1(uuid) FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE FUNCTION private.bite_hotel_cutover_preparation_command_v1(
  p_property uuid,p_action text,p_expected integer)
@@ -414,7 +416,7 @@ BEGIN
     ELSE 'preparation_aborted' END,
   'public_route_changed',false,'public_visibility_verified',false);
 END $f$;
-REVOKE ALL ON FUNCTION private.bite_hotel_cutover_preparation_command_v1(uuid,text,integer) FROM PUBLIC,anon,authenticated;
+REVOKE ALL ON FUNCTION private.bite_hotel_cutover_preparation_command_v1(uuid,text,integer) FROM PUBLIC,anon,authenticated,service_role;
 
 -- The only callable definer functions are narrowly scoped preparation functions.
 -- Keep ordinary private command/read privileges revoked until actual activation.
@@ -427,7 +429,7 @@ CREATE FUNCTION public.bite_hotel_cutover_preparation_command_v1(p_property uuid
 RETURNS jsonb LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path='' AS $f$
  SELECT private.bite_hotel_cutover_preparation_command_v1(p_property,p_action,p_expected) $f$;
 REVOKE ALL ON FUNCTION public.bite_hotel_cutover_preparation_read_v1(uuid),
- public.bite_hotel_cutover_preparation_command_v1(uuid,text,integer) FROM PUBLIC,anon,authenticated;
+ public.bite_hotel_cutover_preparation_command_v1(uuid,text,integer) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.bite_hotel_cutover_preparation_read_v1(uuid),
  public.bite_hotel_cutover_preparation_command_v1(uuid,text,integer) TO authenticated;
 
@@ -525,6 +527,7 @@ BEGIN
   'public.bite_hotel_cutover_preparation_command_v1(uuid,text,integer)'::regprocedure
  ] LOOP
   IF pg_catalog.has_function_privilege('anon',fn,'EXECUTE')
+     OR pg_catalog.has_function_privilege('service_role',fn,'EXECUTE')
      OR NOT pg_catalog.has_function_privilege('authenticated',fn,'EXECUTE') THEN
    RAISE EXCEPTION 'Preparation RPC permissions differ';
   END IF;
