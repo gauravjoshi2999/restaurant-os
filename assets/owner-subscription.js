@@ -21,6 +21,7 @@
    if(setup?.version!==1||typeof setup.property_id!=='string'||!['not_required','approved','pending_review','not_mapped','review_required'].includes(setup.mapping)||
     !['trial','paid','expired','not_enrolled','not_started','limit_reached','review_required'].includes(setup.entitlement)||typeof setup.new_pos_entitlement!=='boolean'||setup.purchase_enabled!==false)throw Error('Invalid staging entitlement status');
   }
+  if(data?.status==='not_enrolled'&&!data.staging_setup)return {status:data.status};
   if(['not_enrolled','not_started'].includes(data?.status))return {status:data.status,staging_setup:data.staging_setup};
   if(!['trial','expired'].includes(data?.status)||typeof data.ends_at!=='string'||!Number.isFinite(Date.parse(data.ends_at))||
    !['pos_bills_used','pos_bill_limit','pos_bills_remaining','active_rooms','room_limit'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0))throw Error('Trial usage unavailable');
