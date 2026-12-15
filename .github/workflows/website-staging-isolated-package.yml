@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      BITE_DEPLOY_SHA: '55dbf2de990129f48694a17a025dbfd1aae30e7d'
+      BITE_DEPLOY_SHA: '9a47172e94afa240f6101c8e4daebec489624d4e'
       BITE_STAGE_BACKEND: 'https://rflbrfljrjyhvlnhsscq.supabase.co'
       BITE_STAGE_HOST: 'https://bite-partner-staging.pages.dev'
       # This is the existing browser publishable key, NOT a service/admin key.
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '55dbf2de990129f48694a17a025dbfd1aae30e7d'
+          ref: '9a47172e94afa240f6101c8e4daebec489624d4e'
           persist-credentials: false
       - name: Build exact isolated Pages upload archive (no remote deployment)
         shell: bash
@@ -27,6 +27,36 @@ jobs:
           test "$(git rev-parse HEAD)" = "$BITE_DEPLOY_SHA"
           test "$(git hash-object scripts/build_static_site.py)" = b8f5edfaf63c5ba3e94800657552f97754f508a7
           test "$(git hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
+          # Validate the new preference integration without replaying historical business suites.
+          node --check assets/owner-hospitality.js
+          node --check assets/owner-pro-core.js
+          node --check assets/owner-pro-settings.js
+          node <<'JS'
+          const assert=require('node:assert/strict');
+          const fs=require('node:fs');
+          const core=fs.readFileSync('assets/owner-pro-core.js','utf8');
+          const settings=fs.readFileSync('assets/owner-pro-settings.js','utf8');
+          const index=fs.readFileSync('index.html','utf8');
+          const start=core.indexOf('  async function rolloutEnabled(');
+          const end=core.indexOf('  async function sync(',start);
+          assert(start>=0&&end>start);
+          const build=new Function('root','getSyncRequest','let syncRequest=getSyncRequest();'+core.slice(start,end)+'\nreturn rolloutEnabled;');
+          const check=build({location:{hostname:'stage.example.test',search:'?owner_ui=professional'}},()=>7);
+          const context=(workspace,version=1,error=null)=>({getAccess:()=>({property:{id:'isolated-property'},stagingVerifiedOwner:true}),sb:{rpc:async(name,p)=>{assert.equal(name,'bite_owner_professional_preferences');assert.equal(p.p_property,'isolated-property');return {data:{workspace,version},error}},from:()=>{throw Error('Raw staging preference read forbidden')}}});
+          (async()=>{
+            assert.equal(await check(context('professional'),7),true);
+            assert.equal(await check(context('legacy'),7),false);
+            assert.equal(await check(context('professional'),8),false);
+            await assert.rejects(()=>check(context('invalid'),7),/preference unavailable/);
+            await assert.rejects(()=>check(context('professional',2),7),/preference unavailable/);
+            await assert.rejects(()=>check(context('professional',1,Error('denied')),7),/denied/);
+            assert.equal(await check({getAccess:()=>({stagingVerifiedOwner:true}),sb:{}},7),false);
+            assert(index.includes("access.stagingVerifiedOwner=false;")&&index.includes("access.stagingVerifiedOwner=stagingRoleCheck&&stagedRole==='owner';"));
+            assert(settings.includes("bite_website_preference_request_exists")&&settings.includes("typeof found!=='boolean'"));
+            assert(index.includes('stageonboard1')&&index.includes('stageprefs1'));
+            console.log('NEW_STAGING_PREFERENCE_CHECKS_PASS: 7 behavior assertions + 3 source wiring assertions');
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
           python3 scripts/build_static_site.py
           python3 - <<'PY'
           from pathlib import Path
