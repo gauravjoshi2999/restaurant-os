@@ -10,7 +10,9 @@
  const empty=()=>({key:'',status:'idle',value:null,loadedAt:0});
  let sandboxPanel=null,paidPanel=null,historyPanel=null,sandboxCashfree=null,suspendedPlans=null;
  let ctx,usage=empty(),catalog=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
+ const trialPending=new Set();
  const doc=()=>root.document;
+ function eligibleTrial(data,propertyId){const q=data?.staging_setup,o=q?.trial_offer;return data?.status==='not_enrolled'&&q?.property_id===propertyId&&q?.trial_enrollment_available===true&&q?.purchase_enabled===false&&['approved','not_required'].includes(q.mapping)&&o?.version==='approved_trial_v1'&&o.days===30&&o.pos_bill_limit===300&&o.room_limit===15&&o.amount_paise===0;}
  function owner(){
   const access=ctx?.getAccess(),user=ctx?.getUser(),property=access?.property;
   return access?.role==='owner'&&property?.role==='owner'&&user?.id&&property?.id?{property,key:user.id+':'+property.id}:null;
@@ -165,9 +167,23 @@
    const mapping={not_required:'Hotel only — outlet mapping not required',approved:'Approved and linked',pending_review:'Awaiting separate Admin review',not_mapped:'No approved outlet linked',review_required:'Mapping requires review'}[setup.mapping];
    const entitlement={trial:'Recorded trial allowance',paid:'Verified paid allowance',expired:'Recorded entitlement expired',not_enrolled:'Not enrolled',not_started:'Not started',limit_reached:'Allowance exhausted',review_required:'Entitlement requires review'}[setup.entitlement];
    detail+='<section class="bs-usage"><h3>Setup readiness (staging)</h3><dl><div><dt>Property / outlet</dt><dd>'+esc(mapping)+'</dd></div><div><dt>Entitlement</dt><dd>'+esc(entitlement)+'</dd></div></dl><p>'+ (setup.new_pos_entitlement?'POS entitlement and mapping confirmed; other operational checks still apply.':'New POS allowance / mapping not confirmed. Do not issue a new bill from this status.')+'</p><p>New subscription purchases are not enabled in staging. Existing-stay checkout is separate.</p></section>';
+   if(eligibleTrial(data,property.id))detail+='<section class="bs-usage"><h3>Approved free trial</h3><p>30 days · 300 POS bills · 15 active rooms · ₹0. Start once; no automatic renewal or payment.</p><button class="bs-primary" type="button" data-sub-start-trial'+(trialPending.has(owner()?.key)?' disabled':'')+'>Review and start free trial</button></section>';
    return detail+'<button type="button" data-sub-tab="history">Billing history</button>';
   }
   return detail+'<button class="bs-primary" type="button" data-sub-tab="plans">View plans</button><button type="button" data-sub-tab="history">Billing history</button>';
+ }
+ async function startTrial(){
+  const scope=owner();if(!scope||usage.key!==scope.key||usage.status!=='ready'||!eligibleTrial(usage.value,scope.property.id)||trialPending.has(scope.key))return;
+  if(!root.confirm('Start the one-time 30-day free trial for '+scope.property.name+'? 300 POS bills, 15 active rooms, ₹0. No automatic payment.'))return;
+  if(owner()?.key!==scope.key)return;
+  trialPending.add(scope.key);renderDialog();
+  try{
+   const {data,error}=await ctx.sb.rpc('bite_website_start_trial_v1',{p_property:scope.property.id,p_offer:'approved_trial_v1',p_request:root.crypto.randomUUID()});
+   if(owner()?.key!==scope.key)return;if(error)throw error;
+   const value=normalize(data);if(value.status!=='trial'||value.staging_setup?.property_id!==scope.property.id)throw Error('Trial state not confirmed');
+   generation++;usage={key:scope.key,status:'ready',loadedAt:Date.now(),value};
+  }catch{if(owner()?.key===scope.key){generation++;usage={key:scope.key,status:'error',loadedAt:0,value:null};}}
+  finally{trialPending.delete(scope.key);if(owner()?.key===scope.key)paint();}
  }
  function plansHtml(){
   if(catalog.status==='error')return '<p role="status">Could not load subscription plans.</p><button type="button" data-sub-catalog-retry>Retry</button>';
@@ -539,6 +555,7 @@
  }
  function renderDialog(){
   const scope=owner();if(!dialog||!scope)return;
+  if(tab==='plans'&&usage.key===scope.key&&usage.value?.staging_setup?.purchase_enabled===false)tab='usage';
   dialog.querySelector('h2').textContent=tab==='plans'?'Choose a plan':tab==='history'?'Billing history':'Subscription & usage';
   dialog.querySelector('[data-sub-property-name]').textContent=scope.property.name;
   dialog.querySelector('[data-sub-back]').hidden=tab==='usage';
@@ -568,6 +585,7 @@
    dialog.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-sub-close')){dialog.close();return;}
+    if(b.hasAttribute('data-sub-start-trial')){void startTrial();return;}
     if(b.hasAttribute('data-sub-retry')){usage.loadedAt=0;void refresh(true);renderDialog();return;}
     if(b.hasAttribute('data-sub-catalog-retry')){void loadCatalog();dialog.querySelector('h2').focus();return;}
     if(b.dataset.subCycle){cycle=b.dataset.subCycle;renderDialog();dialog.querySelector('[data-sub-cycle="'+cycle+'"]')?.focus();return;}
@@ -619,7 +637,7 @@
   root.addEventListener('focus',refreshPaid);
   doc().addEventListener('visibilitychange',()=>{if(doc().visibilityState==='visible')refreshPaid();});
  }
- const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers,normalizeReceiptHistory,receiptText};
+ const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers,normalizeReceiptHistory,receiptText,eligibleTrial};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BiteOwnerSubscription=api;
 })(typeof window!=='undefined'?window:globalThis);
