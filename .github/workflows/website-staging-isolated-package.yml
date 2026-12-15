@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     env:
-      BITE_DEPLOY_SHA: '9a47172e94afa240f6101c8e4daebec489624d4e'
+      BITE_DEPLOY_SHA: '64c296d57fb9fa9ff2b51cfd7d6f62aefdc0901c'
       BITE_STAGE_BACKEND: 'https://rflbrfljrjyhvlnhsscq.supabase.co'
       BITE_STAGE_HOST: 'https://bite-partner-staging.pages.dev'
       # This is the existing browser publishable key, NOT a service/admin key.
@@ -18,7 +18,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: '9a47172e94afa240f6101c8e4daebec489624d4e'
+          ref: '64c296d57fb9fa9ff2b51cfd7d6f62aefdc0901c'
           persist-credentials: false
       - name: Build exact isolated Pages upload archive (no remote deployment)
         shell: bash
@@ -27,35 +27,33 @@ jobs:
           test "$(git rev-parse HEAD)" = "$BITE_DEPLOY_SHA"
           test "$(git hash-object scripts/build_static_site.py)" = b8f5edfaf63c5ba3e94800657552f97754f508a7
           test "$(git hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
-          # Validate the new preference integration without replaying historical business suites.
+          # New outlet setup regression only. Existing business tests are not replayed.
           node --check assets/owner-hospitality.js
-          node --check assets/owner-pro-core.js
-          node --check assets/owner-pro-settings.js
+          node --check assets/super-admin-workspace.js
           node <<'JS'
           const assert=require('node:assert/strict');
           const fs=require('node:fs');
-          const core=fs.readFileSync('assets/owner-pro-core.js','utf8');
-          const settings=fs.readFileSync('assets/owner-pro-settings.js','utf8');
-          const index=fs.readFileSync('index.html','utf8');
-          const start=core.indexOf('  function isLocalPreview(');
-          const end=core.indexOf('  async function sync(',start);
-          assert(start>=0&&end>start);
-          const build=new Function('root','getSyncRequest','let syncRequest=getSyncRequest();'+core.slice(start,end)+'\nreturn rolloutEnabled;');
-          const check=build({location:{hostname:'stage.example.test',search:'?owner_ui=professional'}},()=>7);
-          const context=(workspace,version=1,error=null)=>({getAccess:()=>({property:{id:'isolated-property'},stagingVerifiedOwner:true}),sb:{rpc:async(name,p)=>{assert.equal(name,'bite_owner_professional_preferences');assert.equal(p.p_property,'isolated-property');return {data:{workspace,version},error}},from:()=>{throw Error('Raw staging preference read forbidden')}}});
-          (async()=>{
-            assert.equal(await check(context('professional'),7),true);
-            assert.equal(await check(context('legacy'),7),false);
-            assert.equal(await check(context('professional'),8),false);
-            await assert.rejects(()=>check(context('invalid'),7),/preference unavailable/);
-            await assert.rejects(()=>check(context('professional',2),7),/preference unavailable/);
-            await assert.rejects(()=>check(context('professional',1,Error('denied')),7),/denied/);
-            assert.equal(await check({getAccess:()=>({stagingVerifiedOwner:true}),sb:{}},7),false);
-            assert(index.includes("access.stagingVerifiedOwner=false;")&&index.includes("access.stagingVerifiedOwner=stagingRoleCheck&&stagedRole==='owner';"));
-            assert(settings.includes("bite_website_preference_request_exists")&&settings.includes("typeof found!=='boolean'"));
-            assert(index.includes('stageonboard1')&&index.includes('stageprefs1'));
-            console.log('NEW_STAGING_PREFERENCE_CHECKS_PASS: 7 behavior assertions + 3 source wiring assertions');
-          })().catch(e=>{console.error(e);process.exitCode=1});
+          const h=fs.readFileSync('assets/owner-hospitality.js','utf8');
+          const a=fs.readFileSync('assets/super-admin-workspace.js','utf8');
+          const i=fs.readFileSync('index.html','utf8');
+          const expr=h.split('\n').find(s=>s.includes('const stageAbcSetup='));
+          assert(expr);
+          const guard=new Function('ctx','prop',expr+'\nreturn stageAbcSetup;');
+          const pid='9dfa5c78-a4a4-4c7f-a57a-cd2e4d1eb1ca';
+          const check=(access,p)=>guard({getAccess:()=>access},()=>p)();
+          assert.equal(check({stagingVerifiedOwner:true,role:'owner'},{id:pid,role:'owner'}),true);
+          assert.equal(check({stagingVerifiedOwner:false,role:'owner'},{id:pid,role:'owner'}),false);
+          assert.equal(check({stagingVerifiedOwner:true,role:'super_admin'},{id:pid,role:'owner'}),false);
+          assert.equal(check({stagingVerifiedOwner:true,role:'owner'},{id:pid,role:'manager'}),false);
+          assert.equal(check({stagingVerifiedOwner:true,role:'owner'},{id:'another-property',role:'owner'}),false);
+          assert.equal(check({stagingVerifiedOwner:true,role:'owner'},null),false);
+          assert(h.includes("await command('outlet_application',payload)")&&h.includes("result.status!=='pending'"));
+          assert(h.includes('bite_website_pending_menu_add_v1')&&h.includes('Previous menu request pending'));
+          assert(h.includes("if(id==='website-outlet-setup'){await renderStageOutletSetup();return}"));
+          assert(a.includes('bite_website_admin_outlet_owner_v1')&&a.includes("!['approve','request_changes'].includes(action)"));
+          assert(a.includes('stageOwner.mapped')&&a.includes('Public listing remains disabled in staging.'));
+          assert(i.includes("access.stagingVerifiedAdmin=stagingRoleCheck&&stagedRole==='admin'")&&i.includes("get('bite_page')==='website-outlet-setup'")&&i.includes('stageoutlet1'));
+          console.log('NEW_ABC_OUTLET_SCOPE_CHECKS_PASS: 6 role/property checks + 6 wiring assertions');
           JS
           python3 scripts/build_static_site.py
           python3 - <<'PY'
