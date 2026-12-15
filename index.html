@@ -1534,7 +1534,7 @@ window.addEventListener('error',function(ev){const app=document.getElementById('
 <script src="assets/owner-cancellation-alerts.js?v=20261115-live1"></script>
 <script src="assets/owner-order-burst.js?v=20261115-verified2-r09"></script>
 <script src="assets/owner-dashboard.js"></script>
-<script src="assets/owner-subscription.js?v=20261215-paid-history1"></script>
+<script src="assets/owner-subscription.js?v=20261215-role-entitlement1"></script>
 <script src="assets/owner-reference-v3.js?v=20261118-h02-finance1-zc02d2-subscription1"></script>
 <script src="assets/owner-menu-options-preview.js?v=20261116-preview1"></script>
 <script src="assets/owner-menu-options.js?v=20261116-preview1"></script>
@@ -1651,8 +1651,20 @@ if(deferOwnerOverview&&!professionalMounted&&access.role==='owner')await showPag
  void syncOwnerPushToken(true);void handlePendingNativeOwnerAction();void handlePendingNativeApprovalOpen();
 }const authType=bootAuthType;if(['invite','recovery'].includes(authType))document.getElementById('passwordSetupModal').classList.add('show');else if(professionalMounted&&currentUser?.id===user.id&&access.property?.id===bootPropertyId)window.BiteOwnerProfessional?.preloadPOS?.()}catch(err){if(currentUser!==user||activateSession.epoch!==activation)return;document.getElementById('mainApp').style.display='none';document.getElementById('authScreen').style.display='flex';showAuthError('Login saved hai, lekin business data connect nahi hua. Internet check karke Retry karein. '+(err.message||''));document.getElementById('authSessionRetry').hidden=false;}}
 async function loadAccessContext(){
+ const roleActor=currentUser;
+ const stagingRoleCheck=SUPABASE_URL==='https://rflbrfljrjyhvlnhsscq.supabase.co';
+ let stagedRole=null;
+ if(stagingRoleCheck){
+  const result=await sb.rpc('bite_website_role_status_v1');
+  if(currentUser!==roleActor)throw Error('Account changed during authorization.');
+  if(result.error)throw result.error;
+  if(result.data?.version!==1||result.data.staging_only!==true||result.data.authorized!==true||!['owner','admin'].includes(result.data.role))throw Error('This account has no approved Owner or Admin role in staging. Ask for the existing identity to be assigned; do not create a new account.');
+  stagedRole=result.data.role;
+ }
  const results=await Promise.all([sb.rpc('is_platform_admin'),sb.from('restaurant_members').select('restaurant_id,role').eq('user_id',currentUser.id)]);
+ if(stagingRoleCheck&&currentUser!==roleActor)throw Error('Account changed during authorization.');
  if(results[0].error)throw results[0].error;if(results[1].error)throw results[1].error;
+ if(stagingRoleCheck&&(results[0].data===true)!==(stagedRole==='admin'))throw Error('Role authorization changed. Sign in again.');
  access.isPlatformAdmin=results[0].data===true;access.memberships=results[1].data||[];access.tenantMembershipCount=access.memberships.length;
  access.property=null;access.properties=[];access.needsProperty=false;
  if(access.isPlatformAdmin){access.role='super_admin';access.restaurantId=null;return}
