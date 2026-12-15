@@ -71,8 +71,12 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     if(A.can('settings')&&!quick){
       if(needs('members'))task('members',async()=>{S.membersVerified=false;const data=await A.rpc('bite_hotel_workspace',{p_property:p.id});if(!Array.isArray(data?.members))throw Error('Staff access records unavailable.');S.members=data.members;S.membersVerified=true;});
       if(needs('subscription'))task('subscription',async()=>{
-        const [catalog,usage]=await Promise.all([A.rpc('bite_owner_subscription_catalog',{p_property:p.id}),A.rpc('bite_property_trial_usage',{p_property:p.id})]);
-        S.catalog=root.BiteOwnerSubscription.normalizeCatalog(catalog);S.usage=root.BiteOwnerSubscription.normalize(usage);
+        S.catalog=null;S.usage=null;S.paid=null;S.paidAvailable=false;S.pendingCheckout=null;S.subSelection=null;
+        const usage=await A.rpc('bite_property_trial_usage',{p_property:p.id});A.assertCurrent(scope);
+        S.usage=root.BiteOwnerSubscription.normalize(usage);
+        if(S.usage.staging_setup){if(S.usage.staging_setup.property_id!==p.id)throw Error('Property scope mismatch');delete S.errors.paid;return;}
+        const catalog=await A.rpc('bite_owner_subscription_catalog',{p_property:p.id});A.assertCurrent(scope);
+        S.catalog=root.BiteOwnerSubscription.normalizeCatalog(catalog);
         for(const [id,name] of [['starter','Starter'],['plus','Plus'],['pro','Pro']]){const yr=S.catalog[id+'_year'],mo=S.catalog[id+'_month'];reference.plans[id]={name,yearly:yr.amount_paise/100,monthly:mo?mo.amount_paise/100:null,rooms:yr.room_limit,bills:yr.pos_bill_limit,features:[yr.room_limit+' rooms तक',yr.pos_bill_limit==null?'Unlimited POS bills':yr.pos_bill_limit.toLocaleString('en-IN')+' POS bills / year','Hotel checkout bills unlimited']};}
         S.pendingCheckout=readPending();
         try{const data=await subscriptionCall('bite-paid-subscription-verify','status');S.paid=data.subscription;S.paidAvailable=data.sales_available===true;if(S.paid?.pending_checkout)rememberPending({...S.paid.pending_checkout,check_only:S.pendingCheckout?.attempt_id===S.paid.pending_checkout.attempt_id&&S.pendingCheckout?.check_only});else if(S.pendingCheckout?.attempt_id)rememberPending(null);delete S.errors.paid;}
@@ -502,6 +506,11 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   changed('subscription',()=>{
     const tab=reference.getSubTab(),summary=subscriptionSummary(),period=A.s.subscription.period||'yearly';
     const tabs=A.tabs([{value:'overview',label:'My plan'},{value:'plans',label:'Compare plans'},{value:'usage',label:'Usage'},{value:'history',label:'Billing history'}],tab,'sub-tab');
+    const stage=S.usage?.staging_setup;
+    if(stage?.property_id===A.scope().propertyId&&!S.errors.subscription){
+      const eligible=root.BiteOwnerSubscription.eligibleTrial(S.usage,stage.property_id);
+      return P('Subscription · staging',A.note('Existing approved property scope. No paid purchases or automatic payment in staging.')+'<div class="detail-grid"><div class="detail-item"><small>Property / outlet mapping</small><strong>'+E(stage.mapping.replaceAll('_',' '))+'</strong></div><div class="detail-item"><small>Entitlement</small><strong>'+E(stage.entitlement.replaceAll('_',' '))+'</strong></div></div>'+(S.usage.status==='trial'||S.usage.status==='expired'?'<p>'+E(summary.name)+' · '+E(summary.status)+' · '+count(summary.used)+' / '+count(summary.limit)+' POS bills · '+count(summary.rooms)+' rooms</p><p>Ends '+E(A.date(summary.ends))+'</p>':'')+(eligible?'<div class="divider"></div><p>Approved one-time free trial: 30 days · 300 POS bills · 15 active rooms · ₹0.</p>'+btn('Review and start free trial','stage-trial-review',{},'primary'):'')+btn('Refresh status','pro-retry',{},'secondary','refresh')+btn('Verified receipt history','stage-trial-history',{},'secondary'));
+    }
     if(!S.catalog)return tabs+errorPanel('subscription')+A.empty('Plan data उपलब्ध नहीं','Server catalog फिर load करें।',btn('Refresh','pro-retry',{},'primary'));
     let body='';
     if(tab==='overview')body='<div class="grid cols-2">'+P('आपका plan','<div class="spread"><div><div class="eyebrow">CURRENT PLAN</div><h2>'+E(summary.name)+'</h2></div>'+B(summary.status,summary.status==='Active'||summary.status==='Trial'?'green':'orange')+'</div><p class="muted small" style="margin-top:14px">'+(summary.ends?'Period ends '+E(A.date(summary.ends)):'Current server status')+'</p><div class="divider"></div><div class="detail-grid"><div class="detail-item"><small>POS allowance</small><strong>'+count(summary.limit)+' bills</strong></div><div class="detail-item"><small>Rooms</small><strong>'+count(summary.rooms)+'</strong></div></div><div class="form-actions">'+btn('Plan बदलें','sub-tab',{value:'plans'},'primary')+btn('Status refresh','pro-retry',{},'secondary','refresh')+'</div>')+P('इस अवधि का इस्तेमाल','<div class="spread"><strong>POS bills</strong><span>'+count(summary.used)+' / '+count(summary.limit)+'</span></div><div class="progress-track"><div class="progress-fill" style="width:'+(Number.isFinite(summary.limit)&&Number.isFinite(summary.used)?Math.min(100,summary.used/Math.max(1,summary.limit)*100):0)+'%"></div></div><p class="small muted">Server count · reprints और guest-room POS bills अलग रखे जाते हैं।</p><div class="divider"></div>'+((S.paid?.active_term?.offer?.tier==='starter')?btn('₹199 · 500 extra bills','sub-recharge',{},'secondary','plus'):'')+errorPanel('paid')+(S.pendingCheckout?A.note('पहला checkout pending है। नया payment शुरू करने से पहले status जाँचें।','warning')+btn('Existing payment जाँचें','sub-retry',{},'primary'):A.note(S.paidAvailable?'Plan का displayed price final payable amount है।':'नए paid purchases अभी उपलब्ध नहीं हैं।')) )+'</div>';
@@ -510,6 +519,15 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     if(tab==='history')body=P('Plan payments',errorPanel('subscription-history')+(S.history?(S.history.receipts.length?'<div class="record-list">'+S.history.receipts.map(x=>'<div class="record"><div class="record-main"><div class="record-title">'+E(x.offer_code)+'</div><div class="record-meta">'+A.date(x.verified_at)+' · '+E(x.id)+'</div></div><strong>'+A.moneyPaise(x.amount_paise)+'</strong>'+B('Verified','green')+btn('Receipt','sub-receipt',{id:x.id},'secondary')+'</div>').join('')+'</div>':A.empty('कोई verified payment नहीं','Payment confirm होने पर receipt यहाँ मिलेगी।')):'History अभी verify नहीं हुई।'));
     return tabs+body;
   });
+  A.on('stage-trial-review',()=>{
+    requireOwner();const scope=A.scope();if(S.errors.subscription||!root.BiteOwnerSubscription.eligibleTrial(S.usage,scope.propertyId))throw Error('Refresh verified trial eligibility first.');
+    A.confirm({title:'Start free trial?',body:A.note('One-time 30 days, 300 POS bills and 15 active rooms. ₹0; no automatic payment or renewal.'),label:'Start free trial',onConfirm:()=>A.mutate('stage-trial-opt-in',async()=>{
+      A.assertCurrent(scope);if(!root.BiteOwnerSubscription.eligibleTrial(S.usage,scope.propertyId))throw Error('Eligibility changed. Refresh first.');
+      S.usage=null;const result=await A.rpc('bite_website_start_trial_v1',{p_property:scope.propertyId,p_offer:'approved_trial_v1',p_request:A.uid()});A.assertCurrent(scope);
+      const value=root.BiteOwnerSubscription.normalize(result);if(value.status!=='trial'||value.staging_setup?.property_id!==scope.propertyId)throw Error('Trial status not confirmed. Refresh before trying again.');S.usage=value;
+    },{reload:'shell',success:'Free trial recorded. No payment made.',permission:'settings'})});
+  },'settings');
+  A.on('stage-trial-history',()=>{requireOwner();if(S.usage?.staging_setup?.property_id!==A.scope().propertyId)throw Error('Refresh subscription status first.');root.BiteOwnerSubscription.open('history');},'settings');
   A.on('sub-tab',({value})=>{if(!['overview','plans','usage','history'].includes(value))return;reference.setSubTab(value);A.refresh();},'settings');
   A.on('sub-period',({value})=>{if(!['yearly','monthly'].includes(value))return;A.s.subscription.period=value;reference.setSubTab('plans');A.refresh();},'settings');
   function checkoutReview(code){
