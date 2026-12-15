@@ -1,0 +1,116 @@
+name: Website staging isolated upload package
+on:
+  push:
+    branches: ['fix/h01-additional-pages-callers-20261214']
+    paths: ['.github/workflows/website-staging-isolated-package.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BITE_DEPLOY_SHA: '55dbf2de990129f48694a17a025dbfd1aae30e7d'
+      BITE_STAGE_BACKEND: 'https://rflbrfljrjyhvlnhsscq.supabase.co'
+      BITE_STAGE_HOST: 'https://bite-partner-staging.pages.dev'
+      # This is the existing browser publishable key, NOT a service/admin key.
+      BITE_STAGE_PUBLIC_KEY: 'sb_publishable_1CopjPmnyX0k0URC2cX-ZA_uHGnUpv1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '55dbf2de990129f48694a17a025dbfd1aae30e7d'
+          persist-credentials: false
+      - name: Build exact isolated Pages upload archive (no remote deployment)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$BITE_DEPLOY_SHA"
+          test "$(git hash-object scripts/build_static_site.py)" = b8f5edfaf63c5ba3e94800657552f97754f508a7
+          test "$(git hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
+          python3 scripts/build_static_site.py
+          python3 - <<'PY'
+          from pathlib import Path
+          from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+          import hashlib, json, os, re
+          root=Path('dist/site')
+          ref=os.environ['BITE_DEPLOY_SHA']
+          backend=os.environ['BITE_STAGE_BACKEND']
+          host=os.environ['BITE_STAGE_HOST']
+          key=os.environ['BITE_STAGE_PUBLIC_KEY']
+          def need(ok,msg):
+              if not ok: raise RuntimeError(msg)
+          def sha(data): return hashlib.sha256(data).hexdigest()
+          need(sha(backend.encode())=='591fe9e0ad698d54c5deb8fd78b8fe92dca5b2fca784f14821d844007a9e3516','Staging backend pin mismatch')
+          need(sha(key.encode())=='fa61eab8aec2a71f217eae35a1b271f285af9cdf729117e7bd7c585d53513c09','Staging public key pin mismatch')
+          need(re.fullmatch(r'sb_publishable_[A-Za-z0-9_-]+',key),'Not a browser publishable key')
+          original=(root/'index.html').read_text(encoding='utf-8')
+          old,=re.findall(r"const SUPABASE_URL='([^']+)';",original)
+          old_key,=re.findall(r"const SUPABASE_KEY='([^']+)';",original)
+          need(old=='https://wedbgpybbgsszcmffoha.supabase.co' and old_key!=key and old!=backend,'Unexpected original client')
+          files={}
+          txt={'.html','.js','.mjs','.css','.json','.txt','.xml','.svg','.webmanifest','.map'}
+          for p in sorted(root.rglob('*')):
+              need(not p.is_symlink(),'Unexpected symbolic link')
+              if not p.is_file(): continue
+              rel=p.relative_to(root).as_posix()
+              need(re.fullmatch(r'[A-Za-z0-9_./-]+',rel),'Unexpected runtime path')
+              if rel in ('owner-feedback.html','contact.html','sitemap.xml','robots.txt','maharani-photo-credits.html'): continue
+              raw=p.read_bytes()
+              if p.suffix.lower() in txt:
+                  s=raw.decode('utf-8')
+                  s=s.replace(old,backend).replace(old.split('//')[1],backend.split('//')[1]).replace(old_key,key)
+                  s=s.replace('https://gauravjoshi2999.github.io/restaurant-os/',host+'/restaurant-os/')
+                  s=s.replace('https://biteos.pages.dev/restaurant-os/',host+'/restaurant-os/')
+                  s=s.replace('https://gauravjoshi2999.github.io',host).replace('https://biteos.pages.dev',host)
+                  if rel.endswith('.html'):
+                      # Keep payment SDK unavailable in isolated staging; the
+                      # backend's existing provider/checkout guards stay closed.
+                      s=re.sub(r'<script\s+src="https://sdk\.cashfree\.com/[^"]+"\s*></script>','',s)
+                      banner='<div role="note" style="position:relative;padding:8px;text-align:center;background:#fff4db;color:#632900;font:600 13px system-ui">BITE · ISOLATED STAGING · No live payments or production data. केवल staging login.</div>'
+                      s,n=re.subn(r'(<body\b[^>]*>)',lambda m:m.group(1)+banner,s,count=1,flags=re.I)
+                      need(n==1,'Missing page banner: '+rel)
+                  raw=s.encode('utf-8')
+              need(old.encode() not in raw and old.split('//')[1].encode() not in raw and old_key.encode() not in raw,'Production backend reference: '+rel)
+              need(not re.search(rb'-----BEGIN [A-Z ]*PRIVATE|sb_secret_[A-Za-z0-9_-]+|eyJ[\w-]{12,}\.[\w-]{12,}\.[\w-]{12,}|AIza[\w-]{32}',raw),'Unexpected credential pattern: '+rel)
+              files['restaurant-os/'+rel]=raw
+          for page in ('index.html','customer.html','room-guest.html','menu-qr.html','menu-qr-card.html','delivery.html'):
+              raw=files['restaurant-os/'+page]
+              need(backend.encode() in raw and key.encode() in raw,'Missing isolated client: '+page)
+          need(json.loads(files['restaurant-os/bite-deploy-version.json'])=={'sha':ref},'Build SHA mismatch')
+          updates=json.loads(files['restaurant-os/android-updates.json'])
+          need(all(not row.get('apkUrl') and not row.get('versionCode') for row in updates.values()),'APK update must remain disabled')
+          need(b'const stagingRoleCheck' in files['restaurant-os/index.html'] and b'biteStageRoleRequired' in files['restaurant-os/customer.html'],'Missing staged role protection')
+          # Existing private staging host only, no external payment frames,
+          # external network fetches, production backend or form submission.
+          policy=("default-src 'none'; base-uri 'none'; frame-ancestors 'none'; frame-src 'none'; object-src 'none'; form-action 'none'; "
+                  "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net/npm/@supabase/ https://unpkg.com/@supabase/ https://unpkg.com/leaflet@1.9.4/dist/leaflet.js; "
+                  "style-src 'self' 'unsafe-inline' https://unpkg.com/leaflet@1.9.4/dist/leaflet.css; font-src 'self' data:; img-src 'self' data: blob: "+backend+"; "
+                  "media-src 'self' blob: data:; connect-src 'self' "+backend+" wss://"+backend.split('//')[1])
+          files['_headers']=("/*\n  Content-Security-Policy: "+policy+"\n  Cache-Control: no-store\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n  X-Robots-Tag: noindex, nofollow, noarchive\n").encode()
+          files['robots.txt']=b'User-agent: *\nDisallow: /\n'
+          files['404.html']=b'<!doctype html><title>Not found</title><h1>Not found</h1>'
+          files['index.html']=b'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>BITE isolated staging</title><main><h1>BITE isolated staging</h1><p>Existing staging accounts only. No production data or live payments.</p><p><a href="/restaurant-os/">Owner / Admin login</a></p><p><a href="/restaurant-os/customer.html">Customer website</a></p></main>'
+          manifest=dict(source_sha=ref,backend_origin=backend,web_origin=host,isolated_staging=True,commercial_release_authorized=False,remote_deployment=False,provider_sdk_enabled=False,files={k:sha(v) for k,v in sorted(files.items())})
+          files['restaurant-os/bite-staging-release.json']=(json.dumps(manifest,sort_keys=True,indent=2)+'\n').encode()
+          need(len(files)<=1000 and max(map(len,files.values()))<=25*1024**2,'Dashboard upload size limit')
+          out=Path('out');out.mkdir()
+          zpath=out/'bite-isolated-staging-upload.zip'
+          with ZipFile(zpath,'x') as z:
+              for rel,raw in sorted(files.items()):
+                  info=ZipInfo(rel,(2026,12,15,0,0,0))
+                  info.compress_type=ZIP_DEFLATED
+                  info.external_attr=0o100644<<16
+                  z.writestr(info,raw)
+          with ZipFile(zpath) as z:
+              need(z.testzip() is None and set(z.namelist())==set(files),'Archive integrity failure')
+              need(all(z.read(k)==v for k,v in files.items()),'Archive byte mismatch')
+          evidence=dict(source_sha=ref,backend_origin=backend,web_origin=host,files=len(files),archive_sha256=sha(zpath.read_bytes()),manifest_sha256=sha(files['restaurant-os/bite-staging-release.json']),remote_deployment=False,commercial_release_authorized=False)
+          (out/'bite-isolated-staging-evidence.json').write_text(json.dumps(evidence,indent=2,sort_keys=True)+'\n')
+          print('ISOLATED_STAGING_UPLOAD_ARCHIVE',json.dumps(evidence,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bite-isolated-staging-upload-${{ env.BITE_DEPLOY_SHA }}
+          path: out/
+          retention-days: 3
+          if-no-files-found: error
