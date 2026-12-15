@@ -48,7 +48,15 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       const data=await A.rpc('bite_owner_professional_preferences',{p_property:p.id});
       if(data?.version!==1||!Number.isSafeInteger(data.revision)||typeof data.preferences!=='object')throw Error('Saved preferences verify नहीं हुईं।');
       S.preferences=data;Object.assign(A.s.settings,data.preferences,{housekeeping:data.housekeeping===true});if(A.ctx.getOrderSound)A.s.settings.sound=A.ctx.getOrderSound();A.s.property.pureVeg=data.preferences.pureVeg??null;if(!scope.restaurantId){A.s.property.city=data.preferences.city||'';A.s.property.email=data.preferences.contactEmail||'';}A.s.connectionPreviews=data.preferences.integrationNotes||{};
-      if(A.can('settings'))await A.recoverRequest('preferences',async id=>!!(await query(A.ctx.sb.from('bite_owner_preference_events').select('request_id').eq('property_id',p.id).eq('request_id',id).maybeSingle(),scope)));
+      if(A.can('settings'))await A.recoverRequest('preferences',async id=>{
+        if(A.ctx.getAccess()?.stagingVerifiedOwner===true){
+          const found=await A.rpc('bite_website_preference_request_exists',{p_property:p.id,p_request:id});
+          A.assertCurrent(scope);
+          if(typeof found!=='boolean')throw Error('Preference request status unavailable.');
+          return found;
+        }
+        return !!(await query(A.ctx.sb.from('bite_owner_preference_events').select('request_id').eq('property_id',p.id).eq('request_id',id).maybeSingle(),scope));
+      });
       if(data.preferences.logoPath){const {data:url}=A.ctx.sb.storage.from('bite-property-logos').getPublicUrl(data.preferences.logoPath);A.s.property.logo=url.publicUrl;}
     });
     if(request.view==='property-profile'&&A.can('settings')&&root.BitePublicPresence)task('public-presence',()=>loadPublicPresence(scope));
