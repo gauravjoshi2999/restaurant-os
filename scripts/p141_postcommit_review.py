@@ -7,6 +7,7 @@ import hashlib
 import re
 from p141_stop_release_delta import pinned, candidate, stop, require
 from p141_hotel_cutover_review import directory, reviewed_body
+from p141_route_contract import route_contract, listing_state
 
 pinned('scripts/p141_hotel_cutover_review.py','9e374656395936d3caaf46dc91757d295bd6a10d')
 # Directory is a NEW prerequisite only. Never replace pre-existing functions
@@ -80,8 +81,12 @@ BEGIN
    RAISE EXCEPTION 'Fresh authorized transaction required' USING ERRCODE='42501';
  END IF;
  SELECT s.advancement_stopped INTO stopped FROM private.bite_hotel_release_scope_v1 s
- WHERE s.singleton AND s.property_id=NEW.property_id FOR SHARE NOWAIT;
- IF FOUND AND stopped THEN
+ WHERE s.singleton FOR SHARE NOWAIT;
+ IF NOT FOUND THEN
+   RAISE EXCEPTION 'Listing scope unavailable' USING ERRCODE='55000';
+ END IF;
+ IF stopped AND EXISTS(SELECT FROM private.bite_hotel_release_scope_v1 s
+                       WHERE s.singleton AND s.property_id=NEW.property_id) THEN
    RAISE EXCEPTION 'Hotel publication paused for review' USING ERRCODE='55000';
  END IF;
  LOCK TABLE public.bite_property_members,public.platform_admins IN SHARE MODE NOWAIT;
@@ -124,9 +129,9 @@ def release_body():
     # Re-attest installed code before enabling any listing grant. Hold only
     # for bounded DDL. No prompts or application traffic within this session.
     needle='GRANT EXECUTE ON FUNCTION private.bite_food_owner_pause_allowed_v1'
-    sql=replace_one(sql,needle,attest(directory+'\n'+candidate)+'\n'+needle)
+    sql=replace_one(sql,needle,attest(directory+'\n'+candidate)+route_contract()+needle)
     sql=replace_one(sql,"DROP TABLE private.bite_hotel_cutover_scope_v1 RESTRICT;\n"
-                        "DROP FUNCTION private.bite_hotel_cutover_scope_stop_guard_v1() RESTRICT;",retain)
+                        "DROP FUNCTION private.bite_hotel_cutover_scope_stop_guard_v1() RESTRICT;",retain+listing_state()+route_contract(switched=True))
     return sql
 
 def review_transaction():

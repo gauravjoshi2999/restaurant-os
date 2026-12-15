@@ -3,6 +3,15 @@ import os
 from p141_hotel_cutover_delta import setup, expected, blocked
 from p141_stop_release_delta import sql, require, prop, owner, admin, actor, bound, command, pinned
 from p141_postcommit_review import directory, directory_phase, release_body, postcommit_stop, replace_one
+from p141_route_contract import migration
+
+def canonical_setup():
+    # The older fixture abbreviates the public request wrapper. Use the
+    # exact reviewed wrapper for the postcommit contract without loosening it.
+    anchor='create function public.bite_customer_stay_request('
+    wrapper=anchor+migration.split(anchor)[1].split('$fn$;')[0]+'$fn$;'
+    row=next(s for s in setup.splitlines() if s.startswith('CREATE FUNCTION public.bite_customer_stay_request('))
+    return replace_one(replace_one(setup,row,wrapper),directory,directory_phase)
 
 def listing(uid, action, revision):
     return actor(uid)+f"""SELECT public.bite_property_listing_command_v1(
@@ -15,7 +24,7 @@ def main():
     pinned('scripts/p141_stop_release_delta.py','f9000f5329e2f4111d20408cc8a73e6971fdcff7')
     sql("SELECT current_database()='bite_p141_stop_ci' AND current_setting('server_version_num')::int/10000=17"
         " AND to_regnamespace('private') IS NULL AND to_regnamespace('auth') IS NULL;",expected='t')
-    sql(replace_one(setup,directory,directory_phase))
+    sql(canonical_setup())
     sql("UPDATE public.bite_properties SET capabilities=ARRAY[]::text[] WHERE id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';")
     for item,rev in [('submit',0),('approve',1),('confirm',2)]:
         sql('BEGIN;\n'+command(item,rev)+'COMMIT;')
