@@ -261,7 +261,7 @@ BEGIN
  IF (length(src)-length(replace(src,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'Source anchor changed: bite_partner_stage_private.website_reservation_command'; END IF;
  src:=replace(src,a,b);
  a:=$old$OR coalesce(p_payload->'tax_profile'->>'food_rate','') NOT IN ('5','18')))$old$; b:=$new$OR coalesce(p_payload->'tax_profile'->>'food_rate','') NOT IN ('5','18')
-       OR coalesce(p_payload->'tax_profile'->>'food_price_basis','') NOT IN ('exclusive','not_enabled')
+       OR coalesce(p_payload->'tax_profile'->>'food_price_basis','') NOT IN ('','exclusive','not_enabled')
        OR (p_payload->'tax_profile'->>'food_price_basis'='exclusive' AND p_payload->'tax_profile'->>'food_supply_mode' IS DISTINCT FROM 'intra_state')))$new$;
  IF (length(src)-length(replace(src,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'Source anchor changed: bite_partner_stage_private.website_reservation_command'; END IF;
  src:=replace(src,a,b);
@@ -269,7 +269,7 @@ BEGIN
 END $patch$;
 DO $view$
 BEGIN
- IF md5(pg_get_viewdef('public.restaurant_customer_ledger'::regclass,true)) IS DISTINCT FROM md5($original$ SELECT l.id AS entry_id,
+ IF md5(pg_get_viewdef('public.restaurant_customer_ledger'::regclass)) IS DISTINCT FROM md5($original$ SELECT l.id AS entry_id,
     l.restaurant_id,
     l.customer_id,
     c.full_name,
@@ -426,7 +426,7 @@ UNION ALL
   WHERE (r.refund_amount > (0)::numeric);
 DO $view$
 BEGIN
- IF md5(pg_get_viewdef('public.restaurant_order_payment_summaries'::regclass,true)) IS DISTINCT FROM md5($original$ WITH payments AS (
+ IF md5(pg_get_viewdef('public.restaurant_order_payment_summaries'::regclass)) IS DISTINCT FROM md5($original$ WITH payments AS (
          SELECT p_1.order_id,
             p_1.restaurant_id,
             (COALESCE(sum(p_1.amount), (0)::numeric))::numeric(14,2) AS paid_total
@@ -481,7 +481,7 @@ CREATE OR REPLACE VIEW public.restaurant_order_payment_summaries WITH (security_
         )
  SELECT o.id AS order_id,
     o.restaurant_id,
-    (o.amount + coalesce((select f.tax_amount from public.order_financials f where f.order_id=o.id and f.restaurant_id=o.restaurant_id and not f.is_demo and f.channel=o.channel),0))::numeric(14,2) AS order_total,
+    (o.amount + coalesce((select f.tax_amount from public.order_financials f where f.order_id=o.id and f.restaurant_id=o.restaurant_id and not f.is_demo and f.channel=o.channel),0))::numeric(12,2) AS order_total,
     (GREATEST((COALESCE(p.paid_total, (0)::numeric) - COALESCE(r.refunded_amount, (0)::numeric)), (0)::numeric))::numeric(14,2) AS paid_amount,
         CASE
             WHEN (o.status = ANY (ARRAY['Rejected'::text, 'Cancelled'::text])) THEN (0)::numeric(14,2)
