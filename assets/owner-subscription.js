@@ -8,7 +8,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'₹'+format.format(n);
  const empty=()=>({key:'',status:'idle',value:null,loadedAt:0});
- let sandboxPanel=null,paidPanel=null,sandboxCashfree=null,suspendedPlans=null;
+ let sandboxPanel=null,paidPanel=null,historyPanel=null,sandboxCashfree=null,suspendedPlans=null;
  let ctx,usage=empty(),catalog=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
  const doc=()=>root.document;
  function owner(){
@@ -424,13 +424,110 @@
   }
   return sandboxCashfree;
  }
+ // Billing history is a read-only projection of the canonical paid ledger.
+ // Downloading a previously verified receipt never creates a payment or bill.
+ function normalizeReceiptHistory(data,propertyId){
+  const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const validDate=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+  if(data?.version!==1||data.property_id!==propertyId||typeof data.has_more!=='boolean'||!Array.isArray(data.receipts)||
+     data.receipts.length>20||(data.has_more&&data.receipts.length!==20))throw Error('Receipt history unavailable');
+  const seen=new Set();
+  for(const r of data.receipts){
+   if(!r||typeof r.receipt_id!=='string'||!uuid.test(r.receipt_id)||seen.has(r.receipt_id)||
+      !offerCodes.includes(r.offer_code)||r.currency!=='INR'||!Number.isSafeInteger(r.amount_paise)||r.amount_paise<=0||
+      !validDate(r.verified_at)||!((r.starts_at===null&&r.ends_at===null)||
+       (validDate(r.starts_at)&&validDate(r.ends_at)&&Date.parse(r.ends_at)>Date.parse(r.starts_at))))
+    throw Error('Receipt history requires review');
+   seen.add(r.receipt_id);
+  }
+  return data;
+ }
+ function receiptOfferName(code){
+  return ({starter_year:'Starter - annual',plus_month:'Plus - monthly',plus_year:'Plus - annual',pro_month:'Pro - monthly',pro_year:'Pro - annual',pos_recharge_500:'POS recharge - 500 bills'})[code]||'Subscription';
+ }
+ function receiptPeriod(r){
+  return r.starts_at&&r.ends_at?dateFormat.format(new Date(r.starts_at))+' - '+dateFormat.format(new Date(r.ends_at))+' IST':
+   r.offer_code==='pos_recharge_500'?'POS recharge (no new plan term)':'Plan term not recorded; contact support.';
+ }
+ function receiptText(r,propertyName){
+  return ['BITE - Payment receipt (not a tax invoice)','Property: '+String(propertyName||'').replace(/[\r\n]/g,' '),
+   'Receipt ID: '+r.receipt_id,'Payment: Verified','Offer: '+receiptOfferName(r.offer_code),
+   'Amount: INR '+(r.amount_paise/100).toFixed(2),'Verified at: '+dateFormat.format(new Date(r.verified_at))+' IST',
+   'Term: '+receiptPeriod(r),'Copy of the existing Bite receipt. No new payment or usage recorded.'].join('\n');
+ }
+ function paidHistory(scope){
+  const area=doc().createElement('section');
+  area.className='bh-subscription-purchase';
+  area.setAttribute('aria-label','Verified subscription receipts');
+  area.innerHTML='<p role="status" data-history-status>Loading verified receipts…</p><div data-history-rows></div><div class="bh-actions"><button type="button" data-history-latest>Latest / refresh</button><button type="button" data-history-older hidden>Older receipts</button></div>';
+  const status=area.querySelector('[data-history-status]'),list=area.querySelector('[data-history-rows]'),
+   latest=area.querySelector('[data-history-latest]'),older=area.querySelector('[data-history-older]');
+  const current=()=>historyPanel===area&&owner()?.key===scope.key&&tab==='history'&&dialog?.open&&area.isConnected;
+  let page=null,cursor=null,busy=false,lastReadAt=0;
+  const stamp=v=>dateFormat.format(new Date(v))+' IST';
+  function paint(){
+   if(!current())return;
+   latest.disabled=busy;
+   older.hidden=!page?.has_more;
+   older.disabled=busy;
+   if(!page)return;
+   list.innerHTML=page.receipts.length?page.receipts.map(r=>
+    '<article class="bh-subscription-purchase"><h3>'+esc(receiptOfferName(r.offer_code))+'</h3><p><strong>'+esc(money(r.amount_paise/100))+'</strong> · Payment verified</p><p>Verified: '+esc(stamp(r.verified_at))+'</p><p>'+esc(receiptPeriod(r))+'</p><small>Receipt ID: '+esc(r.receipt_id)+'</small><div class="bh-actions"><button type="button" data-history-download="'+esc(r.receipt_id)+'">Download receipt</button></div></article>').join(''):
+    '<p>No verified paid receipts'+(cursor?' on this page':' for this property')+'. Pending or failed payments are not receipts.</p>';
+  }
+  async function load(next=null,automatic=false){
+   if(!current()||busy)return;
+   busy=true;lastReadAt=Date.now();
+   if(!automatic)status.textContent='Loading verified receipts…';
+   latest.disabled=true;older.disabled=true;
+   try{
+    const result=await ctx.sb.rpc('bite_owner_subscription_receipt_history_v1',{
+     p_property:scope.property.id,p_before_at:next?.at??null,p_before_id:next?.id??null});
+    if(!current())return;
+    if(result.error)throw result.error;
+    const loaded=normalizeReceiptHistory(result.data,scope.property.id);
+    const changed=JSON.stringify(page)!==JSON.stringify(loaded)||JSON.stringify(cursor)!==JSON.stringify(next);
+    page=loaded;cursor=next;
+    if(changed)paint();
+    status.textContent='Verified receipts · Updated '+stamp(new Date().toISOString());
+   }catch{
+    if(current())status.textContent=page?'Receipt refresh unavailable. Showing the last loaded receipts.':'Verified receipt history is unavailable. Refresh to try again.';
+   }finally{busy=false;if(current()){latest.disabled=false;older.hidden=!page?.has_more;older.disabled=false;}}
+  }
+  latest.addEventListener('click',()=>void load(null));
+  older.addEventListener('click',()=>{
+   const last=page?.receipts?.[page.receipts.length-1];
+   if(page?.has_more&&last)void load({at:last.verified_at,id:last.receipt_id});
+  });
+  list.addEventListener('click',e=>{
+   const button=e.target.closest('[data-history-download]');
+   if(!button||!current())return;
+   const r=page?.receipts?.find(x=>x.receipt_id===button.dataset.historyDownload);
+   if(!r)return;
+   try{
+    const blob=new root.Blob([receiptText(r,scope.property.name)],{type:'text/plain;charset=utf-8'});
+    const url=root.URL.createObjectURL(blob),a=doc().createElement('a');
+    a.href=url;a.download='BITE-receipt-'+r.receipt_id+'.txt';a.hidden=true;doc().body.append(a);
+    try{a.click();status.textContent='Receipt download requested. Reprint the same receipt without paying again.';}
+    finally{a.remove();root.setTimeout(()=>root.URL.revokeObjectURL(url),60000);}
+   }catch{status.textContent='Download unavailable on this device. The original receipt remains unchanged.';}
+  });
+  area._biteRefreshReceiptHistory=()=>{
+   if(!current()||busy||cursor||doc()?.visibilityState!=='visible'||root.navigator?.onLine===false||Date.now()-lastReadAt<10000)return;
+   void load(null,true);
+  };
+  Promise.resolve().then(()=>load(null));
+  return area;
+ }
  function renderDialog(){
   const scope=owner();if(!dialog||!scope)return;
   dialog.querySelector('h2').textContent=tab==='plans'?'Choose a plan':tab==='history'?'Billing history':'Subscription & usage';
   dialog.querySelector('[data-sub-property-name]').textContent=scope.property.name;
   dialog.querySelector('[data-sub-back]').hidden=tab==='usage';
   const body=dialog.querySelector('[data-sub-content]');
-  body.innerHTML=tab==='plans'?plansHtml():tab==='history'?'<p>Paid subscription receipts are currently unavailable.</p>':usageHtml(scope.property);
+  body.innerHTML=tab==='plans'?plansHtml():tab==='history'?'':usageHtml(scope.property);
+  historyPanel=null;
+  if(tab==='history'){historyPanel=paidHistory(scope);body.append(historyPanel);}
   if(tab==='plans'&&catalog.status==='ready'&&(doc().documentElement.dataset.biteSubscriptionSandbox==='true'||new URLSearchParams(root.location?.search).get('subscription_sandbox')==='1')){
    if(!sandboxPanel)sandboxPanel=sandboxCheckout(scope);
    body.append(sandboxPanel);
@@ -449,7 +546,7 @@
    dialog.innerHTML='<header><button type="button" data-sub-back>Back</button><button type="button" data-sub-close aria-label="Close subscription">×</button></header><h2 id="biteSubscriptionTitle"></h2><p data-sub-property-name></p><div data-sub-content></div>';
    doc().body.append(dialog);
    const panel=dialog;
-   panel.addEventListener('close',()=>{if(dialog!==panel||panel.open||suspendedPlans===panel)return;sandboxPanel=null;paidPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
+   panel.addEventListener('close',()=>{if(dialog!==panel||panel.open||suspendedPlans===panel)return;sandboxPanel=null;paidPanel=null;historyPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
    dialog.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-sub-close')){dialog.close();return;}
@@ -472,7 +569,7 @@
   void refresh();
  }
  function clear(){
-  generation++;usage=empty();catalog=empty();sandboxPanel=null;paidPanel=null;suspendedPlans=null;closeMenu();
+  generation++;usage=empty();catalog=empty();sandboxPanel=null;paidPanel=null;historyPanel=null;suspendedPlans=null;closeMenu();
   if(dialog){const panel=dialog;dialog=null;opener=null;if(panel.open)panel.close();panel.remove();}
   doc()?.getElementById('biteSubscriptionReminder')?.remove();
   const button=doc()?.getElementById('biteDesktopSubscription');if(button)button.hidden=true;
@@ -499,12 +596,12 @@
   doc().addEventListener('click',e=>{if(menu&&!menu.contains(e.target)&&!menu._focus.contains(e.target))closeMenu();});
   doc().addEventListener('keydown',e=>{if(menu&&e.key==='Escape'){const anchor=menu._focus;closeMenu();anchor.focus();}});
   root.addEventListener('resize',paintHome);
-  const refreshPaid=()=>paidPanel?._biteRefreshRecordedStatus?.();
+  const refreshPaid=()=>{paidPanel?._biteRefreshRecordedStatus?.();historyPanel?._biteRefreshReceiptHistory?.();};
   root.setInterval?.(refreshPaid,60000);
   root.addEventListener('focus',refreshPaid);
   doc().addEventListener('visibilitychange',()=>{if(doc().visibilityState==='visible')refreshPaid();});
  }
- const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers};
+ const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers,normalizeReceiptHistory,receiptText};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BiteOwnerSubscription=api;
 })(typeof window!=='undefined'?window:globalThis);
