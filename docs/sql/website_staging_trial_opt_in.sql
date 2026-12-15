@@ -57,7 +57,7 @@ BEGIN
   IF bite_partner_stage_private.website_issue_entitlement(p_property,true) IS NULL
   AND NOT EXISTS(SELECT 1 FROM public.bite_property_commands c WHERE c.property_id=p_property AND c.request_id=p_request
     AND c.created_by=auth.uid() AND c.action='owner_pro_book' AND c.payload=p_payload)
-  AND NOT (p_payload->'quote'->>'mode'='checkin' AND EXISTS(
+  AND NOT (coalesce(p_payload->'quote'->>'mode'='checkin',false) AND EXISTS(
     SELECT 1 FROM public.bite_stays st WHERE st.property_id=p_property
       AND st.id=nullif(p_payload->'quote'->>'stay_id','')::uuid AND st.status='reserved'
       AND st.guest_id=nullif(p_payload->>'guest_id','')::uuid)) THEN
