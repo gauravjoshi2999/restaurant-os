@@ -491,7 +491,9 @@
     if(changed)paint();
     status.textContent='Verified receipts · Updated '+stamp(new Date().toISOString());
    }catch{
-    if(current())status.textContent=page?'Receipt refresh unavailable. Showing the last loaded receipts.':'Verified receipt history is unavailable. Refresh to try again.';
+    // Fail closed: revoked/expired access or a malformed response must not
+    // leave previously loaded financial records downloadable in this view.
+    if(current()){page=null;cursor=null;list.replaceChildren();status.textContent='Verified receipt history is unavailable. Refresh to try again.';}
    }finally{busy=false;if(current()){latest.disabled=false;older.hidden=!page?.has_more;older.disabled=false;}}
   }
   latest.addEventListener('click',()=>void load(null));
