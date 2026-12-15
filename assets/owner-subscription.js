@@ -16,7 +16,12 @@
   return access?.role==='owner'&&property?.role==='owner'&&user?.id&&property?.id?{property,key:user.id+':'+property.id}:null;
  }
  function normalize(data){
-  if(data?.status==='not_enrolled')return {status:data.status};
+  if(data?.staging_setup!==undefined){
+   const setup=data.staging_setup;
+   if(setup?.version!==1||typeof setup.property_id!=='string'||!['not_required','approved','pending_review','not_mapped','review_required'].includes(setup.mapping)||
+    !['trial','paid','expired','not_enrolled','not_started','limit_reached','review_required'].includes(setup.entitlement)||typeof setup.new_pos_entitlement!=='boolean'||setup.purchase_enabled!==false)throw Error('Invalid staging entitlement status');
+  }
+  if(['not_enrolled','not_started'].includes(data?.status))return {status:data.status,staging_setup:data.staging_setup};
   if(!['trial','expired'].includes(data?.status)||typeof data.ends_at!=='string'||!Number.isFinite(Date.parse(data.ends_at))||
    !['pos_bills_used','pos_bill_limit','pos_bills_remaining','active_rooms','room_limit'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0))throw Error('Trial usage unavailable');
   return data;
@@ -55,7 +60,9 @@
    const {data,error}=await Promise.race([ctx.sb.rpc('bite_property_trial_usage',{p_property:scope.property.id}),deadline]);
    if(error)throw error;
    if(version!==generation||owner()?.key!==scope.key)return;
-   usage={key:scope.key,status:'ready',loadedAt:Date.now(),value:normalize(data)};
+   const value=normalize(data);
+   if(value.staging_setup&&value.staging_setup.property_id!==scope.property.id)throw Error('Property scope mismatch');
+   usage={key:scope.key,status:'ready',loadedAt:Date.now(),value};
   }catch{
    if(version!==generation||owner()?.key!==scope.key)return;
    usage={key:scope.key,status:'error',loadedAt:Date.now(),value:null};
@@ -142,6 +149,7 @@
   if(usage.status==='error')detail='<p role="status">Could not load trial usage.</p><button type="button" data-sub-retry>Retry</button>';
   if(usage.status==='ready'){
    if(data.status==='not_enrolled')detail='<p>This property has no trial yet.</p>';
+   else if(data.status==='not_started')detail='<p>The recorded trial has not started.</p>';
    else{
     const days=Math.max(1,Math.ceil((Date.parse(data.ends_at)-Date.now())/86400000));
     const expired=data.status==='expired'||Date.parse(data.ends_at)<=Date.now();
@@ -150,6 +158,13 @@
      (property.business_type==='restaurant'?'':metric('Active rooms',data.active_rooms,data.room_limit))+'</dl>'+
      (!expired&&property.business_type!=='hotel'?'<p>'+format.format(data.pos_bills_remaining)+' POS bills left</p>':'')+'</section>';
    }
+  }
+  if(usage.status==='ready'&&data.staging_setup){
+   const setup=data.staging_setup;
+   const mapping={not_required:'Hotel only — outlet mapping not required',approved:'Approved and linked',pending_review:'Awaiting separate Admin review',not_mapped:'No approved outlet linked',review_required:'Mapping requires review'}[setup.mapping];
+   const entitlement={trial:'Recorded trial allowance',paid:'Verified paid allowance',expired:'Recorded entitlement expired',not_enrolled:'Not enrolled',not_started:'Not started',limit_reached:'Allowance exhausted',review_required:'Entitlement requires review'}[setup.entitlement];
+   detail+='<section class="bs-usage"><h3>Setup readiness (staging)</h3><dl><div><dt>Property / outlet</dt><dd>'+esc(mapping)+'</dd></div><div><dt>Entitlement</dt><dd>'+esc(entitlement)+'</dd></div></dl><p>'+ (setup.new_pos_entitlement?'POS entitlement and mapping confirmed; other operational checks still apply.':'New POS allowance / mapping not confirmed. Do not issue a new bill from this status.')+'</p><p>New subscription purchases are not enabled in staging. Existing-stay checkout is separate.</p></section>';
+   return detail+'<button type="button" data-sub-tab="history">Billing history</button>';
   }
   return detail+'<button class="bs-primary" type="button" data-sub-tab="plans">View plans</button><button type="button" data-sub-tab="history">Billing history</button>';
  }
