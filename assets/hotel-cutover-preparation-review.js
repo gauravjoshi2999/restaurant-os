@@ -22,24 +22,26 @@
    withdraw:['Withdraw preparation consent','Withdraw consent and block this planned cutover. This does not stop existing legacy public requests; coordinate a separate authorized service action if needed.'],
    abort:['Abort preparation','Abort this proposed cutover. Existing listing and public requests are not changed.']
  };
+ const revisions={not_started:0,consent_recorded:1,admin_reviewed:2,confirmed_for_cutover:3};
  const next={submit:'consent_recorded',approve:'admin_reviewed',confirm:'confirmed_for_cutover',
              withdraw:'preparation_aborted',abort:'preparation_aborted'};
  function valid(x,propertyId,role){
    return x&&x.version===1&&x.mode==='preparation_only'&&x.property_id===propertyId&&
      x.actor_role===role&&typeof x.name==='string'&&Number.isSafeInteger(x.revision)&&x.revision>=0&&
-     Object.hasOwn(states,x.state)&&typeof x.ready==='boolean'&&
+     typeof x.advancement_stopped==='boolean'&&Object.hasOwn(states,x.state)&&UUID.test(propertyId)&&typeof x.ready==='boolean'&&
+     (x.state==='preparation_aborted'?[2,3,4].includes(x.revision):revisions[x.state]===x.revision)&&
      x.public_route_changed===false&&x.public_visibility_verified===false&&
      x.legacy_withdrawal_requires_separate_action===true;
  }
  function allowed(x){
-   if(!x||x.state==='preparation_aborted')return [];
+   if(!x||!valid(x,x.property_id,x.actor_role)||x.state==='preparation_aborted')return [];
    const a=[];
    if(x.actor_role==='owner'){
-     if(x.ready&&x.revision===0&&x.state==='not_started')a.push('submit');
-     if(x.ready&&x.revision===2&&x.state==='admin_reviewed')a.push('confirm');
+     if(!x.advancement_stopped&&x.ready&&x.revision===0&&x.state==='not_started')a.push('submit');
+     if(!x.advancement_stopped&&x.ready&&x.revision===2&&x.state==='admin_reviewed')a.push('confirm');
      if(x.revision>=1&&x.revision<=3)a.push('withdraw');
    }else if(x.actor_role==='admin'){
-     if(x.ready&&x.revision===1&&x.state==='consent_recorded')a.push('approve');
+     if(!x.advancement_stopped&&x.ready&&x.revision===1&&x.state==='consent_recorded')a.push('approve');
      if(x.revision>=1&&x.revision<=3)a.push('abort');
    }
    return a;
@@ -62,6 +64,7 @@
    const revision=current.revision;
    const r=await client.rpc('bite_hotel_cutover_preparation_command_v1',
      {p_property:propertyId,p_action:key,p_expected:revision});
+   if(r.error?.code==='55000')throw Object.assign(Error('Preparation stopped. Refresh status.'),{code:'55000'});
    const d=r.data;
    if(r.error||!d||d.version!==1||d.mode!=='preparation_only'||d.property_id!==propertyId||
       d.revision!==revision+1||d.state!==next[key]||d.public_route_changed!==false||
@@ -103,6 +106,7 @@
      if(!current)return;
      target.append(el('h3',current.name),el('p',states[current.state]),
        el('p',current.ready?'Hotel profile/rate prerequisites available.':'Hotel readiness has not been established.'));
+     if(current.advancement_stopped)target.append(el('p','Preparation has stopped. Existing consent can still be withdrawn or aborted. Current listings and bookings are unchanged.'));
      for(const key of allowed(current)){
        const b=el('button',labels[key][0]);b.type='button';b.className='btn secondary';b.disabled=busy;
        b.addEventListener('click',()=>command(key));target.append(b);
@@ -131,7 +135,11 @@
        if(!alive()||ticket!==seq)return;
        if(verified.revision!==d.revision||verified.state!==d.state)throw Error('Preparation readback changed.');
        current=verified;busy=false;draw('Preparation action verified. No public activation performed.');
-     }catch(_){
+     }catch(err){
+       if(alive()&&ticket===seq&&err?.code==='55000'){
+         busy=false;
+         return await load('Action blocked. Review the refreshed status before continuing.');
+       }
        if(alive()&&ticket===seq){
          busy=false;current=null;
          draw('Action result unavailable or changed. Refresh and review server status before doing anything else; do not repeat the action blindly.');

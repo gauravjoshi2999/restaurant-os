@@ -163,7 +163,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     const explanation=A.note(T('यह केवल भविष्य की listing transition की सहमति है। वर्तमान listing, booking requests और food services इस तैयारी से नहीं बदलते।','Preparation only. Current listing, booking requests and food services do not change.'));
     if(S.cutoverBlocked)return P('Hotel cutover preparation',explanation+A.note('Preparation status unavailable or changed. Refresh before taking another action.','warning')+refresh);
     if(!review||!review.valid(x,S.cutoverScope.propertyId,'owner'))return null;
-    return P('Hotel cutover preparation — not public listing',explanation+'<p>'+E(review.states[x.state])+'</p>'+A.note(x.ready?'Hotel profile and rate prerequisites available.':'Hotel readiness has not been established.')+review.allowed(x).map(key=>btn(review.labels[key][0],'hotel-cutover-preparation-command',{key},'secondary')).join('')+refresh);
+    return P('Hotel cutover preparation — not public listing',explanation+'<p>'+E(review.states[x.state])+'</p>'+A.note(x.ready?'Hotel profile and rate prerequisites available.':'Hotel readiness has not been established.')+(x.advancement_stopped?A.note(T('तैयारी रोक दी गई है। पहले दी गई सहमति वापस ले सकते हैं।','Preparation has stopped. You may still withdraw existing consent.'),'warning'):'')+review.allowed(x).map(key=>btn(review.labels[key][0],'hotel-cutover-preparation-command',{key},'secondary')).join('')+refresh);
   }
   A.on('hotel-cutover-preparation-command',({key})=>{
     requireOwner();
@@ -181,8 +181,17 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
           A.assertCurrent(scope);
           if(!cutoverScopeCurrent(scope)||verified.revision!==result.revision||verified.state!==result.state)throw Error('Preparation readback changed.');
           S.cutover=verified;S.cutoverScope=scope;S.cutoverBlocked=false;delete S.errors['public-presence'];
-        }catch(_){
+        }catch(err){
           A.assertCurrent(scope);S.cutover=null;S.cutoverBlocked=true;
+          if(err?.code==='55000'&&cutoverScopeCurrent(scope)){
+            let latest;
+            try{latest=await review.read(A.ctx.sb,scope.propertyId,'owner');}catch(_){/* Leave controls hidden. */}
+            A.assertCurrent(scope);
+            if(cutoverScopeCurrent(scope)&&latest?.advancement_stopped){
+              S.cutover=latest;S.cutoverScope=scope;S.cutoverBlocked=false;
+              throw Error('Preparation stopped. Current listings and bookings are unchanged.');
+            }
+          }
           throw Error('Preparation action unconfirmed. Refresh and review server status; do not repeat blindly.');
         }finally{if(A.current(scope))A.refresh();}
       },{close:true,permission:'settings',success:'Preparation action verified. Public activation not performed.'})});
