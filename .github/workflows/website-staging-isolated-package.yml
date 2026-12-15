@@ -37,7 +37,7 @@ jobs:
           const core=fs.readFileSync('assets/owner-pro-core.js','utf8');
           const settings=fs.readFileSync('assets/owner-pro-settings.js','utf8');
           const index=fs.readFileSync('index.html','utf8');
-          const start=core.indexOf('  async function rolloutEnabled(');
+          const start=core.indexOf('  function isLocalPreview(');
           const end=core.indexOf('  async function sync(',start);
           assert(start>=0&&end>start);
           const build=new Function('root','getSyncRequest','let syncRequest=getSyncRequest();'+core.slice(start,end)+'\nreturn rolloutEnabled;');
