@@ -152,8 +152,8 @@ BEGIN
    AND d.property_id=p_property_id AND d.request_id=p_request_id AND d.due_at_issue=(result->>'due')::numeric)
  OR paid IS DISTINCT FROM (result->>'paid')::numeric
  OR EXISTS(SELECT 1 FROM public.bite_folio_entries WHERE source_order_id=ord)
- OR (SELECT count(*) FROM private.bite_paid_subscription_bill_usage WHERE order_id=ord AND property_id=p_property_id)<>CASE WHEN mode='paid' THEN 1 ELSE 0 END
- OR (SELECT count(*) FROM private.bite_trial_pos_bills WHERE order_id=ord AND property_id=p_property_id)<>CASE WHEN mode='trial' THEN 1 ELSE 0 END
+ OR (SELECT count(*) FROM private.bite_paid_subscription_bill_usage WHERE order_id=ord AND property_id=p_property_id)<>(CASE WHEN mode='paid' THEN 1 ELSE 0 END)
+ OR (SELECT count(*) FROM private.bite_trial_pos_bills WHERE order_id=ord AND property_id=p_property_id)<>(CASE WHEN mode='trial' THEN 1 ELSE 0 END)
  THEN RAISE EXCEPTION 'Bill/receipt/usage did not reconcile atomically' USING errcode='23514'; END IF;
  RETURN result;
 END $fn$;
