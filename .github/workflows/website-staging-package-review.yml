@@ -1,0 +1,71 @@
+name: Website staging-only review archive
+on:
+  push:
+    branches: ['review/website-staging-package-guard-20261215']
+    paths: ['.github/workflows/website-staging-package-review.yml']
+permissions:
+  contents: read
+jobs:
+  archive:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BITE_DEPLOY_SHA: b8b9b2be590a6671382c321dec5b63c38ddb6519
+      PYTHONPATH: scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b8b9b2be590a6671382c321dec5b63c38ddb6519
+          path: pinned-source
+          persist-credentials: false
+      - name: Package pinned source only, no old test replay
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C pinned-source rev-parse HEAD)" = "$BITE_DEPLOY_SHA"
+          test "$(git -C pinned-source hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
+          test "$(git hash-object scripts/website_staging_package_guard.py)" = e14fe2e756eea6001aed47c0d65f41cf9a721e5a
+          test "$(git hash-object scripts/test_website_staging_package_guard.py)" = d8d6fab2c7a1ff29213217078146a5d96b366c26
+          unset BITE_VERIFIED_PAGES_ORIGIN
+          python3 pinned-source/scripts/build_static_site.py
+          mkdir out
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          from pathlib import Path
+          import urllib.request
+          import website_staging_package_guard as g
+
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  raise ValueError('Unexpected staging static-page redirect')
+
+          url = 'https://bite-partner-staging.pages.dev/restaurant-os/'
+          # Only a public static HTML GET. No login, Auth API, provider or DB call.
+          try:
+              opener = urllib.request.build_opener(NoRedirect())
+              with opener.open(urllib.request.Request(url, headers={'Accept': 'text/html'}), timeout=15) as r:
+                  g.require(r.status == 200 and r.geturl() == url, 'Unexpected staging static page')
+                  html = r.read(2 * 1024**2 + 1)
+              g.require(len(html) <= 2 * 1024**2 and g.STAGE.encode() in html, 'Unexpected staging static page')
+              candidates = set(re.findall(g.KEY_RE, html))
+              keys = [k for k in candidates if g.digest(k) == g.CLIENT_PIN]
+              g.require(len(keys) == 1, 'Pinned public staging client not available')
+              output = Path('out/website-stage-REVIEW-ONLY.zip')
+              result = g.build(Path('pinned-source/dist/site'), output, os.environ['BITE_DEPLOY_SHA'], keys[0])
+              result.update(preview_alias_proposed=g.PREVIEW, old_suites_rerun=0, production_deployment=False)
+              (Path('out')/'review-manifest.json').write_text(json.dumps(result, indent=2, sort_keys=True)+'\n')
+              print('BITE_WEBSITE_STAGE_ARCHIVE_REVIEW_ONLY', json.dumps(result, sort_keys=True))
+          except Exception as exc:
+              raise SystemExit('BLOCKED: '+(str(exc) if type(exc) is ValueError else type(exc).__name__)) from None
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-stage-REVIEW-ONLY
+          path: out/
+          if-no-files-found: error
+          retention-days: 3
