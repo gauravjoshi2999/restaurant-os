@@ -301,7 +301,7 @@
   const picker=area.querySelector('select'),pay=area.querySelector('[data-paid-pay]'),check=area.querySelector('[data-paid-check]'),retry=area.querySelector('[data-paid-refresh]');
   const current=()=>paidPanel===area&&owner()?.key===scope.key&&tab==='plans'&&(dialog?.open||suspendedPlans===dialog);
   const key='bite_paid_subscription:'+scope.key;
-  let state=null,available=false,busy=false,pending=null,options=[];
+  let state=null,available=false,busy=false,pending=null,options=[],lastPaidReadAt=0;
   try{pending=JSON.parse(root.localStorage.getItem(key)||'null');}catch{}
   function remember(value){
    pending=value;
@@ -330,8 +330,10 @@
    check.hidden=!pending?.attempt_id;
    for(const button of [pay,check,retry])button.disabled=busy;
   }
-  async function load(){
-   available=false;paintPaid();
+  async function load(automatic=false){
+   lastPaidReadAt=Date.now();
+   const selected=picker.value,previousAttempt=pending?.attempt_id;
+   if(!automatic){available=false;paintPaid();}
    const result=await call('bite-paid-subscription-verify','status');
    if(!current())return;
    state=result.subscription;
@@ -343,7 +345,9 @@
    }else if(pending?.attempt_id)remember(null);
    options=paidOffers(state,catalog.value,scope.property.business_type);
    picker.replaceChildren(...options.map(o=>new Option(offerName(o)+' · '+money(o.amount_paise/100)+(o.extra_pos_bills?' / '+o.extra_pos_bills+' bills':o.billing_months===12?' / year':' / month'),o.offer_code)));
-   message.textContent=state.pending_other_owner?'An existing checkout needs the initiating Owner.':pending?'A previous payment is saved. Continue or check payment.':available?'Choose a plan. The displayed amount is the final payable price.':'New paid purchases are currently unavailable.';
+   if(options.some(o=>o.offer_code===selected))picker.value=selected;
+   message.textContent=state.pending_other_owner?'An existing checkout needs the initiating Owner.':pending?'A previous payment is saved. Continue or check payment.':previousAttempt&&automatic?'Previous checkout is no longer pending. See the recorded plan status; do not infer payment success from this alone.':available?'Choose a plan. The displayed amount is the final payable price.':'New paid purchases are currently unavailable.';
+   if(automatic)message.textContent+=' · Bite status refreshed '+dateFormat.format(new Date())+' IST. Provider confirmation is separate.';
    paintPaid();
   }
   async function verify(){
@@ -394,6 +398,13 @@
   pay.addEventListener('click',()=>void run(checkout));
   check.addEventListener('click',()=>void run(verify));
   retry.addEventListener('click',()=>void run(load));
+  // Only read the existing owner-scoped status endpoint automatically. Never
+  // initiate checkout, verify against the provider or grant a plan on a timer.
+  area._biteRefreshRecordedStatus=()=>{
+   if(!current()||!dialog?.open||suspendedPlans===dialog||!area.isConnected||busy||doc()?.visibilityState!=='visible'||root.navigator?.onLine===false||
+      doc()?.activeElement===picker||Date.now()-lastPaidReadAt<10000)return;
+   void run(()=>load(true));
+  };
   // Start after the dialog and panel are mounted.
   Promise.resolve().then(()=>run(load));
   return area;
@@ -488,6 +499,10 @@
   doc().addEventListener('click',e=>{if(menu&&!menu.contains(e.target)&&!menu._focus.contains(e.target))closeMenu();});
   doc().addEventListener('keydown',e=>{if(menu&&e.key==='Escape'){const anchor=menu._focus;closeMenu();anchor.focus();}});
   root.addEventListener('resize',paintHome);
+  const refreshPaid=()=>paidPanel?._biteRefreshRecordedStatus?.();
+  root.setInterval?.(refreshPaid,60000);
+  root.addEventListener('focus',refreshPaid);
+  doc().addEventListener('visibilitychange',()=>{if(doc().visibilityState==='visible')refreshPaid();});
  }
  const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers};
  if(typeof module==='object'&&module.exports)module.exports=api;
