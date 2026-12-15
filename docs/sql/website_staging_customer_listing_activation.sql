@@ -80,6 +80,8 @@ end;
 $function$;
 CREATE TRIGGER restaurants_guard_approval_fields BEFORE UPDATE ON restaurants FOR EACH ROW EXECUTE FUNCTION guard_restaurant_approval_fields();
 CREATE TRIGGER trg_guard_restaurant_publication BEFORE INSERT OR UPDATE ON restaurants FOR EACH ROW EXECUTE FUNCTION guard_restaurant_publication();
+-- Exact additive column from reviewed 20261130021956_owner_professional_hotel_workflows.sql; required by public availability.
+alter table public.bite_stays add column if not exists room_occupied_from timestamptz;
 -- Baseline source 2c6e9ae223def33534cb734fac9f8a5879bb8668; transaction delimiters only removed.
 create table private.bite_public_room_types (
  property_id uuid not null references public.bite_properties(id),
@@ -823,7 +825,8 @@ CREATE FUNCTION bite_partner_stage_private.website_room_type(p_property uuid,p_r
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $s$
 BEGIN
  PERFORM bite_partner_stage_private.website_listing_scope(p_property);
- RETURN private.bite_owner_publish_room_type(p_property,p_room_type,p_nightly_rate);
+ PERFORM private.bite_owner_publish_room_type(p_property,p_room_type,p_nightly_rate);
+ RETURN;
 END $s$;
 CREATE FUNCTION bite_partner_stage_private.website_listing_presence(p_property uuid)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $s$
@@ -919,7 +922,7 @@ BEGIN
   BEGIN PERFORM public.bite_admin_property_directory_v1('all','',0); RAISE EXCEPTION 'Admin directory exposed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   BEGIN PERFORM public.bite_owner_stay_preview_v1(scope,d,d+1,1,0); RAISE EXCEPTION 'Unknown property leaked'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   SELECT public.bite_owner_stay_requests(pid) INTO own_requests;
-  IF own_requests IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'Unexpected request rows'; END IF;
+  IF own_requests->'requests' IS DISTINCT FROM '[]'::jsonb OR jsonb_array_length(own_requests->'room_types')<>1 THEN RAISE EXCEPTION 'Unexpected request rows'; END IF;
   PERFORM set_config('request.jwt.claims',jsonb_set(claims,'{session_id}',to_jsonb(scope::text))::text,true);
   PERFORM set_config('request.jwt.claim',jsonb_set(claims,'{session_id}',to_jsonb(scope::text))::text,true);
   BEGIN PERFORM public.bite_property_public_presence_v1(pid); RAISE EXCEPTION 'Wrong session accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
