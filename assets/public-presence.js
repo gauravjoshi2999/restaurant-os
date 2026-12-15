@@ -12,17 +12,23 @@
   const actions=[],sections=[];
   const action=(channel,outlet,verb,rev,label,description)=>{const key=channel+':'+(outlet||'')+':'+verb;actions.push({key,channel,outlet,verb,rev,label,description});return key;};
   if(hotelApplies){
+   // Only a current server response can authorize a new publication step.
+   // Preserve suspension and withdrawal even when the release state is unknown.
+   const canAdvance=h.advancement_stopped===false;
+   const notice=canAdvance?'':h.advancement_stopped===true?
+     'Further listing changes are paused. Current availability and existing requests are unaffected. ':
+     'Release status unavailable. Refresh before advancing the listing. ';
    const keys=[];
    if(isAdmin){
-    if(h.state==='pending_review'&&h.ready)keys.push(action('hotel',null,'approve',h.revision,'Approve hotel','Approve this hotel for public listing. This will not publish it.'));
+    if(h.state==='pending_review'&&h.ready&&canAdvance)keys.push(action('hotel',null,'approve',h.revision,'Approve hotel','Approve this hotel for public listing. This will not publish it.'));
     if(['pending_review','approved_unpublished','published'].includes(h.state))keys.push(action('hotel',null,'request_changes',h.revision,'Request changes / suspend','Remove public availability and request changes. Existing requests and stays remain.'));
    }else{
-    if(['draft','paused','changes_requested'].includes(h.state)&&h.ready)keys.push(action('hotel',null,'submit',h.revision,'Submit for review','I consent to public hotel information and room offers appearing on BITE after approval and my publication.'));
-    if(h.state==='approved_unpublished'&&h.ready)keys.push(action('hotel',null,'publish',h.revision,'Publish hotel','Make eligible hotel room offers available on the customer website.'));
+    if(['draft','paused','changes_requested'].includes(h.state)&&h.ready&&canAdvance)keys.push(action('hotel',null,'submit',h.revision,'Submit for review','I consent to public hotel information and room offers appearing on BITE after approval and my publication.'));
+    if(h.state==='approved_unpublished'&&h.ready&&canAdvance)keys.push(action('hotel',null,'publish',h.revision,'Publish hotel','Make eligible hotel room offers available on the customer website.'));
     if(['published','pending_review','approved_unpublished'].includes(h.state))keys.push(action('hotel',null,'pause',h.revision,'Pause hotel listing','Withdraw hotel publication consent and stop new public requests. Existing requests and stays remain.'));
    }
    const status=h.state==='published'?(h.published_eligible?'Published — eligible; dates and capacity apply':'Published setting saved — currently ineligible'):states[h.state];
-   sections.push({title:'Hotel listing',status,info:h.configured_room_types+' configured room type(s). '+(h.ready?'Profile and room setup available.':'Complete public address and an active room type/rate in Reservations.'),note:typeof h.note==='string'?h.note:'',keys,hotelPreview:true,link:h.published_eligible?'customer.html?stay_property='+encodeURIComponent(propertyId):null,linkLabel:'Open actual customer hotel search'});
+   sections.push({title:'Hotel listing',status,info:notice+h.configured_room_types+' configured room type(s). '+(h.ready?'Profile and room setup available.':'Complete public address and an active room type/rate in Reservations.'),note:typeof h.note==='string'?h.note:'',keys,hotelPreview:true,link:h.published_eligible?'customer.html?stay_property='+encodeURIComponent(propertyId):null,linkLabel:'Open actual customer hotel search'});
   }
   const seen=new Set();
   for(const o of d.restaurants){
@@ -119,7 +125,7 @@
    let note='';if(a.verb==='request_changes'){note=root.prompt('Explain the required changes (5–1000 characters):');if(note===null)return;}
    if(!root.confirm(a.description)||!alive())return;
    busy=true;target.querySelectorAll('button').forEach(x=>x.disabled=true);
-   try{const payload=args(current,k,note);const response=await client.rpc('bite_property_listing_command_v1',payload);if(response.error)throw response.error;if(alive())await load();}catch(e){error(e);}finally{busy=false;if(alive())target.querySelectorAll('button').forEach(x=>x.disabled=false);}
+   try{const payload=args(current,k,note);const response=await client.rpc('bite_property_listing_command_v1',payload);if(response.error?.code==='55000'){if(alive())await load();return;}if(response.error)throw response.error;if(alive())await load();}catch(e){error(e);}finally{busy=false;if(alive())target.querySelectorAll('button').forEach(x=>x.disabled=false);}
   });
   void load();
  }
