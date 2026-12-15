@@ -360,6 +360,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
 
   const supplementalLabels={
    hotel_invoice_gst:['होटल चालान में दर्ज GST','Hotel invoice recorded GST'],
+   standalone_pos_tax_recorded:['मूल POS बिल में दर्ज GST','GST recorded on original POS bill'],
    standalone_pos_tax_missing:['अलग POS बिल का टैक्स मिलान बाकी','Standalone POS tax review needed'],
    online_recorded_tax:['ऑनलाइन ऑर्डर में दर्ज टैक्स','Online recorded tax'],
    online_recorded_commission:['ऑनलाइन ऑर्डर कमीशन','Online order commission'],
