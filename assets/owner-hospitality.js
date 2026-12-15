@@ -188,12 +188,14 @@
   for(const id of Object.keys(titles))if($(id))$(id).replaceChildren();
   applyShell();
  }
- function routeList(access){return access.role==='owner'?(access.property?allowed():access.needsProperty?['overview','business-modules','settings']:null):null}
+ // Staging-only setup flag is derived from the verified role RPC in loadAccessContext.
+ function stagingPropertySetup(access){return access?.role==='owner'&&!access.property&&access.stagingPropertySetup===true}
+ function routeList(access){return access.role==='owner'?(access.property?allowed():access.needsProperty?['overview','business-modules','settings']:stagingPropertySetup(access)?['overview','orders','pos','menu','tables','khata','cashbook','owner-settlements','expenses','purchases','inventory','hr','reports','settings','business-modules']:null):null}
  function applyShell(){
   const p=prop(),owner=ctx.getAccess().role==='owner';
   if(!owner||!p){++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true;
    if($('bitePropertySelect')){$('bitePropertySelect').replaceChildren();$('bitePropertySelect').closest('label').hidden=true}
-   if($('biteModulesShortcut'))$('biteModulesShortcut').hidden=true;
+   if($('biteModulesShortcut'))$('biteModulesShortcut').hidden=!stagingPropertySetup(ctx.getAccess());
    document.body.dataset.ownerOnboarding=String(owner&&ctx.getAccess().needsProperty===true);
    if(owner&&ctx.getAccess().needsProperty)document.querySelectorAll('#mainApp .nav button[data-page]').forEach(b=>{b.hidden=true;b.style.display='none'});
    return}
@@ -270,7 +272,7 @@
   if(redraw!==false&&active&&handles(active)&&!document.querySelector('#'+active+' form:focus-within')&&!document.querySelector('#hotel-register.active #bhCheckinForm'))renderPage(active);
   return true;
  }
- function handles(id){return (!!prop()||ctx?.getAccess().needsProperty)&&(!!titles[id]||(id==='expenses'&&expenseOnly())||(!restaurantAccess()&&['reports','settings','hr','expenses','overview'].includes(id)))}
+ function handles(id){if(id==='business-modules'&&stagingPropertySetup(ctx?.getAccess()))return true;return (!!prop()||ctx?.getAccess().needsProperty)&&(!!titles[id]||(id==='expenses'&&expenseOnly())||(!restaurantAccess()&&['reports','settings','hr','expenses','overview'].includes(id)))}
  async function open(id){
   if(!routeList(ctx.getAccess())?.includes(id))throw Error('Is property/role ko is section ki permission nahi hai.');
   if(titles[id])$('pageTitle').textContent=titles[id];
