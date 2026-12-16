@@ -4,7 +4,6 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const {stripTypeScriptTypes}=require('node:module');
-const webOriginHelpers=require('../supabase/functions/_shared/bite-web-origin.mjs');
 
 // All data below is synthetic. It never reaches Supabase, Cashfree or Firebase.
 const A='11111111-1111-4111-8111-111111111111';
@@ -24,7 +23,7 @@ function compile(path,createClient,fetchFn){
  const source=fs.readFileSync(path,'utf8').replace(/^import .*;\s*$/gm,'');
  const code=stripTypeScriptTypes(source,{mode:'strip'});
  const fakeCrypto={subtle:{importKey:async()=>({}),sign:async()=>new Uint8Array([1,2,3])}};
- const ctx={...webOriginHelpers,Deno:{env:{get:key=>env[key]},serve:f=>handler=f},
+ const ctx={...require('../supabase/functions/_shared/bite-web-origin.mjs'),...require('../supabase/functions/_shared/live-checkout-durable.mjs'),Deno:{env:{get:key=>env[key]},serve:f=>handler=f},
   createClient,fetch:fetchFn||(()=>{throw Error('Never contact an external endpoint');}),
   crypto:fakeCrypto,Response,Request,URLSearchParams,TextEncoder,Uint8Array,
   AbortSignal,btoa,atob,Date,Math,JSON,Number,String,Array,console,

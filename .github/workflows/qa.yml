@@ -391,6 +391,15 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f scripts/cashfree_vendor_candidates_fixture.sql
           psql -v ON_ERROR_STOP=1 -f docs/sql/cashfree_vendor_candidates_staging_proposal.sql
           psql -v ON_ERROR_STOP=1 -f scripts/cashfree_vendor_candidates_db_test.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_fixture.sql
+          psql -v ON_ERROR_STOP=1 -f docs/sql/live_checkout_durable_guard_candidate.sql
+          psql -v ON_ERROR_STOP=1 -f scripts/live_checkout_durable_guard_pg_test.sql
+          bash scripts/live_checkout_durable_claim_race.sh
+          createdb --maintenance-db=postgres bite_legacy_guard_ci
+          PGDATABASE=bite_legacy_guard_ci psql -v ON_ERROR_STOP=1 -f scripts/legacy_cashfree_guard_fixture.sql
+          PGDATABASE=bite_legacy_guard_ci psql -v ON_ERROR_STOP=1 -f docs/sql/legacy_cashfree_verified_guard_candidate.sql
+          PGDATABASE=bite_legacy_guard_ci psql -v ON_ERROR_STOP=1 -f scripts/legacy_cashfree_guard_db_test.sql
+          PGDATABASE=bite_legacy_guard_ci bash scripts/legacy_cashfree_guard_race.sh
 
   delivery-handoff-postgres-qa:
     runs-on: ubuntu-latest

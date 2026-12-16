@@ -31,6 +31,7 @@ async function run({getStatuses=['ACTIVE'],patchStatus='TERMINATION_REQUESTED',s
  const client={auth:{getUser:async()=>({data:{user:{id:'test-user'}},error:null})},
   from:()=>builder(),rpc:async()=>{finalize++;return{data:'paid-order',error:null}}};
  const ctx={
+  ...require('../supabase/functions/_shared/bite-web-origin.mjs'),...require('../supabase/functions/_shared/live-checkout-durable.mjs'),
   Deno:{env:{get:key=>({'SUPABASE_URL':'https://testing.supabase.co','SUPABASE_ANON_KEY':'public','SUPABASE_SERVICE_ROLE_KEY':'secret','CASHFREE_APP_ID':'app','CASHFREE_SECRET_KEY':'secret'})[key]},serve:fn=>handle=fn},
   createClient:()=>client,Response,Request,AbortSignal,Promise,Date,JSON,Number,String,Math,console,
   setTimeout:(fn)=>fn(),fetch:async (_url,opts={})=>{
