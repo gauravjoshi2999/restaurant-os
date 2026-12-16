@@ -1,0 +1,74 @@
+{
+  "schema_version": 1,
+  "review_only": true,
+  "release_authorized": false,
+  "packaged": false,
+  "accepted_fallback": false,
+  "rollback_accepted": false,
+  "source_lock": "2d0455f99349a527ac1d2b111e0c7cdcb7c4414e",
+  "preserved_web_artifact": 16692492695,
+  "previous_auth_source": "97bf039c284a90a3748ded80b3641e59a317dd71",
+  "scope": "Exact source-only auth correction overlay for both original pinned web source trees. Seven exact reversible replacements per role checked against authenticated GitHub bytes. No build or production access. Do not apply to existing ZIPs or retain old source version markers on changed pages. Independently reviewed new source commits, packaging with fresh namespaces, preserved prior immutable assets and fallback acceptance required.",
+  "input": {
+    "candidate": {
+      "source": "984bcbd0d9da54634c1602f9102077852279ef54",
+      "files": {
+        "index.html": {
+          "git_blob": "d487ef0325864bf4db3ce0df975d8d9b3107b7ea",
+          "exact_replacements": 4
+        },
+        "customer.html": {
+          "git_blob": "90419a36f2f3b706aea4839d0201ea78ba630080",
+          "exact_replacements": 3
+        }
+      }
+    },
+    "fallback": {
+      "source": "991955695382f1a1c5ade376bd3dcc684ac47698",
+      "files": {
+        "index.html": {
+          "git_blob": "cb8308f3b1be1fd2cfdbefdc31f1cdac8d21cbbd",
+          "exact_replacements": 4
+        },
+        "customer.html": {
+          "git_blob": "90419a36f2f3b706aea4839d0201ea78ba630080",
+          "exact_replacements": 3
+        }
+      }
+    }
+  },
+  "replacements": {
+    "index.html": [
+      [
+        "<input id=\"authPassword\" type=\"password\" autocomplete=\"current-password\" minlength=\"6\" required placeholder=\"At least 6 characters\">",
+        "<input id=\"authPassword\" type=\"password\" autocomplete=\"current-password\" minlength=\"6\" required placeholder=\"Enter your password\">"
+      ],
+      [
+        "function setAuthMode(signup){isSignup=signup;",
+        "const ownerSignupPasswordMin = 8;\nfunction setAuthMode(signup){isSignup=signup;"
+      ],
+      [
+        "document.getElementById('authPassword').autocomplete=signup?'new-password':'current-password';",
+        "const passwordInput=document.getElementById('authPassword');\npasswordInput.autocomplete=signup?'new-password':'current-password';\npasswordInput.minLength=signup?ownerSignupPasswordMin:6;\npasswordInput.placeholder=signup?'At least '+ownerSignupPasswordMin+' characters':'Enter your password';"
+      ],
+      [
+        "password=document.getElementById('authPassword').value;let result;if(isSignup){result=await sb.auth.signUp(",
+        "password=document.getElementById('authPassword').value;let result;if(isSignup){\n  if(Array.from(password).length < ownerSignupPasswordMin){\n    showAuthError('Password kam se kam '+ownerSignupPasswordMin+' characters ka hona chahiye.');\n    document.getElementById('authPassword').focus();\n    return;\n  }\n  result=await sb.auth.signUp("
+      ]
+    ],
+    "customer.html": [
+      [
+        "<input id=\"customerPassword\" type=\"password\" minlength=\"8\" autocomplete=\"current-password\" placeholder=\"Kam se kam 8 characters\">",
+        "<input id=\"customerPassword\" type=\"password\" autocomplete=\"current-password\" placeholder=\"Apna password dalein\">"
+      ],
+      [
+        " $('customerPassword').placeholder=recovery?'Naya password':'Kam se kam 8 characters';",
+        " if(signup||recovery){$('customerPassword').minLength=8;}else{$('customerPassword').removeAttribute('minlength');}\n $('customerPassword').placeholder=recovery?'Naya password':signup?'Kam se kam 8 characters':'Apna password dalein';"
+      ],
+      [
+        "if(password.length<8){$('authError').textContent='Password kam se kam 8 characters ka hona chahiye.';return;}if(signup&&!name)",
+        "if((signup||recovery)&&Array.from(password).length<8){$('authError').textContent='Password kam se kam 8 characters ka hona chahiye.';return;}if(!signup&&!recovery&&!password){$('authError').textContent='Apna password dalein.';return;}if(signup&&!name)"
+      ]
+    ]
+  }
+}

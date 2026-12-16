@@ -2,7 +2,7 @@
 (function(root){
  'use strict';
  const C=root.BiteCapabilities;
- const titles={'hotel-register':'Check-in','reservations':'Reservations','rooms':'Rooms','guests':'Guest register','folios':'Guest Bills','housekeeping':'Housekeeping','business-modules':'Business Modules','room-service':'Room service','daily-book':'Daily Book','checkouts':'Checkouts'};
+ const titles={'hotel-register':'Check-in','reservations':'Reservations','rooms':'Rooms','guests':'Guest register','folios':'Guest Bills','housekeeping':'Housekeeping','business-modules':'Business Modules','room-service':'Room service','daily-book':'Daily Book','checkouts':'Checkouts','website-outlet-setup':'Restaurant outlet setup'};
  let ctx,properties=[],data=empty(),workspaceReady=false,selectedFolio=null,loadVersion=0,poll=null,setupStep=1,setupDraft=null,activeWrites=0,reportFrom='',reportTo='',hotelReportPeriod=null;
  let foodFolio=null,foodMenu=[],foodCart=new Map(),foodQuery='';
  let roomFilters={floor:'',type:''},reservationView='upcoming',reservationPeriod=null;
@@ -20,9 +20,11 @@
  const housekeepingVisible=()=>!!(prop()&&housekeepingDisplay.propertyId===prop().id&&housekeepingDisplay.loaded&&housekeepingDisplay.enabled);
  const propertyExpenseEntry=()=>!!prop()&&prop().business_type!=='restaurant'&&prop().permissions?.includes('expense_entry');
  const expenseOnly=()=>propertyExpenseEntry()&&!has('expenses');
+ const stageAbcSetup=()=>ctx?.getAccess()?.stagingVerifiedOwner===true&&ctx.getAccess().role==='owner'&&prop()?.role==='owner'&&prop()?.id==='9dfa5c78-a4a4-4c7f-a57a-cd2e4d1eb1ca';
  const allowed=()=>{
   let routes=prop()?.role==='cashier'?['overview','pos',...(has('room_service')?['room-service']:[])]:C.routes(prop(),restaurantAccess())?.filter(id=>id!=='housekeeping'||housekeepingVisible());
   if(expenseOnly()&&!routes?.includes('expenses'))routes=[...(routes||[]),'expenses'];
+  if(stageAbcSetup()&&!routes?.includes('website-outlet-setup'))routes=[...(routes||[]),'website-outlet-setup'];
   return routes;
  };
  const $=id=>document.getElementById(id);
@@ -159,7 +161,7 @@
   root.addEventListener('online',()=>{if(has('hotel_rooms')){const form=document.querySelector('#hotel-register.active #bhCheckinForm');if(form)void refreshRegistration(form).catch(()=>{});else void reload().catch(showError)}});
   startPolling();
  }
- function startPolling(){if(!poll)poll=root.setInterval(()=>{if(document.visibilityState==='visible'&&!!prop()&&!root.BiteGuestDocuments?.busy()&&!root.BiteHotelAccounts?.busy()&&!root.BiteGuestRegister?.busy()&&!$('bhFoodPicker')&&!document.querySelector('.bh-workspace form:focus-within')&&!document.querySelector('#hotel-register.active #bhCheckinForm'))void reload().catch(()=>{});syncOrderBadge()},30000)}
+ function startPolling(){if(!poll)poll=root.setInterval(()=>{if(document.visibilityState==='visible'&&!!prop()&&!document.querySelector('#website-outlet-setup.active')&&!root.BiteGuestDocuments?.busy()&&!root.BiteHotelAccounts?.busy()&&!root.BiteGuestRegister?.busy()&&!$('bhFoodPicker')&&!document.querySelector('.bh-workspace form:focus-within')&&!document.querySelector('#hotel-register.active #bhCheckinForm'))void reload().catch(()=>{});syncOrderBadge()},30000)}
  async function loadContext(){
   const {data:rows,error}=await ctx.sb.rpc('bite_owner_context');
   if(error){
@@ -188,12 +190,14 @@
   for(const id of Object.keys(titles))if($(id))$(id).replaceChildren();
   applyShell();
  }
- function routeList(access){return access.role==='owner'?(access.property?allowed():access.needsProperty?['overview','business-modules','settings']:null):null}
+ // Staging-only setup flag is derived from the verified role RPC in loadAccessContext.
+ function stagingPropertySetup(access){return access?.role==='owner'&&!access.property&&access.stagingPropertySetup===true}
+ function routeList(access){return access.role==='owner'?(access.property?allowed():access.needsProperty?['overview','business-modules','settings']:stagingPropertySetup(access)?['overview','orders','pos','menu','tables','khata','cashbook','owner-settlements','expenses','purchases','inventory','hr','reports','settings','business-modules']:null):null}
  function applyShell(){
   const p=prop(),owner=ctx.getAccess().role==='owner';
   if(!owner||!p){++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true;
    if($('bitePropertySelect')){$('bitePropertySelect').replaceChildren();$('bitePropertySelect').closest('label').hidden=true}
-   if($('biteModulesShortcut'))$('biteModulesShortcut').hidden=true;
+   if($('biteModulesShortcut'))$('biteModulesShortcut').hidden=!stagingPropertySetup(ctx.getAccess());
    document.body.dataset.ownerOnboarding=String(owner&&ctx.getAccess().needsProperty===true);
    if(owner&&ctx.getAccess().needsProperty)document.querySelectorAll('#mainApp .nav button[data-page]').forEach(b=>{b.hidden=true;b.style.display='none'});
    return}
@@ -270,12 +274,13 @@
   if(redraw!==false&&active&&handles(active)&&!document.querySelector('#'+active+' form:focus-within')&&!document.querySelector('#hotel-register.active #bhCheckinForm'))renderPage(active);
   return true;
  }
- function handles(id){return (!!prop()||ctx?.getAccess().needsProperty)&&(!!titles[id]||(id==='expenses'&&expenseOnly())||(!restaurantAccess()&&['reports','settings','hr','expenses','overview'].includes(id)))}
+ function handles(id){if(id==='business-modules'&&stagingPropertySetup(ctx?.getAccess()))return true;return (!!prop()||ctx?.getAccess().needsProperty)&&(!!titles[id]||(id==='expenses'&&expenseOnly())||(!restaurantAccess()&&['reports','settings','hr','expenses','overview'].includes(id)))}
  async function open(id){
   if(!routeList(ctx.getAccess())?.includes(id))throw Error('Is property/role ko is section ki permission nahi hai.');
   if(titles[id])$('pageTitle').textContent=titles[id];
   const target=$(id);if(target&&id!=='overview')target.innerHTML=header(titles[id]||id,'Loading current property…')+notice();
   try{
+   if(id==='website-outlet-setup'){await renderStageOutletSetup();return}
    if(id!=='business-modules'&&prop())await reload();
    renderPage(id);
   }catch(e){if(target)target.innerHTML=header(titles[id]||id,'Data load nahi hua.')+stateCard(e.message)+btn('retry','Retry',id);throw e}
@@ -629,12 +634,15 @@
  function mountPublicPresence(target){
   const p=prop();if(!target||p?.role!=='owner'||!root.BitePublicPresence)return;
   target.querySelector('#biteLegacyPublicPresence')?.remove();const host=document.createElement('section');host.id='biteLegacyPublicPresence';host.className='bh-panel';target.prepend(host);const scope=identity();
-  root.BitePublicPresence.mount(host,{client:ctx.sb,propertyId:p.id,ownerId:ctx.getUser()?.id,isCurrent:()=>identity()===scope&&prop()?.role==='owner'&&ctx.getAccess().role==='owner'});
+  const isCurrent=()=>identity()===scope&&prop()?.role==='owner'&&ctx.getAccess().role==='owner';
+  const ordinary=()=>{if(isCurrent()&&host.isConnected)root.BitePublicPresence.mount(host,{client:ctx.sb,propertyId:p.id,ownerId:ctx.getUser()?.id,isCurrent});};
+  if(['hotel','hybrid'].includes(p.business_type)&&root.BiteHotelCutoverPreparationReview)void root.BiteHotelCutoverPreparationReview.mountIfEligible(host,{client:ctx.sb,propertyId:p.id,role:'owner',isCurrent},ordinary);else ordinary();
  }
  function renderPage(id){
   if(!prop()&&id!=='business-modules'){void ctx.navigate('business-modules');return}
   if(id==='overview'){if(!prop()){void ctx.navigate('business-modules');return}renderHome();return}
   if(id==='business-modules'){renderSetup();return}
+  if(id==='website-outlet-setup'){void renderStageOutletSetup();return}
   const target=$(id);if(!target)return;
   if(id==='room-service'){root.BiteOwnerOperations?.tasks(target,'room_service');return}
   if(id==='daily-book'){void root.BiteHotelAccounts?.renderDailyBook(target);return}
@@ -1046,6 +1054,65 @@
   const rows=r.data?.rows||[];mount.insertAdjacentHTML('beforeend',rows.map(a=>'<article class="bh-record"><div><strong>'+esc(a.source||'Property')+' · '+esc(a.action)+'</strong><p>'+esc(a.actor_name||'Staff / system')+' · '+esc(new Date(a.created_at).toLocaleString('en-IN'))+'</p><small>'+esc(a.entity_id||'')+'</small></div></article>').join('')||stateCard('No matching actions.'));
   auditBefore=r.data?.next_cursor||null;if(auditBefore)mount.insertAdjacentHTML('beforeend',btn('audit-more','Load older actions'));
  }
+ // Staging-only onboarding for the already created Abc property. No provider calls.
+ async function renderStageOutletSetup(){
+  const target=$('website-outlet-setup');
+  if(!target||!stageAbcSetup())throw Error('Designated staging Owner required');
+  const scope=identity(),pid=prop().id;
+  const panel=document.createElement('section');panel.className='bh-panel';
+  target.innerHTML=header('Restaurant outlet setup','Abc · staging only. Keep public listing and payments disabled.');
+  target.append(panel);panel.textContent='Checking actual application…';
+  const current=()=>stageAbcSetup()&&identity()===scope&&panel.isConnected&&target.classList.contains('active');
+  try{
+   const response=await ctx.sb.rpc('bite_website_outlet_setup_v1',{p_property:pid});
+   if(!current())return;
+   if(response.error)throw response.error;
+   const s=response.data,a=s?.application;
+   if(s?.version!==1||s.property_id!==pid||!Array.isArray(s.items)||typeof s.mapped!=='boolean'||a?.published===true)throw Error('Outlet setup response could not be verified.');
+   const reloadButton=btn('stage-outlet-refresh','Refresh status');
+   if(s.mapped){
+    panel.innerHTML='<h2>Outlet mapped</h2><p>'+esc(a?.name)+' · approved, unpublished.</p><p>Reload the Owner workspace after the server-controlled Professional presentation is enabled. No live payment or public listing is activated here.</p>'+reloadButton;
+    return;
+   }
+   if(!a){
+    panel.innerHTML='<h2>1. Submit restaurant application</h2><p>Enter the actual details for this isolated test property. This submits for review only; it does not approve or publish.</p><form data-stage-outlet-form="application" class="bh-form">'+field('name','Restaurant name','text',prop().name,'required minlength="2" maxlength="120"')+field('city','City','text','','required maxlength="100"')+field('address','Address','text',prop().address||'','required minlength="3" maxlength="500"')+field('phone','Contact phone','tel',prop().phone||'','required minlength="10" maxlength="20"')+field('contact_person','Contact person (optional)','text','','maxlength="120"')+'<label class="bh-check"><input type="checkbox" required> I confirm these details and the isolated staging application.</label>'+notice()+'<button type="submit" class="btn">Submit for Admin review</button></form>'+reloadButton;
+   }else if(a.status==='pending'){
+    panel.innerHTML='<h2>2. Pending restaurant application</h2><p>'+esc(a.name)+' · Not published</p><p>Pickup: '+(a.pickup===true?'Enabled':'Not configured')+'. Confirm pickup readiness before separate Admin approval.</p><h3>Available menu items</h3>'+ (s.items.map(m=>'<p>'+esc(m.name)+' · '+money(m.price)+' · '+esc(m.dietary_type||'not specified')+(m.available?'':' · unavailable')+'</p>').join('')||'<p>No menu items yet.</p>')+'<form data-stage-outlet-form="menu" class="bh-form">'+field('name','Actual item name','text','','required maxlength="120"')+field('price','Price (₹)','number','','required min="0" max="999999.99" step="0.01"')+select('dietary_type','Food type',option('veg','Vegetarian')+option('egg','Egg')+option('nonveg','Non-vegetarian'),'required')+notice()+'<button type="submit" class="btn">Save menu item</button></form><p>When the menu and profile are ready, sign out and sign in with the existing separate Super Admin account. Approve only; do not publish.</p>'+reloadButton;
+   }else{
+    panel.innerHTML='<h2>Review status: '+esc(a.status)+'</h2><p>Do not create a second outlet. Review the existing application with the authorized Admin.</p>'+reloadButton;
+   }
+   const form=panel.querySelector('[data-stage-outlet-form]');if(!form)return;
+   form.addEventListener('submit',async event=>{
+    event.preventDefault();if(!current())return;
+    const button=form.querySelector('button[type="submit"]'),msg=form.querySelector('.bh-message');
+    if(button.disabled)return;button.disabled=true;activeWrites++;
+    const raw=Object.fromEntries(new FormData(form));msg.textContent='Saving…';
+    try{
+     if(form.dataset.stageOutletForm==='application'){
+      const payload={name:String(raw.name).trim(),city:String(raw.city).trim(),address:String(raw.address).trim(),phone:String(raw.phone).trim(),contact_person:String(raw.contact_person||'').trim()};
+      if(!root.confirm('Submit this restaurant application for separate Admin review? No public listing or payment.')){msg.textContent='Cancelled.';return;}
+      if(!current())return;
+      const result=await command('outlet_application',payload);
+      if(result?.confirmed!==true||result.status!=='pending'||!result.id)throw Error('Submission result unknown. Refresh status before retry.');
+     }else{
+      if(!a||a.status!=='pending'||a.published)throw Error('Pending application required.');
+      const payload={name:String(raw.name).trim(),price:Number(raw.price),dietary_type:String(raw.dietary_type)};
+      if(!payload.name||!Number.isFinite(payload.price)||payload.price<0||payload.price>999999.99||!['veg','egg','nonveg'].includes(payload.dietary_type))throw Error('Enter a valid menu item.');
+      const key='bite_stage_pending_menu:'+scope+':'+a.id,signature=JSON.stringify(payload);
+      let attempt=JSON.parse(localStorage.getItem(key)||'null');
+      if(attempt&&attempt.signature!==signature)throw Error('Previous menu request pending. Restore the exact item details before retry.');
+      if(!attempt){attempt={id:crypto.randomUUID(),signature};localStorage.setItem(key,JSON.stringify(attempt));}
+      const result=await ctx.sb.rpc('bite_website_pending_menu_add_v1',{p_property:pid,p_restaurant:a.id,p_payload:payload,p_request:attempt.id});
+      if(result.error){if(['42501','22023','P0001'].includes(result.error.code))localStorage.removeItem(key);throw result.error;}
+      if(result.data?.confirmed!==true||result.data.restaurant_id!==a.id||!result.data.id)throw Error('Menu response unknown. Retry the same details.');
+      localStorage.removeItem(key);
+     }
+     if(current())await renderStageOutletSetup();
+    }catch(e){if(current())msg.textContent=e.message||'Request not confirmed. Refresh or retry the same details.';}
+    finally{activeWrites=Math.max(0,activeWrites-1);button.disabled=false;}
+   });
+  }catch(e){if(current())panel.innerHTML='<p class="bh-message" role="status">'+esc(e.message||'Setup could not be verified.')+'</p>'+btn('stage-outlet-refresh','Retry status');}
+ }
  function renderSetup(){
   if(!setupDraft){const p=prop();setupDraft={name:p?.name||'',business_type:p?.business_type||'restaurant',address:p?.address||'',phone:p?.phone||'',capabilities:[...(p?.configured_capabilities||p?.capabilities||C.defaults.restaurant)],tax_profile:p?.tax_profile||{reviewed:false}}}
   const d=setupDraft;
@@ -1102,6 +1169,7 @@
   const {hotelAction:action,id}=b.dataset;b.disabled=true;
   try{
    if(action==='route'||action==='retry')await ctx.navigate(id);
+   else if(action==='stage-outlet-refresh'){await renderStageOutletSetup()}
    else if(action==='modules'){setupDraft=null;setupStep=1;await ctx.navigate('business-modules')}
    else if(action==='register')await ctx.navigate('hotel-register');
    else if(action==='report-export'){const rows=[['Date','Entry','Category','Description','Amount','Tax','Status','Method','Reference'],...reportEntries().map(e=>[root.BiteOwner.day(e.created_at),e.kind,e.category,e.description,Number(e.amount),Number(e.tax_amount||0),e.status,e.method||'',e.reference||''])];root.BiteExports.download(root.BiteExports.workbook(rows),'bite-hotel-ledger-'+(reportFrom||today())+'.xlsx','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')}
@@ -1569,5 +1637,5 @@
  function clear(){$('biteLegacyPublicPresence')?.remove();root.BiteOwnerSubscription?.clear();roomFilters={floor:'',type:''};reservationView='upcoming';reservationPeriod=null;root.BiteOwnerAccess?.clear();++housekeepingRequest;housekeepingDisplay={propertyId:null,enabled:false,loaded:false,saving:false,error:''};$('biteHousekeepingVisibilitySetting')?.remove();root.BiteOwnerOperations?.clear();root.BiteGuestDocuments?.clear();root.BiteHotelAccounts?.clear();root.BiteGuestRegister?.clear();loadVersion++;data=empty();workspaceReady=false;properties=[];selectedFolio=null;foodFolio=null;foodMenu=[];foodCart=new Map();if(poll){root.clearInterval(poll);poll=null}try{localStorage.removeItem('bite_register_draft:'+identity())}catch{}delete document.body.dataset.businessType;delete document.body.dataset.universalOwner;delete document.body.dataset.restaurantAccess;if($('biteHotelHome'))$('biteHotelHome').hidden=true}
  async function refreshContext(switchOutlet=false){const id=prop()?.id;await loadContext();ctx.getAccess().properties=properties;ctx.getAccess().property=properties.find(p=>p.id===id)||null;applyShell();if(switchOutlet)await ctx.switchProperty(id)}
  root.BiteHospitality={header,reservationRows,reservationAvailability,reservationReceipt,bookingWelcome,bookingWelcomeText,requestBookingWhatsApp,bookingMapsUrl,readSavedBookingMap,saveBookingMap,reservationDocumentGuest,packageRoomRates,inclusivePackageQuote,linkedPOSSource,useGuest:async id=>{await ctx.navigate('hotel-register');renderRegister(id)},openGuestEditor,registrationPending:()=>pendingRegistration().length>0,discardRegistrationDraft:()=>{if(pendingRegistration().length)throw Error('Verify the pending check-in request first.');localStorage.removeItem('bite_register_draft:'+identity())},redraw:()=>{const id=document.querySelector('.page.active')?.id;if(id&&handles(id))renderPage(id)},editor,refreshContext,getWorkspace:()=>data,refreshRegistration,persistRegistration:persistDraft,dashboardSnapshot,checkoutDue,housekeepingVisible,init,loadContext,preferredProperty,setProperty,routeList,applyShell,reload,handles,open,titles,prop,has,roomTargets,command,syncOrderBadge,clear,augmentPage,preparePOS,roomPOSSelected,createRoomPOS,createPOSSale,postedOrder,statement,printStatement,openFolio:async id=>{selectedFolio=id;await ctx.navigate('folios')},navigate:id=>ctx.navigate(id),busy:()=>activeWrites>0||!!root.BiteGuestDocuments?.busy()||!!root.BiteHotelAccounts?.busy()||!!root.BiteGuestRegister?.busy(),
-  getTabs:()=>C.tabs(prop(),restaurantAccess()).filter(t=>t.page==='more'||allowed()?.includes(t.page)),getMore:()=>[...C.hotel,...C.restaurant,...C.common,['settings','Settings','membership']].filter(r=>allowed()?.includes(r[0])).map(([page,label])=>[page,page==='expenses'&&expenseOnly()?'Record expense':label,'Open '+label,'›'])};
+  getTabs:()=>C.tabs(prop(),restaurantAccess()).filter(t=>t.page==='more'||allowed()?.includes(t.page)),getMore:()=>[...(stageAbcSetup()?[['website-outlet-setup','Restaurant outlet setup','membership']]:[]),...C.hotel,...C.restaurant,...C.common,['settings','Settings','membership']].filter(r=>allowed()?.includes(r[0])).map(([page,label])=>[page,page==='expenses'&&expenseOnly()?'Record expense':label,'Open '+label,'›'])};
 })(typeof window!=='undefined'?window:globalThis);

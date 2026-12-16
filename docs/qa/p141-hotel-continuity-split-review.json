@@ -1,0 +1,99 @@
+{
+  "schema_version": 1,
+  "review_only": true,
+  "release_authorized": false,
+  "executable": false,
+  "production_compatibility_verified": false,
+  "hosted_rollback_accepted": false,
+  "scope": "Proposed source partition for no-interruption hotel-publication transition. No generated executable SQL, production access, backfill, migration, deployment or authority.",
+  "original_lock": {
+    "path": "docs/qa/v1-release-source-lock-20261214.json",
+    "git_blob": "2d0455f99349a527ac1d2b111e0c7cdcb7c4414e",
+    "source_count": 23,
+    "unchanged": true
+  },
+  "sources": [
+    {
+      "order": 16,
+      "path": "docs/sql/universal_property_directory_candidate.sql",
+      "git_blob": "c27b8b7740f009a5682a727ee8afa5fd1c64811b"
+    },
+    {
+      "order": 17,
+      "path": "docs/sql/property_public_presence_candidate.sql",
+      "git_blob": "5e232facd06c52b39bc0ae9d3296947963a39563"
+    },
+    {
+      "order": 18,
+      "path": "docs/sql/property_stay_preview_mapping_candidate.sql",
+      "git_blob": "5aefd2f11723003a41a574fb5780adf183f2ede1"
+    }
+  ],
+  "unchanged_web_artifact": 16692492695,
+  "finding": {
+    "controller_path": "assets/public-presence.js",
+    "controller_blob": "aa896451cf7774ef3df074e41f4ac94a321c81ef",
+    "verified_candidate_ref": "984bcbd0d9da54634c1602f9102077852279ef54",
+    "verified_fallback_ref": "991955695382f1a1c5ade376bd3dcc684ac47698",
+    "reason": "Both pinned clients have identical Publish, Pause, and Admin suspend confirmation semantics. Source 17 lines 125-138 bind actual hotel search AND direct stay requests to the consent predicate. Without that block, saving published/paused state would not control those legacy routes. Installing unmodified source 17 public command/UI before both routes are switched is therefore not a safe consent-only preparation."
+  },
+  "proposed_partition": {
+    "prepare": {
+      "source_16": "Review complete source for role-scoped Admin directory; not an authorization to deploy it.",
+      "source_17_private_only_ranges_inclusive": [
+        [
+          1,
+          64
+        ],
+        [
+          139,
+          229
+        ]
+      ],
+      "exclude": [
+        "No line 65 grant yet.",
+        "No lines 66-138 approval/publication trigger changes or hotel-route patches.",
+        "No lines 230-236 public wrappers or direct authenticated execution of existing private command/read routines.",
+        "No source 18 yet."
+      ],
+      "additional_required_reviewed_code": [
+        "A narrowly scoped preparation-only authenticated Owner/Admin interface and server entrypoints restricted to hotel, bound property, revision and genuine actor roles. No service impersonation, no restaurant action, no booking or financial write.",
+        "Use explicit PREPARATION labels: state is consent for the future switch, not a claim about actual public visibility. Exclude the normal public-presence controller until live route behavior matches its guarantees.",
+        "Provide an honest withdrawal/abort path during preparation. Withdrawal invalidates pending cutover. If owner requests removal of an already-public legacy listing, stop transition and coordinate a separately authorized existing-service action; never report that legacy requests are blocked unless verified. No automatic suspension, fabricated consent or backfill."
+      ],
+      "conditions": [
+        "Require independently reviewed new phase entrypoints and client, exact current catalog/ACL compatibility, private recovery and approval before any production preparation.",
+        "No public hotel search or direct stay-request changes, no new food guard, no publication side effect in preparation.",
+        "No private direct EXECUTE for anon/authenticated on the original command/read routines before activation; verify no alternate exposed path or inherited grant.",
+        "Use genuine separate operator accounts; obtain explicit actual hotel consent, Admin approval and same consenting owner confirmation. Record private evidence only. No human wait while holding locks."
+      ]
+    },
+    "activate": {
+      "source_17_remaining_ranges_inclusive": [
+        [
+          65,
+          138
+        ],
+        [
+          230,
+          236
+        ]
+      ],
+      "source_18": "All; depends on the exact source 17 hotel-route anchor changes.",
+      "precondition": "Existing private qa/p141_hotel_continuity_review.sql must return exactly one TRUE with separately bound private expected property/role/rate evidence while stabilizing relevant objects and rows. Do not derive expected evidence from checked rows.",
+      "conditions": [
+        "Explicit review of both phase transactions, source partition, any prerequisite dependencies across all 23 sources and exact migration history crosswalk before execution. No claim that original full-envelope PASS transfers to split.",
+        "Both hotel routes and dependent source 18 must switch atomically; preserve source 17 food-guard semantics at activation.",
+        "Remove or disable preparation-only entrypoints and their privileges atomically, verify final expected RPC/ACL/catalog contract, and repeat continuity condition before commit. Keep genuine consent rows and live canonical writes.",
+        "Do not replay already installed source ranges. Keep original lock unchanged; a separately reviewed derived release is required if the split is used.",
+        "On failure abort transaction; no blind restore or stale down migration. Post-commit recovery and actual hosted rollback require separately accepted evidence."
+      ]
+    }
+  },
+  "invariants": [
+    "Hotel Maharani Palace existing service stays uninterrupted unless an independently authorized explicit operational change is requested.",
+    "No new synthetic test, payment, refund, old transaction recheck or cost in this review.",
+    "Preserve P139 ACTIVE, push-health v7, exact original source lock and both original artifacts; do not change provider or scheduler flags.",
+    "No implementation, test, LIVE or ACCEPTED status inferred for this proposed partition."
+  ]
+}

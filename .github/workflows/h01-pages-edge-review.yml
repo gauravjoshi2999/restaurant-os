@@ -1,0 +1,92 @@
+name: H01 additional Pages callers and Edge review pair
+on:
+  push:
+    branches: ['fix/h01-additional-pages-callers-20261214']
+    paths:
+      - '.github/workflows/h01-pages-edge-review.yml'
+      - 'scripts/h01_pages_edge_pair.py'
+      - 'scripts/h01_pages_additional_callers.test.cjs'
+      - 'scripts/bite_edge_release_pair.py'
+      - 'supabase/functions/bite-assets/**'
+      - 'supabase/functions/bite-auto-refund/**'
+      - 'supabase/functions/bite-cashfree-operations/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      DENO_NO_UPDATE_CHECK: '1'
+      DENO_NO_PROMPT: '1'
+      LOCK_SHA: 4bd0bc1a0849bddb63f7225f19913ba947f1d3750e805a515f250d5b7c01d6c4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 'b42dd2332d7aa6da32dbb072b005f4d3d135a69c'
+          path: prior
+          sparse-checkout: supabase/functions
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: 'e929983f04cbd4df1de812942ebc65dc0230f039'
+          path: candidate
+          sparse-checkout: supabase/functions
+      - uses: actions/download-artifact@v4
+        with:
+          name: bite-edge-source-pair-review-65a86a24f3853e121ff76a8045a9e56c67f95639
+          run-id: 49003772700
+          github-token: ${{ github.token }}
+          path: reviewed
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.9
+      - name: Compare only the three additional browser entrypoints and seal the source pair
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          BITE_PRIOR_REVIEW=1 node --test scripts/h01_pages_additional_callers.test.cjs
+          export GIT_ALTERNATE_OBJECT_DIRECTORIES="$PWD/prior/.git/objects:$PWD/candidate/.git/objects"
+          python3 scripts/h01_pages_edge_pair.py prior candidate out
+          (cd out && sha256sum --check SHA256SUMS)
+          echo "$LOCK_SHA  reviewed/deno.lock" | sha256sum --check -
+          cp reviewed/deno.lock out/
+      - name: Resolve only new modules with the existing frozen dependency lock
+        run: |
+          set -euo pipefail
+          export DENO_DIR="$RUNNER_TEMP/deno-review"
+          lock="$GITHUB_WORKSPACE/out/deno.lock"
+          cd "$RUNNER_TEMP"
+          for slug in bite-assets bite-auto-refund bite-cashfree-operations; do
+            entry="$GITHUB_WORKSPACE/candidate/supabase/functions/$slug/index.ts"
+            deno info --json --frozen --lock="$lock" "$entry" > graph.json
+            python3 - "$entry" <<'PY'
+          import json, pathlib, sys
+          entry=pathlib.Path(sys.argv[1]).resolve()
+          g=json.load(open('graph.json'))
+          assert entry.as_uri() in g['roots']
+          assert not any(m.get('error') for m in g['modules'])
+          files={m['specifier'] for m in g['modules'] if m['specifier'].startswith('file:')}
+          expected={entry.as_uri(),(entry.parents[1]/'_shared/bite-web-origin.mjs').as_uri()}
+          helpers={'bite-assets':[], 'bite-auto-refund':['checkout-observation.mjs'],
+                   'bite-cashfree-operations':['split-evidence.mjs','vendor-bank-match.mjs','vendor-settlement-recon.mjs']}
+          expected.update((entry.parent/name).as_uri() for name in helpers[entry.parent.name])
+          assert files==expected, (files, expected)
+          print('PAGES_HANDLER_GRAPH_VERIFIED',entry.parent.name,len(files))
+          PY
+          done
+          echo "$LOCK_SHA  $lock" | sha256sum --check -
+      - uses: actions/upload-artifact@v4
+        with:
+          name: edge-pages-pair-REVIEW-ONLY-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

@@ -1,0 +1,46 @@
+name: P141 functional Pages listing delta
+on:
+  push:
+    branches: ['review/p141-closure-web-76c3f955*']
+    paths: ['.github/workflows/p141-closure-web.yml', 'scripts/p141_pages_listing_delta.py', 'scripts/p141_listing_client_delta.cjs', 'scripts/p141_preparation_client_delta.cjs']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 67e72a458829befada37f84db5444a052d9d67b9
+          path: candidate
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: a13f92ed0f12d00485b5a3785b6521176ea01227
+          path: fallback
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p141-auth-web-pair-REVIEW-ONLY-89f79d39ae47c341b87ac4ec2a7889d2600d9f35
+          run-id: 49324771469
+          github-token: ${{ github.token }}
+          path: auth
+      - name: Check new stop-state transitions and the scoped Pages overlay only
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          node scripts/p141_preparation_client_delta.cjs
+          python3 scripts/p141_pages_listing_delta.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p141-listing-pages-REVIEW-ONLY-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7

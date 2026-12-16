@@ -710,7 +710,8 @@
    field('next_number','Next bill number','number',s.next_number||1,'required min="'+(Number(s.last_number||0)+1)+'" max="999999" step="1"')+
    '<p class="bh-note">Room GST is calculated from the agreed rent: 5% up to ₹7,500 per room / day, and 18% above it. No GST is charged without registration.</p>'+
    '<input type="hidden" name="room_rate" value="5">'+
-   select('food_rate','Restaurant GST · Total %',[5,18].map(x=>option(x,x+'%',Number(tax.food_rate||5)===x)).join(''))+
+   select('food_rate','Restaurant GST · Confirmed total %',option('','Select confirmed rate',![5,18].includes(Number(tax.food_rate)))+[5,18].map(x=>option(x,x+'%',Number(tax.food_rate)===x)).join(''))+
+   select('food_price_basis','Food GST billing review',option('not_enabled','Do not enable taxable POS yet',tax.food_price_basis!=='exclusive')+option('exclusive','Menu prices exclude GST; reviewed intra-state supply',tax.food_price_basis==='exclusive'))+
    field('incidental_rate','Extra charges GST · Total %','number',tax.incidental_rate||0,'required min="0" max="100" step="0.01"')+
    field('primary_account','Usual online account · Short label','text',tax.primary_account||'','maxlength="80" placeholder="Owner account"')+'</div>'+
    '<p class="bh-note">5% is shown as 2.5% CGST + 2.5% SGST. Confirm the restaurant and extra-charge rates with your CA. Issued bills stay unchanged; an open bill uses the reviewed settings when previewed or checked out.</p>'+
@@ -812,7 +813,8 @@
    if(msg)msg.textContent='Saving…';
    if(type==='billing'){
     if(!form.elements.reviewed.checked)throw Error('Review billing settings first.');
-    await H().command('billing_settings',{prefix:f.prefix,next_number:Number(f.next_number),primary_account:f.primary_account,tax_profile:{gstin:f.gstin.trim().toUpperCase(),reviewed:true,room_rate:f.gstin.trim()?5:0,food_rate:f.gstin.trim()?Number(f.food_rate):0,incidental_rate:f.gstin.trim()?Number(f.incidental_rate):0}});
+    if(f.gstin.trim()&&![5,18].includes(Number(f.food_rate)))throw Error('Select the applicable restaurant GST rate after professional review.');
+    await H().command('billing_settings',{prefix:f.prefix,next_number:Number(f.next_number),primary_account:f.primary_account,tax_profile:{gstin:f.gstin.trim().toUpperCase(),reviewed:true,room_rate:f.gstin.trim()?5:0,food_rate:f.gstin.trim()?Number(f.food_rate):0,incidental_rate:f.gstin.trim()?Number(f.incidental_rate):0,food_price_basis:f.gstin.trim()&&f.food_price_basis==='exclusive'?'exclusive':'not_enabled',food_supply_mode:f.gstin.trim()&&f.food_price_basis==='exclusive'?'intra_state':null}});
     await H().refreshContext();await H().reload();settings(document.getElementById('settings'));return;
    }
    if(type==='book')await H().command('daybook_entry',{...f,kind:form.dataset.kind,amount:Number(f.amount),verified:f.verified==='on'});

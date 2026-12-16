@@ -431,6 +431,13 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
   async function rolloutEnabled(context,request){
     if(isLocalPreview()&&new URLSearchParams(root.location.search).get('owner_ui')==='professional')return true;
     const p=context.getAccess()?.property;if(!p?.id)return false;
+    if(context.getAccess()?.stagingVerifiedOwner===true){
+      const staged=await context.sb.rpc('bite_owner_professional_preferences',{p_property:p.id});
+      if(request!==syncRequest)return false;
+      if(staged.error)throw staged.error;
+      if(staged.data?.version!==1||!['legacy','professional'].includes(staged.data.workspace))throw Error('Staging owner workspace preference unavailable.');
+      return staged.data.workspace==='professional';
+    }
     const result=await context.sb.from('bite_property_ui_preferences').select('owner_workspace').eq('property_id',p.id).maybeSingle();
     if(request!==syncRequest)return false;
     // Only a genuinely absent rollout schema permits compatibility fallback.
