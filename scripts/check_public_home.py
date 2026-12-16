@@ -7,7 +7,7 @@ from playwright.sync_api import sync_playwright
 src, root = map(Path, sys.argv[1:])
 changed = {str(p.relative_to(src)) for p in src.rglob('*') if p.is_file()
            and p.read_bytes() != (root / p.relative_to(src)).read_bytes()}
-assert changed == {'_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'restaurant-os/customer.html'}
+assert changed == {'_headers', '_redirects', 'robots.txt', 'sitemap.xml', 'restaurant-os/customer.html', 'restaurant-os/contact.html'}
 assert (root / '_redirects').read_bytes() == (src / '_redirects').read_bytes().split(b'\n', 1)[1]
 assert (root / '_headers').read_text() == (src / '_headers').read_text() + ''.join(
     f'\nhttps://biteos.pages.dev{path}\n  ! X-Robots-Tag\n' for path in ['/', '/business'])
@@ -57,8 +57,18 @@ with sync_playwright() as pw:
             assert page.evaluate('Array.from(document.images).every(i=>i.naturalWidth>0)')
             assert all(resolve(link).is_file() for link in page.locator('a').evaluate_all('a=>a.map(x=>x.href)'))
             assert page.locator('a[href="/restaurant-os/"]').count() == int(path == '/business')
+            assert page.locator('h1').count() == 1
+            assert page.locator('link[rel=canonical]').get_attribute('href') == 'https://biteos.pages.dev' + path
+            assert page.evaluate("""Array.from(document.querySelectorAll('a[href^="#"]')).every(a=>document.getElementById(a.hash.slice(1)))""")
+            page.keyboard.press('Tab')
+            assert page.locator('.skip').evaluate('el=>el===document.activeElement')
+            page.locator('#privacy summary').focus()
+            page.keyboard.press('Enter')
+            assert page.locator('#privacy p').is_visible()
+    page.goto(base + '/restaurant-os/contact')
+    assert page.locator('main a').first.get_attribute('href') == '/'
     page.goto(base + '/')
-    page.locator('a[href$="#hotels"]').click()
+    page.locator('.actions a[href$="#hotels"]').click()
     page.wait_for_selector('dialog[open]', timeout=2500)
     for ending in ['', '?qr=1#hotels', '?code=example#hotels', '#disabled', '#other']:
         page.goto('about:blank')
