@@ -1,0 +1,79 @@
+name: Website-only 492 candidate and fallback (review only)
+on:
+  push:
+    branches: [release/website-only-492-pair-20261216]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      FALLBACK: b42dd2332d7aa6da32dbb072b005f4d3d135a69c
+      CANDIDATE: 04e4337a50f4f2b3f0a11d3a183851308b7e0857
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.FALLBACK }}
+          path: fallback
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE }}
+          path: candidate
+          persist-credentials: false
+      - name: Build exact existing-origin public packages without backend or credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in candidate fallback; do
+            sha="$FALLBACK"
+            if [[ "$name" == candidate ]]; then sha="$CANDIDATE"; fi
+            test "$(git -C "$name" rev-parse HEAD)" = "$sha"
+            (cd "$name" && BITE_DEPLOY_SHA="$sha" python scripts/build_static_site.py)
+          done
+      - name: Bind scope and verify rollback bytes
+        run: |
+          python - <<'PY'
+          import os, pathlib, hashlib, json, re, shutil
+          P=pathlib.Path
+          expected={'index.html','customer.html','assets/owner-pro-restaurant.js','bite-deploy-version.json'}
+          data={'release_authorized': False, 'scope':'existing-origin website-only; no database, Edge, new listing, payment, refund, settlement, subscription or Android activation', 'host':'https://gauravjoshi2999.github.io/restaurant-os/', 'candidate_ci':49755615787,'fallback_main_qa':47533699410,'fallback_deployed_run':47534706232,'packages':{}}
+          dirs={}
+          maps={}
+          for role in ('candidate','fallback'):
+              root=P(role)/'dist/site'
+              sha=os.environ[role.upper()]
+              assert re.fullmatch('[0-9a-f]{40}',sha)
+              assert json.loads((root/'bite-deploy-version.json').read_text())=={'sha':sha}
+              for page in ('index.html','customer.html'):
+                  assert ('name="bite-deploy-sha" content="'+sha+'"') in (root/page).read_text()
+              paths=list(root.rglob('*'))
+              assert not any(p.is_symlink() for p in paths)
+              maps[role]={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}
+              assert not any(p.startswith(('supabase/','scripts/','qa/','.github/')) for p in maps[role])
+              dirs[role]=root
+              data['packages'][role]={'sha':sha,'files':maps[role]}
+          assert maps['candidate'].keys()==maps['fallback'].keys()
+          changed={p for p in maps['candidate'] if maps['candidate'][p]!=maps['fallback'][p]}
+          assert changed==expected, changed
+          # The only Customer difference is the build stamp, not listing/checkout behavior.
+          customer=lambda role:(dirs[role]/'customer.html').read_text().replace(os.environ[role.upper()],'__BITE_BUILD_SHA__')
+          assert customer('candidate')==customer('fallback')
+          for role, version in [('candidate','20261216-pos-quote-context1'),('fallback','20261203-receipt-recovery1')]:
+              assert 'assets/owner-pro-restaurant.js?v='+version in (dirs[role]/'index.html').read_text()
+          out=P('review-pair')
+          out.mkdir()
+          for role, root in dirs.items():
+              shutil.copytree(root,out/role)
+          data['changed_public_files']=sorted(changed)
+          (out/'release-manifest.json').write_text(json.dumps(data,indent=2,sort_keys=True)+'\n')
+          print('Exact candidate and previous live fallback prepared; changed public files:',sorted(changed))
+          print('No release or Cloudflare authorization. Existing production hosting origin only.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: website-only-492-review-pair
+          path: review-pair
+          retention-days: 5
+          if-no-files-found: error
