@@ -46,8 +46,8 @@ jobs:
               sha=os.environ[role.upper()]
               assert re.fullmatch('[0-9a-f]{40}',sha)
               assert json.loads((root/'bite-deploy-version.json').read_text())=={'sha':sha}
-              for page in ('index.html','customer.html'):
-                  assert ('name="bite-deploy-sha" content="'+sha+'"') in (root/page).read_text()
+              for page, tag in [('index.html','bite-deploy-sha'),('customer.html','bite-customer-build')]:
+                  assert ('name="'+tag+'" content="'+sha+'"') in (root/page).read_text(), (role,page,tag)
               paths=list(root.rglob('*'))
               assert not any(p.is_symlink() for p in paths)
               maps[role]={p.relative_to(root).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in paths if p.is_file()}
