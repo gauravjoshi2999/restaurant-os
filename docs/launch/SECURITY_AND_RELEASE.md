@@ -10,6 +10,12 @@
 - New control changes include restricted before/after audit records. Private upload path ownership, raster MIME restrictions and immutable UUID filenames are enforced; no broad upsert policy is granted.
 - Prior security advisor warnings and disabled leaked-password protection are recorded in the earlier deep QA report. This release does not certify every historical SECURITY DEFINER function, actual backup restoration or all Auth settings.
 
+## Website technical review for a solo founder
+
+Effective 16 December 2026 by the founder's instruction, ChatGPT or Codex may perform BITE's internal website code review. This replaces the earlier requirement for a separate human technical reviewer for this step only. Record the reviewed commit, comparison base, scope, findings, limits and test evidence in a clearly labelled AI review comment. Reuse unchanged evidence and review affected changes if the head or base moves. Keep blocking findings open until resolved and verified.
+
+The comment does not count as a GitHub approval, a person's signature or permission to release. Keep all applicable repository rules, protected environments, signing controls, owner authorization, distinct Owner and Admin listing decisions, private recovery, financial safeguards, live acceptance and rollback requirements. No AI may act as an independent approver where a separate person is required.
+
 ## Approval and release sequence
 
 The owner's execution brief requires explicit approval before production deployment, destructive changes, real financial edits, charges/refunds/payouts, external messages or public legal claims. This branch is prepared for review; do not treat a passing PR as deployment approval.
