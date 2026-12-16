@@ -145,7 +145,10 @@ test('P082 new paid notification body carries read-only Open, distinct from Acce
 test('P082 payment-confirmed FCM routes read-only and preserves background open envelopes',()=>{
  assert.match(androidPatch,/boolean isPaymentConfirmed="bite_payment_confirmed"\.equals\(data\.get\("event_type"\)\)/);
  assert.match(androidPatch,/if\(\(isOrder\|\|isPaymentConfirmed\)&&\(id==null\|\|restaurant==null/);
- assert.match(androidPatch,/if\(isOrder\)\{\s*NotificationCompat\.Action accept/);
+ const orderActions=androidPatch.match(/if\(isOrder\)\{([^{}]+)\}/)?.[1]||'';
+ assert.match(orderActions,/builder\.setOnlyAlertOnce\(true\);\s*NotificationCompat\.Action accept/);
+ assert.match(orderActions,/builder\.addAction\(accept\)\.addAction\(reject\)/);
+ assert.equal(androidPatch.match(/builder\.addAction\(accept\)/g)?.length,1);
  const bridge=androidPatch.slice(androidPatch.indexOf('public void consumeOrderAction'),androidPatch.indexOf('// A pre-payment request'));
  const generic=bridge.slice(bridge.indexOf('// Background FCM notification payloads'));
  assert.match(generic,/"bite_order"\.equals\(event\)\|\|"bite_payment_confirmed"\.equals\(event\)/);

@@ -21,24 +21,26 @@ function render(data){
     money:x=>x==null?'Awaiting confirmation':'₹'+x,
     Number,Array
   };
-  vm.runInNewContext(source.slice(start,end)+'\nthis.renderOrderDetail=renderOrder;this.renderSettlementDetail=renderSettlement;',sandbox);
+  const eligibility=source.slice(source.indexOf('function paise(value){'),source.indexOf('async function reviewRefund(el){'));
+  assert.match(eligibility,/function manualRefund/);
+  vm.runInNewContext(eligibility+source.slice(start,end)+'\nthis.renderOrderDetail=renderOrder;this.renderSettlementDetail=renderSettlement;',sandbox);
   return {html:()=>node.innerHTML,drawOrder:sandbox.renderOrderDetail,drawSettlement:sandbox.renderSettlementDetail};
 }
 test('refunded internal status is not represented as provider-confirmed bank credit',()=>{
  const ui=render({o:{order_code:'BITE-TEST',restaurant_id:'synthetic',status:'Cancelled'},f:null,items:[],history:[],
-   job:{status:'refunded',created_at:'2026-11-20',provider_status:null,amount:3}});
+   job:{status:'succeeded',created_at:'2026-11-20',provider_status:null,amount:3}});
  ui.drawOrder();
  assert.match(ui.html(),/Marked refunded in Bite/);
  assert.match(ui.html(),/Cashfree and customer bank credit require independent verification/);
  assert.doesNotMatch(ui.html(),/Provider-confirmed refund/);
 });
 test('refund processing and errors retain truthful timelines',()=>{
- for(const status of ['pending_approval','approved','processing','failed']){
+ for(const status of ['refunded','pending_approval','approved','processing','failed']){
   const ui=render({o:{order_code:'BITE-TEST'},f:null,items:[],history:[],
    job:{status,provider_status:'PENDING',created_at:'2026-11-20',amount:1}});
   ui.drawOrder();
   assert.match(ui.html(),/Cashfree and customer bank credit require independent verification/);
-  assert.doesNotMatch(ui.html(),/Provider-confirmed refund/);
+  assert.doesNotMatch(ui.html(),/Provider-confirmed refund|Marked refunded in Bite/);
  }
 });
 test('settlement details distinguish internal ledger refunds and payment status from actual bank credit',()=>{

@@ -11,7 +11,7 @@ assert.ok(report&&handler,'extract actual report filter and CSV handler');
 const fact=(id,source,day,kind,amountPaise,method='')=>({sourceId:id,source,day,kind,amountPaise,method});
 const unknown=(id,source,day)=>({id,source,day});
 function run({ledger=[],unknownSales=[],filters={}}={}){
- const R={ledger,unknownSales,filters:{reportFrom:'2026-11-01',reportTo:'2026-11-30',...filters},sales:[]};
+ const R={features:{staged_owner_only:false},ledger,unknownSales,filters:{reportFrom:'2026-11-01',reportTo:'2026-11-30',...filters},sales:[]};
  const actions={},downloads=[];
  const A={csv:rows=>JSON.parse(JSON.stringify(rows)),download:(name,rows)=>downloads.push({name,rows})};
  vm.runInNewContext(report+'\n'+handler,{A,R,businessDay:()=> '2026-12-05',on:(id,fn)=>actions[id]=fn});

@@ -123,7 +123,7 @@ async function runManualRefundProbe(overrides={}){
   rpc:async name=>({data:name==='is_platform_admin',error:null})};
  const original=fs.readFileSync('supabase/functions/bite-cashfree-operations/index.ts','utf8');
  const source=stripTypeScriptTypes(original.replace(/^import .*;\n/gm,'').replace(/\bexport function\b/g,'function'),{mode:'strip'});
- const context={Deno:{serve:fn=>handle=fn,env:{get:key=>({
+ const context={...require('../supabase/functions/_shared/bite-web-origin.mjs'),Deno:{serve:fn=>handle=fn,env:{get:key=>({
   SUPABASE_URL:'https://test.supabase.co',SUPABASE_ANON_KEY:'anon',
   SUPABASE_SERVICE_ROLE_KEY:'service',CASHFREE_APP_ID:'app',
   CASHFREE_SECRET_KEY:'secret',BITE_PROVIDER_REFUNDS_ENABLED:'true'

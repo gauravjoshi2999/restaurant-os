@@ -13,7 +13,7 @@ test('new combined runtime syntax and exact script load order',()=>{
  }
  const files=['owner-pro-core','public-presence','owner-pro-settings'];
  const loc=files.map(f=>index.indexOf('src="assets/'+f+'.js?'));assert.ok(loc[0]>=0&&loc[0]<loc[1]&&loc[1]<loc[2]);
- assert.ok(index.includes('more-refresh-publicpresence1')&&index.includes('attendance-p134-rollout-retry1')&&index.includes('editor1-publicpresence1-property-recovery1'));
+ assert.ok(index.includes('super-admin-workspace.js?v=20261215-financial-detail-refresh1-stageoutlet1')&&index.includes('attendance-p134-rollout-retry1')&&index.includes('editor1-publicpresence1-property-recovery1'));
  assert.ok(customer.includes('customer-stay-booking.js?v=20261203-book-hotels1-preview1'));
 });
 test('new cross-feature property recovery then legacy public presence mount; old property or staff cannot retain authority',()=>{
@@ -21,12 +21,12 @@ test('new cross-feature property recovery then legacy public presence mount; old
  const localStorage={getItem:k=>storage.get(k)||null,removeItem:k=>storage.delete(k)};
  const preferred=new Function('properties','localStorage',slice(hotel,' function preferredProperty(userId){','\n function setProperty')+'\nreturn preferredProperty')(props,localStorage);
  let active=preferred('owner'),role='owner',calls=[];
- const target={querySelector:()=>null,prepend:()=>{}};
+ const target={querySelector:()=>null,prepend:host=>{host.isConnected=true;}};
  const root={BitePublicPresence:{mount:(host,options)=>calls.push(options)}};
- const ctx={sb:{},getAccess:()=>({role})},document={createElement:()=>({})};
+ const ctx={sb:{},getUser:()=>({id:"owner"}),getAccess:()=>({role})},document={createElement:()=>({})};
  const mount=new Function('root','ctx','document','prop','identity',slice(hotel,' function mountPublicPresence(target){','\n function renderPage')+'\nreturn mountPublicPresence')(root,ctx,document,()=>active,()=>active.id+':'+role);
  mount(target);
- assert.equal(calls.length,1);assert.equal(calls[0].propertyId,'new');assert.ok(calls[0].isCurrent());
+ assert.equal(calls.length,1);assert.equal(calls[0].propertyId,'new');assert.equal(calls[0].ownerId,'owner');assert.ok(calls[0].isCurrent());
  assert.equal(storage.has('bite_new_property_request:owner'),false);assert.equal(storage.get('bite_new_property_request:other'),'unrelated');
  active=props[0];assert.equal(calls[0].isCurrent(),false);
  role='staff';active={id:'old',role:'staff'};mount(target);assert.equal(calls.length,1);

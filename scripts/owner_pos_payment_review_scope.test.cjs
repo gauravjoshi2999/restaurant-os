@@ -4,13 +4,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const vm=require('node:vm');
 const src=fs.readFileSync(path.join(__dirname,'../assets/owner-pro-restaurant.js'),'utf8');
-const start=src.indexOf('async function openPayment('),end=src.indexOf("\non('r-payment',",start);
+const start=src.indexOf('async function openPayment('),end=src.indexOf("\non('r-gst-settings',",start);
 assert.ok(start>=0&&end>start,'extract actual POS payment review');
 const source=src.slice(start,end);
 function fixture(price=10000){
  const line={id:'line',menuId:'tea',name:'Tea',qty:1,unitPricePaise:10000,variant:'Regular',addons:[],optionChoiceIds:[],note:''};
  const d={service:'dine-in',tableId:'t1',roomId:'',folioId:'',stayId:'',guest:'Guest A',discountPaise:0,lines:[line]};
- const R={draft:d,quote:null,quoting:false},scope={restaurantId:'r',propertyId:'p'},calls=[],modals=[],confirms=[];
+ const R={features:{taxable_pos:false},draft:d,quote:null,quoting:false},scope={restaurantId:'r',propertyId:'p'},calls=[],modals=[],confirms=[];
  const quote={quote_token:'quote',lines:[{...line,unitPricePaise:price}]};
  let resolve;const first=new Promise(r=>{resolve=r;});
  const A={_navigationSequence:1,scope:()=>scope,assertCurrent:s=>assert.equal(s,scope),current:s=>s===scope,can:()=>true,

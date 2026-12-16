@@ -4,6 +4,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const html=fs.readFileSync('customer.html','utf8');
+const roleGuard=html.slice(html.indexOf('let biteStageRoleSequence='),html.indexOf('function setCustomerSession(session){'));
+assert.match(roleGuard,/const biteStageCustomerAllowed=/);
 function extract(start,end){
  const a=html.indexOf(start);
  const b=html.indexOf(end,a+start.length);
@@ -16,7 +18,7 @@ const checkout=extract('async function openCheckout(){', "$('savedAddress').addE
 const orderGuard=extract('function biteCurrentOrderRequest(', 'function showCustomerView(');
 const orders=extract('async function loadMyOrders(){', 'async function loadOrderDetail(');
 const setSession=extract('function completeCustomerLoginUi(session){', 'async function submitCustomerAuth(');
-const ctxOf=values=>vm.createContext({BiteFoodTypes:require('../assets/bite-food-types.js'),Promise,Set,Array,Object,JSON,console,...values});
+const ctxOf=values=>vm.createContext({SUPABASE_URL:'https://project.supabase.co',BiteFoodTypes:require('../assets/bite-food-types.js'),Promise,Set,Array,Object,JSON,console,...values});
 
 test('checkout guard blocks stale restaurant, quantity and modal sessions',()=>{
  const ctx=ctxOf({
@@ -63,7 +65,7 @@ async function simulateStaleMenu(caseName){
    }
   }
  });
- vm.runInContext(signature+checkoutGuard+checkout+'globalThis.openCheckoutTest=openCheckout;',ctx);
+ vm.runInContext(roleGuard+signature+checkoutGuard+checkout+'globalThis.openCheckoutTest=openCheckout;',ctx);
  const task=ctx.openCheckoutTest();
  await reached;
  if(caseName==='restaurant'){
@@ -98,7 +100,7 @@ test('My Orders discards delayed RPC response after a logout',async()=>{
    rpc:()=>{resolveReached();return request;}},
   $:id=>nodes[id],window:{},document:{querySelectorAll:()=>[]}
  });
- vm.runInContext(orderGuard+orders+'globalThis.loadOrdersTest=loadMyOrders;',ctx);
+ vm.runInContext(roleGuard+orderGuard+orders+'globalThis.loadOrdersTest=loadMyOrders;',ctx);
  const task=ctx.loadOrdersTest();
  await reached;
  ctx.activeCustomerId=null;

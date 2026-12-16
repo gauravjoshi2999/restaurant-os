@@ -18,7 +18,7 @@ function fixture(){
  const R={menu:[{id:'a',photo:'https://example.invalid/a.jpg'},{id:'b',photo:'https://example.invalid/b.jpg'}]},actions={},created=[],revoked=[],preview={innerHTML:''};
  let scope={key:'scope1'},allowed=true;
  const A={p:{id:'a'},view:'menu-item',_navigationSequence:1,scope:()=>scope,current:s=>s===scope,can:permission=>permission==='menu'&&allowed,uid:p=>p+'-synthetic'};
- const ctx={R,A,product:id=>R.menu.find(x=>x.id===id),on:(id,fn)=>actions[id]=fn,checkPhoto:f=>f.check,e:String,art:x=>x.photo||'empty',document:{getElementById:()=>preview},URL:{createObjectURL:f=>{const u='blob:'+f.name;created.push(u);return u;},revokeObjectURL:u=>revoked.push(u)}};
+ const ctx={R,A,stopOrderClock:()=>{},stopPendingRing:()=>{},product:id=>R.menu.find(x=>x.id===id),on:(id,fn)=>actions[id]=fn,checkPhoto:f=>f.check,e:String,art:x=>x.photo||'empty',document:{getElementById:()=>preview},URL:{createObjectURL:f=>{const u='blob:'+f.name;created.push(u);return u;},revokeObjectURL:u=>revoked.push(u)}};
  const api=vm.runInNewContext(source,ctx);api.getEditor();
  function pick(name){let resolve,reject;const file={name,check:new Promise((r,j)=>{resolve=r;reject=j;})};const done=actions['r-photo-file']({}, {files:[file]});return{file,done,resolve,reject};}
  return {R,A,created,revoked,preview,pick,remove:()=>actions['r-photo-remove'](),editor:api.getEditor,clear:api.clear,list:api.listMenu,changeScope:()=>scope={key:'scope2'},revoke:()=>allowed=false};

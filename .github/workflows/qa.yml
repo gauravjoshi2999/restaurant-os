@@ -153,6 +153,14 @@ jobs:
           python scripts/check_frontend.py
           python -m unittest scripts.verify_live_pages_test scripts.live_public_guest_browser_test
           python scripts/check_owner_structure.py
+          # The URL and origin suites require the exact previous controller
+          # and a synthetic Pages build. Restore the normal site below.
+          base=2bfef2a863590f3a4c3e067633a38c19a1c35fa3
+          git fetch --no-tags --depth=1 origin "$base"
+          export H01_BASE_FILE="$RUNNER_TEMP/h01-base-room-qr-entry.js"
+          git show "$base:assets/room-qr-entry.js" > "$H01_BASE_FILE"
+          test "$(git hash-object "$H01_BASE_FILE")" = 578c40ba4a2efe54f6b83ac9ec6db6267c8bcac7
+          BITE_DEPLOY_SHA="$GITHUB_SHA" BITE_VERIFIED_PAGES_ORIGIN=https://bite-ci-synthetic.pages.dev python scripts/build_static_site.py
           node --test scripts/*.test.cjs
           node scripts/owner_pro_operations_ui_test.cjs
           python scripts/build_static_site.py

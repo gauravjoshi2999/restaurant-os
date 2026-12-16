@@ -136,7 +136,7 @@ async function handlerFixture({validSignature=true,action='drain',mode='checkout
  let handle;const f=fixture(),authCalls=[];
  const service={...f.db,async rpc(name,args){authCalls.push({name,args});
   assert.equal(name,'bite_verify_auto_refund_dispatch');return {data:validSignature,error:null};}};
- const context={Deno:{serve:fn=>handle=fn,env:{get:key=>({
+ const context={...require('../supabase/functions/_shared/bite-web-origin.mjs'),Deno:{serve:fn=>handle=fn,env:{get:key=>({
   SUPABASE_URL:'https://test.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',
   CASHFREE_APP_ID:'PRIVATE_APP',CASHFREE_SECRET_KEY:'PRIVATE_SECRET'
  })[key]}},createClient:(_url,key)=>{assert.equal(key,'service');return service;},

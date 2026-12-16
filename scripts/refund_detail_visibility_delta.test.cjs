@@ -57,7 +57,7 @@ test('Admin in-flight refresh coalesces and discards stale result after navigati
  }
 });
 test('Existing refresh hooks and cache-busted assets wire only the new read-only detail scope',()=>{
- assert.match(admin,/if\(detail\?\.kind==='refunds'\)void refreshRefundDetail\(\)/);assert.match(admin,/refundReadEpoch\+\+;decidingRefund=true/);assert.match(admin,/refundReadEpoch\+\+;providerChecking=true/);
+ assert.match(admin,/if\(detail\?\.kind==='refunds'\)return refreshRefundDetail\(\)/);assert.match(admin,/refundReadEpoch\+\+;decidingRefund=true/);assert.match(admin,/refundReadEpoch\+\+;providerChecking=true/);
  const refresh=excerpt(admin,'async function refreshRefundDetail(){','function renderRestaurant(){');assert.doesNotMatch(refresh,/\.rpc\(|\.invoke\(|\.update\(|\.insert\(|\.delete\(/);
- assert.match(html,/assets\/super-admin-workspace\.js\?v=20261214-refund-detail1/);assert.match(html,/assets\/owner-pro-restaurant\.js\?v=20261214-refund-detail1/);
+ assert.match(html,/assets\/super-admin-workspace\.js\?v=20261215-financial-detail-refresh1-stageoutlet1/);assert.match(html,/assets\/owner-pro-restaurant\.js\?v=20261215-gst-source-integration1/);
 });
