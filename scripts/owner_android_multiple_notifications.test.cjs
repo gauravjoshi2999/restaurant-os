@@ -11,7 +11,7 @@ test('New and cancellation FCM messages are explicitly distinguished',()=>{
  assert.match(patch,/!requestId\.matches\(/);
 });
 test('Android uses a distinct stable notification tag for each paid order and each cancellation request',()=>{
- assert.match(patch,/String notificationTag=isOrder\?"bite-order-"\+id:\s*isCancellation\?"bite-cancel-"\+requestId:\s*isApproval\?"bite-approval-"\+approvalId:"bite-general-"\+id/);
+ assert.match(patch,/String notificationTag=isOrder\?"bite-order-"\+id:\s*isPaymentConfirmed\?"bite-payment-"\+id:\s*isCancellation\?"bite-cancel-"\+requestId:\s*isApproval\?"bite-approval-"\+approvalId:"bite-general-"\+id/);
  assert.match(patch,/manager\.notify\(notificationTag,0,builder\.build\(\)\)/);
  assert.doesNotMatch(patch,/manager\.notify\(id\.hashCode\(\)\s*&\s*0x7fffffff,builder\.build\(\)\)/);
  const order1="11111111-1111-4111-8111-111111111111";
@@ -30,4 +30,11 @@ test('Order action authentication and ID-specific intents are preserved',()=>{
  assert.match(patch,/\(orderId\+":\"\+action\)\.hashCode\(\)/);
  assert.match(patch,/getActivity\(this,requestCode,open,/);
  assert.match(patch,/FLAG_UPDATE_CURRENT\|PendingIntent\.FLAG_IMMUTABLE/);
+});
+
+test('Same active order card must not replay notification sound; new order tags remain independent',()=>{
+ assert.match(patch,/if\(isOrder\)\{\s*(?:\/\/[^\n]*\n\s*)*builder\.setOnlyAlertOnce\(true\);\s*NotificationCompat\.Action accept=/);
+ assert.equal((patch.match(/\.setOnlyAlertOnce\(true\)/g)||[]).length,1,'only the FCM order branch changes alert behavior');
+ assert.match(patch,/String notificationTag=isOrder\?"bite-order-"\+id:/);
+ assert.match(patch,/manager\.notify\(notificationTag,0,builder\.build\(\)\)/);
 });

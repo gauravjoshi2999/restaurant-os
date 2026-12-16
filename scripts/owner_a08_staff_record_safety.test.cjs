@@ -56,7 +56,11 @@ test('A13 reviews are explicitly tenant scoped, stale replies are ignored and fa
  assert.match(code,/data!==true/);
  assert.match(code,/Draft kept/);
  assert.match(code,/message.length<3\|\|message.length>500/);
- assert.match(html,/async function logout\(\)\{\s*clearOwnerReviews\(\)/);
+ const logout=section('async function logout(){','async function loadCloudData(');
+ const firstAwait=logout.search(/\bawait\b/);
+ assert.ok(firstAwait>0,'logout contains asynchronous cleanup');
+ const synchronous=logout.slice(0,firstAwait);
+ assert.match(synchronous,/\bclearOwnerReviews\(\);/,'reviews clear before the first network wait');
 });
 test('A14 delivery settings require current owner scope, valid PINs and exact money',()=>{
  const code=section('async function saveDeliveryZone(e)','async function toggleDeliveryZone(id)');

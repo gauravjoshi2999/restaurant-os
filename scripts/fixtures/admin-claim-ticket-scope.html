@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Admin support ticket scope regression</title>
+<section id="support" class="active"></section>
+<output id="verdict">PENDING</output>
+<script src="../../assets/owner-support-tickets.js"></script>
+<script>
+  async function checkScopeLabels() {
+    const claim = {
+      id: 'claim-ticket', property_id: 'restaurant-property', restaurant_id: null,
+      category: 'Other', subject: 'Existing restaurant ownership review',
+      message: 'Synthetic review request', status: 'Open', created_at: '2026-12-10'
+    };
+    const tickets = [
+      claim,
+      { ...claim, id: 'linked-ticket', restaurant_id: 'linked-outlet' },
+      { ...claim, id: 'legacy-ticket', property_id: null }
+    ];
+    const sb = {
+      from(table) {
+        if (table !== 'owner_support_tickets') throw Error('Unexpected table');
+        return {
+          select(fields) {
+            if (!fields.split(',').includes('property_id')) throw Error('Missing property scope');
+            return this;
+          },
+          order() { return this; },
+          limit() { return Promise.resolve({ data: tickets, count: tickets.length }); }
+        };
+      }
+    };
+    BiteOwnerSupport.init({ sb, getAccess: () => ({ role: 'super_admin' }), getUser: () => ({ id: 'demo-admin' }) });
+    BiteOwnerSupport.mount('support');
+    await new Promise(resolve => setTimeout(resolve, 0));
+    const cards = [...document.querySelectorAll('#biteOwnerSupportPanel article')];
+    const expected = ['Property restaurant-property', 'Restaurant linked-outlet', 'Property scope unavailable'];
+    if (cards.length !== expected.length) throw Error('Expected three Admin support cards');
+    for (const [i, card] of cards.entries()) {
+      const labels = [...card.querySelectorAll('small')].map(node => node.textContent);
+      if (!labels.includes('Ticket ' + tickets[i].id) || !labels.includes(expected[i])) {
+        throw Error('Unexpected scope for ' + tickets[i].id + ': ' + labels.join(' | '));
+      }
+    }
+  }
+  const verdict = document.getElementById('verdict');
+  checkScopeLabels().then(() => { verdict.textContent = 'PASS'; })
+    .catch(error => { verdict.textContent = 'FAIL ' + error.message; });
+</script>
+</html>

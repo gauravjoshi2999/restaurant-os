@@ -1,0 +1,115 @@
+name: H01 same-source legacy host continuity review
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-legacy-host-continuity.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    env:
+      CANDIDATE_SHA: 5aee76fde8a67c40cd45c6c30311d4ae5bb15650
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate-source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-legacy-cold-bridge-037545fe5639e90f168fd113db17a497599e3844
+          run-id: 48549535866
+          github-token: ${{ github.token }}
+          path: prior-bridge
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-biteos-address-REVIEW-ONLY-81c8955dfa6e9366dc89643cb0979efe583d9f65
+          run-id: 48983025472
+          github-token: ${{ github.token }}
+          path: biteos-review
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-backend-REVIEW-ONLY-78a3942b593abcaaa5beade9ccf4ddafea048c89
+          run-id: 48994651155
+          github-token: ${{ github.token }}
+          path: backend-review
+      - name: Compose current-source legacy host profile, offline
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate-source rev-parse HEAD)" = "$CANDIDATE_SHA"
+          env -u BITE_VERIFIED_PAGES_ORIGIN BITE_DEPLOY_SHA="$CANDIDATE_SHA" python3 candidate-source/scripts/build_static_site.py
+          PYTHONPATH=candidate-source/scripts python3 - <<'PY'
+          import os,sys
+          import h01_first_release_baseline as package
+          package.BASE=os.environ["CANDIDATE_SHA"]
+          sys.argv=["review","--source","candidate-source/dist/site","--prior","prior-bridge","--out","artifacts/h01-legacy-host-continuity"]
+          package.main()
+          PY
+      - name: Compare same-source profiles and verify backend artifact custody, no app execution
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,zipfile
+          from pathlib import Path
+          sha=lambda b:hashlib.sha256(b).hexdigest()
+          candidate=os.environ["CANDIDATE_SHA"]
+          out=Path("artifacts/h01-legacy-host-continuity")
+          def checked(root,pin):
+              m=json.loads((root/"baseline-review-manifest.json").read_text())
+              archive=root/"BITE-H01-baseline-REVIEW-ONLY.zip"
+              assert m["source_sha"]==candidate and m["release_authorized"] is False and m["accepted_fallback"] is False
+              assert m["archive_sha256"]==sha(archive.read_bytes())
+              if pin:assert m["archive_sha256"]==pin
+              with zipfile.ZipFile(archive) as z:
+                  assert z.testzip() is None and sorted(z.namelist())==sorted(m["files"])
+                  result={p:z.read(p) for p in z.namelist()}
+              assert all(sha(result[p])==digest for p,digest in m["files"].items())
+              return m,result
+          lm,legacy=checked(out,None)
+          nm,new=checked(Path("biteos-review"),"87a99d0cddab36781e9f86c673a7bf45992855cc985164eaaaa0658fce8a20c7")
+          assert len(legacy)==1358 and len(new)==1360
+          assert set(new)-set(legacy)=={"index.html","_redirects"} and not set(legacy)-set(new)
+          base="restaurant-os/"
+          ns=base+"__bite_release/"+candidate+"/"
+          allowed={base+p for p in ("index.html","customer.html","sitemap.xml","robots.txt","assets/bite-direct-order.js","assets/owner-hotel-accounts.js")}
+          allowed|={ns+p for p in ("assets/bite-direct-order.js","assets/owner-hotel-accounts.js")}
+          changed=[]
+          for p,raw in legacy.items():
+              if raw==new[p]:continue
+              assert p in allowed, "Unexpected non-host difference: "+p
+              expected=raw.decode("utf-8").replace("https://gauravjoshi2999.github.io/restaurant-os/","https://biteos.pages.dev/restaurant-os/")
+              for entry in ("customer","delivery"):
+                  path="https://biteos.pages.dev/restaurant-os/"+entry
+                  expected=expected.replace(path+".html",path)
+              if p==base+"robots.txt":expected+="\nDisallow: /restaurant-os/delivery\nDisallow: /restaurant-os/$\n"
+              assert expected.encode("utf-8")==new[p], "Not an exact host-profile delta: "+p
+              changed.append(p)
+          assert {base+"index.html",base+"customer.html",ns+"assets/bite-direct-order.js",ns+"assets/owner-hotel-accounts.js"}.issubset(changed)
+          # Distinct origins only; never replace bytes of a version namespace on the same host.
+          assert lm["retained_old_immutable_files"]==nm["retained_old_immutable_files"]==670
+          assert lm["legacy_aliases"]==nm["legacy_aliases"]==190
+          assert new["_redirects"]==b"/ /restaurant-os/customer 302\n"
+          br=Path("backend-review")
+          bm=json.loads((br/"review-manifest.json").read_text())
+          ba=br/"BITE-H01-BACKEND-REVIEW-ONLY.zip"
+          assert sha(ba.read_bytes())=="ac970f347e6b50b387f4744533919c3ccb1609b2bb82564333128c8e9b9c800e"
+          assert bm["candidate_sha"]==candidate and bm["release_authorized"] is False and bm["production_mutation"] is False and len(bm["files"])==20
+          with zipfile.ZipFile(ba) as z:
+              assert z.testzip() is None and sorted(z.namelist())==sorted([*bm["files"],"deno.lock","review-manifest.json"])
+              assert z.read("review-manifest.json")== (br/"review-manifest.json").read_bytes()
+              assert sha(z.read("deno.lock"))==bm["dependency_lock_sha256"]=="4bd0bc1a0849bddb63f7225f19913ba947f1d3750e805a515f250d5b7c01d6c4"
+              assert all(sha(z.read(p))==v["sha256"] for p,v in bm["files"].items())
+          result={"candidate_sha":candidate,"legacy_origin":"https://gauravjoshi2999.github.io","new_origin":"https://biteos.pages.dev","legacy_review_archive_sha256":lm["archive_sha256"],"biteos_review_archive_sha256":nm["archive_sha256"],"backend_review_archive_sha256":sha(ba.read_bytes()),"host_only_changed_paths":sorted(changed),"unchanged_shared_paths":len(legacy)-len(changed),"legacy_files":len(legacy),"new_files":len(new),"same_source_host_profile":True,"same_host_namespace_swap_allowed":False,"application_rollback_accepted":False,"host_failover_live":False,"release_authorized":False,"old_suites_rerun":0,"production_mutation":False}
+          (out/"host-continuity-review.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
+          print("H01_SAME_SOURCE_HOST_CONTINUITY_REVIEW_PASS",json.dumps(result,sort_keys=True),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h01-legacy-host-continuity-REVIEW-ONLY-${{ github.sha }}
+          path: artifacts/h01-legacy-host-continuity/
+          if-no-files-found: error
+          retention-days: 14

@@ -268,7 +268,7 @@ try:
   for method,verified in [('Cash',False),('UPI',False),('UPI',True)]:
    c,p,f=open_case(browser);fill(f);raw_id(f);f.locator('[name=advance_amount]').fill('100');f.locator('[name=advance_method]').select_option(method)
    if method=='UPI':f.locator('[name=advance_account]').fill('Owner second account')
-   if verified:f.locator('[name=advance_verified]').check();f.locator('[name=advance_reference]').fill('SYNTHETIC-RECEIPT')
+   if verified:f.locator('[name=advance_reference]').fill('SYNTHETIC-RECEIPT');f.locator('[name=advance_verified]').check()
    review(f);text=f.locator('.bh-review').inner_text()
    check(method in text and(method=='Cash'or('Verified receipt'if verified else'Pending receipt verification')in text),'Review states cash or the actual verification status')
    lines=f.locator('.bh-review-line');check(lines.count()==3,'H10 separate quote, advance and pending receipt rows')

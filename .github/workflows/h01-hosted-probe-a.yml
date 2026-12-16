@@ -1,0 +1,118 @@
+name: H01 hosted synthetic Probe A verification
+on:
+  push:
+    branches: [qa/weekly-claim-order-20261210]
+    paths:
+      - '.github/workflows/h01-hosted-probe-a.yml'
+permissions:
+  contents: read
+jobs:
+  hosted-probe-a:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify public synthetic HTTPS bytes and security and cache policy
+        run: |
+          set -euo pipefail
+          PYTHONPATH=scripts python - <<'PY'
+          import hashlib,json,os
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          from urllib.request import Request, build_opener, HTTPRedirectHandler
+          from urllib.error import HTTPError
+          from h01_cloudflare_probe import build,PATHS,QR
+          origin='https://bite-h01-qa.pages.dev'
+          class LocalRedirect(HTTPRedirectHandler):
+              def redirect_request(self,req,fp,code,msg,headers,newurl):
+                  u=urlsplit(newurl)
+                  if (u.scheme,u.netloc)!=('https','bite-h01-qa.pages.dev'):
+                      raise RuntimeError('Unexpected redirect outside synthetic QA site')
+                  return super().redirect_request(req,fp,code,msg,headers,newurl)
+          opener=build_opener(LocalRedirect())
+          def get(path):
+              try:
+                  r=opener.open(Request(origin+path,headers={'User-Agent':'BITE H01 synthetic QA','Accept-Encoding':'identity'}),timeout=20)
+              except HTTPError as e:
+                  r=e
+              with r:
+                  return r.status,r.geturl(),dict((k.lower(),v) for k,v in r.headers.items()),r.read(100000)
+          expected=build('A')
+          checks=[]
+          for path,key in [('/','index.html'),('/restaurant-os/','restaurant-os/index.html'),('/restaurant-os/room-guest.html?probe=synthetic','restaurant-os/room-guest.html'),('/restaurant-os/customer.html','restaurant-os/customer.html'),('/restaurant-os/h01-probe-version.json','restaurant-os/h01-probe-version.json'),('/'+PATHS['A'],PATHS['A']),('/'+PATHS['B'],PATHS['B']),('/restaurant-os/assets/legacy-probe.js','restaurant-os/assets/legacy-probe.js'),('/robots.txt','robots.txt')]:
+              code,url,h,data=get(path)
+              assert code==200,(path,code)
+              assert data==expected[key],(path,'deployed bytes mismatch')
+              cache=h.get('cache-control','').lower()
+              if key in PATHS.values():
+                  assert 'immutable' in cache and 'max-age=31536000' in cache and 'no-store' not in cache,(path,cache)
+              else:
+                  assert 'no-store' in cache,(path,cache)
+              assert 'noindex' in h.get('x-robots-tag','').lower(),path
+              assert h.get('referrer-policy','').lower()=='no-referrer',path
+              assert h.get('x-content-type-options','').lower()=='nosniff',path
+              csp=h.get('content-security-policy','')
+              assert "connect-src 'none'" in csp and "form-action 'none'" in csp,path
+              if 'room-guest.html?' in path:
+                  assert urlsplit(url).query=='probe=synthetic',(path,url)
+              checks.append({'path':path,'status':code,'final_url':url,'sha256':hashlib.sha256(data).hexdigest(),'cache_control':cache})
+              print('PASS actual HTTPS',path,code,cache,flush=True)
+          code,url,h,data=get('/restaurant-os/__bite_release/'+'0'*40+'/assets/nonexistent.js')
+          assert code==404,('unknown asset must return 404',code)
+          print('PASS unknown immutable asset HTTP 404',flush=True)
+          report={'origin':origin,'active':'A','release_authorized':False,'checks':checks,'missing_asset_status':code,'oldSuitesRerun':0}
+          Path('artifacts/h01-hosted').mkdir(parents=True,exist_ok=True)
+          Path('artifacts/h01-hosted/http.json').write_text(json.dumps(report,indent=2)+'\n')
+          PY
+      - name: Install previously pinned Chromium tooling
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Actual Chromium synthetic QR redirect and path continuity
+        run: |
+          PYTHONPATH=scripts python - <<'PY'
+          import json
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          from playwright.sync_api import sync_playwright,expect
+          from h01_cloudflare_probe import QR
+          origin='https://bite-h01-qa.pages.dev'
+          with sync_playwright() as p:
+              browser=p.chromium.launch()
+              context=browser.new_context(service_workers='block')
+              external=[]
+              def restrict(route):
+                  if urlsplit(route.request.url).netloc!='bite-h01-qa.pages.dev' or urlsplit(route.request.url).scheme!='https':
+                      external.append(True)
+                      route.abort()
+                  else:
+                      route.continue_()
+              context.route('**/*',restrict)
+              page=context.new_page()
+              page.goto(origin+'/',wait_until='domcontentloaded',timeout=30000)
+              expect(page.locator('#result')).to_contain_text('Release A',timeout=15000)
+              page.get_by_role('link',name='Run synthetic QR path test').click()
+              expect(page.locator('#result')).to_contain_text('SYNTHETIC QR PASS',timeout=15000)
+              u=urlsplit(page.url)
+              assert u.netloc=='bite-h01-qa.pages.dev' and u.query=='probe=synthetic'
+              assert u.path in ('/restaurant-os/room-guest','/restaurant-os/room-guest.html')
+              assert u.fragment=='room-entry=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'
+              assert not external
+              report={'active':'A','final_path':u.path,'query_preserved':True,'fragment_preserved':True,'synthetic_qr_pass':True,'release_authorized':False}
+              Path('artifacts/h01-hosted/browser.json').write_text(json.dumps(report,indent=2)+'\n')
+              print('H01_HOSTED_PROBE_A_BROWSER_PASS',u.path,flush=True)
+              browser.close()
+          PY
+      - name: Retain hosted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h01-hosted-probe-a-evidence
+          path: artifacts/h01-hosted/
+          if-no-files-found: warn
+          retention-days: 14

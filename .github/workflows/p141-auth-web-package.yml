@@ -1,0 +1,53 @@
+name: P141 Auth-compatible review package
+on:
+  push:
+    branches: ['fix/h01-additional-pages-callers-20261214']
+    paths: ['.github/workflows/p141-auth-web-package.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BITE_VERIFIED_PAGES_ORIGIN: https://biteos.pages.dev
+      PYTHONPATH: scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 5ab9565de2b4ade5aa86fb7d095ca2453c733b76
+          path: candidate
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: a27badf248b04f1912128ca380b37a25524b7dc6
+          path: fallback
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-refund-web-pair-REVIEW-ONLY-ab9a4d6cc909a2beaa71253fec88333a6c9cd685
+          run-id: 49152807146
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Package only new Auth-compatible source pair
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
+          test "$(git hash-object docs/qa/p141-auth-compatible-pair-overlay-review.json)" = b272a2984bcc4e2872305124aaa538e370033add
+          test "$(git -C candidate rev-parse HEAD)" = 5ab9565de2b4ade5aa86fb7d095ca2453c733b76
+          test "$(git -C fallback rev-parse HEAD)" = a27badf248b04f1912128ca380b37a25524b7dc6
+          BITE_DEPLOY_SHA=5ab9565de2b4ade5aa86fb7d095ca2453c733b76 python3 candidate/scripts/build_static_site.py
+          BITE_DEPLOY_SHA=a27badf248b04f1912128ca380b37a25524b7dc6 python3 fallback/scripts/build_static_site.py
+          python3 scripts/p141_auth_web_pair.py prior candidate/dist/site fallback/dist/site out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p141-auth-web-pair-REVIEW-ONLY-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

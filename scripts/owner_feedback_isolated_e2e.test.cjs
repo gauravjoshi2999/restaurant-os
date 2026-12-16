@@ -12,7 +12,7 @@ const {stripTypeScriptTypes} = require('node:module');
 const file = path.join(__dirname, '..', 'supabase', 'functions', 'bite-owner-feedback', 'index.ts');
 const ts = fs.readFileSync(file, 'utf8');
 assert.match(ts, /Deno\.serve\(/, 'Test must execute the actual versioned handler');
-const js = stripTypeScriptTypes(ts.replace(/^import\s+["']jsr:[^\n]+;\s*/m, ''));
+const js = stripTypeScriptTypes(ts.replace(/^import .*;$/gm, ''));
 
 function fixture({insertFailure = false} = {}) {
   const rows = [];
@@ -41,6 +41,7 @@ function fixture({insertFailure = false} = {}) {
     return new Response('', {status: 201});
   }
   const sandbox = {
+    ...require('../supabase/functions/_shared/bite-web-origin.mjs'),
     Deno: {env: {get(name) {return name === 'SUPABASE_SECRET_KEYS' ? JSON.stringify({default: secret}) : '';}},
       serve(fn) {handler = fn;}},
     Request, Response, AbortSignal, TextEncoder, crypto: webcrypto, URL,

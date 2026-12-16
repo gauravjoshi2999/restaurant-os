@@ -1,0 +1,41 @@
+name: H01 biteos public ownership probe
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-biteos-host-proof.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify exact public synthetic ownership files and safety headers
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,urllib.request
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs):
+                  raise RuntimeError("Unexpected redirect")
+          opener=urllib.request.build_opener(NoRedirect)
+          origin="https://biteos.pages.dev"
+          files={
+              "/":"1b2c78ccea7a636fd75b77b0066cce6b696094e43a562952b7398f23c49925fa",
+              "/h01-host-proof.txt":"1b89f4df763a1a9bdb460ab3ad5ed863a0fc97ed53fb023435c1e1dbc2c610ba",
+              "/robots.txt":"331ea9090db0c9f6f597bd9840fd5b171830f6e0b3ba1cb24dfa91f0c95aedc1"
+          }
+          results=[]
+          for path,expected in files.items():
+              url=origin+path
+              with opener.open(url,timeout=20) as r:
+                  raw=r.read(4097)
+                  assert r.status==200 and r.geturl()==url and len(raw)<=4096,path
+                  assert hashlib.sha256(raw).hexdigest()==expected,"Unexpected probe bytes: "+path
+                  assert "noindex" in r.headers.get("X-Robots-Tag","").lower(),path
+                  assert "no-store" in r.headers.get("Cache-Control","").lower(),path
+                  assert r.headers.get("Referrer-Policy","").lower()=="no-referrer",path
+                  assert r.headers.get("X-Content-Type-Options","").lower()=="nosniff",path
+                  results.append(path)
+          print("H01_BITEOS_PUBLIC_PROBE_PASS",json.dumps({"origin":origin,"paths":results,"scope":"synthetic static host proof only","release_authorized":False,"old_suites_rerun":0},sort_keys=True))
+          PY

@@ -96,3 +96,36 @@ test('new Cashfree checkout hides old-checkout cancellation during gateway hando
  assert.equal(t.get('quickCancelCheckout').classList.contains('hidden'),false,
   'Recovery actions remain available if the provider returns without a confirmed payment');
 });
+
+test('P082 expired session leaves native notification unconsumed until authorized login',async()=>{
+ const t=nativeOrderAction(),plugin=t.ctx.window.Capacitor.Plugins.BiteOwnerPush,consume=plugin.consumeOrderAction;let reads=0;
+ plugin.consumeOrderAction=async()=>{reads++;return consume();};const user=t.ctx.currentUser;
+ t.ctx.currentUser=null;await t.ctx.handlePendingNativeOwnerAction();assert.equal(reads,0);assert.equal(t.operations.length,0);
+ t.ctx.currentUser=user;await t.ctx.handlePendingNativeOwnerAction();assert.equal(reads,1);assert.equal(t.operations.length,1);assert.deepEqual(t.tabs,['Accepted']);
+});
+test('P082 native paid action cannot cross a changed actor during intent retrieval',async()=>{
+ const t=nativeOrderAction(),plugin=t.ctx.window.Capacitor.Plugins.BiteOwnerPush,consume=plugin.consumeOrderAction;
+ plugin.consumeOrderAction=async()=>{const intent=await consume();t.ctx.currentUser={id:'different-actor'};return intent;};
+ await t.ctx.handlePendingNativeOwnerAction();assert.equal(t.operations.length,0);assert.deepEqual(t.tabs,[]);
+});
+test('P082 native action refuses a changed role or restaurant during order refresh',async()=>{
+ for(const changed of ['role','restaurant']){
+  const t=nativeOrderAction();t.ctx.loadCloudData=async()=>{if(changed==='role')t.ctx.access.role='staff';else t.ctx.access.restaurantId='foreign-restaurant';};
+  await t.ctx.handlePendingNativeOwnerAction();assert.equal(t.operations.length,0);assert.deepEqual(t.tabs,[]);
+ }
+});
+test('P082 native action suppresses stale success navigation after committed RPC and session change',async()=>{
+ const t=nativeOrderAction(),rpc=t.ctx.sb.rpc;const messages=[];t.ctx.showOrderLiveToast=m=>messages.push(m);
+ t.ctx.sb.rpc=async(...args)=>{const result=await rpc(...args);t.ctx.currentUser=null;return result;};
+ await t.ctx.handlePendingNativeOwnerAction();assert.equal(t.operations.length,1);assert.deepEqual(t.tabs,[]);assert.deepEqual(messages,[]);
+});
+test('P082 unpaid approval tap waits for login and drops an obsolete scoped refresh',async()=>{
+ const t=nativeOrderAction(),plugin=t.ctx.window.Capacitor.Plugins.BiteOwnerPush;let reads=0,refreshes=0,pages=0;
+ plugin.consumeApprovalOpen=async()=>{reads++;return {intent_id:t.orderId,restaurant_id:t.ctx.access.restaurantId};};
+ t.ctx.window.BiteOwnerConfirmations={refresh:async()=>{refreshes++;}};t.ctx.showPage=async()=>{pages++;};
+ const user=t.ctx.currentUser;t.ctx.currentUser=null;await t.ctx.handlePendingNativeApprovalOpen();assert.equal(reads,0);
+ t.ctx.currentUser=user;t.ctx.loadCloudData=async()=>{t.ctx.currentUser={id:'different-actor'};};
+ await t.ctx.handlePendingNativeApprovalOpen();assert.equal(reads,1);assert.equal(pages,0);assert.equal(refreshes,0);assert.deepEqual(t.tabs,[]);assert.equal(t.operations.length,0);
+ t.ctx.currentUser=user;t.ctx.loadCloudData=async()=>{};
+ await t.ctx.handlePendingNativeApprovalOpen();assert.equal(reads,2);assert.equal(pages,1);assert.equal(refreshes,1);assert.deepEqual(t.tabs,['new']);assert.equal(t.operations.length,0);
+});

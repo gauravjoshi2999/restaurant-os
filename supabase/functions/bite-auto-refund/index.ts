@@ -1,15 +1,11 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 import {observePendingCheckouts} from "./checkout-observation.mjs";
+import {webOrigin, rejectOrigin, LEGACY_ORIGIN} from "../_shared/bite-web-origin.mjs";
 
 // Automatic refund processing is strictly opt-in through bite_operations_config.
 // All eligibility is created by a trusted DB order transition, NEVER by a client.
 // No legacy job is retroactively authorized.
-const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io",
- "access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version",
- "access-control-allow-methods":"POST, OPTIONS"};
-const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{
- status,headers:{...cors,"content-type":"application/json","cache-control":"no-store"}});
 const uuid=(v:unknown)=>typeof v==="string"&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(v);
 const exactMoney=(value:unknown,expected:unknown)=>
  ((typeof value==="number"&&Number.isFinite(value))||(typeof value==="string"&&/^\d+(\.\d{1,2})?$/.test(value))) &&
@@ -32,6 +28,13 @@ const allowRefund=(job:any,order:any,intent:any,ledger:any,config:any)=>{
   typeof job.provider_refund_id==="string"&&/^bite_rf_[0-9a-f]{32}$/.test(job.provider_refund_id);
 };
 Deno.serve(async(req:Request)=>{
+ const origin=webOrigin(req,Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN"));
+ if(!origin)return rejectOrigin();
+ const cors={"access-control-allow-origin":origin,"vary":"Origin",
+  "access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version",
+  "access-control-allow-methods":"POST, OPTIONS"};
+ const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{
+  status,headers:{...cors,"content-type":"application/json","cache-control":"no-store"}});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
  if(Number(req.headers.get("content-length")||0)>2048)return json({error:"Request too large"},413);
@@ -43,6 +46,8 @@ Deno.serve(async(req:Request)=>{
   if(!body||!["run","drain","preflight"].includes(body.action))return json({error:"Invalid action"},400);
   // Signed diagnostic is read-only and valid even while the refund rollout is
   // OFF. This is not available through the customer's authenticated "run".
+  // The scheduled dispatcher is never a Pages browser action.
+  if(origin!==LEGACY_ORIGIN&&body.action==="drain")return json({error:"Server dispatch required"},403);
   if(body.mode!==undefined&&!(body.action==="drain"&&["preflight","reconcile","checkout_inspect"].includes(body.mode)))
    return json({error:"Invalid mode"},400);
   const auth=req.headers.get("authorization")||"";

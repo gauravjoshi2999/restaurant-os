@@ -20,3 +20,22 @@ test('the reviewed Maharani Palace place is prefilled only for the matching hote
  const other=bookingWelcome(fixture(),{...property,address:'Different address, Rajasthan'},'s1');
  assert.equal(new URL(other.map).pathname,'/maps/search/');
 });
+
+test('P029 manual welcome launch never claims delivery, refuses opt-out and offers copy when launch throws',()=>{
+ const {requestBookingWhatsApp}=globalThis.BiteHospitality,w=fixture(),draft=bookingWelcome(w,p,'s1'),before=JSON.stringify(w);
+ let opened=[];
+ const open=(...args)=>{opened.push(args);return null;};
+ assert.throws(()=>requestBookingWhatsApp(draft,draft.map,false,open),/permission/);
+ assert.throws(()=>requestBookingWhatsApp({...draft,phone:'invalid'},draft.map,true,open),/number/);
+ assert.throws(()=>requestBookingWhatsApp(draft,'https://evil.example/maps',true,open),/Google Maps/);
+ assert.equal(opened.length,0);
+ assert.equal(requestBookingWhatsApp(draft,draft.map,true,open),'requested_not_confirmed');
+ assert.equal(opened.length,1);
+ const [url,target,features]=opened[0],u=new URL(url);
+ assert.equal(u.origin,'https://wa.me');assert.equal(u.pathname,'/919876543210');
+ assert.equal(u.searchParams.get('text'),bookingWelcomeText(draft,draft.map));
+ assert.equal(target,'_blank');assert.equal(features,'noopener,noreferrer');
+ assert.doesNotMatch(u.searchParams.get('text'),/9999/);
+ assert.equal(requestBookingWhatsApp(draft,draft.map,true,()=>{throw Error('blocked');}),'manual_copy');
+ assert.equal(JSON.stringify(w),before);
+});

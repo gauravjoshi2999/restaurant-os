@@ -1,0 +1,27 @@
+name: Refund detail visibility delta
+on:
+  push:
+    branches: [fix/h01-additional-pages-callers-20261214]
+    paths:
+      - 'assets/owner-pro-restaurant.js'
+      - 'assets/super-admin-workspace.js'
+      - 'scripts/refund_detail_visibility_delta.test.cjs'
+      - '.github/workflows/refund-detail-visibility-delta.yml'
+permissions:
+  contents: read
+jobs:
+  refund-detail-delta:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: New refund visibility and safe detail refresh only
+        run: |
+          node --check assets/owner-pro-restaurant.js
+          node --check assets/super-admin-workspace.js
+          node --test scripts/refund_detail_visibility_delta.test.cjs

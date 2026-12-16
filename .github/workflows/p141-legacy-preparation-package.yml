@@ -1,0 +1,40 @@
+name: P141 legacy consent preparation package
+on:
+  push:
+    branches: ['fix/h01-additional-pages-callers-20261214']
+    paths: ['.github/workflows/p141-legacy-preparation-package.yml']
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: b42dd2332d7aa6da32dbb072b005f4d3d135a69c
+          path: legacy
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: c57faee3228c77542c5b89d89779635adb6d26a8
+          path: preparation
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Package only current legacy preparation source and exact fallback
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
+          BITE_DEPLOY_SHA=b42dd2332d7aa6da32dbb072b005f4d3d135a69c python3 legacy/scripts/build_static_site.py
+          BITE_DEPLOY_SHA=c57faee3228c77542c5b89d89779635adb6d26a8 python3 preparation/scripts/build_static_site.py
+          python3 scripts/p141_legacy_preparation_package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: p141-legacy-preparation-REVIEW-ONLY-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

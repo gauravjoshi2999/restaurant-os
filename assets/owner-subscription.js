@@ -8,15 +8,23 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const money=n=>'₹'+format.format(n);
  const empty=()=>({key:'',status:'idle',value:null,loadedAt:0});
- let sandboxPanel=null,paidPanel=null,sandboxCashfree=null,suspendedPlans=null;
+ let sandboxPanel=null,paidPanel=null,historyPanel=null,sandboxCashfree=null,suspendedPlans=null;
  let ctx,usage=empty(),catalog=empty(),generation=0,dialog=null,menu=null,opener=null,tab='usage',cycle='year';
+ const trialPending=new Set();
  const doc=()=>root.document;
+ function eligibleTrial(data,propertyId){const q=data?.staging_setup,o=q?.trial_offer;return data?.status==='not_enrolled'&&q?.property_id===propertyId&&q?.trial_enrollment_available===true&&q?.purchase_enabled===false&&['approved','not_required'].includes(q.mapping)&&o?.version==='approved_trial_v1'&&o.days===30&&o.pos_bill_limit===300&&o.room_limit===15&&o.amount_paise===0;}
  function owner(){
   const access=ctx?.getAccess(),user=ctx?.getUser(),property=access?.property;
   return access?.role==='owner'&&property?.role==='owner'&&user?.id&&property?.id?{property,key:user.id+':'+property.id}:null;
  }
  function normalize(data){
-  if(data?.status==='not_enrolled')return {status:data.status};
+  if(data?.staging_setup!==undefined){
+   const setup=data.staging_setup;
+   if(setup?.version!==1||typeof setup.property_id!=='string'||!['not_required','approved','pending_review','not_mapped','review_required'].includes(setup.mapping)||
+    !['trial','paid','expired','not_enrolled','not_started','limit_reached','review_required'].includes(setup.entitlement)||typeof setup.new_pos_entitlement!=='boolean'||setup.purchase_enabled!==false)throw Error('Invalid staging entitlement status');
+  }
+  if(data?.status==='not_enrolled'&&!data.staging_setup)return {status:data.status};
+  if(['not_enrolled','not_started'].includes(data?.status))return {status:data.status,staging_setup:data.staging_setup};
   if(!['trial','expired'].includes(data?.status)||typeof data.ends_at!=='string'||!Number.isFinite(Date.parse(data.ends_at))||
    !['pos_bills_used','pos_bill_limit','pos_bills_remaining','active_rooms','room_limit'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0))throw Error('Trial usage unavailable');
   return data;
@@ -55,7 +63,9 @@
    const {data,error}=await Promise.race([ctx.sb.rpc('bite_property_trial_usage',{p_property:scope.property.id}),deadline]);
    if(error)throw error;
    if(version!==generation||owner()?.key!==scope.key)return;
-   usage={key:scope.key,status:'ready',loadedAt:Date.now(),value:normalize(data)};
+   const value=normalize(data);
+   if(value.staging_setup&&value.staging_setup.property_id!==scope.property.id)throw Error('Property scope mismatch');
+   usage={key:scope.key,status:'ready',loadedAt:Date.now(),value};
   }catch{
    if(version!==generation||owner()?.key!==scope.key)return;
    usage={key:scope.key,status:'error',loadedAt:Date.now(),value:null};
@@ -142,6 +152,7 @@
   if(usage.status==='error')detail='<p role="status">Could not load trial usage.</p><button type="button" data-sub-retry>Retry</button>';
   if(usage.status==='ready'){
    if(data.status==='not_enrolled')detail='<p>This property has no trial yet.</p>';
+   else if(data.status==='not_started')detail='<p>The recorded trial has not started.</p>';
    else{
     const days=Math.max(1,Math.ceil((Date.parse(data.ends_at)-Date.now())/86400000));
     const expired=data.status==='expired'||Date.parse(data.ends_at)<=Date.now();
@@ -151,7 +162,28 @@
      (!expired&&property.business_type!=='hotel'?'<p>'+format.format(data.pos_bills_remaining)+' POS bills left</p>':'')+'</section>';
    }
   }
+  if(usage.status==='ready'&&data.staging_setup){
+   const setup=data.staging_setup;
+   const mapping={not_required:'Hotel only — outlet mapping not required',approved:'Approved and linked',pending_review:'Awaiting separate Admin review',not_mapped:'No approved outlet linked',review_required:'Mapping requires review'}[setup.mapping];
+   const entitlement={trial:'Recorded trial allowance',paid:'Verified paid allowance',expired:'Recorded entitlement expired',not_enrolled:'Not enrolled',not_started:'Not started',limit_reached:'Allowance exhausted',review_required:'Entitlement requires review'}[setup.entitlement];
+   detail+='<section class="bs-usage"><h3>Setup readiness (staging)</h3><dl><div><dt>Property / outlet</dt><dd>'+esc(mapping)+'</dd></div><div><dt>Entitlement</dt><dd>'+esc(entitlement)+'</dd></div></dl><p>'+ (setup.new_pos_entitlement?'POS entitlement and mapping confirmed; other operational checks still apply.':'New POS allowance / mapping not confirmed. Do not issue a new bill from this status.')+'</p><p>New subscription purchases are not enabled in staging. Existing-stay checkout is separate.</p></section>';
+   if(eligibleTrial(data,property.id))detail+='<section class="bs-usage"><h3>Approved free trial</h3><p>30 days · 300 POS bills · 15 active rooms · ₹0. Start once; no automatic renewal or payment.</p><button class="bs-primary" type="button" data-sub-start-trial'+(trialPending.has(owner()?.key)?' disabled':'')+'>Review and start free trial</button></section>';
+   return detail+'<button type="button" data-sub-tab="history">Billing history</button>';
+  }
   return detail+'<button class="bs-primary" type="button" data-sub-tab="plans">View plans</button><button type="button" data-sub-tab="history">Billing history</button>';
+ }
+ async function startTrial(){
+  const scope=owner();if(!scope||usage.key!==scope.key||usage.status!=='ready'||!eligibleTrial(usage.value,scope.property.id)||trialPending.has(scope.key))return;
+  if(!root.confirm('Start the one-time 30-day free trial for '+scope.property.name+'? 300 POS bills, 15 active rooms, ₹0. No automatic payment.'))return;
+  if(owner()?.key!==scope.key)return;
+  trialPending.add(scope.key);renderDialog();
+  try{
+   const {data,error}=await ctx.sb.rpc('bite_website_start_trial_v1',{p_property:scope.property.id,p_offer:'approved_trial_v1',p_request:root.crypto.randomUUID()});
+   if(owner()?.key!==scope.key)return;if(error)throw error;
+   const value=normalize(data);if(value.status!=='trial'||value.staging_setup?.property_id!==scope.property.id)throw Error('Trial state not confirmed');
+   generation++;usage={key:scope.key,status:'ready',loadedAt:Date.now(),value};
+  }catch{if(owner()?.key===scope.key){generation++;usage={key:scope.key,status:'error',loadedAt:0,value:null};}}
+  finally{trialPending.delete(scope.key);if(owner()?.key===scope.key)paint();}
  }
  function plansHtml(){
   if(catalog.status==='error')return '<p role="status">Could not load subscription plans.</p><button type="button" data-sub-catalog-retry>Retry</button>';
@@ -301,7 +333,7 @@
   const picker=area.querySelector('select'),pay=area.querySelector('[data-paid-pay]'),check=area.querySelector('[data-paid-check]'),retry=area.querySelector('[data-paid-refresh]');
   const current=()=>paidPanel===area&&owner()?.key===scope.key&&tab==='plans'&&(dialog?.open||suspendedPlans===dialog);
   const key='bite_paid_subscription:'+scope.key;
-  let state=null,available=false,busy=false,pending=null,options=[];
+  let state=null,available=false,busy=false,pending=null,options=[],lastPaidReadAt=0;
   try{pending=JSON.parse(root.localStorage.getItem(key)||'null');}catch{}
   function remember(value){
    pending=value;
@@ -330,8 +362,10 @@
    check.hidden=!pending?.attempt_id;
    for(const button of [pay,check,retry])button.disabled=busy;
   }
-  async function load(){
-   available=false;paintPaid();
+  async function load(automatic=false){
+   lastPaidReadAt=Date.now();
+   const selected=picker.value,previousAttempt=pending?.attempt_id;
+   if(!automatic){available=false;paintPaid();}
    const result=await call('bite-paid-subscription-verify','status');
    if(!current())return;
    state=result.subscription;
@@ -343,7 +377,9 @@
    }else if(pending?.attempt_id)remember(null);
    options=paidOffers(state,catalog.value,scope.property.business_type);
    picker.replaceChildren(...options.map(o=>new Option(offerName(o)+' · '+money(o.amount_paise/100)+(o.extra_pos_bills?' / '+o.extra_pos_bills+' bills':o.billing_months===12?' / year':' / month'),o.offer_code)));
-   message.textContent=state.pending_other_owner?'An existing checkout needs the initiating Owner.':pending?'A previous payment is saved. Continue or check payment.':available?'Choose a plan. The displayed amount is the final payable price.':'New paid purchases are currently unavailable.';
+   if(options.some(o=>o.offer_code===selected))picker.value=selected;
+   message.textContent=state.pending_other_owner?'An existing checkout needs the initiating Owner.':pending?'A previous payment is saved. Continue or check payment.':previousAttempt&&automatic?'Previous checkout is no longer pending. See the recorded plan status; do not infer payment success from this alone.':available?'Choose a plan. The displayed amount is the final payable price.':'New paid purchases are currently unavailable.';
+   if(automatic)message.textContent+=' · Bite status refreshed '+dateFormat.format(new Date())+' IST. Provider confirmation is separate.';
    paintPaid();
   }
   async function verify(){
@@ -394,6 +430,13 @@
   pay.addEventListener('click',()=>void run(checkout));
   check.addEventListener('click',()=>void run(verify));
   retry.addEventListener('click',()=>void run(load));
+  // Only read the existing owner-scoped status endpoint automatically. Never
+  // initiate checkout, verify against the provider or grant a plan on a timer.
+  area._biteRefreshRecordedStatus=()=>{
+   if(!current()||!dialog?.open||suspendedPlans===dialog||!area.isConnected||busy||doc()?.visibilityState!=='visible'||root.navigator?.onLine===false||
+      doc()?.activeElement===picker||Date.now()-lastPaidReadAt<10000)return;
+   void run(()=>load(true));
+  };
   // Start after the dialog and panel are mounted.
   Promise.resolve().then(()=>run(load));
   return area;
@@ -413,13 +456,113 @@
   }
   return sandboxCashfree;
  }
+ // Billing history is a read-only projection of the canonical paid ledger.
+ // Downloading a previously verified receipt never creates a payment or bill.
+ function normalizeReceiptHistory(data,propertyId){
+  const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+  const validDate=v=>typeof v==='string'&&Number.isFinite(Date.parse(v));
+  if(data?.version!==1||data.property_id!==propertyId||typeof data.has_more!=='boolean'||!Array.isArray(data.receipts)||
+     data.receipts.length>20||(data.has_more&&data.receipts.length!==20))throw Error('Receipt history unavailable');
+  const seen=new Set();
+  for(const r of data.receipts){
+   if(!r||typeof r.receipt_id!=='string'||!uuid.test(r.receipt_id)||seen.has(r.receipt_id)||
+      !offerCodes.includes(r.offer_code)||r.currency!=='INR'||!Number.isSafeInteger(r.amount_paise)||r.amount_paise<=0||
+      !validDate(r.verified_at)||!((r.starts_at===null&&r.ends_at===null)||
+       (validDate(r.starts_at)&&validDate(r.ends_at)&&Date.parse(r.ends_at)>Date.parse(r.starts_at))))
+    throw Error('Receipt history requires review');
+   seen.add(r.receipt_id);
+  }
+  return data;
+ }
+ function receiptOfferName(code){
+  return ({starter_year:'Starter - annual',plus_month:'Plus - monthly',plus_year:'Plus - annual',pro_month:'Pro - monthly',pro_year:'Pro - annual',pos_recharge_500:'POS recharge - 500 bills'})[code]||'Subscription';
+ }
+ function receiptPeriod(r){
+  return r.starts_at&&r.ends_at?dateFormat.format(new Date(r.starts_at))+' - '+dateFormat.format(new Date(r.ends_at))+' IST':
+   r.offer_code==='pos_recharge_500'?'POS recharge (no new plan term)':'Plan term not recorded; contact support.';
+ }
+ function receiptText(r,propertyName){
+  return ['BITE - Payment receipt (not a tax invoice)','Property: '+String(propertyName||'').replace(/[\r\n]/g,' '),
+   'Receipt ID: '+r.receipt_id,'Payment: Verified','Offer: '+receiptOfferName(r.offer_code),
+   'Amount: INR '+(r.amount_paise/100).toFixed(2),'Verified at: '+dateFormat.format(new Date(r.verified_at))+' IST',
+   'Term: '+receiptPeriod(r),'Copy of the existing Bite receipt. No new payment or usage recorded.'].join('\n');
+ }
+ function paidHistory(scope){
+  const area=doc().createElement('section');
+  area.className='bh-subscription-purchase';
+  area.setAttribute('aria-label','Verified subscription receipts');
+  area.innerHTML='<p role="status" data-history-status>Loading verified receipts…</p><div data-history-rows></div><div class="bh-actions"><button type="button" data-history-latest>Latest / refresh</button><button type="button" data-history-older hidden>Older receipts</button></div>';
+  const status=area.querySelector('[data-history-status]'),list=area.querySelector('[data-history-rows]'),
+   latest=area.querySelector('[data-history-latest]'),older=area.querySelector('[data-history-older]');
+  const current=()=>historyPanel===area&&owner()?.key===scope.key&&tab==='history'&&dialog?.open&&area.isConnected;
+  let page=null,cursor=null,busy=false,lastReadAt=0;
+  const stamp=v=>dateFormat.format(new Date(v))+' IST';
+  function paint(){
+   if(!current())return;
+   latest.disabled=busy;
+   older.hidden=!page?.has_more;
+   older.disabled=busy;
+   if(!page)return;
+   list.innerHTML=page.receipts.length?page.receipts.map(r=>
+    '<article class="bh-subscription-purchase"><h3>'+esc(receiptOfferName(r.offer_code))+'</h3><p><strong>'+esc(money(r.amount_paise/100))+'</strong> · Payment verified</p><p>Verified: '+esc(stamp(r.verified_at))+'</p><p>'+esc(receiptPeriod(r))+'</p><small>Receipt ID: '+esc(r.receipt_id)+'</small><div class="bh-actions"><button type="button" data-history-download="'+esc(r.receipt_id)+'">Download receipt</button></div></article>').join(''):
+    '<p>No verified paid receipts'+(cursor?' on this page':' for this property')+'. Pending or failed payments are not receipts.</p>';
+  }
+  async function load(next=null,automatic=false){
+   if(!current()||busy)return;
+   busy=true;lastReadAt=Date.now();
+   if(!automatic)status.textContent='Loading verified receipts…';
+   latest.disabled=true;older.disabled=true;
+   try{
+    const result=await ctx.sb.rpc('bite_owner_subscription_receipt_history_v1',{
+     p_property:scope.property.id,p_before_at:next?.at??null,p_before_id:next?.id??null});
+    if(!current())return;
+    if(result.error)throw result.error;
+    const loaded=normalizeReceiptHistory(result.data,scope.property.id);
+    const changed=JSON.stringify(page)!==JSON.stringify(loaded)||JSON.stringify(cursor)!==JSON.stringify(next);
+    page=loaded;cursor=next;
+    if(changed)paint();
+    status.textContent='Verified receipts · Updated '+stamp(new Date().toISOString());
+   }catch{
+    // Fail closed: revoked/expired access or a malformed response must not
+    // leave previously loaded financial records downloadable in this view.
+    if(current()){page=null;cursor=null;list.replaceChildren();status.textContent='Verified receipt history is unavailable. Refresh to try again.';}
+   }finally{busy=false;if(current()){latest.disabled=false;older.hidden=!page?.has_more;older.disabled=false;}}
+  }
+  latest.addEventListener('click',()=>void load(null));
+  older.addEventListener('click',()=>{
+   const last=page?.receipts?.[page.receipts.length-1];
+   if(page?.has_more&&last)void load({at:last.verified_at,id:last.receipt_id});
+  });
+  list.addEventListener('click',e=>{
+   const button=e.target.closest('[data-history-download]');
+   if(!button||!current())return;
+   const r=page?.receipts?.find(x=>x.receipt_id===button.dataset.historyDownload);
+   if(!r)return;
+   try{
+    const blob=new root.Blob([receiptText(r,scope.property.name)],{type:'text/plain;charset=utf-8'});
+    const url=root.URL.createObjectURL(blob),a=doc().createElement('a');
+    a.href=url;a.download='BITE-receipt-'+r.receipt_id+'.txt';a.hidden=true;doc().body.append(a);
+    try{a.click();status.textContent='Receipt download requested. Reprint the same receipt without paying again.';}
+    finally{a.remove();root.setTimeout(()=>root.URL.revokeObjectURL(url),60000);}
+   }catch{status.textContent='Download unavailable on this device. The original receipt remains unchanged.';}
+  });
+  area._biteRefreshReceiptHistory=()=>{
+   if(!current()||busy||cursor||doc()?.visibilityState!=='visible'||root.navigator?.onLine===false||Date.now()-lastReadAt<10000)return;
+   void load(null,true);
+  };
+  Promise.resolve().then(()=>load(null));
+  return area;
+ }
  function renderDialog(){
   const scope=owner();if(!dialog||!scope)return;
+  if(tab==='plans'&&usage.key===scope.key&&usage.value?.staging_setup?.purchase_enabled===false)tab='usage';
   dialog.querySelector('h2').textContent=tab==='plans'?'Choose a plan':tab==='history'?'Billing history':'Subscription & usage';
   dialog.querySelector('[data-sub-property-name]').textContent=scope.property.name;
   dialog.querySelector('[data-sub-back]').hidden=tab==='usage';
   const body=dialog.querySelector('[data-sub-content]');
-  body.innerHTML=tab==='plans'?plansHtml():tab==='history'?'<p>Paid subscription receipts are currently unavailable.</p>':usageHtml(scope.property);
+  body.innerHTML=tab==='plans'?plansHtml():tab==='history'?'':usageHtml(scope.property);
+  historyPanel=null;
+  if(tab==='history'){historyPanel=paidHistory(scope);body.append(historyPanel);}
   if(tab==='plans'&&catalog.status==='ready'&&(doc().documentElement.dataset.biteSubscriptionSandbox==='true'||new URLSearchParams(root.location?.search).get('subscription_sandbox')==='1')){
    if(!sandboxPanel)sandboxPanel=sandboxCheckout(scope);
    body.append(sandboxPanel);
@@ -438,10 +581,11 @@
    dialog.innerHTML='<header><button type="button" data-sub-back>Back</button><button type="button" data-sub-close aria-label="Close subscription">×</button></header><h2 id="biteSubscriptionTitle"></h2><p data-sub-property-name></p><div data-sub-content></div>';
    doc().body.append(dialog);
    const panel=dialog;
-   panel.addEventListener('close',()=>{if(dialog!==panel||panel.open||suspendedPlans===panel)return;sandboxPanel=null;paidPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
+   panel.addEventListener('close',()=>{if(dialog!==panel||panel.open||suspendedPlans===panel)return;sandboxPanel=null;paidPanel=null;historyPanel=null;if(opener?.isConnected)opener.focus();opener=null;});
    dialog.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.hasAttribute('data-sub-close')){dialog.close();return;}
+    if(b.hasAttribute('data-sub-start-trial')){void startTrial();return;}
     if(b.hasAttribute('data-sub-retry')){usage.loadedAt=0;void refresh(true);renderDialog();return;}
     if(b.hasAttribute('data-sub-catalog-retry')){void loadCatalog();dialog.querySelector('h2').focus();return;}
     if(b.dataset.subCycle){cycle=b.dataset.subCycle;renderDialog();dialog.querySelector('[data-sub-cycle="'+cycle+'"]')?.focus();return;}
@@ -461,7 +605,7 @@
   void refresh();
  }
  function clear(){
-  generation++;usage=empty();catalog=empty();sandboxPanel=null;paidPanel=null;suspendedPlans=null;closeMenu();
+  generation++;usage=empty();catalog=empty();sandboxPanel=null;paidPanel=null;historyPanel=null;suspendedPlans=null;closeMenu();
   if(dialog){const panel=dialog;dialog=null;opener=null;if(panel.open)panel.close();panel.remove();}
   doc()?.getElementById('biteSubscriptionReminder')?.remove();
   const button=doc()?.getElementById('biteDesktopSubscription');if(button)button.hidden=true;
@@ -488,8 +632,12 @@
   doc().addEventListener('click',e=>{if(menu&&!menu.contains(e.target)&&!menu._focus.contains(e.target))closeMenu();});
   doc().addEventListener('keydown',e=>{if(menu&&e.key==='Escape'){const anchor=menu._focus;closeMenu();anchor.focus();}});
   root.addEventListener('resize',paintHome);
+  const refreshPaid=()=>{paidPanel?._biteRefreshRecordedStatus?.();historyPanel?._biteRefreshReceiptHistory?.();};
+  root.setInterval?.(refreshPaid,60000);
+  root.addEventListener('focus',refreshPaid);
+  doc().addEventListener('visibilitychange',()=>{if(doc().visibilityState==='visible')refreshPaid();});
  }
- const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers};
+ const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers,normalizeReceiptHistory,receiptText,eligibleTrial};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BiteOwnerSubscription=api;
 })(typeof window!=='undefined'?window:globalThis);

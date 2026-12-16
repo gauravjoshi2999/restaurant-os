@@ -1,0 +1,26 @@
+name: P141 functional release readback and public hosting observation
+on:
+  push:
+    branches: ['review/p141-readback-ecefd112*']
+    paths: ['scripts/p141_pages_readback.py', 'scripts/p141_pages_readback_delta.py', '.github/workflows/p141-pages-readback.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p141-listing-pages-REVIEW-ONLY-80a785f4cdb3acffa42ae1cc5d91b5ae9b0421c8
+          run-id: 49664513892
+          github-token: ${{ github.token }}
+          path: pair
+      - name: Test rejection of incorrect release responses
+        run: python3 scripts/p141_pages_readback_delta.py
+      - name: Observe expected first fallback on the public domain without deployment
+        run: python3 scripts/p141_pages_readback.py pair --expect fallback --observe-only

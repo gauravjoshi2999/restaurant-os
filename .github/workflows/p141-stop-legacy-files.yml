@@ -1,0 +1,45 @@
+name: P141 stop-aware legacy files only
+on:
+  push:
+    branches: ['fix/h01-additional-pages-callers-20261214']
+    paths: ['.github/workflows/p141-stop-legacy-files.yml', 'scripts/p141_stop_legacy_files.py']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  pair:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 823d0990decb5f96bc2bbc3edf1c6174ee64d8c7
+          path: candidate
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 31384756609a6bfb990a45b63472da331d6efb8b
+          path: fallback
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p141-legacy-cache-REVIEW-ONLY-b7caec00853e004262300a7b551b9614cd157c3c
+          run-id: 49330573831
+          github-token: ${{ github.token }}
+          path: prior
+      - name: Check only the changed client, paired asset paths and new archives
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          python3 scripts/p141_stop_legacy_files.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: p141-stop-legacy-REVIEW-ONLY-${{ github.sha }}
+          path: out/
+          if-no-files-found: error
+          retention-days: 7

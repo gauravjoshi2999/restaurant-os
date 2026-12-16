@@ -1,0 +1,221 @@
+{
+  "date": "2026-12-09",
+  "scope": "Reviewed remaining SQL compatibility and migration history reconciliation only; not production release or P140 private recovery",
+  "testedCommit": "675986b21561b49acb257996af0fe4701646f00f",
+  "ci": {
+    "run": 48139243161,
+    "job": 147736021914,
+    "terminal": "success",
+    "artifact": 16204246215,
+    "downloadedArtifactSha256": "5eebfd123e26db7150517750cc7750454777e93d8dea49599b4e43abefbf664b",
+    "threeNewChecks": "PASS",
+    "existingTables": 165,
+    "rollbackCatalogExact": true,
+    "beforeCatalogSha256": "7f17a4ef6747c7e841830f267c5aabd195d3b9253dee9a3a22656b9c4d86f935",
+    "afterCatalogSha256": "ccf32297efc6104a70a22599bbd22abf117919473d97d0d4d0d950fa13de4c24",
+    "oldTestsRerun": 0,
+    "realProviderCalls": 0
+  },
+  "localAdvisor": {
+    "before": {
+      "INFO": 57,
+      "WARN": 0,
+      "ERROR": 0
+    },
+    "after": {
+      "INFO": 60,
+      "WARN": 0,
+      "ERROR": 0
+    },
+    "added": [
+      "private.bite_hotel_publication_v1",
+      "private.bite_public_presence_events_v1",
+      "private.bite_restaurant_public_consent_v1"
+    ],
+    "addedFinding": "rls_enabled_no_policy",
+    "removed": 0,
+    "changed": 0,
+    "disposition": "Expected private deny-by-default; artifact catalog delta confirms no direct client grants and RLS enabled. Existing production advisor observations remain distinct."
+  },
+  "catalogDelta": {
+    "lostClientRpcContracts": 0,
+    "unexpectedAnon": 0,
+    "newUnsafeRelations": 0,
+    "newUnfixedSearchPathDefiners": 0,
+    "unsafeNewPrivateRelations": 0,
+    "serviceOnlyExposureErrors": 0
+  },
+  "migrationHistory": {
+    "method": "Authenticated production SQL BEGIN READ ONLY; compare stored statement name, version, count and SHA-256 to pinned reviewed files. Remove only the exact 65-character timeout wrapper from the stored text in the SELECT projection, not the database. Verify one occurrence directly after BEGIN for all 12; compare full normalized SHA-256. Booking and identity already exact. No migration replay or history repair.",
+    "wrapper": "SET LOCAL lock_timeout='5s';\nSET LOCAL statement_timeout='120s';\n",
+    "verified": 14,
+    "rows": [
+      {
+        "repositoryFile": "20261130021937_owner_professional_restaurant.sql",
+        "productionRecordedVersion": "20261130100646",
+        "statementCount": 1,
+        "productionRawSha256": "3d9653b94dfe8d55a82c20202bdde8ca4a651110830c3f17d897baeee6db923d",
+        "productionNormalizedSha256": "4f9fceefc15eb596e2cbe6e1831bb5c6fdc77d833fb4280a9a6d7559a92d9ce4",
+        "reviewedRepositorySha256": "4f9fceefc15eb596e2cbe6e1831bb5c6fdc77d833fb4280a9a6d7559a92d9ce4",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130021943_owner_professional_preferences.sql",
+        "productionRecordedVersion": "20261130100805",
+        "statementCount": 1,
+        "productionRawSha256": "db14a236af865401761826c9eb346c341c8cd2821247c6018b0fe810c108c57f",
+        "productionNormalizedSha256": "a71e9940caabe443b9f701eff10f1f92cfb942be5379db99b0947868f51bd03d",
+        "reviewedRepositorySha256": "a71e9940caabe443b9f701eff10f1f92cfb942be5379db99b0947868f51bd03d",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130021956_owner_professional_hotel_workflows.sql",
+        "productionRecordedVersion": "20261130100931",
+        "statementCount": 1,
+        "productionRawSha256": "62acaffb80c51bc3d589803183ba36523e8b8f45ae789b72dafcda5ebebdb62d",
+        "productionNormalizedSha256": "f69f2470a7644f959a9e9a8d77b019e7eaf691de7fa1f68c6fafc14d4114715a",
+        "reviewedRepositorySha256": "f69f2470a7644f959a9e9a8d77b019e7eaf691de7fa1f68c6fafc14d4114715a",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130022055_owner_professional_operations.sql",
+        "productionRecordedVersion": "20261130101003",
+        "statementCount": 1,
+        "productionRawSha256": "7491379ffcd820d0f7db185ed67c76bf1b10c57cc057d0ca0eec85fff2e7839b",
+        "productionNormalizedSha256": "800e8886786b272b06b0d98473eff4fdf614582d4be2931a82d3ac80f34eb89f",
+        "reviewedRepositorySha256": "800e8886786b272b06b0d98473eff4fdf614582d4be2931a82d3ac80f34eb89f",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130022549_owner_professional_support_threads.sql",
+        "productionRecordedVersion": "20261130101035",
+        "statementCount": 1,
+        "productionRawSha256": "e5e2db7d162778ba103ad896882581cf563173214f78b28540c1f1273f41c49a",
+        "productionNormalizedSha256": "7cc4c7f5a1d853d13c4e20ea1548c9492187fb1497b13e624b9e2add500d52f1",
+        "reviewedRepositorySha256": "7cc4c7f5a1d853d13c4e20ea1548c9492187fb1497b13e624b9e2add500d52f1",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130023008_owner_professional_subscription_history.sql",
+        "productionRecordedVersion": "20261130101051",
+        "statementCount": 1,
+        "productionRawSha256": "f85ca1151be9040e00fe8e154b9848e9d1b35ad05066169eb2c53caa084c8884",
+        "productionNormalizedSha256": "1778681fcaa8107d3742eb1f360fe4c901f6eabacc879d0eec658bfa468b21d4",
+        "reviewedRepositorySha256": "1778681fcaa8107d3742eb1f360fe4c901f6eabacc879d0eec658bfa468b21d4",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130023147_owner_professional_brand_assets.sql",
+        "productionRecordedVersion": "20261130101108",
+        "statementCount": 1,
+        "productionRawSha256": "31749c61f0c7d62a3001f121f4c4bbbbf7e6cbae8530b5e2a7c756d04e8d99b7",
+        "productionNormalizedSha256": "016d1229e85951957c01adbc9fdd69bec5dba97c5b83c5c8b76cbf79a0e50237",
+        "reviewedRepositorySha256": "016d1229e85951957c01adbc9fdd69bec5dba97c5b83c5c8b76cbf79a0e50237",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130024559_owner_professional_support_attachments.sql",
+        "productionRecordedVersion": "20261130101136",
+        "statementCount": 1,
+        "productionRawSha256": "f2b64fee18a357745c84ae8b7de516e3071c717e595c6be85e48be4a84c6a0ec",
+        "productionNormalizedSha256": "180ee18167d9dc032e8aaf0d68e643a218f91d469dfd5e2de2ad4f45ba366b8d",
+        "reviewedRepositorySha256": "180ee18167d9dc032e8aaf0d68e643a218f91d469dfd5e2de2ad4f45ba366b8d",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130024641_owner_professional_weekday_hours.sql",
+        "productionRecordedVersion": "20261130101154",
+        "statementCount": 1,
+        "productionRawSha256": "be1d8f1a1532c585fb40a1652fd4348e404168e3b0abcb70a27643e17c91a852",
+        "productionNormalizedSha256": "2c8629d92d67c04715ec6abb077577b152cffc334315c124fd03896dae3a6195",
+        "reviewedRepositorySha256": "2c8629d92d67c04715ec6abb077577b152cffc334315c124fd03896dae3a6195",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130030647_owner_professional_legacy_cash_reopen.sql",
+        "productionRecordedVersion": "20261130101240",
+        "statementCount": 1,
+        "productionRawSha256": "5ca6fb249934b49f677689df03606d537f1cb53c8ad4d6705b4b78f704c6dc34",
+        "productionNormalizedSha256": "15b0249fc9dd54fbac7b3c681eb3272c2b4b7734fa645020732767e5e441a222",
+        "reviewedRepositorySha256": "15b0249fc9dd54fbac7b3c681eb3272c2b4b7734fa645020732767e5e441a222",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130031435_owner_professional_delivery_zone_commands.sql",
+        "productionRecordedVersion": "20261130101256",
+        "statementCount": 1,
+        "productionRawSha256": "80fc6b56966c27fb8cadb23e6a245c9db6b94de9a93208146a8e3768cdbbd246",
+        "productionNormalizedSha256": "3b2dbe21519ea266bc6b23057f87113b16060754ed888aca0fcede8b2172ffe4",
+        "reviewedRepositorySha256": "3b2dbe21519ea266bc6b23057f87113b16060754ed888aca0fcede8b2172ffe4",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261130031921_owner_professional_restaurant_revision.sql",
+        "productionRecordedVersion": "20261130101313",
+        "statementCount": 1,
+        "productionRawSha256": "3a0a9af09e82b33bd140a161bcc7a7b07f14914dd17448062aa90bcd59d8dc25",
+        "productionNormalizedSha256": "d7f97e6e60965c77f77c304aacff74a675df5062c7f29fd5c30028f895157b0d",
+        "reviewedRepositorySha256": "d7f97e6e60965c77f77c304aacff74a675df5062c7f29fd5c30028f895157b0d",
+        "removedCharacters": 65,
+        "wrapperImmediatelyAfterBegin": true,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261202153000_customer_stay_requests.sql",
+        "productionRecordedVersion": "20261202143133",
+        "statementCount": 1,
+        "productionRawSha256": "6087692201bd2c0facbc873e688fe4daf35b354dfe9fe81a36f3c73516b8b87d",
+        "productionNormalizedSha256": "6087692201bd2c0facbc873e688fe4daf35b354dfe9fe81a36f3c73516b8b87d",
+        "reviewedRepositorySha256": "6087692201bd2c0facbc873e688fe4daf35b354dfe9fe81a36f3c73516b8b87d",
+        "removedCharacters": 0,
+        "wrapperImmediatelyAfterBegin": false,
+        "verified": true
+      },
+      {
+        "repositoryFile": "20261202160000_customer_prearrival_identity.sql",
+        "productionRecordedVersion": "20261202144403",
+        "statementCount": 1,
+        "productionRawSha256": "5fe617851145b5e8f90b5591fbded580443394e87486508cf3241990092c2807",
+        "productionNormalizedSha256": "5fe617851145b5e8f90b5591fbded580443394e87486508cf3241990092c2807",
+        "reviewedRepositorySha256": "5fe617851145b5e8f90b5591fbded580443394e87486508cf3241990092c2807",
+        "removedCharacters": 0,
+        "wrapperImmediatelyAfterBegin": false,
+        "verified": true
+      }
+    ]
+  },
+  "releaseBoundary": {
+    "mainObserved": "b42dd2332d7aa6da32dbb072b005f4d3d135a69c",
+    "noMainMerge": true,
+    "noProductionActivation": true,
+    "noProductionWrite": true,
+    "zeroAdditionalCost": true,
+    "H01": "retained",
+    "P140": "retained; not closed by synthetic rollback",
+    "G09": "retained",
+    "scopeFreeze": true,
+    "decision": "NO-GO pending independent mandatory release gates"
+  }
+}

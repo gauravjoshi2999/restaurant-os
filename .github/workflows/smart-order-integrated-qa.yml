@@ -1,0 +1,209 @@
+name: Smart Order integrated acceptance
+on:
+  push:
+    branches: [review/smart-order-experience-20261210]
+    paths:
+      - '.github/workflows/smart-order-integrated-qa.yml'
+permissions:
+  contents: read
+jobs:
+  native-eta-api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      BITE_OWNER_PRO_DISPOSABLE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Configure the disposable runner directory
+        run: printf 'BITE_STACK_DIR=%s/bite-owner-pro-ci\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.121.0
+      - name: Install locked local-only test dependency
+        run: npm ci --prefix scripts/fixtures/owner-pro-supabase --ignore-scripts --no-audit --no-fund
+      - name: Prepare empty local native Supabase (no linked project)
+        run: |
+          set -euo pipefail
+          mkdir -p "$BITE_STACK_DIR"
+          supabase --workdir "$BITE_STACK_DIR" init
+          python - <<'PY'
+          import os, pathlib, re
+          path = pathlib.Path(os.environ['BITE_STACK_DIR']) / 'supabase/config.toml'
+          source = path.read_text()
+          source = re.sub(r'^project_id = .*$', 'project_id = "bite-owner-pro-ci"', source, flags=re.M)
+          source = source.replace('# auto_expose_new_tables = true', 'auto_expose_new_tables = false')
+          source = source.replace('[db.seed]\n# If enabled, seeds the database after migrations during a db reset.\nenabled = true', '[db.seed]\n# No copied or default seed data.\nenabled = false')
+          path.write_text(source)
+          PY
+          supabase --workdir "$BITE_STACK_DIR" start -x realtime,imgproxy,postgres-meta,studio,logflare,vector,supavisor >"$RUNNER_TEMP/owner-pro-stack.log" 2>&1
+          supabase --workdir "$BITE_STACK_DIR" status -o json >"$RUNNER_TEMP/owner-pro-local-credentials.json"
+          chmod 600 "$RUNNER_TEMP/owner-pro-local-credentials.json"
+      - name: Block and prove container internet egress is denied
+        run: bash scripts/owner_pro_supabase_network.sh
+      - name: Apply catalog, reviewed migrations and pinned disposable correction candidates
+        env:
+          BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+        run: node scripts/owner_pro_supabase_bootstrap.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json"
+      - name: Install previously reviewed combined dependencies without historical tests
+        env:
+          BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+        run: node scripts/smart_order_eta_native.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json" prepare
+      - name: Run official local security advisors before ETA migration
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$BITE_OWNER_PRO_DISPOSABLE" == 1 && "$BITE_STACK_DIR" == "$RUNNER_TEMP/bite-owner-pro-ci" ]]
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
+          cd "$BITE_STACK_DIR"
+          supabase db advisors --help > "$RUNNER_TEMP/bite-advisor-help.txt"
+          grep -q -- '--local' "$RUNNER_TEMP/bite-advisor-help.txt"
+          grep -q -- '--type' "$RUNNER_TEMP/bite-advisor-help.txt"
+          grep -q -- '--level' "$RUNNER_TEMP/bite-advisor-help.txt"
+          grep -q -- '--fail-on' "$RUNNER_TEMP/bite-advisor-help.txt"
+          supabase db advisors --local --type security --level info --fail-on none > "$GITHUB_WORKSPACE/artifacts/owner-professional-supabase/advisor-before.txt" 2>&1
+      - name: Execute only new ETA migration rollback and actual API checks
+        env:
+          BITE_OWNER_PRO_EGRESS_BLOCKED: '1'
+        run: node scripts/smart_order_eta_native.mjs "$RUNNER_TEMP/owner-pro-local-credentials.json" verify
+      - name: Run official local security advisors after remaining migrations
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$BITE_OWNER_PRO_DISPOSABLE" == 1 && "$BITE_STACK_DIR" == "$RUNNER_TEMP/bite-owner-pro-ci" ]]
+          unset SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD
+          cd "$BITE_STACK_DIR"
+          supabase db advisors --local --type security --level info --fail-on none > "$GITHUB_WORKSPACE/artifacts/owner-professional-supabase/advisor-after.txt" 2>&1
+          echo "LOCAL_SECURITY_ADVISORS_CAPTURED_FOR_REVIEW"
+      - name: Preserve synthetic integration evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smart-order-native-eta-${{ github.sha }}
+          path: |
+            artifacts/owner-professional-supabase/*.json
+            artifacts/owner-professional-supabase/advisor-*.txt
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Stop and discard the isolated services
+        if: always()
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_ACTIONS" == true && "$BITE_OWNER_PRO_DISPOSABLE" == 1 && "$BITE_STACK_DIR" == "$RUNNER_TEMP/bite-owner-pro-ci" ]]
+          trap 'rm -f "$RUNNER_TEMP/owner-pro-local-credentials.json" "$RUNNER_TEMP/owner-pro-edge.pid"' EXIT
+          if [ -f "$RUNNER_TEMP/owner-pro-edge.pid" ]; then kill "$(cat "$RUNNER_TEMP/owner-pro-edge.pid")" 2>/dev/null || true; fi
+          # The runner owns this isolated stack only. Keep the egress restriction
+          # in place during cleanup; never target a linked or hosted project.
+          if ! supabase --workdir "$BITE_STACK_DIR" stop --no-backup; then
+            sleep 2
+            if ! supabase --workdir "$BITE_STACK_DIR" stop --no-backup; then
+              echo 'CLI stop failed twice; discard only the named disposable stack.'
+              names=$(docker ps -a --format '{{.Names}}')
+              while IFS= read -r name; do
+                if [[ "$name" =~ ^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$ ]]; then docker rm -f -- "$name"; fi
+              done <<< "$names"
+            fi
+          fi
+          names=$(docker ps -a --format '{{.Names}}')
+          if grep -Eq '^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$' <<< "$names"; then
+            echo 'Disposable stack containers still exist' >&2
+            exit 1
+          fi
+          volumes=$(docker volume ls --format '{{.Name}}')
+          while IFS= read -r name; do
+            if [[ "$name" =~ ^supabase_[a-zA-Z0-9_-]+_bite-owner-pro-ci$ ]]; then docker volume rm -- "$name"; fi
+          done <<< "$volumes"
+          networks=$(docker network ls --format '{{.Name}}')
+          if grep -Fxq 'supabase_network_bite-owner-pro-ci' <<< "$networks"; then
+            docker network rm supabase_network_bite-owner-pro-ci
+          fi
+
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.65.3
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/smart_order_integrated_browser.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smart-order-browser
+          path: artifacts/smart-order-browser/
+          if-no-files-found: warn
+          retention-days: 7
+  offline-ring-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 6cae765ff8ef183e1263e46d2655041abc55f1db
+          path: qa-scaffold
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Generate separate offline debug package
+        working-directory: qa-scaffold/android-app
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs=require('fs'),path=require('path');
+          const p=JSON.parse(fs.readFileSync('package.json'));
+          for(const group of ['dependencies','devDependencies'])for(const key of Object.keys(p[group]||{}))p[group][key]=p[group][key].replace(/^\^/,'');
+          fs.writeFileSync('package.json',JSON.stringify(p,null,2));
+          const config=JSON.parse(fs.readFileSync('capacitor.config.json'));
+          delete config.server;config.appId='in.bite.partner.qa';config.appName='BITE Ring QA (Offline)';
+          fs.writeFileSync('capacitor.config.json',JSON.stringify(config,null,2));
+          fs.mkdirSync('www',{recursive:true});
+          fs.writeFileSync('www/index.html',fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE,'qa/android/smart_order_ring_offline.html'),'utf8').replace('BUILD_SHA',process.env.GITHUB_SHA));
+          NODE
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci --ignore-scripts --no-audit --no-fund
+          npx --no-install cap add android
+          npx --no-install cap sync android
+          python3 patch_bite_native.py
+          python3 "$GITHUB_WORKSPACE/scripts/build_smart_order_ring_qa.py"
+          cd android
+          ./gradlew --no-daemon :app:assembleDebug
+      - name: Verify QA identity, APK signature, no internet and checksum
+        working-directory: qa-scaffold/android-app
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/debug/app-debug.apk
+          test -s "$apk"
+          aapt=$(find "$ANDROID_HOME/build-tools" -type f -name aapt | sort -V | tail -1)
+          test -x "$aapt"
+          "$aapt" dump badging "$apk" | grep "^package: name='in.bite.partner.qa'"
+          "$aapt" dump permissions "$apk" > "$RUNNER_TEMP/smart-qa-permissions.txt"
+          if grep -Fq 'android.permission.INTERNET' "$RUNNER_TEMP/smart-qa-permissions.txt"; then exit 1; fi
+          grep -Fq 'android.permission.POST_NOTIFICATIONS' "$RUNNER_TEMP/smart-qa-permissions.txt"
+          "$(dirname "$aapt")/apksigner" verify "$apk"
+          mkdir -p "$GITHUB_WORKSPACE/artifacts/smart-order-apk"
+          cp "$apk" "$GITHUB_WORKSPACE/artifacts/smart-order-apk/BITE-Ring-QA-offline.apk"
+          cd "$GITHUB_WORKSPACE/artifacts/smart-order-apk"
+          sha256sum BITE-Ring-QA-offline.apk | tee SHA256SUMS.txt
+          printf 'Candidate: %s\nSeparate debug test package only; no production login, FCM or payment.\n' "$GITHUB_SHA" > BUILD.txt
+          echo 'SMART_ORDER_OFFLINE_APK_SIGNED_DEBUG_VERIFIED'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BITE-Ring-QA-offline
+          path: artifacts/smart-order-apk/
+          if-no-files-found: error
+          retention-days: 7

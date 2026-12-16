@@ -1,0 +1,24 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../assets/owner-hotel-accounts.js'),'utf8');
+const handlers=['billAmountCents','reportRows'].map(name=>{
+ const match=source.match(new RegExp(' function '+name+'\\([^\\n]*\\)\\{[\\s\\S]*?\\n \\}'));
+ assert.ok(match,name+' actual source exists');return match[0];
+});
+const report=vm.runInNewContext(handlers.join('\n')+'\nreportRows');
+const day=(amount,closing=100)=>({day:'2026-12-01',gross_sales:amount,cash_balance:closing,online_balance:0});
+const total=days=>report({days}).at(-1);
+test('missing gross sales prevents false complete total',()=>{assert.equal(total([day(100),day(undefined)])[4],'');});
+test('null gross sales is unknown, not zero',()=>{const rows=report({days:[day(null)]});assert.equal(rows[1][4],'');assert.equal(rows.at(-1)[4],'');});
+test('malformed numeric amount stays unknown',()=>{for(const amount of [true,[100],'0x64','abc','100.001']){const rows=report({days:[day(amount)]});assert.equal(rows[1][4],'');assert.equal(rows.at(-1)[4],'');}});
+test('actual zero remains numeric zero',()=>{const rows=report({days:[day(0)]});assert.equal(rows[1][4],0);assert.equal(rows.at(-1)[4],0);});
+test('decimal money sums in integer paise',()=>assert.equal(total([day(0.1),day(0.2)])[4],0.3));
+test('valid decimal strings become numeric Excel cells',()=>{const rows=report({days:[day('100.25')]});assert.equal(rows[1][4],100.25);assert.equal(rows.at(-1)[4],100.25);});
+test('missing last closing balance is unknown, not previous closing or zero',()=>assert.equal(total([day(100,250),day(100,null)])[11],''));
+test('last closing balances are not movement totals',()=>{const out=total([day(100,250),day(150,500)]);assert.equal(out[4],250);assert.equal(out[11],500);assert.equal(out[14],0);});
+test('negative money remains valid',()=>assert.equal(total([day(100),day(-20)])[4],80));
+test('unsafe aggregate is not exported as a number',()=>assert.equal(total([day(90071992547409),day(1000)])[4],''));

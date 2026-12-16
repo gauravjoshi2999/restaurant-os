@@ -1,0 +1,43 @@
+name: H01 local Wrangler Pages review rehearsal
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-wrangler-local.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  local-pages:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: h01-first-release-baseline-REVIEW-ONLY-dfd5e16ee998ae82912a08f46fc31be1e2588140
+          run-id: 48582834666
+          github-token: ${{ github.token }}
+          path: prior-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install exact public CLI in disposable directory
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/h01-cli"
+          npm install --prefix "$RUNNER_TEMP/h01-cli" --no-audit --no-fund --save-exact wrangler@4.172.1
+          echo "H01_WRANGLER_BIN=$RUNNER_TEMP/h01-cli/node_modules/.bin/wrangler" >> "$GITHUB_ENV"
+          "$RUNNER_TEMP/h01-cli/node_modules/.bin/wrangler" --version
+      - name: Run local static Pages rehearsal (no credentials, no upload)
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: python3 scripts/h01_wrangler_local_rehearsal.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: h01-wrangler-local-review-${{ github.sha }}
+          path: artifacts/h01-wrangler-local/
+          if-no-files-found: warn
+          retention-days: 14

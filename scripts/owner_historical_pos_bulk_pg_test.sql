@@ -14,6 +14,18 @@ begin
  select count(*) into live_count from public.orders where restaurant_id=r;
  original:=jsonb_build_object('source_ref','POS-QA-01','bill_date',d-10,'customer_name','Synthetic bill label','visit_type','takeaway','guest_count',null,'bill_amount','100.05','received_amount','80.05','received_date',d-2,'payment_method','UPI','items',jsonb_build_array(jsonb_build_object('name','Synthetic tea','quantity',2,'unit_price','30.00'),jsonb_build_object('name','Synthetic snack','quantity',1,'unit_price','40.05')));
  rows:=jsonb_build_array(original,jsonb_set(original,'{source_ref}','"POS-QA-02"'));
+ -- P069: missing/empty/whitespace references must be rejected even when
+ -- another row in the same batch is valid; never persist a partial batch.
+ foreach changed in array array[original-'source_ref',jsonb_set(original,'{source_ref}','""'),jsonb_set(original,'{source_ref}','"   "')] loop
+  rejected:=false;begin
+   perform public.bite_historical_pos_bulk_import(r,b2,'paper-pos',jsonb_build_array(jsonb_set(original,'{source_ref}','"P069-VALID"'),changed),true);
+  exception when invalid_parameter_value then rejected:=true;end;
+  if not rejected then raise exception 'P069 missing source identity accepted';end if;
+  if exists(select 1 from public.bite_owner_historical_entries where restaurant_id=r and guest_details->>'pos_import_batch'=b2::text) then raise exception 'P069 partial batch persisted';end if;
+ end loop;
+ if (select count(*) from public.orders where restaurant_id=r)<>live_count then raise exception 'P069 changed live orders';end if;
+ raise notice 'PASS P069 missing, empty and whitespace source identity reject entire historical batch; no new live order';
+
  result:=public.bite_historical_pos_bulk_import(r,b,'paper-pos',rows,true);
  if (result->>'count')::int<>2 or (result->>'billed')::numeric<>200.10 or (result->>'written_received')::numeric<>160.10 or result->>'replayed'<>'false' then raise exception 'Incorrect original batch totals';end if;
  if (select count(*) from public.bite_owner_historical_entries where restaurant_id=r and guest_details->>'pos_import_batch'=b::text and jsonb_array_length(items)=2)<>2 then raise exception 'Original line items missing';end if;

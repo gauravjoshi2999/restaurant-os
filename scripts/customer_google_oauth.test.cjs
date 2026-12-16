@@ -179,5 +179,6 @@ test('Native Google token without authenticated session keeps login open',async(
  assert.notEqual(t.$('authError').textContent,'');
 });
 test('Session change handler uses shared authenticated modal completion',()=>{
- assert.match(html,/function setCustomerSession\(session\)\{[^\n]+\n completeCustomerLoginUi\(session\);/);
+ assert.match(html,/if\(!biteStageRoleRequired\(\)\)return applyCustomerSession\(session\);/);
+ assert.match(html,/function applyCustomerSession\(session\)\{[^\n]+\n completeCustomerLoginUi\(session\);/);
 });

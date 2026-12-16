@@ -5,7 +5,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   const D=A.dom,E=A.e,F=A.field,P=A.panel,B=A.badge,btn=A.btn,nav=A.nav;
   const T=(hi,en)=>A.s.uiLanguage==='en'?en:hi;
   A.form('save-interface-language',v=>{requireOwner();if(!['hi','en'].includes(v.language))throw Error('Invalid language');const scope=A.scope();root.localStorage.setItem('bite_owner_ui_language:'+scope.userId+':'+scope.propertyId,v.language);try{root.localStorage.setItem('bite_owner_boot_language',v.language);}catch{}root.biteSetOwnerBootLanguage?.(v.language);A.s.uiLanguage=v.language;A.refresh();A.toast(T('भाषा सेव हो गई','Language saved'));},'settings');
-  const S={loaded:false,preferences:null,restaurant:null,members:[],membersVerified:false,auditVerified:false,catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
+  const S={presence:null,presenceClaim:null,presencePreview:null,cutover:null,cutoverScope:null,cutoverBlocked:false,loaded:false,preferences:null,restaurant:null,members:[],membersVerified:false,auditVerified:false,catalog:null,paid:null,paidAvailable:false,errors:{},pendingCheckout:null,subSelection:null,usage:null,history:null,tickets:[],requests:[],zones:[],audit:[],savingLogo:null};
   const footer=(label='सेव करें')=>'<div class="form-actions">'+btn('रद्द करें','close-modal',{},'secondary')+'<button class="btn primary" type="submit">'+E(label)+'</button></div>';
   const property=()=>A.ctx.getAccess().property;
   const restaurantOwner=()=>{const a=A.ctx.getAccess();return !a.isPlatformAdmin&&(a.memberships||[]).some(m=>m.restaurant_id===a.restaurantId&&m.role==='owner');};
@@ -31,8 +31,10 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     'data-tools':['audit'],
     'notifications':[]
   });
-  const settingsReadKey=request=>quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
+  const settingsReadKey=request=>request.view==='property-profile'?['property-public-presence']:quickViews.has(request.view)?['basic-property-settings']:['settings',request.view,request.params||{}];
   async function load(scope,request={view:A.view,params:A.p}){
+    // Retain the original immutable scope for deferred history and export actions.
+    scope={...scope};A.assertCurrent(scope);
     const p=property();A.s.mode=p.business_type;A.s.role=p.role;A.s.property.id=p.id;A.s.property.name=p.name;A.s.property.address=p.address||'';A.s.property.phone=p.phone||'';
     A.s.settings.checkinTime=String(p.checkin_time||'12:00').slice(0,5);A.s.settings.checkoutTime=String(p.checkout_time||'11:00').slice(0,5);
     A.s.settings.roomService=(p.capabilities||[]).includes('room_service');A.s.settings.tables=(p.capabilities||[]).includes('dine_in');A.s.settings.inventory=(p.capabilities||[]).includes('inventory');
@@ -46,9 +48,18 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       const data=await A.rpc('bite_owner_professional_preferences',{p_property:p.id});
       if(data?.version!==1||!Number.isSafeInteger(data.revision)||typeof data.preferences!=='object')throw Error('Saved preferences verify नहीं हुईं।');
       S.preferences=data;Object.assign(A.s.settings,data.preferences,{housekeeping:data.housekeeping===true});if(A.ctx.getOrderSound)A.s.settings.sound=A.ctx.getOrderSound();A.s.property.pureVeg=data.preferences.pureVeg??null;if(!scope.restaurantId){A.s.property.city=data.preferences.city||'';A.s.property.email=data.preferences.contactEmail||'';}A.s.connectionPreviews=data.preferences.integrationNotes||{};
-      if(A.can('settings'))await A.recoverRequest('preferences',async id=>!!(await query(A.ctx.sb.from('bite_owner_preference_events').select('request_id').eq('property_id',p.id).eq('request_id',id).maybeSingle(),scope)));
+      if(A.can('settings'))await A.recoverRequest('preferences',async id=>{
+        if(A.ctx.getAccess()?.stagingVerifiedOwner===true){
+          const found=await A.rpc('bite_website_preference_request_exists',{p_property:p.id,p_request:id});
+          A.assertCurrent(scope);
+          if(typeof found!=='boolean')throw Error('Preference request status unavailable.');
+          return found;
+        }
+        return !!(await query(A.ctx.sb.from('bite_owner_preference_events').select('request_id').eq('property_id',p.id).eq('request_id',id).maybeSingle(),scope));
+      });
       if(data.preferences.logoPath){const {data:url}=A.ctx.sb.storage.from('bite-property-logos').getPublicUrl(data.preferences.logoPath);A.s.property.logo=url.publicUrl;}
     });
+    if(request.view==='property-profile'&&A.can('settings')&&root.BitePublicPresence)task('public-presence',()=>loadPublicPresence(scope));
     if(scope.restaurantId)task('restaurant',async()=>{
       const r=await query(A.ctx.sb.from('restaurants').select('id,name,city,address,phone,email,contact_person,public_description,cuisine_tags,cover_image_path,cover_image_updated_at,opening_time,closing_time,is_temporarily_closed,temporary_closure_until,delivery_paused,accepts_delivery,accepts_pickup,default_delivery_fee,free_delivery_above,minimum_order_amount,estimated_prep_minutes,accepts_scheduled_delivery,scheduled_lead_minutes,scheduled_horizon_days,owner_open_weekdays,updated_at').eq('id',scope.restaurantId).single(),scope);
       if(r.id!==scope.restaurantId)throw Error('Restaurant scope invalid.');S.restaurant=r;Object.assign(A.s.property,{city:r.city||'',email:r.email||''});
@@ -68,15 +79,19 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     if(A.can('settings')&&!quick){
       if(needs('members'))task('members',async()=>{S.membersVerified=false;const data=await A.rpc('bite_hotel_workspace',{p_property:p.id});if(!Array.isArray(data?.members))throw Error('Staff access records unavailable.');S.members=data.members;S.membersVerified=true;});
       if(needs('subscription'))task('subscription',async()=>{
-        const [catalog,usage]=await Promise.all([A.rpc('bite_owner_subscription_catalog',{p_property:p.id}),A.rpc('bite_property_trial_usage',{p_property:p.id})]);
-        S.catalog=root.BiteOwnerSubscription.normalizeCatalog(catalog);S.usage=root.BiteOwnerSubscription.normalize(usage);
+        S.catalog=null;S.usage=null;S.paid=null;S.paidAvailable=false;S.pendingCheckout=null;S.subSelection=null;
+        const usage=await A.rpc('bite_property_trial_usage',{p_property:p.id});A.assertCurrent(scope);
+        S.usage=root.BiteOwnerSubscription.normalize(usage);
+        if(S.usage.staging_setup){if(S.usage.staging_setup.property_id!==p.id)throw Error('Property scope mismatch');delete S.errors.paid;return;}
+        const catalog=await A.rpc('bite_owner_subscription_catalog',{p_property:p.id});A.assertCurrent(scope);
+        S.catalog=root.BiteOwnerSubscription.normalizeCatalog(catalog);
         for(const [id,name] of [['starter','Starter'],['plus','Plus'],['pro','Pro']]){const yr=S.catalog[id+'_year'],mo=S.catalog[id+'_month'];reference.plans[id]={name,yearly:yr.amount_paise/100,monthly:mo?mo.amount_paise/100:null,rooms:yr.room_limit,bills:yr.pos_bill_limit,features:[yr.room_limit+' rooms तक',yr.pos_bill_limit==null?'Unlimited POS bills':yr.pos_bill_limit.toLocaleString('en-IN')+' POS bills / year','Hotel checkout bills unlimited']};}
         S.pendingCheckout=readPending();
         try{const data=await subscriptionCall('bite-paid-subscription-verify','status');S.paid=data.subscription;S.paidAvailable=data.sales_available===true;if(S.paid?.pending_checkout)rememberPending({...S.paid.pending_checkout,check_only:S.pendingCheckout?.attempt_id===S.paid.pending_checkout.attempt_id&&S.pendingCheckout?.check_only});else if(S.pendingCheckout?.attempt_id)rememberPending(null);delete S.errors.paid;}
         catch(error){S.paidAvailable=false;S.errors.paid=error.message;}
       });
       if(needs('audit'))task('audit',async()=>{S.auditVerified=false;S.audit=await query(A.ctx.sb.from('bite_property_audit').select('id,property_id,actor_id,action,entity_id,request_id,created_at').eq('property_id',p.id).order('created_at',{ascending:false}).limit(200),scope);A.s.audit=S.audit.map(x=>({id:x.id,actor:x.actor_id,action:x.action,entity:x.entity_id||'',time:x.created_at,detail:x.request_id?'Request '+x.request_id:''}));S.auditVerified=true;});
-      if(needs('subscription-history'))task('subscription-history',async()=>{const history=await A.rpc('bite_owner_subscription_history',{p_property:p.id});if(history?.version!==1||!Array.isArray(history.receipts)||!Array.isArray(history.usage))throw Error('Subscription history verify नहीं हुई।');S.history=history;});
+      if(needs('subscription-history'))task('subscription-history',async()=>{const request={};S.historyRequest=request;S.history=null;S.historyScope=null;S.receipt=null;const history=await A.rpc('bite_owner_subscription_history',{p_property:p.id});A.assertCurrent(scope);if(S.historyRequest!==request)return;if(history?.version!==1||!Array.isArray(history.receipts)||!Array.isArray(history.usage))throw Error('Subscription history verify नहीं हुई।');S.history=history;S.historyScope=scope;});
       if(restaurantOwner()&&needs('requests')){
         task('requests',async()=>{S.requests=await query(A.ctx.sb.from('restaurant_change_requests').select('id,restaurant_id,request_type,proposed_values,status,review_note,created_at,reviewed_at').eq('restaurant_id',scope.restaurantId).order('created_at',{ascending:false}).limit(100),scope);A.s.changeRequests=S.requests.map(x=>({id:x.id,type:x.request_type==='profile'?'Business profile':'Bank details',note:x.request_type==='profile'?(x.proposed_values?.name||''):'Payout details approval',status:x.status,created:x.created_at}));});
 
@@ -115,7 +130,83 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   }
   function releaseCoverPreview(){if(S.coverPreview)root.URL.revokeObjectURL(S.coverPreview);S.coverPreview=null;}
   const original={};for(const id of Object.keys(A.routes))if(A.routes[id].module==='shell')original[id]=A.routes[id].render;
-  changed('property-profile',()=>errorPanel('restaurant')+errorPanel('preferences')+original['property-profile']()+A.note(S.restaurant?'Restaurant name/address में बदलाव Platform Admin approval से लागू होगा। Contact और property details की saved confirmation अलग दिखेगी।':'Property details केवल इस property पर लागू होंगी।')+(S.restaurant?restaurantPublicPanel():''));
+  async function loadPresenceClaim(scope){
+    S.presenceClaim=null;
+    if(!S.presence?.claimRequired)return;
+    try{const data=await A.rpc('bite_outlet_claim_status_v1',{p_property:scope.propertyId});A.assertCurrent(scope);S.presenceClaim=root.BitePublicPresence.claimModel(data,scope.propertyId);}catch(e){A.assertCurrent(scope);S.presenceClaim=null;}
+  }
+  const cutover=()=>root.BiteHotelCutoverPreparationReview;
+  function cutoverScopeCurrent(scope){return A.current(scope)&&A.can('settings')&&property()?.role==='owner'&&['hotel','hybrid'].includes(property()?.business_type);}
+  async function loadPublicPresence(scope){
+    A.assertCurrent(scope);
+    S.presence=null;S.presencePreview=null;S.presenceClaim=null;
+    S.cutover=null;S.cutoverScope=scope;S.cutoverBlocked=false;
+    if(cutover()&&cutoverScopeCurrent(scope)){
+      try{
+        const value=await cutover().probe(A.ctx.sb,scope.propertyId,'owner');
+        A.assertCurrent(scope);
+        if(value){
+          if(!cutoverScopeCurrent(scope))throw Error('Preparation scope changed.');
+          S.cutover=value;return;
+        }
+      }catch(_){
+        A.assertCurrent(scope);S.cutoverBlocked=true;throw Error('Preparation status unavailable. Refresh before changing listing controls.');
+      }
+    }
+    const data=await A.rpc('bite_property_public_presence_v1',{p_property:scope.propertyId});
+    A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,scope.propertyId,false);await loadPresenceClaim(scope);
+  }
+  function cutoverPanel(){
+    if(!S.cutoverScope||!cutoverScopeCurrent(S.cutoverScope))return null;
+    const x=S.cutover,review=cutover();
+    const refresh=btn('Refresh preparation status','public-presence-refresh',{},'secondary');
+    const explanation=A.note(T('यह केवल भविष्य की listing transition की सहमति है। वर्तमान listing, booking requests और food services इस तैयारी से नहीं बदलते।','Preparation only. Current listing, booking requests and food services do not change.'));
+    if(S.cutoverBlocked)return P('Hotel cutover preparation',explanation+A.note('Preparation status unavailable or changed. Refresh before taking another action.','warning')+refresh);
+    if(!review||!review.valid(x,S.cutoverScope.propertyId,'owner'))return null;
+    return P('Hotel cutover preparation — not public listing',explanation+'<p>'+E(review.states[x.state])+'</p>'+A.note(x.ready?'Hotel profile and rate prerequisites available.':'Hotel readiness has not been established.')+(x.advancement_stopped?A.note(T('तैयारी रोक दी गई है। पहले दी गई सहमति वापस ले सकते हैं।','Preparation has stopped. You may still withdraw existing consent.'),'warning'):'')+review.allowed(x).map(key=>btn(review.labels[key][0],'hotel-cutover-preparation-command',{key},'secondary')).join('')+refresh);
+  }
+  A.on('hotel-cutover-preparation-command',({key})=>{
+    requireOwner();
+    const scope=A.scope(),review=cutover(),before=S.cutover;
+    if(!review||S.cutoverBlocked||!S.cutoverScope||!cutoverScopeCurrent(scope)||!cutoverScopeCurrent(S.cutoverScope)||!review.valid(before,scope.propertyId,'owner')||!review.allowed(before).includes(key))throw Error('Refresh preparation status first.');
+    A.confirm({title:review.labels[key][0],body:A.note(review.labels[key][1]),label:review.labels[key][0],
+      onConfirm:()=>A.mutate('hotel-cutover-preparation',async()=>{
+        A.assertCurrent(scope);
+        if(!cutoverScopeCurrent(scope)||S.cutover!==before||S.cutoverBlocked)throw Error('Preparation scope changed. Refresh first.');
+        S.cutover=null;S.cutoverBlocked=true;S.presence=null;A.refresh();
+        try{
+          const result=await review.write(A.ctx.sb,scope.propertyId,'owner',before,key);
+          A.assertCurrent(scope);
+          const verified=await review.read(A.ctx.sb,scope.propertyId,'owner');
+          A.assertCurrent(scope);
+          if(!cutoverScopeCurrent(scope)||verified.revision!==result.revision||verified.state!==result.state)throw Error('Preparation readback changed.');
+          S.cutover=verified;S.cutoverScope=scope;S.cutoverBlocked=false;delete S.errors['public-presence'];
+        }catch(err){
+          A.assertCurrent(scope);S.cutover=null;S.cutoverBlocked=true;
+          if(err?.code==='55000'&&cutoverScopeCurrent(scope)){
+            let latest;
+            try{latest=await review.read(A.ctx.sb,scope.propertyId,'owner');}catch(_){/* Leave controls hidden. */}
+            A.assertCurrent(scope);
+            if(cutoverScopeCurrent(scope)&&latest?.advancement_stopped){
+              S.cutover=latest;S.cutoverScope=scope;S.cutoverBlocked=false;
+              throw Error('Preparation stopped. Current listings and bookings are unchanged.');
+            }
+          }
+          throw Error('Preparation action unconfirmed. Refresh and review server status; do not repeat blindly.');
+        }finally{if(A.current(scope))A.refresh();}
+      },{close:true,permission:'settings',success:'Preparation action verified. Public activation not performed.'})});
+  },'settings');
+  function publicPresencePanel(){
+    const preparation=cutoverPanel();if(preparation!==null)return preparation;
+    if(!A.can('settings'))return '';
+    const m=S.presence;
+    return P('BITE Public Presence',!m||S.errors['public-presence']||m.propertyId!==A.scope().propertyId?A.note(T('वर्तमान public status अभी verify नहीं हुआ।','Current public status is unverified.'),'warning')+btn('Refresh status','public-presence-refresh',{},'secondary'):root.BitePublicPresence.render(m,(label,key)=>btn(label,'public-presence-command',{key},'secondary'))+btn('Refresh status','public-presence-refresh',{},'secondary')+(m.hotelPreview?root.BitePublicPresence.previewForm(true)+(S.presencePreview?root.BitePublicPresence.previewMarkup(S.presencePreview):''):'')+(m.claimRequired?root.BitePublicPresence.claimMarkup(S.presenceClaim,label=>btn(label,'public-presence-claim',{},'secondary'))+(S.presenceClaim?.ticketId?btn('Help & Support','navigate',{id:'support'},'secondary'):''):''));
+  }
+  A.on('public-presence-claim',()=>{requireOwner();const scope=A.scope();if(!S.presence?.claimRequired||S.presence.propertyId!==scope.propertyId||!S.presenceClaim||S.presenceClaim.propertyId!==scope.propertyId||S.presenceClaim.active||S.presenceClaim.linked)throw Error('Refresh ownership review status first.');A.confirm({title:'Request ownership review',body:A.note('This creates a private support ticket only. BITE must verify ownership separately. No access, mapping or publication is granted.'),label:'Send review request',onConfirm:()=>A.mutate('outlet-claim',async()=>{const result=await A.idempotent('outlet-claim',{property:scope.propertyId},async id=>root.BitePublicPresence.claimResult(await A.rpc('bite_request_outlet_claim_v1',{p_property:scope.propertyId,p_request:id}),scope.propertyId));A.assertCurrent(scope);await loadPresenceClaim(scope);A.refresh();return result;},{close:true,permission:'settings',success:'Ownership review ticket recorded. No outlet linked.'})});},'settings');
+  A.form('public-presence-preview',async v=>{requireOwner();const scope=A.scope();if(!S.presence?.hotelPreview||S.presence.propertyId!==scope.propertyId)throw Error('Refresh listing status first.');S.presencePreview=null;A.refresh();const data=await A.rpc('bite_owner_stay_preview_v1',root.BitePublicPresence.previewArgs(scope.propertyId,v));A.assertCurrent(scope);S.presencePreview=root.BitePublicPresence.previewModel(data,scope.propertyId);A.refresh();},'settings');
+  A.on('public-presence-refresh',async()=>{requireOwner();const scope=A.scope();S.presence=null;S.presencePreview=null;S.cutover=null;S.cutoverScope=scope;S.cutoverBlocked=true;A.refresh();try{await loadPublicPresence(scope);delete S.errors['public-presence'];}catch(e){A.assertCurrent(scope);S.errors['public-presence']=e.message;throw e;}finally{if(A.current(scope))A.refresh();}},'settings');
+  A.on('public-presence-command',({key})=>{requireOwner();const scope=A.scope(),m=S.presence,a=m?.actions.find(x=>x.key===key);if(!a||m.propertyId!==scope.propertyId||S.errors['public-presence'])throw Error('Refresh listing status first.');const payload=root.BitePublicPresence.args(m,key);A.confirm({title:a.label,body:A.note(a.description),label:a.label,onConfirm:()=>A.mutate('public-presence',async()=>{A.assertCurrent(scope);S.presence=null;S.presencePreview=null;try{await A.rpc('bite_property_listing_command_v1',payload);}finally{A.assertCurrent(scope);try{const data=await A.rpc('bite_property_public_presence_v1',{p_property:scope.propertyId});A.assertCurrent(scope);S.presence=root.BitePublicPresence.model(data,scope.propertyId,false);delete S.errors['public-presence'];}catch(e){S.errors['public-presence']=e.message;}if(A.current(scope))A.refresh();}},{close:true,permission:'settings',success:'Listing status updated. Refresh if needed.'})});},'settings');
+  changed('property-profile',()=>publicPresencePanel()+errorPanel('restaurant')+errorPanel('preferences')+original['property-profile']()+A.note(S.restaurant?'Restaurant name/address में बदलाव Platform Admin approval से लागू होगा। Contact और property details की saved confirmation अलग दिखेगी।':'Property details केवल इस property पर लागू होंगी।')+(S.restaurant?restaurantPublicPanel():''));
   changed('business-modules',()=>disableFields(original['business-modules'](),A.s.mode==='hotel'?['roomService']:[],A.s.mode==='hotel'?'इस hotel में restaurant outlet और POS capability अभी जुड़ी नहीं हैं। Room-food billing के लिए approved outlet setup चाहिए।':''));
   changed('operating-hours',()=>S.errors.restaurant?errorPanel('restaurant'):!S.restaurant?A.empty('Restaurant outlet उपलब्ध नहीं है','Opening hours और delivery settings के लिए approved restaurant outlet चाहिए।'):operatingPanel());
   changed('hotel-settings',()=>disableFields(original['hotel-settings'](),['businessStart','dayUse'],'कार्यदिवस की सीमा 11:00 IST है। Same-day stay की उपलब्धता server booking contract से तय होगी।'));
@@ -432,6 +523,11 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   changed('subscription',()=>{
     const tab=reference.getSubTab(),summary=subscriptionSummary(),period=A.s.subscription.period||'yearly';
     const tabs=A.tabs([{value:'overview',label:'My plan'},{value:'plans',label:'Compare plans'},{value:'usage',label:'Usage'},{value:'history',label:'Billing history'}],tab,'sub-tab');
+    const stage=S.usage?.staging_setup;
+    if(stage?.property_id===A.scope().propertyId&&!S.errors.subscription){
+      const eligible=root.BiteOwnerSubscription.eligibleTrial(S.usage,stage.property_id);
+      return P('Subscription · staging',A.note('Existing approved property scope. No paid purchases or automatic payment in staging.')+'<div class="detail-grid"><div class="detail-item"><small>Property / outlet mapping</small><strong>'+E(stage.mapping.replaceAll('_',' '))+'</strong></div><div class="detail-item"><small>Entitlement</small><strong>'+E(stage.entitlement.replaceAll('_',' '))+'</strong></div></div>'+(S.usage.status==='trial'||S.usage.status==='expired'?'<p>'+E(summary.name)+' · '+E(summary.status)+' · '+count(summary.used)+' / '+count(summary.limit)+' POS bills · '+count(summary.rooms)+' rooms</p><p>Ends '+E(A.date(summary.ends))+'</p>':'')+(eligible?'<div class="divider"></div><p>Approved one-time free trial: 30 days · 300 POS bills · 15 active rooms · ₹0.</p>'+btn('Review and start free trial','stage-trial-review',{},'primary'):'')+btn('Refresh status','pro-retry',{},'secondary','refresh')+btn('Verified receipt history','stage-trial-history',{},'secondary'));
+    }
     if(!S.catalog)return tabs+errorPanel('subscription')+A.empty('Plan data उपलब्ध नहीं','Server catalog फिर load करें।',btn('Refresh','pro-retry',{},'primary'));
     let body='';
     if(tab==='overview')body='<div class="grid cols-2">'+P('आपका plan','<div class="spread"><div><div class="eyebrow">CURRENT PLAN</div><h2>'+E(summary.name)+'</h2></div>'+B(summary.status,summary.status==='Active'||summary.status==='Trial'?'green':'orange')+'</div><p class="muted small" style="margin-top:14px">'+(summary.ends?'Period ends '+E(A.date(summary.ends)):'Current server status')+'</p><div class="divider"></div><div class="detail-grid"><div class="detail-item"><small>POS allowance</small><strong>'+count(summary.limit)+' bills</strong></div><div class="detail-item"><small>Rooms</small><strong>'+count(summary.rooms)+'</strong></div></div><div class="form-actions">'+btn('Plan बदलें','sub-tab',{value:'plans'},'primary')+btn('Status refresh','pro-retry',{},'secondary','refresh')+'</div>')+P('इस अवधि का इस्तेमाल','<div class="spread"><strong>POS bills</strong><span>'+count(summary.used)+' / '+count(summary.limit)+'</span></div><div class="progress-track"><div class="progress-fill" style="width:'+(Number.isFinite(summary.limit)&&Number.isFinite(summary.used)?Math.min(100,summary.used/Math.max(1,summary.limit)*100):0)+'%"></div></div><p class="small muted">Server count · reprints और guest-room POS bills अलग रखे जाते हैं।</p><div class="divider"></div>'+((S.paid?.active_term?.offer?.tier==='starter')?btn('₹199 · 500 extra bills','sub-recharge',{},'secondary','plus'):'')+errorPanel('paid')+(S.pendingCheckout?A.note('पहला checkout pending है। नया payment शुरू करने से पहले status जाँचें।','warning')+btn('Existing payment जाँचें','sub-retry',{},'primary'):A.note(S.paidAvailable?'Plan का displayed price final payable amount है।':'नए paid purchases अभी उपलब्ध नहीं हैं।')) )+'</div>';
@@ -440,6 +536,15 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     if(tab==='history')body=P('Plan payments',errorPanel('subscription-history')+(S.history?(S.history.receipts.length?'<div class="record-list">'+S.history.receipts.map(x=>'<div class="record"><div class="record-main"><div class="record-title">'+E(x.offer_code)+'</div><div class="record-meta">'+A.date(x.verified_at)+' · '+E(x.id)+'</div></div><strong>'+A.moneyPaise(x.amount_paise)+'</strong>'+B('Verified','green')+btn('Receipt','sub-receipt',{id:x.id},'secondary')+'</div>').join('')+'</div>':A.empty('कोई verified payment नहीं','Payment confirm होने पर receipt यहाँ मिलेगी।')):'History अभी verify नहीं हुई।'));
     return tabs+body;
   });
+  A.on('stage-trial-review',()=>{
+    requireOwner();const scope=A.scope();if(S.errors.subscription||!root.BiteOwnerSubscription.eligibleTrial(S.usage,scope.propertyId))throw Error('Refresh verified trial eligibility first.');
+    A.confirm({title:'Start free trial?',body:A.note('One-time 30 days, 300 POS bills and 15 active rooms. ₹0; no automatic payment or renewal.'),label:'Start free trial',onConfirm:()=>A.mutate('stage-trial-opt-in',async()=>{
+      A.assertCurrent(scope);if(!root.BiteOwnerSubscription.eligibleTrial(S.usage,scope.propertyId))throw Error('Eligibility changed. Refresh first.');
+      S.usage=null;const result=await A.rpc('bite_website_start_trial_v1',{p_property:scope.propertyId,p_offer:'approved_trial_v1',p_request:A.uid()});A.assertCurrent(scope);
+      const value=root.BiteOwnerSubscription.normalize(result);if(value.status!=='trial'||value.staging_setup?.property_id!==scope.propertyId)throw Error('Trial status not confirmed. Refresh before trying again.');S.usage=value;
+    },{reload:'shell',success:'Free trial recorded. No payment made.',permission:'settings'})});
+  },'settings');
+  A.on('stage-trial-history',()=>{requireOwner();if(S.usage?.staging_setup?.property_id!==A.scope().propertyId)throw Error('Refresh subscription status first.');root.BiteOwnerSubscription.open('history');},'settings');
   A.on('sub-tab',({value})=>{if(!['overview','plans','usage','history'].includes(value))return;reference.setSubTab(value);A.refresh();},'settings');
   A.on('sub-period',({value})=>{if(!['yearly','monthly'].includes(value))return;A.s.subscription.period=value;reference.setSubTab('plans');A.refresh();},'settings');
   function checkoutReview(code){
@@ -476,14 +581,16 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   A.on('sub-abandon',()=>{A.close();A.toast('Window बंद हुई। Pending payment status server पर जाँचना बाकी हो सकता है।');},'settings');
   A.on('sub-finish',()=>{A.close();reference.setSubTab('overview');A.refresh();},'settings');
   A.on('sub-renewal',()=>A.unavailable('Renewal','अभी plan purchase अवधि के अनुसार होता है। Automatic renewal mandate इस backend में उपलब्ध नहीं है।'),'settings');
+  function currentSubscriptionHistory(){requireOwner();if(!S.history||!S.historyScope||S.errors['subscription-history'])throw Error('Verified subscription history unavailable. Reload the page.');A.assertCurrent(S.historyScope);return S.history;}
+  function currentSubscriptionReceipt(id){const r=currentSubscriptionHistory().receipts.find(x=>x.id===id);if(!r||r.status!=='verified'||!Number.isSafeInteger(r.amount_paise)||r.amount_paise<=0||r.currency!=='INR'||!Number.isFinite(Date.parse(r.verified_at)))throw Error('Verified receipt unavailable.');return r;}
   A.on('sub-receipt',({id})=>{
-    const receipt=S.history?.receipts.find(x=>x.id===id);if(!receipt||receipt.status!=='verified'||!Number.isSafeInteger(receipt.amount_paise))throw Error('Verified receipt unavailable.');
+    const receipt=currentSubscriptionReceipt(id);
     const html='<div class="detail-grid"><div class="detail-item"><small>Property</small><strong>'+E(A.s.property.name)+'</strong></div><div class="detail-item"><small>Receipt reference</small><strong>'+E(receipt.id)+'</strong></div><div class="detail-item"><small>Plan / pack</small><strong>'+E(receipt.offer_code)+'</strong></div><div class="detail-item"><small>Amount paid</small><strong>'+A.moneyPaise(receipt.amount_paise)+'</strong></div><div class="detail-item"><small>Verified</small><strong>'+E(new Date(receipt.verified_at).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}))+' IST</strong></div><div class="detail-item"><small>Status</small><strong>Verified payment</strong></div></div>';
-    S.receipt=html;A.modal({title:'Subscription payment receipt',body:html,footer:btn('Print / Save PDF','sub-print',{},'secondary','print')+btn('CSV डाउनलोड','sub-download',{id},'primary','download')});
+    const review={id,html,scope:A.scope(),history:S.history};A.modal({title:'Subscription payment receipt',body:html,footer:btn('Print / Save PDF','sub-print',{},'secondary','print')+btn('CSV डाउनलोड','sub-download',{id},'primary','download'),onClose(){if(S.receipt===review)S.receipt=null;}});S.receipt=review;
   },'settings');
-  A.on('sub-print',()=>{if(!S.receipt)throw Error('Receipt पहले खोलें।');A.print('BITE subscription payment receipt',S.receipt);},'settings');
-  A.on('sub-download',({id})=>{const r=S.history?.receipts.find(x=>x.id===id);if(!r)throw Error('Receipt unavailable.');A.download('bite-subscription-receipt.csv',A.csv([['Receipt','Offer','Amount INR','Verified at','Status'],[r.id,r.offer_code,r.amount_paise/100,r.verified_at,r.status]]));},'settings');
-  A.on('usage-export',()=>{if(!S.history)throw Error('Verified usage load करें।');A.download('bite-subscription-usage.csv',A.csv([['Order','Term','Bucket'],...S.history.usage.map(x=>{const r=x.record||x;return[r.order_id,r.term_id,r.bucket];})]));},'settings');
+  A.on('sub-print',()=>{const review=S.receipt;if(!review)throw Error('Receipt पहले खोलें।');A.assertCurrent(review.scope);currentSubscriptionReceipt(review.id);if(review.history!==S.history)throw Error('Receipt changed. Open it again.');A.print('BITE subscription payment receipt',review.html);},'settings');
+  A.on('sub-download',({id})=>{const r=currentSubscriptionReceipt(id);A.download('bite-subscription-receipt.csv',A.csv([['Receipt','Offer','Amount INR','Verified at','Status'],[r.id,r.offer_code,r.amount_paise/100,r.verified_at,r.status]]));},'settings');
+  A.on('usage-export',()=>{const history=currentSubscriptionHistory();A.download('bite-subscription-usage.csv',A.csv([['Order','Term','Bucket'],...history.usage.map(x=>{const r=x.record||x;return[r.order_id,r.term_id,r.bucket];})]));},'settings');
   async function createRequest(id,type,values){
     const scope=A.scope();if(!restaurantOwner())throw Error('Restaurant Owner required.');
     const result=await A.ctx.sb.from('restaurant_change_requests').insert({id,restaurant_id:scope.restaurantId,requested_by:scope.userId,request_type:type,proposed_values:values});
@@ -573,6 +680,6 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     D.documentElement.lang=A.s.uiLanguage;
     root.document.title=(reference.routeName?reference.routeName(A.view,r.title):r.title)+' · BITE Owner';if(A.busy)A.setPending(true);
   };
-  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
+  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){S.historyRequest=null;S.history=null;S.historyScope=null;S.receipt=null;pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['presence','presenceClaim','presencePreview','restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
 };
 })(window);

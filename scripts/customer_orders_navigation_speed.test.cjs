@@ -4,6 +4,8 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const vm=require('node:vm');
 const html=fs.readFileSync('customer.html','utf8');
+const roleGuard=html.slice(html.indexOf('let biteStageRoleSequence='),html.indexOf('function setCustomerSession(session){'));
+assert.match(roleGuard,/const biteStageCustomerAllowed=/);
 const css=fs.readFileSync('assets/customer-orders-20261115.css','utf8');
 const a=html.indexOf('async function loadMyOrders(){');
 const b=html.indexOf('function biteBindRefundRefresh(',a);
@@ -59,7 +61,7 @@ function setup({existingMarkup='',slowOrders=false}={}){
   console,Date,JSON,Number,Map,Promise
  };
  vm.createContext(ctx);
- vm.runInContext(helpers+loader+';globalThis.loadFast=loadMyOrders;',ctx);
+ vm.runInContext(roleGuard+helpers+loader+';globalThis.loadFast=loadMyOrders;',ctx);
  return{ctx,nodes,calls,deferred,load:()=>ctx.loadFast()};
 }
 test('My Orders renders real cards before slower refund and cancellation queries resolve',async()=>{

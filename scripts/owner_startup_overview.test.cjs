@@ -71,13 +71,15 @@ test('restored recovery and legacy rollout fallback keep the boot guard until in
   finish();await run;assert.ok(h.calls.includes('splash:bite-session-check'));
  }
 });
-test('interactive login keeps the previous sequential initialization; recovery/password flow does not preload',async()=>{
- const h=harness({restored:false});let finish;
+test('interactive login reveals only verified Professional shell before hidden cloud data; recovery/password flow does not preload',async()=>{
+ const h=harness({restored:false});let finish,render;
  h.c.loadCloudData=async()=>{await new Promise(resolve=>finish=resolve);};
+ h.c.window.BiteOwnerProfessional.sync=async options=>{h.calls.push('professional');await new Promise(resolve=>render=()=>{options.onRender?.();resolve();});return true;};
  const run=h.run();await new Promise(resolve=>setImmediate(resolve));
- assert.ok(!h.calls.includes('professional'));assert.ok(h.c.document.body.classList.contains('bite-session-check'));assert.ok(h.calls.includes('watchdog'));
- finish();await run;assert.ok(h.calls.includes('professional'));assert.ok(!h.c.document.body.classList.contains('bite-session-check'));
- const recovery=harness({search:'?type=recovery'});await recovery.run();assert.ok(!recovery.calls.includes('preload'));
+ assert.ok(h.calls.includes('professional'));assert.ok(h.c.document.body.classList.contains('bite-session-check'));assert.ok(h.calls.includes('watchdog'));
+ render();await new Promise(resolve=>setImmediate(resolve));assert.ok(!h.c.document.body.classList.contains('bite-session-check'));assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
+ finish();await run;assert.ok(h.calls.includes('realtime'));assert.ok(h.calls.includes('preload'));
+ const recovery=harness({restored:false,search:'?type=recovery'});await recovery.run();assert.ok(!recovery.calls.includes('preload'));
  const password=harness({password:true});await password.run();assert.ok(!password.calls.includes('preload'));
 });
 
@@ -86,8 +88,33 @@ test('P134 sign-out during delayed access cannot reveal old workspace',async()=>
  const run=h.run();h.c.currentUser=null;finish();await run;
  assert.ok(!h.calls.includes('activate-page'));assert.ok(!h.calls.includes('professional'));assert.notEqual(h.c.document.getElementById('mainApp').style.display,'block');assert.ok(!h.calls.includes('realtime'));
 });
-test('P134 sign-out during hidden cloud baseline prevents stale Professional mount',async()=>{
- const h=harness({restored:false});let finish;h.c.loadCloudData=()=>new Promise(resolve=>finish=resolve);
- const run=h.run();await new Promise(resolve=>setImmediate(resolve));h.c.currentUser=null;finish();await run;
- assert.ok(!h.calls.includes('professional'));assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
+test('P134 sign-out during parallel boot prevents late reveal and old-session initialization',async()=>{
+ const h=harness({restored:false});let finish,render;h.c.loadCloudData=()=>new Promise(resolve=>finish=resolve);
+ h.c.window.BiteOwnerProfessional.sync=async options=>{h.calls.push('professional');await new Promise(resolve=>render=()=>{options.onRender?.();resolve();});return false;};
+ const run=h.run();await new Promise(resolve=>setImmediate(resolve));assert.ok(h.calls.includes('professional'));assert.ok(h.c.document.body.classList.contains('bite-session-check'));
+ h.c.currentUser=null;render();finish();await run;
+ assert.ok(!h.calls.includes('splash:bite-session-check'));assert.ok(!h.calls.includes('page:overview'));assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
+});
+test('P134 logout invalidates pending boot immediately, even while Auth cleanup is still pending',async()=>{
+ const h=harness({restored:false});let finish,render;
+ h.c.loadCloudData=()=>new Promise(resolve=>finish=resolve);
+ h.c.window.BiteOwnerProfessional.sync=async options=>{h.calls.push('professional');await new Promise(resolve=>render=()=>{options.onRender?.();resolve();});return false;};
+ const run=h.run();await new Promise(resolve=>setImmediate(resolve));assert.ok(h.calls.includes('professional'));assert.ok(h.c.currentUser);
+ const logoutStart=html.indexOf('async function logout(){'),logoutEnd=html.indexOf('clearOwnerReviews();',logoutStart);
+ assert.ok(logoutStart>=0&&logoutEnd>logoutStart);
+ vm.runInContext(html.slice(logoutStart+'async function logout(){'.length,logoutEnd),h.c);
+ assert.ok(h.c.currentUser,'SDK sign-out is not yet complete');render();finish();await run;
+ assert.ok(!h.calls.includes('splash:bite-session-check'));assert.ok(!h.calls.includes('page:overview'));assert.ok(!h.calls.includes('realtime'));assert.ok(!h.calls.includes('preload'));
+});
+test('P134 actual Professional sync cannot mount after logout clears an outstanding rollout read',async()=>{
+ const code=fs.readFileSync(path.join(__dirname,'../assets/owner-pro-core.js'),'utf8');
+ let finish,created=0,read=0,rendered=0;
+ const access={role:'owner',property:{id:'synthetic-property'},memberships:[]},user={id:'synthetic-user',app_metadata:{}};
+ const document={body:{classList:{remove(){}}},getElementById:()=>null,createElement(){created++;throw Error('Stale workspace must not mount');}};
+ const root={document,location:{hostname:'example.test',search:'',hash:''}};
+ const vmContext={window:root,URLSearchParams};vm.createContext(vmContext);vm.runInContext(code,vmContext);
+ root.BiteOwnerProfessional.init({getAccess:()=>access,getUser:()=>user,sb:{from:()=>({select:()=>({eq:()=>({maybeSingle:()=>{read++;return new Promise(resolve=>finish=resolve);}})})})}});
+ const pending=root.BiteOwnerProfessional.sync({onRender:()=>rendered++});
+ assert.equal(read,1);root.BiteOwnerProfessional.clear();finish({data:{owner_workspace:'professional'},error:null});
+ assert.equal(await pending,false);assert.equal(created,0);assert.equal(rendered,0);assert.equal(root.BiteOwnerProfessional.active(),false);
 });

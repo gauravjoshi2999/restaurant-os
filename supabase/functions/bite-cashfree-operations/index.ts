@@ -3,8 +3,7 @@ import {createClient} from "npm:@supabase/supabase-js@2.49.8";
 import {parseCashfreeSplit} from "./split-evidence.mjs";
 import {compareProviderVendorBank} from "./vendor-bank-match.mjs";
 import {parseVendorSettlementRecon} from "./vendor-settlement-recon.mjs";
-const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
-const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
+import {webOrigin, rejectOrigin, LEGACY_ORIGIN} from "../_shared/bite-web-origin.mjs";
 export function exactMoney(value:unknown,expected:unknown):boolean{
  const valid=(v:unknown)=>(typeof v==="number"&&Number.isFinite(v))||(typeof v==="string"&&/^\d+(\.\d{1,2})?$/.test(v));
  return valid(value)&&valid(expected)&&Number(value)>=0&&Math.abs(Number(value)-Number(expected))<0.001;
@@ -14,6 +13,10 @@ export function settlementEvidence(raw:any){
  return {order:take(raw?.order_details,["order_id","order_amount","order_currency"]),payment:take(raw?.payment_details,["cf_payment_id","payment_amount","payment_currency","pg_service_charge","pg_service_tax","split_service_charge","split_service_tax","settlement_amount","charged_to"]),settlement:take(raw?.settlement_details,["cf_settlement_id","status","status_description","settlement_utr","settlement_initiated_on","settlement_processed_on","settlement_currency","settlement_type"])};
 }
 Deno.serve(async req=>{
+ const origin=webOrigin(req,Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN"));
+ if(!origin)return rejectOrigin();
+ const cors={"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
+ const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});if(req.method!=="POST")return json({error:"Method not allowed"},405);
  try{
   if(Number(req.headers.get("content-length")||0)>4096)return json({error:"Request too large"},413);
@@ -23,6 +26,9 @@ Deno.serve(async req=>{
   const {data:admin,error:roleError}=await client.rpc("is_platform_admin");if(roleError||admin!==true)return json({error:"Admin access required"},403);
   let body:any;try{body=await req.json();}catch{return json({error:"Invalid JSON"},400);}
   if(!["reconcile","inspect_split","inspect_vendor","inspect_vendor_recon","inspect_refund","execute_refund","check_refund"].includes(body?.action))return json({error:"Invalid action"},400);
+  // Only actions used by the reviewed Pages UI. Never expose direct refund execution there.
+  if(origin!==LEGACY_ORIGIN&&!["reconcile","inspect_split","inspect_vendor","inspect_vendor_recon","inspect_refund"].includes(body.action))
+   return json({error:"Action unavailable on this site"},403);
   if(body.action==="execute_refund"&&(Deno.env.get("BITE_PROVIDER_REFUNDS_ENABLED")!=="true"||body.confirm!=="EXECUTE APPROVED REFUND"))return json({error:"Real refunds require explicit rollout approval and confirmation"},409);
   const app=Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");if(!app||!secret)return json({error:"Provider not configured"},503);
   const db=createClient(url,service),headers={"content-type":"application/json","x-api-version":"2023-08-01","x-client-id":app,"x-client-secret":secret};

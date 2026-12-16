@@ -15,6 +15,11 @@ const sb = { auth:{getSession:async()=>({data:{session}}),onAuthStateChange(){}}
   rpc:async(name,args)=>{
     calls.push(name);
     if(name==='bite_customer_stay_requests')return {data:[]};
+    if(name==='bite_public_target_stay_offers_v1'){
+      if(args.p_property!=='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')throw Error('wrong target');
+      if(mode==='hidden')return {data:[]};
+      return {data:[{...offer,property_id:mode==='wrong-target'?'other':args.p_property}]};
+    }
     if(name==='bite_public_stay_availability'){
       if(mode==='unavailable')return {error:{message:'offline'}};
       return {data:[offer]};
@@ -85,6 +90,24 @@ def run():
             assert page.evaluate("window.supportTarget==='support' && !document.querySelector('dialog').open")
             page.close()
             print(f'PASS {width}px: search, filter, quoted offer, retry, support and return')
+        page = browser.new_page()
+        page.route('http://localhost/**', lambda route: route.fulfill(body='<html></html>'))
+        page.goto('http://localhost/?stay_property=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')
+        fixture(page, 'enabled')
+        dialog = page.get_by_role('dialog')
+        expect(dialog).to_be_visible()
+        dialog.get_by_role('button', name='Find rooms').click()
+        expect(dialog.get_by_role('button', name='Request this room')).to_be_visible()
+        assert page.evaluate("calls.includes('bite_public_target_stay_offers_v1') && !calls.includes('bite_public_stay_availability')")
+        page.evaluate("mode='hidden'")
+        dialog.get_by_role('button', name='Find rooms').click()
+        expect(dialog.get_by_role('status')).to_contain_text('No rooms are available')
+        page.evaluate("mode='wrong-target'")
+        dialog.get_by_role('button', name='Find rooms').click()
+        expect(dialog.get_by_role('status')).to_contain_text('Could not check rooms')
+        expect(dialog.get_by_role('button', name='Request this room')).to_have_count(0)
+        page.close()
+        print('PASS scoped customer link, hidden hotel and wrong-property response')
         page = browser.new_page()
         fixture(page, 'disabled')
         expect(page.locator('[data-open-stay-booking]')).to_be_hidden()

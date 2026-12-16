@@ -3,7 +3,16 @@
 (function(root){
  'use strict';
  let client=null,activeId=null,record=null,channel=null,clock=null,poll=null,onChange=null;
- let refreshing=false,intentCreatedAt=null;
+ let inFlight=null,mutation=null,intentCreatedAt=null,scopeEpoch=0,readRevision=0;
+ const inScope=(sb,id,epoch)=>client===sb&&activeId===id&&scopeEpoch===epoch;
+ const validRow=(row,id)=>row&&row.intent_id===id&&['pending','approved','rejected','cancelled','expired'].includes(row.state);
+ async function bounded(task){
+  let timer;
+  try{
+   const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Confirmation status could not be verified.')),15000);});
+   return await Promise.race([task(),deadline]);
+  }finally{clearTimeout(timer);}
+ }
  const format=seconds=>String(Math.floor(Math.max(0,seconds)/60)).padStart(2,'0')+':'+String(Math.max(0,seconds)%60).padStart(2,'0');
  function view(id=activeId){
   if(!id||id!==activeId)return {state:'loading',seconds:0,label:'Checking restaurant…'};
@@ -48,58 +57,78 @@
   }
   if(typeof onChange==='function')onChange(current);
  }
- async function refresh(){
-  if(!client||!activeId||refreshing)return view();
-  const id=activeId;refreshing=true;
-  try{
-   const {data,error}=await client.from('bite_order_confirmations')
-     .select('intent_id,state,expires_at,reviewed_at').eq('intent_id',id).maybeSingle();
-   if(error)throw error;
-   if(id===activeId){record=data;notify();}
-  }catch(error){if(id===activeId)console.warn('Restaurant confirmation refresh unavailable',error);}
-  finally{refreshing=false;}
-  return view(id);
+ async function refresh(force=false){
+  if(!client||!activeId||mutation)return view(null);
+  if(inFlight&&!force)return inFlight.promise;
+  const sb=client,id=activeId,epoch=scopeEpoch,revision=++readRevision,job={};
+  const current=()=>inScope(sb,id,epoch)&&revision===readRevision&&!mutation;
+  inFlight=job;
+  job.promise=(async()=>{
+   try{
+    const {data,error}=await bounded(()=>sb.from('bite_order_confirmations')
+      .select('intent_id,state,expires_at,reviewed_at').eq('intent_id',id).maybeSingle());
+    if(!current())return view(null);
+    if(error||data!==null&&!validRow(data,id))throw Error('Confirmation status could not be verified.');
+    record=data;notify();
+   }catch(error){if(current()){record=null;notify();console.warn('Restaurant confirmation refresh unavailable');}}
+   finally{if(inFlight===job)inFlight=null;}
+   return current()?view(id):view(null);
+  })();
+  return job.promise;
  }
  function stop(){
+  scopeEpoch++;readRevision++;inFlight=null;mutation=null;
   if(channel&&client)client.removeChannel(channel);
   if(clock)clearInterval(clock);if(poll)clearInterval(poll);
-  channel=null;clock=null;poll=null;client=null;activeId=null;record=null;onChange=null;intentCreatedAt=null;refreshing=false;
+  channel=null;clock=null;poll=null;client=null;activeId=null;record=null;onChange=null;intentCreatedAt=null;
   const panel=typeof document!=='undefined'?document.getElementById('biteOrderConfirmationBanner'):null;
   if(panel)panel.hidden=true;
  }
  function watch(sb,id,callback,createdAt){
   if(!id||!sb)return;
-  if(activeId===id){onChange=callback;if(createdAt)intentCreatedAt=createdAt;return;}
+  if(activeId===id&&client===sb){onChange=callback;if(createdAt)intentCreatedAt=createdAt;return;}
   stop();client=sb;activeId=id;onChange=callback;intentCreatedAt=createdAt||null;
-  clock=setInterval(notify,1000);
-  poll=setInterval(()=>{if(document.visibilityState!=='hidden')void refresh();},5000);
+  const epoch=scopeEpoch;
+  const current=()=>inScope(sb,id,epoch);
+  clock=setInterval(()=>{if(current())notify();},1000);
+  poll=setInterval(()=>{if(current()&&document.visibilityState!=='hidden')void refresh();},5000);
   channel=sb.channel('bite-confirm-customer-'+id)
-    .on('postgres_changes',{event:'*',schema:'public',table:'bite_order_confirmations',filter:'intent_id=eq.'+id},()=>{void refresh();})
+    .on('postgres_changes',{event:'*',schema:'public',table:'bite_order_confirmations',filter:'intent_id=eq.'+id},()=>{if(current())void refresh();})
     .subscribe();
   void refresh();notify();
  }
+ async function changeConfirmation(sb,id,name){
+  const epoch=scopeEpoch,scoped=inScope(sb,id,epoch);
+  if(scoped&&mutation)throw Error('Confirmation request is still being checked.');
+  const operation={};
+  if(scoped){mutation=operation;readRevision++;inFlight=null;record=null;notify();}
+  const current=()=>scoped&&inScope(sb,id,epoch)&&mutation===operation;
+  try{
+   const {data,error}=await bounded(()=>sb.rpc(name,{p_intent_id:id}));
+   if(error)throw error;
+   if(!validRow(data,id))throw Error('Confirmation status could not be verified.');
+   if(scoped&&!current())throw Error('Checkout changed during confirmation.');
+   if(current())record=data;
+   return data;
+  }finally{if(current()){mutation=null;notify();}}
+ }
  async function request(sb,id,callback){
   watch(sb,id,callback);
-  const {data,error}=await sb.rpc('bite_request_order_confirmation',{p_intent_id:id});
-  if(error)throw error;
-  if(activeId===id){record=data;notify();}
-  return data;
+  return changeConfirmation(sb,id,'bite_request_order_confirmation');
  }
  async function assertApproved(sb,id){
   watch(sb,id,onChange);
-  await refresh();
-  const result=view(id);
-  if(result.state!=='approved')throw new Error(
+  const epoch=scopeEpoch;
+  // A cached or already running poll is not proof for a new payment attempt.
+  const result=await refresh(true);
+  if(!inScope(sb,id,epoch)||mutation||result.state!=='approved')throw new Error(
     result.state==='pending'?'Restaurant confirmation ka wait karein.':
     'Restaurant ne order confirm nahi kiya. Payment shuru nahi ho sakti.'
   );
   return true;
  }
  async function cancel(sb,id){
-  const {data,error}=await sb.rpc('bite_cancel_order_confirmation',{p_intent_id:id});
-  if(error)throw error;
-  if(activeId===id){record=data;notify();}
-  return data;
+  return changeConfirmation(sb,id,'bite_cancel_order_confirmation');
  }
  root.BiteOrderConfirmation={view,watch,request,refresh,assertApproved,cancel,stop};
 })(window);

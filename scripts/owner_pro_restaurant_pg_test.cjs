@@ -56,6 +56,18 @@ async function main(){
  await expectFail(()=>rpc('bite_owner_pos_issue_v1',args(randomUUID(),{...issue,order_code:'STALE-PRICE'})),/changed/);
  await admin.query("update menu_items set price=price-1 where id=$1",[item.id]);
  report.push('Changed replay payload, wrong property and stale server price rejected');
+
+ // P053: the item was valid when the draft/review was made but became unavailable
+ // before issuance. Never create a sale, payment or item snapshot from that quote.
+ const staleCount=async()=> (await admin.query("select (select count(*)::int from orders) orders,(select count(*)::int from order_items) items,(select count(*)::int from restaurant_order_payments) payments,(select count(*)::int from order_financials) financials")).rows[0];
+ const staleBefore=await staleCount(),staleRequest=randomUUID(),staleIssue={...issue,order_code:'STALE-AVAIL-'+staleRequest};
+ await admin.query('update menu_items set is_available=false where id=$1',[item.id]);
+ await expectFail(()=>rpc('bite_owner_pos_issue_v1',args(staleRequest,staleIssue)),/unavailable|not available|changed/i);
+ assert.deepEqual(await staleCount(),staleBefore);
+ await expectFail(()=>rpc('bite_owner_pos_quote_v1',{p_restaurant_id:ids.rid,p_property_id:ids.pid,p_lines:selection,p_service:'takeaway'}),/unavailable|not available/i);
+ await admin.query('update menu_items set is_available=true where id=$1',[item.id]);
+ report.push('P053 stale draft unavailable item rejected at quote and atomic issue; no order, lines, payment or financial snapshot created');
+
  await runMore({admin,c,rpc,args,expectFail,ids,item,variants,selection,quote,today,issued,issue,report});
  await runWeekly({item,selection});
  console.log(JSON.stringify({passed:report.length,checks:report},null,2));
@@ -158,13 +170,53 @@ async function runMore(ctx){
   await rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:online,status:'Preparing'}),p_action:'ready'});await rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:online,status:'Ready',receiver:'Synthetic Guest',confirmed:'yes'}),p_action:'handover'});assert.equal((await admin.query('select status from orders where id=$1',[online])).rows[0].status,'Completed');
   const delivery=randomUUID();await admin.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,delivery_type,created_by)values($1,$2,$3,'Own Platform',100,'Received','delivery',$4)",[delivery,ids.rid,'DELIVERY-'+delivery,ids.owner]);await admin.query("insert into order_financials(order_id,restaurant_id,channel,customer_payable_amount,payment_status)values($1,$2,'Own Platform',100,'paid')",[delivery,ids.rid]);await rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Received',eta:15}),p_action:'accept'});await rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Preparing'}),p_action:'ready'});await expectFail(()=>rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Ready',receiver:'Synthetic courier',confirmed:'yes'}),p_action:'handover'}),/handoff link/);
   report.push('Online actions enforce verified paid gate, exact expected status, persistent ETA and actual delivery handoff requirement');
+
+  {
+  // P077/P078: exact same request replay after a discarded response and competing
+  // independent authorized Owner sessions; do not weaken the Owner-only guard.
+  const retryOrder=randomUUID();
+  await admin.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,delivery_type,created_by)values($1,$2,$3,'Own Platform',100,'Received','pickup',$4)",[retryOrder,ids.rid,'RETRY-ACCEPT-'+retryOrder,ids.owner]);
+  await admin.query("insert into order_financials(order_id,restaurant_id,channel,customer_payable_amount,payment_status)values($1,$2,'Own Platform',100,'paid')",[retryOrder,ids.rid]);
+  const acceptArgs={...args(randomUUID(),{id:retryOrder,status:'Received',eta:20,note:'Synthetic single preparation'}),p_action:'accept'};
+  const replay=await rpc('bite_owner_order_action_v1',acceptArgs); // simulate committed response lost on transport
+  const readPrep=async id=>(await admin.query('select * from bite_owner_order_preparation where order_id=$1',[id])).rows;
+  const readOrder=async id=>(await admin.query('select status,status_note from orders where id=$1',[id])).rows[0];
+  const prepBefore=await readPrep(retryOrder);
+  assert.equal(prepBefore.length,1);assert.equal(replay.status,'Preparing');
+  assert.deepEqual(await rpc('bite_owner_order_action_v1',acceptArgs,peer),replay);
+  assert.deepEqual(await readPrep(retryOrder),prepBefore);assert.equal((await readOrder(retryOrder)).status,'Preparing');
+  report.push('P077 exact request replay after simulated lost acceptance response retains one preparation and Preparing state');
+  const race=randomUUID();
+  await admin.query("insert into orders(id,restaurant_id,order_code,channel,amount,status,delivery_type,created_by)values($1,$2,$3,'Own Platform',100,'Received','pickup',$4)",[race,ids.rid,'RACE-ACCEPT-'+race,ids.owner]);
+  await admin.query("insert into order_financials(order_id,restaurant_id,channel,customer_payable_amount,payment_status)values($1,$2,'Own Platform',100,'paid')",[race,ids.rid]);
+  const raceArgs=eta=>({...args(randomUUID(),{id:race,status:'Received',eta,note:'Synthetic competing accept'}),p_action:'accept'});
+  const raced=await Promise.allSettled([rpc('bite_owner_order_action_v1',raceArgs(15)),rpc('bite_owner_order_action_v1',raceArgs(25),peer)]);
+  assert.equal(raced.filter(x=>x.status==='fulfilled').length,1);
+  const denied=raced.find(x=>x.status==='rejected');assert.match(denied.reason.message,/status changed|reload/i);
+  assert.equal((await readOrder(race)).status,'Preparing');assert.equal((await readPrep(race)).length,1);
+  report.push('P078 two concurrent authorized Owner sessions with independent request keys commit only one acceptance and preparation');
+  // P081: use the synthetic delivery link fixture only; test that a real
+  // Handed Over order cannot be cancelled via the ordinary online action.
+  await admin.query("insert into restaurant_delivery_handoffs(order_id,restaurant_id,is_active,expires_at)values($1,$2,true,now()+interval '10 minutes')",[delivery,ids.rid]);
+  await rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Ready',receiver:'Synthetic courier',confirmed:'yes'}),p_action:'handover'});
+  const deliveryBefore=await readOrder(delivery),deliveryPrep=await readPrep(delivery),financialBefore=(await admin.query('select * from order_financials where order_id=$1',[delivery])).rows;
+  const refundBefore=(await admin.query('select count(*)::int n from restaurant_order_refunds where order_id=$1',[delivery])).rows[0].n;
+  assert.equal(deliveryBefore.status,'Handed Over');
+  await expectFail(()=>rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Handed Over',note:'Synthetic late cancellation'}),p_action:'cancel'}),/active order|cancellation/i);
+  await expectFail(()=>rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:online,status:'Completed',note:'Synthetic late cancellation'}),p_action:'cancel'}),/active order|cancellation/i);
+  assert.deepEqual(await readOrder(delivery),deliveryBefore);assert.deepEqual(await readPrep(delivery),deliveryPrep);
+  assert.deepEqual((await admin.query('select * from order_financials where order_id=$1',[delivery])).rows,financialBefore);
+  assert.equal((await admin.query('select count(*)::int n from restaurant_order_refunds where order_id=$1',[delivery])).rows[0].n,refundBefore);
+  report.push('P081 late cancel after handover or completed pickup rejected; delivery status, preparation, financial snapshot and refund rows unchanged');
+  }
+
   await admin.query('alter table order_financials enable row level security');
   await admin.query("create policy qa_finance_owner_read on order_financials for select to authenticated using(public.has_restaurant_role(restaurant_id,array['owner']))");
   await admin.query("update bite_property_members set permissions=array_append(permissions,'orders_manage') where property_id=$1 and user_id=$2",[ids.pid,ids.staff]);
   await auth(peer,ids.staff);assert.equal((await peer.query('select * from order_financials where order_id=$1',[online])).rows.length,0);
   const signals=await rpc('bite_owner_order_signals_v1',{p_restaurant_id:ids.rid,p_property_id:ids.pid,p_order_ids:[online,delivery]},peer);
   assert.equal(signals.length,2);assert(signals.every(x=>x.payment_confirmed===true));assert.deepEqual(Object.keys(signals[0]).sort(),['order_id','payment_confirmed']);
-  await expectFail(()=>rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Ready',receiver:'Synthetic',confirmed:'yes'}),p_action:'handover'},peer),/Owner/);
+  await expectFail(()=>rpc('bite_owner_order_action_v1',{...args(randomUUID(),{id:delivery,status:'Handed Over',receiver:'Synthetic',confirmed:'yes'}),p_action:'handover'},peer),/Owner/);
   await admin.query("update order_financials set payment_status='partially_refunded' where order_id=$1",[online]);
   const refundedSignal=await rpc('bite_owner_order_signals_v1',{p_restaurant_id:ids.rid,p_property_id:ids.pid,p_order_ids:[online]},peer);assert.equal(refundedSignal[0].payment_confirmed,false,'Signal matches paid-only accept guard');
   await admin.query("update order_financials set payment_status='paid' where order_id=$1",[online]);

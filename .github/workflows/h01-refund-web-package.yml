@@ -1,0 +1,163 @@
+name: H01 refund visibility compatible web package
+on:
+  push:
+    branches: ['fix/h01-additional-pages-callers-20261214']
+    paths: ['.github/workflows/h01-refund-web-package.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    env:
+      BITE_VERIFIED_PAGES_ORIGIN: https://biteos.pages.dev
+      BITE_DEPLOY_SHA: '984bcbd0d9da54634c1602f9102077852279ef54'
+      PYTHONPATH: scripts
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: '984bcbd0d9da54634c1602f9102077852279ef54'
+          path: forward
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-callback-pair-REVIEW-ONLY-4e42bf08a2fd7e3ced7a46de1f89e2dc925d0972
+          run-id: 49147658257
+          github-token: ${{ github.token}}
+          path: prior
+      - name: Package exact reviewed refund delta without rerunning previous suites
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C forward rev-parse HEAD)" = "$BITE_DEPLOY_SHA"
+          cmp docs/qa/v1-release-source-lock-20261214.json forward/docs/qa/v1-release-source-lock-20261214.json
+          test "$(git hash-object docs/qa/v1-release-source-lock-20261214.json)" = 2d0455f99349a527ac1d2b111e0c7cdcb7c4414e
+          python3 forward/scripts/build_static_site.py
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          from h01_pages_dashboard_pair import BASE, ACTIVE, require, sha, write_tree
+          from p141_pages_callback_pair import read_zip, routes
+          from p141_release_pair import checked_site, inventory, pin_html
+
+          app = 'restaurant-os/'
+          new = os.environ['BITE_DEPLOY_SHA']
+          old = '0613f50535f7e655fd73e4fa8430b605bcdde986'
+          expected = {
+              'candidate': 'b6d79caa2ff6bdbef813e8aab3da483fcb22811569a8ba5216fd127891cdffa4',
+              'fallback': '7ae94e6e398c2a7f94239f25d71aeb6426d4d7d51077f22ccae674b94c918deb',
+          }
+          sides = {}
+          for role, digest in expected.items():
+              p = Path('prior') / (role + '-callback-REVIEW-ONLY.zip')
+              require(sha(p.read_bytes()) == digest, 'Prior package digest mismatch')
+              sides[role] = read_zip(p)
+          a, b = sides['candidate'], sides['fallback']
+          route = routes(a)
+          require(routes(b) == route and a['_headers'] == b['_headers'], 'Previous routing differs')
+          require({k:v for k,v in a.items() if k.startswith(BASE)} ==
+                  {k:v for k,v in b.items() if k.startswith(BASE)}, 'Prior immutable bytes differ')
+          source = checked_site(Path('forward/dist/site'), new)
+          files = inventory(source)
+          static = {k for k in files if k.startswith('assets/') or k == 'android-update-check.js'}
+          oldprefix = BASE + ACTIVE + '/'
+          prefix = BASE + new + '/'
+          require(len(static) == 335 and static == {k[len(oldprefix):] for k in set(a)|set(route)
+                  if k.startswith(oldprefix)}, 'Unexpected asset inventory')
+          changes = {
+              'assets/owner-pro-restaurant.js',
+              'assets/super-admin-workspace.js',
+          }
+          old_query = {
+              'assets/owner-pro-restaurant.js': '20261205-p055-held-move-intent-20261210-smart-order1',
+              'assets/super-admin-workspace.js': '20261212-p139-decision1',
+          }
+          different = set()
+          new_files, new_routes = {}, {}
+          for name in sorted(static):
+              k = oldprefix + name
+              dest = route.get(k, k)
+              raw = (source / name).read_bytes()
+              if a[dest] == raw:
+                  new_routes[prefix + name] = dest
+              else:
+                  different.add(name)
+                  new_files[prefix + name] = raw
+          require(different == changes, 'Unreviewed static asset change')
+          require(not (set(new_files)|set(new_routes)) & (set(a)|set(route)), 'Namespace collision')
+          extra = ''.join('/'+k+' /'+v+' 200\n' for k,v in sorted(new_routes.items())).encode('ascii')
+          require(len(route)+len(new_routes)+1 <= 2000, 'Pages rewrite limit')
+          require(all(len(line)<=1000 for line in extra.splitlines()), 'Pages rule length')
+          review = app+'h01-release-review.json'
+          root = set(files)-static
+          require({app+k for k in root} == {k for k in a if k.startswith(app)
+                  and k.count('/') == 1 and k not in (review, app+'android-update-check.js')},
+                  'Unreviewed root paths')
+          flags = dict(release_authorized=False, accepted_fallback=False, remote_deployment=False)
+          out = Path('out')
+          out.mkdir()
+          report = dict(flags, new_source=new, previous_pair_sha256=expected,
+                        added_asset_paths=sorted(changes), old_suites_rerun=0, packages={})
+          for role, previous in sides.items():
+              tree = previous.copy()
+              metadata = json.loads(previous[review])
+              require(metadata.get('release_authorized') is False, 'Unexpected prior release status')
+              tree.update(new_files)
+              tree['_redirects'] += extra
+              if role == 'candidate':
+                  require(metadata['source_sha'] == old and metadata['asset_source_sha'] == ACTIVE,
+                          'Wrong candidate manifest')
+                  for name in root:
+                      path = app+name
+                      actual = (source/name).read_bytes()
+                      want = previous[path]
+                      if name.endswith('.html'):
+                          actual = pin_html(actual.decode(), new, source)[0].encode()
+                          want = want.replace(oldprefix[len(app):].encode(), prefix[len(app):].encode())
+                      if name in ('index.html','customer.html'):
+                          stamp = ('content="'+old+'"').encode()
+                          require(want.count(stamp)==1, 'Unexpected old stamp')
+                          want = want.replace(stamp, ('content="'+new+'"').encode())
+                      if name == 'index.html':
+                          for path_name, query in old_query.items():
+                              before = (path_name+'?v='+query).encode()
+                              after = (path_name+'?v=20261214-refund-detail1').encode()
+                              require(want.count(before)==1, 'Unexpected script reference')
+                              want=want.replace(before,after)
+                      if name == 'bite-deploy-version.json':
+                          require(json.loads(want)=={'sha':old} and json.loads(actual)=={'sha':new},
+                                  'Unexpected version manifest')
+                          want=actual
+                      require(actual==want, 'Unreviewed root delta: '+name)
+                      tree[path]=actual
+                  metadata.update(source_sha=new, asset_source_sha=new)
+              metadata.update(flags, retained_refund_asset_namespace=new,
+                              scope='Compatible review package only; not approved for deployment or fallback.')
+              tree[review]=(json.dumps(metadata,sort_keys=True)+'\n').encode()
+              require(len(tree)==703 and len(tree)<=1000 and max(map(len,tree.values()))<=25*1024**2,
+                      'Unexpected physical package or Pages upload limit')
+              require(all(tree.get(k)==v for k,v in previous.items() if k.startswith(BASE)),
+                      'Previous immutable bytes changed')
+              for name in static:
+                  k=prefix+name
+                  require(tree[new_routes.get(k,k)]==(source/name).read_bytes(),
+                          'New namespace byte mismatch: '+name)
+              file=out/(role+'-refund-REVIEW-ONLY.zip')
+              report['packages'][role]=dict(sha256=write_tree(file,tree),files=len(tree),
+                  rewrites=len(route)+len(new_routes),source_sha=metadata['source_sha'],
+                  redirects_sha256=sha(tree['_redirects']),index_sha256=sha(tree[app+'index.html']))
+          (out/'refund-web-pair.json').write_text(json.dumps(report,indent=2,sort_keys=True)+'\n')
+          print('H01_REFUND_WEB_PACKAGE_READY', json.dumps(report,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h01-refund-web-pair-REVIEW-ONLY-${{ github.sha}}
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

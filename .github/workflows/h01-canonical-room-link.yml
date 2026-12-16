@@ -1,0 +1,29 @@
+name: H01 canonical Smart Room path delta
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-canonical-room-link.yml']
+permissions:
+  contents: read
+jobs:
+  canonical-path-delta:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Test only new hosting URL delta against exact prior source
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=2bfef2a863590f3a4c3e067633a38c19a1c35fa3
+          old="$RUNNER_TEMP/h01-base-room-qr-entry.js"
+          git show "$base:assets/room-qr-entry.js" > "$old"
+          test "$(git hash-object "$old")" = 578c40ba4a2efe54f6b83ac9ec6db6267c8bcac7
+          H01_BASE_FILE="$old" node --test scripts/h01_canonical_room_link.test.cjs
+          for f in room-guest.html room-qr-card.html; do
+            grep -Fq 'assets/room-qr-entry.js?v=20261210-canonical-path1' "$f"
+          done
+          echo "H01_CANONICAL_DELTA_5_PASS; cache references updated; legacy URL payload and auth unchanged; old suites rerun=0; no deploy"

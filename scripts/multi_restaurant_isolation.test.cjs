@@ -23,7 +23,7 @@ function compile(path,createClient,fetchFn){
  const source=fs.readFileSync(path,'utf8').replace(/^import .*;\s*$/gm,'');
  const code=stripTypeScriptTypes(source,{mode:'strip'});
  const fakeCrypto={subtle:{importKey:async()=>({}),sign:async()=>new Uint8Array([1,2,3])}};
- const ctx={Deno:{env:{get:key=>env[key]},serve:f=>handler=f},
+ const ctx={...require('../supabase/functions/_shared/bite-web-origin.mjs'),Deno:{env:{get:key=>env[key]},serve:f=>handler=f},
   createClient,fetch:fetchFn||(()=>{throw Error('Never contact an external endpoint');}),
   crypto:fakeCrypto,Response,Request,URLSearchParams,TextEncoder,Uint8Array,
   AbortSignal,btoa,atob,Date,Math,JSON,Number,String,Array,console,

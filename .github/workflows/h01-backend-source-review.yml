@@ -1,0 +1,106 @@
+name: H01 native Edge dependency and exact rollout-source review
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-backend-source-review.yml']
+permissions:
+  contents: read
+jobs:
+  native-graph:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      CANDIDATE_SHA: 5aee76fde8a67c40cd45c6c30311d4ae5bb15650
+      DENO_NO_UPDATE_CHECK: '1'
+      DENO_NO_PROMPT: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.9.9
+      - name: Export only previously reviewed public repository sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,subprocess
+          pins=json.loads('''{"supabase/functions/bite-live-create-session/index.ts":"0144cdaead8bd9214676364bcd5e62df6f17bda6","supabase/functions/bite-live-verify-checkout/index.ts":"d03121e5fcc52427f5ce1411fbe5d89d4bd70ed7","supabase/functions/bite-live-cancel-checkout/index.ts":"47334114dabb94afed207250e8708d47156c8e1d","supabase/functions/bite-paid-subscription-checkout/index.ts":"3a67addd57ead7251dcd36a966df4130c83308d3","supabase/functions/bite-paid-subscription-verify/index.ts":"d1a0ab0d86add152a0ea615dde31d1107d4a004c","supabase/functions/bite-owner-feedback/index.ts":"6be4c395525f62d364ed7f68a33347ea1387f291","supabase/functions/bite-owner-push-health/index.ts":"06ced575cdb6f979c3fd11c73e698d0c8a3296f2","supabase/functions/bite-owner-push-test/index.ts":"d106d2c381e915582155b66a7346141ab5f78a59","supabase/functions/bite-owner-push-register/index.ts":"b8844840d7a66e4adba919055908e57f93f92d55","supabase/functions/create-restaurant-owner-login/index.ts":"90665cd066faa6791f8bea8547e8aceab087964f","supabase/functions/_shared/bite-web-origin.mjs":"111f7fbd837c5f11c1b6876138e3c19edb56ba9e","supabase/functions/_shared/live-checkout-durable.mjs":"96d8b56b82560b7b24bfb8dce3b378389d307f39","supabase/functions/_shared/paid-subscription-cashfree.mjs":"85190596b4f023841a49561b7f848795bdb8458d","supabase/functions/bite-paid-subscription-checkout/handler.mjs":"253749e8dbb40829265c3aaa624d8e18056be99e","supabase/functions/bite-paid-subscription-verify/handler.mjs":"187ea6239582a33c1cf2d16051b8b479c26063d6","supabase/functions/bite-owner-push-health/summary.mjs":"71ee6478a487550de4fcc09682ea8344fb15bb44","docs/sql/live_checkout_durable_guard_candidate.sql":"1bee0a4246781b63cf53be949d8503d98da86967","docs/sql/smart_room_active_stay_candidate.sql":"d10f96cc0869f5a81eeb180aa734933ef9ca85ab","docs/sql/smart_room_guest_food_candidate.sql":"b5362a7280de08149baafb6d47971a07fcbff770","docs/sql/smart_room_guest_assistance_candidate.sql":"9bd0281a0667f7bf4b9cde026c6eae2719a44fd8"}''')
+          slugs=json.loads('''["bite-live-create-session","bite-live-verify-checkout","bite-live-cancel-checkout","bite-paid-subscription-checkout","bite-paid-subscription-verify","bite-owner-feedback","bite-owner-push-health","bite-owner-push-test","bite-owner-push-register","create-restaurant-owner-login"]''')
+          out=pathlib.Path(os.environ["RUNNER_TEMP"])/"h01-native-review"
+          out.mkdir()
+          manifest={"scope":"review-only source inventory and native dependency resolution; not a complete migration, rollback or release package","candidate_sha":os.environ["CANDIDATE_SHA"],"origin":"https://biteos.pages.dev","release_authorized":False,"production_mutation":False,"old_suites_rerun":0,"files":{},"entrypoints":["supabase/functions/"+s+"/index.ts" for s in slugs],"observed_previous_jwt_settings":{s:s!="bite-owner-feedback" for s in slugs}}
+          for p,blob in pins.items():
+              raw=subprocess.check_output(["git","show",os.environ["CANDIDATE_SHA"]+":"+p])
+              assert hashlib.sha1(("blob "+str(len(raw))+"\0").encode()+raw).hexdigest()==blob,p
+              dest=out/p;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(raw)
+              manifest["files"][p]={"git_blob":blob,"sha256":hashlib.sha256(raw).hexdigest()}
+          (out/"review-manifest.json").write_text(json.dumps(manifest,indent=2,sort_keys=True)+"\n")
+          print("H01_EXACT_ROLLOUT_SOURCE",len(pins),"files",len(slugs),"entrypoints",flush=True)
+          PY
+      - name: Resolve native module graph and freeze dependency lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/h01-native-review"
+          export DENO_DIR="$RUNNER_TEMP/h01-deno-cache"
+          deno --version
+          mapfile -t entries < <(python3 -c 'import json; print("\n".join(json.load(open("review-manifest.json"))["entrypoints"]))')
+          test "${#entries[@]}" = 10
+          deno cache --lock=deno.lock "${entries[@]}"
+          test -s deno.lock
+          # Deno 2.9 cache does not support --cached-only. Inspect the native
+          # graph with a frozen lock; this resolves imports but runs no handler.
+          deno info --help | grep -- --frozen > /dev/null
+          lock_before=$(sha256sum deno.lock)
+          for entry in "${entries[@]}"; do
+            deno info --json --frozen --lock=deno.lock "$entry" > "$RUNNER_TEMP/h01-module-graph.json"
+            python3 - "$entry" "$RUNNER_TEMP/h01-module-graph.json" <<'PY'
+          import json,pathlib,sys
+          graph=json.load(open(sys.argv[2]))
+          target=pathlib.Path(sys.argv[1]).resolve().as_uri()
+          modules=graph.get("modules",[])
+          assert target in graph.get("roots",[]),target
+          assert modules and any(m.get("specifier")==target for m in modules),target
+          assert not any(m.get("error") for m in modules),"unresolved module graph"
+          print("H01_NATIVE_GRAPH_PASS",sys.argv[1],len(modules),flush=True)
+          PY
+          done
+          test "$(sha256sum deno.lock)" = "$lock_before"
+          rm -f "$RUNNER_TEMP/h01-module-graph.json"
+      - name: Seal review artifact, never deploy
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,zipfile
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])/"h01-native-review"
+          mpath=root/"review-manifest.json";m=json.loads(mpath.read_text())
+          sha=lambda p:hashlib.sha256(p.read_bytes()).hexdigest()
+          assert m["release_authorized"] is False and len(m["files"])==20 and len(m["entrypoints"])==10
+          assert all(sha(root/p)==v["sha256"] for p,v in m["files"].items())
+          m["dependency_lock_sha256"]=sha(root/"deno.lock")
+          m["native_frozen_graphs_pass"]=10
+          m["typecheck_or_runtime_acceptance"]=False
+          mpath.write_text(json.dumps(m,indent=2,sort_keys=True)+"\n")
+          paths=sorted([*m["files"],"review-manifest.json","deno.lock"])
+          out=pathlib.Path("artifacts/h01-backend-source-review");out.mkdir(parents=True)
+          archive=out/"BITE-H01-BACKEND-REVIEW-ONLY.zip"
+          with zipfile.ZipFile(archive,"w",compression=zipfile.ZIP_DEFLATED) as z:
+              for p in paths:
+                  info=zipfile.ZipInfo(p,(2026,12,12,0,0,0));info.compress_type=zipfile.ZIP_DEFLATED;info.external_attr=0o100644<<16
+                  z.writestr(info,(root/p).read_bytes())
+          with zipfile.ZipFile(archive) as z:
+              assert sorted(z.namelist())==paths and z.testzip() is None
+              assert all(hashlib.sha256(z.read(p)).hexdigest()==sha(root/p) for p in paths)
+          (out/"review-manifest.json").write_bytes(mpath.read_bytes())
+          print("H01_NATIVE_BACKEND_REVIEW_PASS",json.dumps({"native_frozen_graphs":10,"source_files":20,"archive_sha256":sha(archive),"lock_sha256":m["dependency_lock_sha256"],"old_suites_rerun":0,"release_authorized":False,"production_mutation":False},sort_keys=True),flush=True)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h01-backend-REVIEW-ONLY-${{ github.sha }}
+          path: artifacts/h01-backend-source-review/
+          if-no-files-found: error
+          retention-days: 14

@@ -109,3 +109,22 @@ test('P131 support screenshots require explicit privacy review before creating a
  await assert.rejects(()=>x.A.forms['ticket-reply']({reply:'Synthetic update'},form),/Confirm that private information/);assert.equal(x.calls.upload.length,1);assert.equal(x.tables.owner_support_messages.length,0);
  await x.A.forms['ticket-reply']({reply:'Text-only synthetic update'},emptyForm);assert.equal(x.tables.owner_support_messages.length,1);assert.equal(x.calls.upload.length,1);
 });
+
+
+test('P137/P138 subscription receipt retry and read-only usage export use verified scoped records',async()=>{
+ const x=setup(),receipt={id:'synthetic-receipt',offer_code:'starter_year',amount_paise:149900,currency:'INR',verified_at:'2026-12-01T06:00:00Z',status:'verified'},pending={...receipt,id:'pending-receipt',status:'pending'},history={version:1,receipts:[receipt,pending],usage:[{order_id:'synthetic-pos',term_id:'synthetic-term',bucket:'base'}],receipt_count:2,usage_count:1};
+ const read=x.A.rpc;let fail=false;
+ x.A.rpc=async(name,args)=>{if(name==='bite_owner_subscription_history'){if(fail)throw Error('Synthetic history read failure');return structuredClone(history);}return read(name,args);};
+ const printed=[],downloads=[];x.A.print=(title,html)=>printed.push({title,html});x.A.csv=rows=>JSON.stringify(rows);x.A.download=(name,csv)=>downloads.push({name,csv});
+ await x.resource.load(x.scope);const n=x.calls.rpc.length,m=x.calls.invoke.length;const open=()=>x.A.actions['sub-receipt']({id:receipt.id}),print=()=>x.A.actions['sub-print'](),download=()=>x.A.actions['sub-download']({id:receipt.id}),usage=()=>x.A.actions['usage-export']();
+ open();print();print();download();download();usage();
+ assert.deepEqual(printed[0],printed[1]);assert.match(printed[0].html,/synthetic-receipt/);assert.match(printed[0].html,/1499/);assert.deepEqual(downloads[0],downloads[1]);assert.match(downloads[2].csv,/synthetic-pos/);
+ assert.equal(x.calls.rpc.length,n);assert.equal(x.calls.invoke.length,m);assert.equal(x.calls.updates.length,0);
+ assert.throws(()=>x.A.actions['sub-download']({id:pending.id}),/Verified receipt/);
+ x.getModal().onClose();assert.throws(print);open();
+ x.scope.key='another-property';for(const fn of [open,print,download,usage])assert.throws(fn);assert.equal(printed.length,2);assert.equal(downloads.length,3);
+ x.scope.key='synthetic-owner:synthetic-property';x.setOwner(false);for(const fn of [print,download,usage])assert.throws(fn);x.setOwner(true);
+ fail=true;await x.resource.load(x.scope);for(const fn of [open,print,download,usage])assert.throws(fn);assert.match(x.A.routes.subscription.render(),/Synthetic history read failure|आपका plan/);
+ fail=false;await x.resource.load(x.scope);open();print();assert.equal(printed.length,3);x.resource.clear();for(const fn of [open,print,download,usage])assert.throws(fn);
+ assert.equal(x.calls.updates.length,0);
+});

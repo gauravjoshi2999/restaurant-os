@@ -1,0 +1,65 @@
+name: H01 newest first-release baseline review
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-first-release-baseline.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  baseline-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      BASELINE_SHA: 944b400763f6389e8d41948f5a72838c8f583073
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BASELINE_SHA }}
+          path: baseline-source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-legacy-cold-bridge-037545fe5639e90f168fd113db17a497599e3844
+          run-id: 48549535866
+          github-token: ${{ github.token }}
+          path: prior-bridge
+      - name: Package exact current baseline and preserve reviewed old bytes
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C baseline-source rev-parse HEAD)" = "$BASELINE_SHA"
+          BITE_DEPLOY_SHA="$BASELINE_SHA" python3 baseline-source/scripts/build_static_site.py
+          python3 scripts/h01_first_release_baseline.py --source baseline-source/dist/site --prior prior-bridge --out artifacts/h01-baseline
+      - name: Observe legacy deployment version only (read-only)
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json,re,urllib.request
+          from pathlib import Path
+          report={"legacy_marker":"UNAVAILABLE","verified_live_bytes":False,"release_authorized":False}
+          url="https://gauravjoshi2999.github.io/restaurant-os/bite-deploy-version.json"
+          try:
+              with urllib.request.urlopen(url,timeout=15) as r:
+                  assert r.geturl()==url and r.status==200
+                  raw=r.read(4097)
+                  assert len(raw)<=4096
+                  sha=json.loads(raw).get("sha","")
+                  assert re.fullmatch("[0-9a-f]{40}",sha)
+                  report["legacy_marker"]=sha
+                  report["matches_retained_alias_source"]=sha=="6fa843d0584f9ebe497ae2721e425200153faffe"
+          except Exception as e:
+              report["failure_type"]=type(e).__name__
+          print("H01_LEGACY_VERSION_OBSERVATION",json.dumps(report,sort_keys=True),flush=True)
+          Path("artifacts/h01-baseline/legacy-version-observation.json").write_text(json.dumps(report,indent=2)+"\n")
+          PY
+      - name: Preserve review-only baseline artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: h01-first-release-baseline-REVIEW-ONLY-${{ github.sha }}
+          path: artifacts/h01-baseline/
+          if-no-files-found: error
+          retention-days: 14

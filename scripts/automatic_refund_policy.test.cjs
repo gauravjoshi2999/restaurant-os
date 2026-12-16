@@ -1,6 +1,8 @@
 'use strict';
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
 const {stripTypeScriptTypes}=require('node:module');
+const policy=require('../supabase/functions/_shared/bite-web-origin.mjs');
+const pages='https://bite-ci-synthetic.pages.dev';
 const sql=fs.readFileSync('supabase/patch_20261115_trusted_auto_refunds.sql','utf8');
 const signedCron=fs.readFileSync('supabase/patch_20261115_auto_refund_signed_cron.sql','utf8');
 const customer=fs.readFileSync('customer.html','utf8');
@@ -49,8 +51,8 @@ function setup(o={}){
   return {data:null,error:new Error('Unexpected rpc')};
  }};
  let handler;
- const context={Deno:{serve:fn=>handler=fn,env:{get:name=>({
-  SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',
+ const context={...policy,Deno:{serve:fn=>handler=fn,env:{get:name=>({
+  BITE_VERIFIED_PAGES_ORIGIN:pages,SUPABASE_URL:'https://project.supabase.co',SUPABASE_ANON_KEY:'anon',SUPABASE_SERVICE_ROLE_KEY:'service',
   CASHFREE_APP_ID:'app',CASHFREE_SECRET_KEY:'secret',BITE_MAINTENANCE_SECRET:'maintenance'
  })[name]}},createClient:(url,key)=>key==='anon'?
   {auth:{getUser:async()=>({data:{user:o.invalidSession?null:{id:'customer'}},error:null})},
@@ -244,4 +246,48 @@ test('Super Admin read-only mismatch does not attempt any refund or ledger write
  assert.equal(r.data.result,'CASHFREE_PAYMENT_MISMATCH');
  assert.equal(t.calls.length,1);assert.equal(t.calls[0].method,'GET');
  assert.ok(!t.rpc.some(x=>/bite_claim_auto_refund|bite_record_provider_refund/.test(x.name)));
+});
+
+test('Pages can request only an eligible owned cancellation, once per atomic claim',async()=>{
+ for(const [options,status,posts] of [
+  [{invalidSession:true},401,0], [{order:{customer_id:'other'}},404,0],
+  [{enabled:false},200,0], [{job:{auto_authorized_at:null}},200,0],
+  [{claimLost:true},200,0], [{},200,1]
+ ]){
+  const t=setup({...options,isAdmin:false});
+  const r=await t.run('run','Bearer session',{origin:pages});
+  assert.equal(r.status,status);
+  assert.equal(t.calls.filter(c=>c.method==='POST').length,posts);
+  if(posts){
+   assert.equal(t.rpc[0].name,'bite_claim_auto_refund');
+   assert.equal(t.rpc.at(-1).name,'bite_record_provider_refund');
+   assert.equal(r.data.status,'processing');
+  }
+ }
+});
+test('browser login cannot drain the queue or elevate a customer to operator',async()=>{
+ for(const origin of [pages,policy.LEGACY_ORIGIN,undefined]){
+  const t=setup({isAdmin:false});
+  const headers=origin?{origin}:{};
+  for(const mode of [undefined,'preflight','reconcile','checkout_inspect']){
+   const r=await t.run('drain','Bearer session',headers,{mode,order_id:oid});
+   assert.equal(r.status,origin===pages?403:401);
+  }
+  assert.equal((await t.run('preflight','Bearer session',headers,{order_id:oid})).status,403);
+  assert.equal(t.calls.length+t.rpc.length+t.rows.length,0);
+ }
+ const t=setup({validSignature:true});
+ assert.equal((await t.run('drain','',{origin:pages,'x-bite-auto-refund-ts':'1794731234',
+  'x-bite-auto-refund-signature':'a'.repeat(64)})).status,403);
+ assert.equal(t.calls.length+t.rpc.length+t.rows.length,0);
+});
+test('trusted scheduled processing retains its claim and record path with mock provider only',async()=>{
+ const t=setup({validSignature:true});
+ const r=await t.run('drain','',{'x-bite-auto-refund-ts':'1794731234',
+  'x-bite-auto-refund-signature':'a'.repeat(64)});
+ assert.equal(r.status,200);
+ assert.equal(r.data.outcomes.processing,1);
+ assert.deepEqual(t.rpc.map(c=>c.name),['bite_verify_auto_refund_dispatch',
+    'bite_claim_auto_refund','bite_record_provider_refund']);
+ assert.equal(t.calls.filter(c=>c.method==='POST').length,1);
 });

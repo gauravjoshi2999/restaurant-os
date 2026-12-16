@@ -1,7 +1,7 @@
+import { webOrigin, rejectOrigin, pagesOrigin, LEGACY_ORIGIN } from "../_shared/bite-web-origin.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
 const PROJECT = "https://wedbgpybbgsszcmffoha.supabase.co";
-const ALLOWED_ORIGINS = new Set(["https://gauravjoshi2999.github.io", PROJECT]);
 const kinds = new Set(["dhaba","family_restaurant","cafe_fastfood","hotel_restaurant","cloud_kitchen","other"]);
 const teams = new Set(["1-3","4-10","11-25","26+"]);
 const methods = new Set(["register","whatsapp","excel","software","mixed","other"]);
@@ -15,9 +15,9 @@ const motivators = new Set(["easy_demo","transparent_price","simple_hindi","data
 const demoTypes = new Set(["video","whatsapp","call","in_person","no"]);
 
 function cors(req: Request) {
-  const origin = req.headers.get("origin") || "";
+  const origin = req.headers.get("origin");
   return {
-    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : PROJECT,
+    "Access-Control-Allow-Origin": origin ?? PROJECT,
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin",
@@ -41,17 +41,16 @@ function adminHeaders(key: string): Record<string, string> {
 }
 
 Deno.serve(async (req: Request) => {
+  const configured = pagesOrigin(Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN"));
+  if (req.headers.get("origin") !== PROJECT && !webOrigin(req, configured)) return rejectOrigin();
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors(req) });
   if (req.method === "GET" || req.method === "HEAD") {
     return new Response(null, {
       status: 302,
-      headers: { ...cors(req), "Location": "https://gauravjoshi2999.github.io/restaurant-os/owner-feedback.html", "Cache-Control": "no-store" }
+      headers: { ...cors(req), "Location": configured ? configured + "/restaurant-os/owner-feedback" : LEGACY_ORIGIN + "/restaurant-os/owner-feedback.html", "Cache-Control": "no-store" }
     });
   }
   if (req.method !== "POST") return json(req, 405, { error: "Method not allowed" });
-
-  const origin = req.headers.get("origin");
-  if (origin && !ALLOWED_ORIGINS.has(origin)) return json(req, 403, { error: "यह request स्वीकार नहीं की जा सकती।" });
 
   const headerLength = Number(req.headers.get("content-length") || 0);
   if (headerLength > 25000) return json(req, 413, { error: "जवाब बहुत लंबा है।" });

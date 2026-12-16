@@ -21,7 +21,7 @@ function dom(){
  const get=id=>{
   if(!nodes.has(id))nodes.set(id,{
    id,value:'',textContent:'',innerHTML:'',placeholder:'',autocomplete:'',
-   style:{color:''},
+   style:{color:''},removeAttribute(name){if(name==='minlength')delete this.minLength;},
    classList:{
     hidden:false,
     toggle(cls,off){if(cls==='hidden')this.hidden=Boolean(off);},
@@ -37,7 +37,10 @@ test('reset request is email only and has a distinct back-to-login action',()=>{
  const { $ }=dom();
  const ctx=vm.createContext({authMode:'login',$});
  vm.runInContext(authRender+';globalThis.render=renderAuthMode;',ctx);
+ ctx.authMode='signup';ctx.render();
+ assert.equal($('customerPassword').minLength,8);
  ctx.authMode='reset-request';ctx.render();
+ assert.equal($('customerPassword').minLength,undefined);
  assert.equal($('customerEmail').classList.hidden,false);
  assert.equal($('customerPassword').classList.hidden,true);
  assert.equal($('passwordLabel').classList.hidden,true);

@@ -21,7 +21,7 @@ function fixture(state='pending',intentMinutesAgo=1){
   removeChannel(){},
   async rpc(name){assert.equal(name,'bite_request_order_confirmation');return{data:{...row},error:null}}
  };
- const context=vm.createContext({window:{},Date,console,setInterval:callback=>{timers.push(callback);return timers.length},clearInterval(){}});
+ const context=vm.createContext({window:{},Date,console,setTimeout,clearTimeout,setInterval:callback=>{timers.push(callback);return timers.length},clearInterval(){}});
  vm.runInContext(customer,context);
  const api=context.window.BiteOrderConfirmation;
  const watch=()=>api.watch(db,'test-intent',value=>events.push(value),

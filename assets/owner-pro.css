@@ -11,3 +11,12 @@
 
 /* Production mobile: compact action cards; no design-review chrome. */
 @media(max-width:720px){.home-welcome{margin-bottom:16px;gap:10px}.home-tile{min-height:132px;padding:14px 12px}.home-tile h2{font-size:17px;line-height:1.25;margin-top:10px}.home-tile p{font-size:13px;line-height:1.4}.home-tile .tile-art{width:65px;height:54px;top:8px;right:6px;opacity:.6}.page-heading{margin-bottom:14px}.page-heading h1{font-size:23px}.workspace{padding-top:16px}.breadcrumb{margin-bottom:8px}.r-tab-bar{margin-bottom:12px}}
+
+/* P132: Owner Professional lives in a shadow root, outside the legacy form cascade. */
+@media(max-width:760px){
+ :host([data-bh-keyboard=true]) .mobile-nav{display:none!important}
+ :host([data-bh-keyboard=true]) .workspace{padding-bottom:calc(115px + var(--bh-keyboard-bottom,0px))}
+ :host([data-bh-keyboard=true]) .topbar{position:static}
+ :host([data-bh-keyboard=true]) dialog[open]{position:fixed;inset:calc(var(--bh-keyboard-top,0px) + 8px) 0 auto;margin:0 auto;max-height:calc(var(--bh-keyboard-height,100dvh) - 16px)}
+ :host([data-bh-keyboard=true]) dialog .modal-head,:host([data-bh-keyboard=true]) dialog .modal-footer{position:static}
+}

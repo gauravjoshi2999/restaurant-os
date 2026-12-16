@@ -1,0 +1,39 @@
+name: H01 Pages dashboard delivery and P141 alias validation
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['scripts/h01_pages_dashboard_pair.py', '.github/workflows/h01-pages-dashboard-pair.yml']
+permissions:
+  actions: read
+  contents: read
+jobs:
+  dashboard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-biteos-REVIEW-ONLY-15119c5b4d33b26a228de1d8d73cae9026766975
+          run-id: 49007934222
+          github-token: ${{ github.token }}
+          path: pair
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check changed delivery paths on local Pages without credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/h01-cli"
+          npm install --prefix "$RUNNER_TEMP/h01-cli" --no-audit --no-fund --save-exact wrangler@4.172.1
+          python3 scripts/h01_pages_dashboard_pair.py pair dashboard --wrangler "$RUNNER_TEMP/h01-cli/node_modules/.bin/wrangler"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h01-dashboard-pair-REVIEW-ONLY-${{ github.sha }}
+          path: dashboard/
+          if-no-files-found: error
+          retention-days: 14

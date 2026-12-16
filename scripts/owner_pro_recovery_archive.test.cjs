@@ -1,0 +1,7 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const inputs=[{bucket:'guest',path:'a/front.png',bytes:Buffer.from([0,1,255])},{bucket:'receipts',path:'b/receipt.png',bytes:Buffer.from('distinct synthetic receipt')}];
+async function fixture(fn){const dir=fs.mkdtempSync(path.join(os.tmpdir(),'bite-archive-test-'));try{const {recoverSyntheticArchive}=await import('./owner_pro_recovery_archive.mjs');await fn(dir,recoverSyntheticArchive);}finally{fs.rmSync(dir,{recursive:true,force:true});}}
+test('P140 encrypted two-bucket archive preserves object identity and exact distinct bytes, rejects truncation',()=>fixture((dir,recover)=>{assert.deepEqual(recover(dir,inputs),inputs);assert.deepEqual(fs.readdirSync(dir).sort(),['copy.gpg','gnupg','objects.gpg','truncated.gpg']);for(const name of ['copy.gpg','objects.gpg','truncated.gpg'])assert.equal(fs.statSync(path.join(dir,name)).mode&0o077,0);}));
+test('P140 rejects duplicate object identity before creating a key or archive',()=>fixture((dir,recover)=>{assert.throws(()=>recover(dir,[inputs[0],inputs[0]]),/Duplicate object identity/);assert.deepEqual(fs.readdirSync(dir),[]);}));
+test('P140 rejects missing bytes before creating an archive',()=>fixture((dir,recover)=>{assert.throws(()=>recover(dir,[inputs[0],{...inputs[1],bytes:Buffer.alloc(0)}]));assert.deepEqual(fs.readdirSync(dir),[]);}));

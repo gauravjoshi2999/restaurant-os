@@ -22,7 +22,7 @@ function deferred(){
  return {started,promise,release,notify};
 }
 function makeContext(values={}){
- const ctx=vm.createContext({console,Date,Promise,clearTimeout(){},setTimeout(){},...values});
+ const ctx=vm.createContext({SUPABASE_URL:"https://project.supabase.co",console,Date,Promise,clearTimeout(){},setTimeout(){},...values});
  vm.runInContext(state+
   'globalThis.setPending=p=>{pendingLiveCheckout=p;};'+
   'globalThis.pending=()=>pendingLiveCheckout;'+

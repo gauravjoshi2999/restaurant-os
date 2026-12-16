@@ -1,0 +1,13 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../assets/owner-hotel-accounts.js'),'utf8');
+const match=source.match(/ function validateRegistration\(f\)\{[\s\S]*?\n \}/);
+assert.ok(match,'actual registration validation handler exists');
+const validate=vm.runInNewContext('('+match[0].trim()+')',{fieldError:(field,message)=>Object.assign(Error(message),{field})});
+const base={male:'1',female:'0',children:'0',full_name:'Synthetic Guest',address:'Test address',arrived_from:'Udaipur',next_destination:'Jaipur',transport:'Bus',nightly_rate:'1200'};
+for(const phone of ['+------','1------','12 34-56','1234567890123456','+1 (23) 45'])test('reject insufficient or excessive actual digits: '+phone,()=>assert.throws(()=>validate({...base,phone}),e=>e.field==='phone'));
+for(const phone of ['9999999999','+91 99999 99999','+1 (212) 555-0123','1234567','+123456789012345'])test('preserve valid formatted phone: '+phone,()=>assert.equal(validate({...base,phone}).adults,1));
+test('letters remain rejected',()=>assert.throws(()=>validate({...base,phone:'99999abc99'}),e=>e.field==='phone'));

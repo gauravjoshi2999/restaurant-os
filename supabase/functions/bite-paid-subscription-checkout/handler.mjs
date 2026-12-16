@@ -1,11 +1,15 @@
+import { webOrigin, rejectOrigin } from "../_shared/bite-web-origin.mjs";
 // New sales are explicitly gated. Payment verification remains a separate endpoint.
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-const headers={'access-control-allow-origin':'https://gauravjoshi2999.github.io',
- 'access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
- 'access-control-allow-methods':'POST, OPTIONS','cache-control':'no-store'};
-const reply=(status,data)=>Response.json(data,{status,headers});
 export function createPaidCheckoutHandler({env,authenticate,prepare,adapter}){
  return async request=>{
+  const configuredOrigin=env?.("BITE_VERIFIED_PAGES_ORIGIN");
+  const origin=webOrigin(request,configuredOrigin);
+  if(!origin)return rejectOrigin();
+  const headers={'access-control-allow-origin':origin,'vary':'Origin',
+   'access-control-allow-headers':'authorization, apikey, content-type, x-client-info, x-supabase-api-version',
+   'access-control-allow-methods':'POST, OPTIONS','cache-control':'no-store'};
+  const reply=(status,data)=>Response.json(data,{status,headers});
   if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
   if(request.method!=='POST')return reply(405,{error:'Use POST'});
   const token=request.headers.get('authorization')??'';

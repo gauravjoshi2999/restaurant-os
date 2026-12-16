@@ -1,0 +1,50 @@
+name: P141 paired cold-cache release asset graph
+on:
+  push:
+    branches: [qa/weekly-claim-order-20261210]
+    paths:
+      - '.github/workflows/p141-cold-release-pair.yml'
+      - 'scripts/p141_release_pair.py'
+      - 'scripts/p141_cold_cache_browser.py'
+permissions:
+  contents: read
+jobs:
+  cold-release-pair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      FALLBACK_SHA: 64ba7cc7c5eff09f62e58ac7d81d81464f9fed4c
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.FALLBACK_SHA }}
+          path: fallback-source
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install pinned browser tooling
+        run: |
+          python -m pip install playwright==1.65.3
+          python -m playwright install --with-deps chromium
+      - name: Package exact source pair without publishing
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git -C fallback-source rev-parse HEAD)" = "$FALLBACK_SHA"
+          BITE_DEPLOY_SHA="$GITHUB_SHA" python scripts/build_static_site.py
+          BITE_DEPLOY_SHA="$FALLBACK_SHA" python fallback-source/scripts/build_static_site.py
+          python scripts/p141_release_pair.py --candidate dist/site --fallback fallback-source/dist/site --candidate-sha "$GITHUB_SHA" --fallback-sha "$FALLBACK_SHA" --out artifacts/cold-release-pair
+      - name: Execute only new cold-cache graph acceptance
+        run: |
+          python scripts/p141_cold_cache_browser.py --pair artifacts/cold-release-pair --candidate-source dist/site --fallback-source fallback-source/dist/site
+      - name: Retain immutable pair review artifacts and exact evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: p141-cold-release-pair-${{ github.sha }}
+          path: artifacts/cold-release-pair/
+          if-no-files-found: error
+          retention-days: 14

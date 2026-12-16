@@ -1,0 +1,88 @@
+name: H01 approved-address integrated package review
+on:
+  push:
+    branches: ['fix/h01-canonical-room-link-20261210']
+    paths: ['.github/workflows/h01-approved-address-package.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    env:
+      CANDIDATE_SHA: 5aee76fde8a67c40cd45c6c30311d4ae5bb15650
+      REVIEW_ORIGIN: https://bite-eat-repeat.pages.dev
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          path: candidate-source
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: p141-legacy-cold-bridge-037545fe5639e90f168fd113db17a497599e3844
+          run-id: 48549535866
+          github-token: ${{ github.token }}
+          path: prior-bridge
+      - name: Compose exact reviewed origin profile with retained legacy assets (offline only)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C candidate-source rev-parse HEAD)" = "$CANDIDATE_SHA"
+          # This env is set only for offline output generation, not on a server.
+          BITE_DEPLOY_SHA="$CANDIDATE_SHA" BITE_VERIFIED_PAGES_ORIGIN="$REVIEW_ORIGIN" python3 candidate-source/scripts/build_static_site.py
+          PYTHONPATH=candidate-source/scripts python3 - <<'PY'
+          import os,sys
+          import h01_first_release_baseline as package
+          package.BASE=os.environ["CANDIDATE_SHA"]
+          sys.argv=["review", "--source", "candidate-source/dist/site", "--prior", "prior-bridge", "--out", "artifacts/h01-approved-address"]
+          package.main()
+          PY
+      - name: Verify new integration only, exact origin and pinned public runtime
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,subprocess,tempfile,zipfile
+          from pathlib import Path
+          out=Path("artifacts/h01-approved-address")
+          manifest=json.loads((out/"baseline-review-manifest.json").read_text())
+          archive=out/"BITE-H01-baseline-REVIEW-ONLY.zip"
+          sha=os.environ["CANDIDATE_SHA"]; origin=os.environ["REVIEW_ORIGIN"]
+          assert manifest["source_sha"]==sha and manifest["release_authorized"] is False and manifest["accepted_fallback"] is False
+          assert manifest["retained_old_immutable_files"]==670 and manifest["legacy_aliases"]==190
+          assert hashlib.sha256(archive.read_bytes()).hexdigest()==manifest["archive_sha256"]
+          with zipfile.ZipFile(archive) as z:
+              def read(path): return z.read("restaurant-os/"+path).decode("utf-8")
+              ns="__bite_release/"+sha+"/"
+              assert z.testzip() is None
+              assert json.loads(read("bite-deploy-version.json"))=={"sha":sha}
+              assert origin+"/restaurant-os/customer" in read("customer.html")
+              # The query is constructed at runtime by URL.searchParams, not a source literal.
+              with tempfile.TemporaryDirectory() as tmp:
+                  helper=Path(tmp)/"bite-direct-order.cjs"
+                  helper.write_bytes(z.read("restaurant-os/"+ns+"assets/bite-direct-order.js"))
+                  fixture="10000000-0000-4000-8000-000000000001"
+                  result=subprocess.check_output(["node","-e","console.log(require(process.argv[1]).directRestaurantUrl(process.argv[2]))",str(helper),fixture],text=True).strip()
+                  assert result==origin+"/restaurant-os/customer?direct=1&restaurant="+fixture, "Packaged direct order URL differs"
+              assert origin+"/restaurant-os/index.html" in read(ns+"assets/owner-hotel-accounts.js")
+              assert origin+"/restaurant-os/delivery?token=" in read("index.html")
+              for page in ("room-guest.html","room-qr-card.html"):
+                  assert ns+"assets/room-qr-entry.js?v=20261210-canonical-path1" in read(page)
+              assert "noindex, nofollow" in z.read("_headers").decode()
+              assert "404.html" in z.namelist()
+              assert all(not p.startswith(("restaurant-os/supabase/","restaurant-os/scripts/","restaurant-os/docs/","restaurant-os/qa/")) for p in z.namelist())
+              root_entry_exists="index.html" in z.namelist()
+          result={"candidate_sha":sha,"review_target_origin":origin,"host_control_verified":False,"release_authorized":False,"accepted_fallback":False,"root_index_present":root_entry_exists,"preserved_legacy_aliases":190,"preserved_old_immutable_files":670,"old_suites_rerun":0,"archive_sha256":manifest["archive_sha256"],"file_count":manifest["file_count"]}
+          (out/"approved-address-review.json").write_text(json.dumps(result,indent=2,sort_keys=True)+"\n")
+          print("H01_APPROVED_ADDRESS_INTEGRATED_PACKAGE_REVIEW_PASS",json.dumps(result,sort_keys=True))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h01-approved-address-REVIEW-ONLY-${{ github.sha }}
+          path: artifacts/h01-approved-address/
+          if-no-files-found: error
+          retention-days: 14

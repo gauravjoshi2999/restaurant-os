@@ -53,6 +53,13 @@ try:
    check(page.locator('[data-sa-today-payments]').evaluate('(e)=>e.getBoundingClientRect().height<parseFloat(getComputedStyle(e).fontSize)*1.6'),f'{width}px collection amount remains on one line')
    page.locator('#saPilotReadiness').get_by_text('1 of 1 checked with Cashfree',exact=False).wait_for()
    if width==390:
+    # Same-route refresh may arrive while the operator is choosing a More route.
+    more=page.locator('#saMore')
+    if not more.evaluate('(el) => el.open'):more.locator('summary').click()
+    page.locator('#saMore [data-sa-route="storefront"]').wait_for(state='visible')
+    page.evaluate("async () => { await window.BiteSuperAdmin.open('overview'); }")
+    check(more.evaluate('(el) => el.open') and page.locator('#saMore [data-sa-route="storefront"]').is_visible(),'P131 Super Admin same-route refresh keeps More options available')
+    more.locator('summary').click()
     page.locator('#saPilotReadiness').get_by_role('button',name='Review payments').click()
     page.locator('#sa-financials [data-sa-tab=payments][aria-selected=true]').wait_for()
     check(page.locator('#sa-financials [name=filter]').input_value()=='all','Pilot payment shortcut opens unfiltered payments')

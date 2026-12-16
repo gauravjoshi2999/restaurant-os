@@ -1,0 +1,27 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+const source=fs.readFileSync(path.join(__dirname,'../assets/owner-hotel-accounts.js'),'utf8');
+const handlers=['billAmountCents','gstRows'].map(name=>{
+ const match=source.match(new RegExp(' function '+name+'\\([^\\n]*\\)\\{[\\s\\S]*?\\n \\}'));
+ assert.ok(match,name+' actual source exists');return match[0];
+});
+const report=vm.runInNewContext(handlers.join('\n')+'\ngstRows');
+const line={category:'room',sac:'996311',taxable:100,rate:5,cgst:2.5,sgst:2.5};
+const bill=(tax_lines=[line],total=105)=>({date:'2026-12-01',number:'TEST-1',guest:'Synthetic',tax_lines,total});
+const rows=(...invoices)=>report({gst_invoices:invoices});
+test('valid room and food lines retain amounts and rates',()=>{const out=rows(bill([line,{...line,category:'food',taxable:200,cgst:5,sgst:5}],315));assert.equal(out[1][4],100);assert.equal(out[1][5],200);assert.equal(out[1][7],300);assert.equal(out[1][9],'2.5%');assert.equal(out[1][10],7.5);assert.equal(out[2][13],315);});
+test('missing breakdown does not fabricate tax-free supply',()=>{const out=rows({...bill(),tax_lines:undefined});for(const i of [4,5,6,7,9,10,11,12])assert.equal(out[1][i],'');assert.equal(out[1][13],105);assert.equal(out.at(-1)[10],'');});
+test('empty breakdown does not fabricate tax-free supply',()=>{const out=rows(bill([]));assert.equal(out[1][6],'');assert.equal(out[1][10],'');});
+test('explicit zero-rate supply remains zero',()=>{const out=rows(bill([{...line,rate:0,cgst:0,sgst:0}],100));assert.equal(out[1][9],'0%');assert.equal(out[1][10],0);assert.equal(out[1][12],0);});
+test('null tax remains unknown across subtotal',()=>{const out=rows(bill([{...line,cgst:null}]),bill());assert.equal(out[1][10],'');assert.equal(out.at(-1)[10],'');assert.equal(out.at(-1)[12],5);});
+test('missing taxable value remains unknown in category and total',()=>{const out=rows(bill([{...line,taxable:undefined}]));assert.equal(out[1][4],'');assert.equal(out[1][7],'');assert.equal(out.at(-1)[7],'');});
+test('invalid money values are not coerced to numeric cells',()=>{for(const amount of [true,[100],'0x64','100.001']){const out=rows(bill([{...line,cgst:amount}],amount));assert.equal(out[1][10],'');assert.equal(out[1][13],'');}});
+test('integer paise sums within and across invoices',()=>{const out=rows(bill([{...line,taxable:0.1,cgst:0.1},{...line,taxable:0.2,cgst:0.2}],0.3),bill([{...line,taxable:0.1,cgst:0.1}],0.1));assert.equal(out[1][4],0.3);assert.equal(out[1][10],0.3);assert.equal(out.at(-1)[4],0.4);assert.equal(out.at(-1)[13],0.4);});
+test('canonical decimal strings become numbers',()=>{const out=rows(bill([{...line,taxable:'100.25',cgst:'2.50',sgst:'2.50'}],'105.25'));assert.equal(out[1][4],100.25);assert.equal(out[1][10],2.5);assert.equal(out[1][13],105.25);});
+test('negative reversal amounts remain valid',()=>{const out=rows(bill([{...line,taxable:-100,cgst:-2.5,sgst:-2.5}],-105));assert.equal(out.at(-1)[4],-100);assert.equal(out.at(-1)[10],-2.5);assert.equal(out.at(-1)[13],-105);});
+test('unknown rate is not presented as zero percent',()=>{const out=rows(bill([{...line,rate:null}]));assert.equal(out[1][9],'');assert.equal(out[1][11],'');});
+test('unsafe total is blank, not rounded into a financial claim',()=>{const out=rows(bill([line],90071992547409),bill([line],1000));assert.equal(out.at(-1)[13],'');});

@@ -125,6 +125,102 @@ import android.provider.Settings;
 
 @CapacitorPlugin(name="BiteOwnerPush")
 public class BiteOwnerPushPlugin extends Plugin {
+
+  // Foreground-only renewal of a bounded alert for the authenticated WebView's
+  // freshly read paid pending queue. Never start a foreground service from FCM.
+  private final android.os.Handler ringHandler=new android.os.Handler(android.os.Looper.getMainLooper());
+  private android.media.Ringtone pendingRing;
+  private android.media.AudioFocusRequest pendingFocus;
+  private android.media.AudioManager pendingAudio;
+  private String pendingKey="",blockedKey="";
+  private boolean ringPaused=false,ringDestroyed=false;
+  private long ringGeneration=0;
+  private final Runnable ringExpiry=()->stopPendingRing(false);
+
+  private void stopPendingRing(boolean clearBlock){
+    ringGeneration++;
+    ringHandler.removeCallbacks(ringExpiry);
+    if(pendingRing!=null){try{pendingRing.stop();}catch(Exception ignored){}pendingRing=null;}
+    if(pendingAudio!=null&&pendingFocus!=null&&Build.VERSION.SDK_INT>=26){
+      try{pendingAudio.abandonAudioFocusRequest(pendingFocus);}catch(Exception ignored){}
+    }
+    pendingFocus=null;pendingAudio=null;pendingKey="";
+    if(clearBlock)blockedKey="";
+  }
+
+  @Override protected void handleOnPause(){
+    ringPaused=true;stopPendingRing(false);super.handleOnPause();
+  }
+  @Override protected void handleOnResume(){
+    super.handleOnResume();ringPaused=false;
+    // The authenticated JS queue must renew; do not replay stale native extras.
+  }
+  @Override protected void handleOnDestroy(){
+    ringDestroyed=true;stopPendingRing(true);super.handleOnDestroy();
+  }
+
+  @PluginMethod
+  public void syncPendingOrderRing(PluginCall call){
+    final String key=call.getString("key","");
+    final Integer lease=call.getInt("lease_ms",0);
+    if(getActivity()==null){call.resolve();return;}
+    getActivity().runOnUiThread(()->{
+      try{
+        if(key==null||key.isEmpty()||lease==null||lease<=0){
+          stopPendingRing(true);call.resolve();return;
+        }
+        if(!key.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}:[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$")
+           ||lease>35000||Build.VERSION.SDK_INT<28||ringPaused||ringDestroyed
+           ||getActivity()==null||getActivity().isFinishing()||getActivity().isDestroyed()||!getActivity().hasWindowFocus()){
+          stopPendingRing(false);call.resolve();return;
+        }
+        android.app.NotificationManager nm=(android.app.NotificationManager)getContext().getSystemService(android.content.Context.NOTIFICATION_SERVICE);
+        android.app.KeyguardManager kg=(android.app.KeyguardManager)getContext().getSystemService(android.content.Context.KEYGUARD_SERVICE);
+        android.media.AudioManager am=(android.media.AudioManager)getContext().getSystemService(android.content.Context.AUDIO_SERVICE);
+        if(nm==null||kg==null||kg.isKeyguardLocked()||am==null||!nm.areNotificationsEnabled()
+            ||(Build.VERSION.SDK_INT>=33&&getContext().checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)!=android.content.pm.PackageManager.PERMISSION_GRANTED)
+            ||nm.getCurrentInterruptionFilter()!=android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            ||am.getRingerMode()!=android.media.AudioManager.RINGER_MODE_NORMAL
+            ||am.getStreamVolume(android.media.AudioManager.STREAM_NOTIFICATION)<=0){
+          stopPendingRing(false);call.resolve();return;
+        }
+        android.app.NotificationChannel channel=nm.getNotificationChannel("bite_owner_new_orders_v1");
+        if(channel==null||channel.getImportance()<android.app.NotificationManager.IMPORTANCE_DEFAULT||channel.getSound()==null){
+          stopPendingRing(false);call.resolve();return;
+        }
+        if(key.equals(blockedKey)){call.resolve();return;}
+        if(!key.equals(pendingKey)||pendingRing==null){
+          stopPendingRing(false);
+          final android.media.AudioAttributes attrs=new android.media.AudioAttributes.Builder()
+             .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+             .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+          pendingAudio=am;
+          final long generation=++ringGeneration;
+          pendingFocus=new android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+             .setAudioAttributes(attrs).setWillPauseWhenDucked(true)
+             .setOnAudioFocusChangeListener(change->{
+               if(ringGeneration==generation&&change!=android.media.AudioManager.AUDIOFOCUS_GAIN){
+                 blockedKey=pendingKey;stopPendingRing(false);
+               }
+             },ringHandler).build();
+          pendingKey=key;
+          if(am.requestAudioFocus(pendingFocus)!=android.media.AudioManager.AUDIOFOCUS_REQUEST_GRANTED){
+            blockedKey=key;stopPendingRing(false);call.resolve();return;
+          }
+          pendingRing=android.media.RingtoneManager.getRingtone(getContext(),channel.getSound());
+          if(pendingRing==null){blockedKey=key;stopPendingRing(false);call.resolve();return;}
+          pendingRing.setAudioAttributes(attrs);
+          pendingRing.setLooping(true);
+          pendingRing.play();
+        }
+        ringHandler.removeCallbacks(ringExpiry);
+        ringHandler.postDelayed(ringExpiry,lease);
+        call.resolve();
+      }catch(Exception ignored){
+        blockedKey=key;stopPendingRing(false);call.resolve();
+      }
+    });
+  }
   @PluginMethod
   public void enable(PluginCall call) {
     FirebaseMessaging.getInstance().setAutoInitEnabled(true);
@@ -176,16 +272,43 @@ public class BiteOwnerPushPlugin extends Plugin {
       String id=intent.getStringExtra("bite_order_id");
       String restaurant=intent.getStringExtra("bite_restaurant_id");
       String action=intent.getStringExtra("bite_order_action");
-      if(id!=null&&restaurant!=null&&("Accepted".equals(action)||"Rejected".equals(action))){
+      if(id!=null&&restaurant!=null&&("Open".equals(action)||"Accepted".equals(action)||"Rejected".equals(action))){
         result.put("order_id",id);
         result.put("restaurant_id",restaurant);
         result.put("action",action);
         intent.removeExtra("bite_order_id");
         intent.removeExtra("bite_restaurant_id");
         intent.removeExtra("bite_order_action");
+        clearFcmNotificationTarget(intent);
+      }else if(id==null&&restaurant==null&&action==null&&"orders".equals(intent.getStringExtra("screen"))){
+        // Background FCM notification payloads supply the data fields directly.
+        // They may open a record, but must NEVER become an Accept/Reject action.
+        String event=intent.getStringExtra("event_type");
+        if("bite_order".equals(event)||"bite_payment_confirmed".equals(event)){
+          String orderId=intent.getStringExtra("order_id");
+          String restaurantId=intent.getStringExtra("restaurant_id");
+          if(validFcmNotificationId(orderId)&&validFcmNotificationId(restaurantId)){
+            result.put("order_id",orderId);
+            result.put("restaurant_id",restaurantId);
+            result.put("action","Open");
+          }
+          clearFcmNotificationTarget(intent);
+        }
       }
     }
     call.resolve(result);
+  }
+
+  private static boolean validFcmNotificationId(String value){
+    return value!=null&&value.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$");
+  }
+
+  private static void clearFcmNotificationTarget(Intent intent){
+    intent.removeExtra("event_type");
+    intent.removeExtra("screen");
+    intent.removeExtra("order_id");
+    intent.removeExtra("restaurant_id");
+    intent.removeExtra("intent_id");
   }
 
 
@@ -205,12 +328,24 @@ public class BiteOwnerPushPlugin extends Plugin {
       intent.removeExtra("bite_order_id");
       intent.removeExtra("bite_restaurant_id");
       intent.removeExtra("bite_order_action");
+      clearFcmNotificationTarget(intent);
+    }else if(intent!=null&&intent.getStringExtra("bite_order_id")==null&&
+        intent.getStringExtra("bite_restaurant_id")==null&&intent.getStringExtra("bite_order_action")==null&&
+        "orders".equals(intent.getStringExtra("screen"))&&"bite_approval_request".equals(intent.getStringExtra("event_type"))){
+      String id=intent.getStringExtra("intent_id");
+      String restaurant=intent.getStringExtra("restaurant_id");
+      if(validFcmNotificationId(id)&&validFcmNotificationId(restaurant)){
+        result.put("intent_id",id);
+        result.put("restaurant_id",restaurant);
+      }
+      clearFcmNotificationTarget(intent);
     }
     call.resolve(result);
   }
 
   @PluginMethod
   public void disable(PluginCall call) {
+    if(getActivity()!=null)getActivity().runOnUiThread(()->stopPendingRing(true));
     FirebaseMessaging.getInstance().setAutoInitEnabled(false);
     FirebaseMessaging.getInstance().deleteToken().addOnCompleteListener(task -> {
       if (task.isSuccessful()) call.resolve();
@@ -261,13 +396,14 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
         !=PackageManager.PERMISSION_GRANTED)return;
     Map<String,String> data=message.getData();
     boolean isOrder="bite_order".equals(data.get("event_type"));
+    boolean isPaymentConfirmed="bite_payment_confirmed".equals(data.get("event_type"));
     boolean isCancellation="bite_cancel_request".equals(data.get("event_type"));
     boolean isApproval="bite_approval_request".equals(data.get("event_type"));
     String approvalId=data.get("intent_id");
     String requestId=data.get("request_id");
     String id=data.get("order_id"),restaurant=data.get("restaurant_id");
     // Never show order-action buttons for test pushes or arbitrary payloads.
-    if(isOrder&&(id==null||restaurant==null||
+    if((isOrder||isPaymentConfirmed)&&(id==null||restaurant==null||
        !id.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")||
        !restaurant.matches("(?i)^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$")))return;
     if(isApproval&&(approvalId==null||restaurant==null||
@@ -305,9 +441,12 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
       .setPriority(NotificationCompat.PRIORITY_HIGH)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-      .setContentIntent(activityIntent(id,restaurant,isApproval?"Approval":null))
+      .setContentIntent(activityIntent(id,restaurant,isApproval?"Approval":(isOrder||isPaymentConfirmed)?"Open":null))
       .setAutoCancel(true);
     if(isOrder){
+      // Reusing the same active order card must not replay sound or vibration.
+      // A different order tag (or a missing card) still alerts normally.
+      builder.setOnlyAlertOnce(true);
       NotificationCompat.Action accept=new NotificationCompat.Action.Builder(
          0,"Accept",activityIntent(id,restaurant,"Accepted"))
         .setAuthenticationRequired(true).build();
@@ -320,6 +459,7 @@ public class BiteFirebaseMessagingService extends FirebaseMessagingService {
     // String.hashCode ID: collisions can replace an unrelated real order.
     // Cancellation requests for the SAME order need separate notification cards.
     String notificationTag=isOrder?"bite-order-"+id:
+      isPaymentConfirmed?"bite-payment-"+id:
       isCancellation?"bite-cancel-"+requestId:
       isApproval?"bite-approval-"+approvalId:"bite-general-"+id;
     manager.notify(notificationTag,0,builder.build());
