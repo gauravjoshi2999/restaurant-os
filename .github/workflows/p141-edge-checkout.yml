@@ -1,0 +1,59 @@
+name: P141 checkout Edge and PostgreSQL contract
+on:
+  push:
+    branches: ['review/p141-edge-checkout-42a509f2']
+permissions:
+  contents: read
+jobs:
+  checkout-contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Pin the two release files and prepare isolated runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          files="$RUNNER_TEMP/contract"
+          mkdir -m 755 "$files"
+          cp docs/sql/live_checkout_durable_guard_candidate.sql "$files/guard.sql"
+          cp supabase/functions/_shared/live-checkout-durable.mjs "$files/"
+          test "$(git hash-object "$files/guard.sql")" = 1bee0a4246781b63cf53be949d8503d98da86967
+          test "$(git hash-object "$files/live-checkout-durable.mjs")" = 96d8b56b82560b7b24bfb8dce3b378389d307f39
+          for fn in bite-live-create-session bite-live-cancel-checkout bite-live-verify-checkout cashfree-webhook bite-order-maintenance; do
+            grep -Fq '../_shared/live-checkout-durable.mjs' "supabase/functions/$fn/index.ts"
+            grep -Fq 'npm:@supabase/supabase-js@2.49.8"' "supabase/functions/$fn/index.ts"
+          done
+          cp scripts/p141_checkout_contract.mjs "$files/"
+          cp "$(command -v node)" "$files/node"
+          cd "$RUNNER_TEMP"
+          curl -fsSL --max-time 75 --retry 2 'https://github.com/PostgREST/postgrest/releases/download/v16.8/postgrest-v16.8-linux-static-x86-64.tar.xz' -o rest.tar.xz
+          echo 'b71a3d14938c9539d04080d14ecfb21bf2ee010feb8f20261abd38eabcaf2fac  rest.tar.xz' | sha256sum -c -
+          tar -xOJf rest.tar.xz --wildcards '*postgrest' > "$files/postgrest"
+          chmod 755 "$files/postgrest" "$files/node"
+          npm pack --silent --ignore-scripts @supabase/supabase-js@2.49.8
+          tar -xOzf supabase-supabase-js-2.49.8.tgz package/dist/umd/supabase.js > "$files/supabase.cjs"
+          sha256sum "$files"/{supabase.cjs,guard.sql,live-checkout-durable.mjs}
+          docker pull postgres:17
+      - name: Run the Edge adapter through HTTP and real SQL with no external network
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(docker run -d --network none --tmpfs /var/lib/postgresql/data:rw,size=384m \
+              --mount "type=bind,src=$RUNNER_TEMP/contract,dst=/contract,readonly" \
+              -e POSTGRES_DB=bite_p141_ci -e POSTGRES_PASSWORD="$(openssl rand -hex 28)" \
+              postgres:17 -c listen_addresses='')
+          trap 'docker rm -fv "$id" >/dev/null' EXIT
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$id")" = none
+          run_local() { docker exec -i -u postgres "$id" "$@"; }
+          for i in {1..45}; do
+            if run_local sh -c 'test "$(cat /proc/1/comm)" = postgres && pg_isready -q -d bite_p141_ci'; then break; fi
+            sleep 1
+          done
+          run_local pg_isready -d bite_p141_ci
+          run_local /contract/node --version
+          run_local /contract/postgrest --version
+          run_local psql -X -v ON_ERROR_STOP=1 -d bite_p141_ci < scripts/p141_checkout_fixture.sql
+          run_local env P141_ISOLATED=1 timeout 90 /contract/node /contract/p141_checkout_contract.mjs
