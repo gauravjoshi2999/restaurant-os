@@ -473,3 +473,59 @@ test('P0 quick create denies staff and existing dish name before menu write',asy
  await assert.rejects(()=>h.A.forms['r-quick-create-save']({token,name:h.A.s.restaurant.menu[0].name,price:'10',qty:'1',dietary:'veg',category:h.A.s.restaurant.quickCategories[0].id,confirmed:'yes'}));
  assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_menu_save_v1').length,0);
 });
+
+/* Pending quotes must never move between guests, dialogs or revoked roles. */
+async function pendingQuickQuote(h){
+ const p=quickSimple(h,'room');assert.ok(p);
+ let release;const gate=new Promise(resolve=>release=resolve);
+ h.setRPC(async name=>{if(name==='bite_owner_pos_quote_v1')await gate;});
+ const result=h.A.actions['r-quick-add']({id:p.id});
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_quote_v1').length,1);
+ return {result,release,p};
+}
+function secondRoomContext(){
+ const r=quickRoomTargets[1];return {roomId:r.room_id,stayId:r.stay_id,folioId:r.folio_id,number:r.room,guestName:r.guest,channel:'room-service'};
+}
+test('P0 pending quote cannot add a dish to a second guest in the same property',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const original=h.A.s.restaurant.draft, pending=await pendingQuickQuote(h);
+ await h.A.startPOS(secondRoomContext());
+ const replacement=h.A.s.restaurant.draft;assert.notEqual(original,replacement);assert.equal(replacement.folioId,secondRoomContext().folioId);
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(original.lines.length,0);assert.equal(replacement.lines.length,0);assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
+});
+test('P0 pending quote cannot mutate the draft after permission revocation',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const pending=await pendingQuickQuote(h);h.setAllowed(false);
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
+});
+test('P0 pending quote cannot close a different dialog on the same bill',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ h.A._modalSequence=1;const pending=await pendingQuickQuote(h);h.A._modalSequence=2;h.A.modal({title:'Other dialog',body:'Other dialog'});
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);assert.equal(h.A.lastModal.title,'Other dialog');assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
+});
+test('P0 pending quote still adds a dish to the unchanged guest bill',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const pending=await pendingQuickQuote(h);pending.release();await pending.result;
+ assert.equal(h.A.s.restaurant.draft.folioId,quickRoomContext.folioId);assert.equal(h.A.s.restaurant.draft.lines[0].menuId,pending.p.id);
+ assert.equal(h.calls.filter(c=>['bite_owner_pos_issue_v1','bite_owner_room_issue_v1'].includes(c.rpc)).length,0);
+});
+
+test('P0 pending quote permits two intentional quick adds to the unchanged guest bill',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ h.A._modalSequence=1;const oldClose=h.A.close;h.A.close=()=>{h.A._modalSequence++;oldClose();};
+ const p=quickSimple(h,'room');let release;const gate=new Promise(resolve=>release=resolve);
+ h.setRPC(async name=>{if(name==='bite_owner_pos_quote_v1')await gate;});
+ const first=h.A.actions['r-quick-add']({id:p.id}),second=h.A.actions['r-quick-add']({id:p.id});
+ release();await Promise.all([first,second]);
+ assert.equal(h.A.s.restaurant.draft.lines.length,1);assert.equal(h.A.s.restaurant.draft.lines[0].qty,2);
+});
+test('P0 pending quote rejects room context changed on the same draft object',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const d=h.A.s.restaurant.draft,pending=await pendingQuickQuote(h);
+ d.folioId=secondRoomContext().folioId;
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(d.lines.length,0);assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
+});

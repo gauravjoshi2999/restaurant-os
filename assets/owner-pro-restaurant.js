@@ -422,7 +422,7 @@ on('r-quick-add',async({id})=>{
  const p=product(id),d=draft(),channel=d.service==='room-service'?'room':'pos';
  if(!p?.available||!p.channels[channel])throw Error(T('आइटम उपलब्ध नहीं है।','Item is unavailable for this service.'));
  if(!simplePosItem(p))return itemConfig(id);
- return A.forms['r-item-save']({menuId:id,variant:p.variants[0].id,qty:'1'});
+ return A.forms['r-item-save']({menuId:id,variant:p.variants[0].id,qty:'1',quickAdd:true});
 });
 let quickCreateReview=null;
 on('r-quick-create',()=>{
@@ -454,7 +454,14 @@ on('r-item-total',(_,el)=>{const f=el.closest('form'),fd=new FormData(f),p=produ
 form('r-item-save',async v=>{
  if(!feature('atomic_pos'))return false;const p=product(v.menuId),qty=Number(v.qty),variant=p?.variants.find(x=>x.id===v.variant);if(!p?.available||!variant||!Number.isInteger(qty)||qty<1||qty>99)throw Error('सही साइज़ और मात्रा चुनें।');const choices=[...(variant.id==='base'?[]:[variant.id]),...arr(v.addons)];
  for(const g of p.optionGroups.filter(g=>g.is_available)){const n=choices.filter(id=>g.choices.some(c=>c.id===id)).length;if(n<g.min_select||n>g.max_select)throw Error(g.name+': '+g.min_select+'–'+g.max_select+' विकल्प चुनें।');}
- const scope=A.scope(),q=await A.rpc('bite_owner_pos_quote_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId,p_lines:[{menu_item_id:p.id,quantity:qty,option_choice_ids:choices,note:v.note||''}],p_service:draft().service});A.assertCurrent(scope);const l=lineFromQuote(q.lines[0]),d=draft();l.id=v.lineId||A.uid();const old=d.lines.findIndex(x=>x.id===v.lineId);if(old>=0)d.lines[old]=l;else{const same=d.lines.find(x=>x.menuId===l.menuId&&JSON.stringify([...x.optionChoiceIds].sort())===JSON.stringify([...l.optionChoiceIds].sort())&&x.note===l.note);if(same){if(same.qty+qty>99)throw Error('एक ही आइटम की मात्रा 99 से अधिक नहीं हो सकती।');same.qty+=qty;same.totalPaise=same.qty*same.unitPricePaise;}else d.lines.push(l);}closeSave();
+ const scope=A.scope(),d=draft(),nav=A._navigationSequence,modal=A._modalSequence,view=A.view;
+ const context=()=>JSON.stringify([d.id,d.service,d.roomId,d.stayId,d.folioId,d.roomNumber,d.roomLocked,d.tableId,d.guest]);
+ const proof=context(),q=await A.rpc('bite_owner_pos_quote_v1',{p_restaurant_id:scope.restaurantId,p_property_id:scope.propertyId,p_lines:[{menu_item_id:p.id,quantity:qty,option_choice_ids:choices,note:v.note||''}],p_service:d.service});
+ A.assertCurrent(scope);
+ // A quote belongs to the original draft and operator context, not the draft
+ // active when the network response arrives. No stale cart write or modal close.
+ if(R.draft!==d||proof!==context()||nav!==A._navigationSequence||modal!==A._modalSequence||view!==A.view||!A.can('pos'))throw Object.assign(Error(T('बिल या अनुमति बदल गई है। सही बिल में आइटम फिर जोड़ें।','Bill or permission changed. Add the item again to the correct bill.')),{code:'BITE_STALE_POS_QUOTE'});
+ const l=lineFromQuote(q.lines[0]);l.id=v.lineId||A.uid();const old=d.lines.findIndex(x=>x.id===v.lineId);if(old>=0)d.lines[old]=l;else{const same=d.lines.find(x=>x.menuId===l.menuId&&JSON.stringify([...x.optionChoiceIds].sort())===JSON.stringify([...l.optionChoiceIds].sort())&&x.note===l.note);if(same){if(same.qty+qty>99)throw Error('एक ही आइटम की मात्रा 99 से अधिक नहीं हो सकती।');same.qty+=qty;same.totalPaise=same.qty*same.unitPricePaise;}else d.lines.push(l);}if(v.quickAdd===true)save();else closeSave();
 });
 on('r-qty',({id,delta})=>{const l=draft().lines.find(x=>x.id===id);if(!l)return;
  const step=Number(delta);
