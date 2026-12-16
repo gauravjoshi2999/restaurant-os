@@ -5,9 +5,11 @@ that specific known blocker without claiming a live release.
 """
 import argparse
 from hashlib import sha256
+from html.parser import HTMLParser
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlsplit
 from urllib.request import build_opener, HTTPRedirectHandler, Request
 from zipfile import ZipFile
 
@@ -30,8 +32,42 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
 
+def safe_target(path):
+    # Only the two pinned release namespaces can have a version query.
+    normal = path in (base, base+'customer', version)
+    script = any(re.fullmatch(re.escape(base+'__bite_release/'+rev+'/assets/public-presence.js')
+                              + r'(?:\?v=[A-Za-z0-9_-]{1,128})?', path)
+                 for rev, _ in pair.values())
+    check(normal or script, 'Unexpected path')
+    return path
+
+
+class Scripts(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.urls = []
+
+    def handle_starttag(self, tag, attrs):
+        check(tag != 'base', 'Unexpected HTML base')
+        if tag == 'script':
+            for key, value in attrs:
+                if key == 'src' and value and 'public-presence.js' in value:
+                    self.urls.append(value)
+
+
+def browser_target(index, revision):
+    parser = Scripts()
+    parser.feed(index.decode('utf-8'))
+    parser.close()
+    check(len(parser.urls) == 1, 'Expected one listing controller')
+    src = parser.urls[0]
+    check(src.startswith('./__bite_release/'+revision+'/assets/public-presence.js?v='),
+          'Unexpected listing script source')
+    return safe_target(base+src[2:])
+
+
 def get(path):
-    check(path.startswith(base) and re.fullmatch('/[A-Za-z0-9_./-]+',path) and '..' not in path,'Unexpected path')
+    safe_target(path)
     req=Request(origin+path,headers={'User-Agent':'BITE-H01-HostingVerifier/1.0',
                 'Cache-Control':'no-cache','Accept-Encoding':'identity'})
     with build_opener(NoRedirect).open(req,timeout=12) as r:
@@ -40,23 +76,33 @@ def get(path):
         check(len(raw)<=8*1024**2,'Excess response')
         return raw,r.headers.get_content_type()
 
-def expected(folder,role):
-    rev,digest=pair[role]
-    file=folder/(role+'-listing-REVIEW-ONLY.zip')
-    check(sha256(file.read_bytes()).hexdigest()==digest,'Unrecognized review input')
+def archive(folder, role):
+    revision, digest = pair[role]
+    file = folder/(role+'-listing-REVIEW-ONLY.zip')
+    check(sha256(file.read_bytes()).hexdigest() == digest, 'Unrecognized review input')
     with ZipFile(file) as z:
-        def read(path):
-            return z.read(path[1:])
-        index=read(base+'index.html')
-        check(json.loads(read(version))=={'sha':rev},'Version mismatch')
-        # Verify both changed script URLs on either side, including stale HTML.
-        result={version:read(version),base:index,base+'customer':read(base+'customer.html')}
-        for sha,_ in pair.values():
-            p=base+'__bite_release/'+sha+'/assets/public-presence.js'
-            result[p]=read(p)
-            if sha==rev:
-                check(p[len(base):].encode() in index,'Wrong listing controller')
-        return result
+        marker = z.read(version[1:])
+        check(json.loads(marker) == {'sha': revision}, 'Version mismatch')
+        index = z.read(base[1:]+'index.html')
+        target = browser_target(index, revision)
+        data = {version: marker, base: index, base+'customer': z.read(base[1:]+'customer.html')}
+        for sha, _ in pair.values():
+            path = base+'__bite_release/'+sha+'/assets/public-presence.js'
+            data[path] = z.read(path[1:])
+        return target, data
+
+
+def expected(folder, role):
+    # A cached index can belong to either side of a rollout. Only use URLs
+    # from digest-pinned archives, never follow a URL found in a live response.
+    copies = {name: archive(folder, name) for name in pair}
+    result = copies[role][1]
+    for target, data in copies.values():
+        bare = urlsplit(target).path
+        check(result[bare] == data[bare], 'Paired script mismatch')
+        result[target] = data[bare]
+    return result
+
 
 def verify(fetch,folder,role):
     raw,mime=fetch(version)
@@ -69,7 +115,7 @@ def verify(fetch,folder,role):
         if path==version:
             continue
         actual,mime=fetch(path)
-        check(mime in (('text/javascript','application/javascript') if path.endswith('.js')
+        check(mime in (('text/javascript','application/javascript') if urlsplit(path).path.endswith('.js')
                      else ('text/html',)), 'Wrong content type '+path)
         check(actual==data,'Mixed release '+path)
     check(fetch(version)==(raw,'application/json'),'Version changed during readback')

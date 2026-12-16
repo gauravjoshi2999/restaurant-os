@@ -27,3 +27,13 @@ Existing service and release gates preserved. No production changes, merge, prov
 - [Request recovery](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/49706615662/job/153116702949) succeeded in isolated PostgreSQL 17. A second session committed a request during the correction. A fresh session verified request contents and consent history. The checks rejected a repeat repair and conflicting key reuse. This extends the earlier search repair to the request handler.
 - [Pages readback](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/49706825617/job/153117392549) rejected mixed release responses in the new checks. The public host returned HOSTING_PROBE_ONLY. Application deployment and hosted rollback acceptance remain pending.
 - Commercial HOLD. Record the authorized operator, exact release and current private recovery point with the reviewed correction and checks that preserve subsequent writes. Keep independent approval, activation, consent and hosted fallback gates intact. No production change, payment, refund, trial or added paid resources.
+
+## 16 December 2026 — Draft #490 re-review
+
+[Technical feedback](https://github.com/gauravjoshi2999/restaurant-os/pull/490#pullrequestreview-6364531522) is addressed on the review branch using [the existing listing response and review lineage](https://github.com/gauravjoshi2999/restaurant-os/compare/39eb06aeaef0fc75d8035ee2929b1898c6338014...c79d14b7adf85343d3262969f9d0d9b5bab67f8a). The release assembly now travels with the explicit hotel stop flag. The locked 23 sources and the reviewed candidate and fallback packages are unchanged.
+
+- The offline delivery regression sent 55,853 dummy bytes exactly once through an 8 KiB pipe with a delayed reader. Health cancellation and timeout during a partial write also passed.
+- Both digest-pinned Pages packages rejected incorrect bytes and MIME at each indexed browser URL, including the version query. The versioned legacy Owner and Admin controls passed stale-action and refresh-failure checks.
+- [PR checks](https://github.com/gauravjoshi2999/restaurant-os/pull/490/checks) must show the paired integration job on the reviewed commit. Its disposable PostgreSQL 17 tests cover a later room edit across cancellation and commit and the Owner → Admin → same Owner sequence with real packaged handlers and fixture RPC responses. The 1.5 s test ceiling is a local regression bound only.
+
+**Commercial HOLD.** Draft feedback is separate from independent human approval. Keep operator recovery clearance, service continuity, genuine listing consent, hosted app and rollback acceptance, G09, P139, the original P140 scope and P142 intact. No production change or deployment authority.

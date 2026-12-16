@@ -1,4 +1,4 @@
-name: P141 new post-commit review findings
+name: P141 draft review and paired integration
 on:
   push:
     branches: ['fix/h01-additional-pages-callers-20261214']
@@ -6,13 +6,22 @@ on:
       - '.github/workflows/p141-postcommit-delta.yml'
       - 'scripts/p141_postcommit_review.py'
       - 'scripts/p141_postcommit_delta.py'
+      - 'scripts/p141_deadline.py'
+      - 'scripts/p141_delivery_test.py'
+      - 'scripts/p141_pages_readback*.py'
+      - 'scripts/p141_preparation_client_delta.cjs'
+      - 'scripts/p141_review_*'
+      - 'scripts/p141_route_contract.py'
 permissions:
+  actions: read
   contents: read
 jobs:
-  postcommit:
+  integration:
+    outputs:
+      scope: ${{ steps.inputs.outputs.scope }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    services:
+    services: &disposable
       postgres:
         image: postgres:17
         env:
@@ -30,7 +39,51 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
-      - name: Check role drift, existing grants and requests across the new private fence
+      - name: Verify the commit and select the original suite on a changed SQL contract
+        id: inputs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          # The identical c79d14b7 inputs already have isolated grants, role
+          # and recovery evidence. Keep that suite for changes to its inputs.
+          if [[ "$(git hash-object scripts/p141_postcommit_review.py)" == 6809133cb227856ccccf91b709770742e3a7b1a6 &&
+                "$(git hash-object scripts/p141_postcommit_delta.py)" == 4914f31b169ac56b7e9c0e97e3f7e9ebc1fd8ecd &&
+                "$(git hash-object scripts/p141_route_contract.py)" == e3680308bee5e66813823edc81705e858df0c95b ]]; then
+            echo 'scope=integrate' >> "$GITHUB_OUTPUT"
+          else
+            echo 'scope=changed' >> "$GITHUB_OUTPUT"
+          fi
+      - name: Verify full delivery, partial-write cancellation and deadline
+        run: python3 scripts/p141_delivery_test.py
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p141-listing-pages-REVIEW-ONLY-80a785f4cdb3acffa42ae1cc5d91b5ae9b0421c8
+          run-id: 49664513892
+          github-token: ${{ github.token }}
+          path: pair
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: p141-stop-legacy-REVIEW-ONLY-39eb06aeaef0fc75d8035ee2929b1898c6338014
+          run-id: 49652531379
+          github-token: ${{ github.token }}
+          path: legacy
+      - name: Reject wrong JavaScript at current and cached browser URLs offline
+        run: python3 scripts/p141_pages_readback_delta.py --browser-only
+      - name: Check failed refresh with packaged legacy controllers
+        run: python3 scripts/p141_review_clients.py
+      - name: Exercise both activation outcomes and both packaged clients on PG17
+        run: python3 scripts/p141_review_integration.py
+  postcommit:
+    needs: integration
+    if: always() && needs.integration.outputs.scope == 'changed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services: *disposable
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check role drift, existing grants and requests across the changed private fence
         shell: bash
         run: |
           set -euo pipefail

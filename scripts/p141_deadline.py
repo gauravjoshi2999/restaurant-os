@@ -1,44 +1,68 @@
-"""Bounded local client supervision. No credentials, connection or retry logic.
-The caller starts its own single-use psql process with ON_ERROR_STOP and
-server-side timeouts. A fresh monitor must report a healthy scope each time.
-Failure may be an ambiguous outcome. Never retry without reconciling first.
+"""Bounded supervision of a single-use psql child with server-side timeouts.
+
+The caller supplies a fresh health check bounded by its remaining budget.
+A failed or interrupted operation can have an ambiguous outcome. Reconcile
+in a new session, never resubmit automatically.
 """
-from subprocess import TimeoutExpired
+from concurrent.futures import Future
 from signal import SIGINT
+from threading import Thread
 from time import monotonic
+
 
 class Interrupted(RuntimeError):
     pass
 
+
 def supervise(child, payload, healthy, *, deadline, interval=0.04):
-    """Absolute monotonic deadline includes initial connection and monitoring.
-    Only signal this process, never an unrelated session or a database PID.
-    Monitor IO must itself be limited to its remaining budget.
-    """
+    """One owner for all pipe I/O, independent deadline and health monitoring."""
+    done = Future()
+
+    def exchange():
+        try:
+            # communicate closes stdin after the last byte and drains both
+            # outputs. Re-entering it after a short timeout can strand stdin.
+            result = child.communicate(payload)
+        except BaseException as exc:
+            done.set_exception(exc)
+        else:
+            done.set_result(result)
+
+    def remaining():
+        budget = deadline - monotonic()
+        if budget <= 0:
+            raise Interrupted('deadline')
+        return budget
+
+    worker = Thread(target=exchange, name='p141-psql-io', daemon=True)
     try:
-        first=True
+        if interval <= 0:
+            raise ValueError('Positive monitor interval required')
         while True:
-            remaining=deadline-monotonic()
-            if remaining<=0:
-                raise Interrupted('deadline')
-            if not healthy(remaining):
+            if not healthy(remaining()):
                 raise Interrupted('unhealthy')
-            remaining=deadline-monotonic()
-            if remaining<=0:
-                raise Interrupted('deadline')
-            try:
-                result=child.communicate(payload if first else None,timeout=min(interval,remaining))
-            except TimeoutExpired:
-                first=False
-                continue
-            if child.returncode or monotonic()>=deadline:
-                raise Interrupted('unconfirmed')
-            return result
+            remaining()
+            if worker.ident is None:
+                worker.start()
+            worker.join(min(interval, remaining()))
+            if done.done():
+                if child.returncode != 0 or monotonic() >= deadline:
+                    raise Interrupted('unconfirmed')
+                try:
+                    return done.result()
+                except Exception as exc:
+                    raise Interrupted('unconfirmed') from exc
     finally:
+        # Never call communicate twice or signal a database/backend PID.
         if child.poll() is None:
-            try:
-                child.send_signal(SIGINT)
-                child.communicate(timeout=0.45)
-            except TimeoutExpired:
+            child.send_signal(SIGINT)
+            if worker.ident is not None:
+                worker.join(0.45)
+            if child.poll() is None:
                 child.kill()
-                child.communicate(timeout=0.5)
+        if worker.ident is None:
+            child.communicate(timeout=0.5)
+        else:
+            worker.join(0.5)
+            if worker.is_alive() or child.poll() is None:
+                raise Interrupted('unconfirmed')
