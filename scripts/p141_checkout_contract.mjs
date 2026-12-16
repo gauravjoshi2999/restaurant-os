@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { createHmac, randomBytes } from 'node:crypto';
 import { networkInterfaces } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
-import { createRequire } from 'node:module';
+
 assert.equal(process.env.P141_ISOLATED, '1');
 assert.ok(Object.values(networkInterfaces()).flat().every(x => x.internal), 'network must be disabled');
 const origin = 'http://127.0.0.1:3456';
@@ -13,8 +13,7 @@ globalThis.fetch = (url, opts) => {
   assert.equal(new URL(url?.url ?? url).origin, origin);
   return localFetch(url, {...opts, redirect:'error', signal:AbortSignal.timeout(5500)});
 };
-globalThis.self = globalThis;
-const { createClient } = createRequire(import.meta.url)('./supabase.cjs');
+const { createClient } = await import('@supabase/supabase-js');
 const { claimDurableCheckout: claim, reconcileDurableUnpaid: reconcile,
   reconcileDurablePaid: paid } = await import('./live-checkout-durable.mjs');
 const secret = randomBytes(48).toString('hex');

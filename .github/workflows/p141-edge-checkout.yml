@@ -33,9 +33,10 @@ jobs:
           echo 'b71a3d14938c9539d04080d14ecfb21bf2ee010feb8f20261abd38eabcaf2fac  rest.tar.xz' | sha256sum -c -
           tar -xOJf rest.tar.xz --wildcards '*postgrest' > "$files/postgrest"
           chmod 755 "$files/postgrest" "$files/node"
-          npm pack --silent --ignore-scripts @supabase/supabase-js@2.49.8
-          tar -xOzf supabase-supabase-js-2.49.8.tgz package/dist/umd/supabase.js > "$files/supabase.cjs"
-          sha256sum "$files"/{supabase.cjs,guard.sql,live-checkout-durable.mjs}
+          cd "$files"
+          npm install --ignore-scripts --no-audit --no-fund --save-exact @supabase/supabase-js@2.49.8
+          test "$(node -p "require('./node_modules/@supabase/supabase-js/package.json').version")" = 2.49.8
+          sha256sum package-lock.json guard.sql live-checkout-durable.mjs
           docker pull postgres:17
       - name: Run the Edge adapter through HTTP and real SQL with no external network
         shell: bash
