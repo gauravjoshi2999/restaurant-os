@@ -1,0 +1,1409 @@
+{
+  "candidate": {
+    "review_only": true,
+    "release_authorized": false,
+    "source_sha256": "d286e234d6d3656e1e77ab431415058cb73afcb2bf0a30c4577f78728ddd0368",
+    "source_commit": "04e4337a50f4f2b3f0a11d3a183851308b7e0857",
+    "archive_sha256": "e725827bb1a09e9dbc5da62d938ce873f9af77e1ca2e024ecce0773232b9ef02",
+    "entries": 682,
+    "modified_html": [
+      "restaurant-os/customer.html",
+      "restaurant-os/index.html",
+      "restaurant-os/menu-qr-card.html",
+      "restaurant-os/menu-qr.html"
+    ],
+    "local_script_tags": 109,
+    "pages": {
+      "restaurant-os/customer.html": [
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-invoice.js?v=20261110",
+          "sha384": "sha384-1vJmn9/d4o/ikd7U8crWl0yg9pL49BMe1ZYDpbCTfaRA1ZSn/18DEH1RtbIHfFY6",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-invoice.js",
+          "sha256": "08bd32f7773d34d22627cc09530132d6f8d19e1fae922f71d4c8e7e7500d355a"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js?v=20261125-diet1",
+          "sha384": "sha384-eiVOC3r99+t+ePzrFBA4Lk+prl5//+kidaKo9z9SMFNkctvObcXWpLdH2EasLYk/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js",
+          "sha256": "1cef2e858fcda689b345a77dfb00031a97c0098f79c4637920f77001cf3a5338"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-discovery.js?v=20261125-diet1",
+          "sha384": "sha384-nF5etqn6bZ1JH2Yv1LEn7FS1x5yO5lHoTC0w8O1yryl0+1D0uUHGA32IdJ4CLYDT",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-discovery.js",
+          "sha256": "2d5454db4988d3fa457701568fcc9959ec4e3ec3d4f178530b054d62ea6e0ac0"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-search.js?v=20261125-diet1",
+          "sha384": "sha384-1qydcWlXSmIex2RyEjV+xrlDaUrjxYm9pUUIUSbDxQm+AxFJgtQfMmhOv56IkIWI",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-search.js",
+          "sha256": "173a4f65d1af1e4b3f2f239562706bed71e8b8f3c67c119d18a777acad8828cd"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-personalization.js?v=20261116-choice1",
+          "sha384": "sha384-JXmrZCIwgGi1sSbYKQkNQtb9Zb+EvRk0u5YqHMGvjpCQP4d1UsbfTAKEZnG4V3Uj",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-personalization.js",
+          "sha256": "ad95268ff83583d426ec2428870d45fe9bc8314c441e22993f53e2c4f2cafefc"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-item-notes.js?v=20261113-presets1",
+          "sha384": "sha384-xXBUnclgyur6H3uvoT/W8P+Oy7G7Z56u7n4SQBAUcBkAxt4whHvjd9aOCMxukq5W",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-item-notes.js",
+          "sha256": "f4a0f58c9563ac35c7d2a2bec94e072e7be7904e6dc39d063998a0738c7702f1"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-cutlery-preference.js?v=20261116-cutlery1",
+          "sha384": "sha384-KfWKYq6wypmDrGmROAPrpQ4Fs5gBDMHlmAKWkgfz8qTdBQIN5pSUSna2WGF8E5Oi",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-cutlery-preference.js",
+          "sha256": "51a559efe91918ec51a5ffc2ff1851ff088e75391969d16d33bfae749fb16c5c"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-order-confirmation.js?v=20261117-confirm1",
+          "sha384": "sha384-I0zwB8Stk6CTY/IO+0eN70MZJRaI63RBSnIXgOVmsJwTe6zRmWsRyW9IOEXkKLFp",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-order-confirmation.js",
+          "sha256": "abc7e642d35dbc1c60298132f2a6b8c81733833807263db5b0da100d3f236864"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js?v=20261113-cover-sync2",
+          "sha384": "sha384-O0NkNYCzsO3qRRrsBpQHIQRLEDagvk1vrTiGH8hsUgck5T1rpAkak8AaVEppsz9N",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js",
+          "sha256": "f31e424094bb7f0b9186a66f7fa3e17cceaf2b31a3e972ceec33c59f251b9378"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-direct-order.js?v=20261113",
+          "sha384": "sha384-oYkMNYGvUF9GQOHwcYmjiHgBddLDPVoA5uVNewjt2k7jGhG39NSkZZhv9P///iNM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-direct-order.js",
+          "sha256": "554d33123df9a33d91d5091d843cc80afedaf28753372dd8a9f20d1a9aefa124"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-reorder-review.js?v=20261119-reorder1",
+          "sha384": "sha384-/XdM/ov4APSsZFcz7Cml6NDmrNq2uYMlKDsFOTI5eA6Kc6MnwuTAjckSg9PhFsJl",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-reorder-review.js",
+          "sha256": "edbd56f08ad9c66eee31621817ad8d9b03804e2b88e6233fecbb8896d8257978"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-completion.js?v=20261129-payment-session-recovery1",
+          "sha384": "sha384-MsDK4ImC8ChMg0c+AFSQMD5YX7RvbB5JmBFfJvcTVMJSg1G+j2a8xrYAejTvUxYS",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-completion.js",
+          "sha256": "b347545dff251f2b31e99035323ffcb76cddc3a40e69ce7a03a3d52120b048d2"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/android-update-check.js",
+          "sha384": "sha384-4ed/JcPSvrm02KY3+Mh+XH869nQa1ezmQ/a/I2+5fcgMzJn8KyQPxV4FuYPTvtEM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/android-update-check.js",
+          "sha256": "78536f451fbf3acd38f9b2fd5d010237c1bc879527535ed8e3fce21fd6ff7305"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-premium.js?v=20261116-guest-stay1",
+          "sha384": "sha384-QhgOl9y5VNdJ8EUbyuYLWvRb3bwaP3iNy8r4KcnMu9tuN+NVjeYZMre0tnEaIjY2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-premium.js",
+          "sha256": "414f8fd8c7a28eab7fd1f575ebaf520762721cc64e76fe8ec72f8ad7ce228660"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-cart-premium.js?v=20261114-menu-cart2",
+          "sha384": "sha384-qCV+DnvV1wEqcumyXr5fkdC9tbJzkdeMkIxk4Z+nAl83O7C3w+YhpHWyhnEcN+Y+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-cart-premium.js",
+          "sha256": "48b0e7fba1b4ace7f96d1659ba23694ec60b35d27a0d5d4feb655a11e7ed0eb9"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-refund-tracker.js?v=20261124-progress-only-after-initiation1",
+          "sha384": "sha384-h6UEQ0RrGtpkstKzn31T/0KBCQO9tVRJjXOlvN96STfDgJAj9mKAwez6m+bl+58+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-refund-tracker.js",
+          "sha256": "19e5071244d4ad2b52e7a852717637513a374f0711f417e6f5e2d3c572c624c0"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-payment-status.js?v=20261116-1",
+          "sha384": "sha384-ceqy0cb68K58FeD+LYiVLbiHMy+Exq4rlyJzKYN8KieBSQkPor89c/FQIJ0XfZ9Z",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-payment-status.js",
+          "sha256": "0bc6cbdfd7cbffbb837824434f54ec51eda3fc6302d9f82d93e7807f36a986ed"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-history-premium.js?v=20261114-history1",
+          "sha384": "sha384-IcbLV6s+NtrmhPKhq3jKlIeauQqkEDdiA83zUN+TE20ZUYy3ZPkxeebePVE2Wv+J",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-history-premium.js",
+          "sha256": "2a0521e7ad85ea328d44763c2452eac4be3eb17f05277ea67fc45c2fac585ef9"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-search-autofill-guard.js?v=20261115-search-autofill1",
+          "sha384": "sha384-+S2ok+7rzEOMi4Jue/ebf3IPeJR6SVGEl6tPiN0MLai7dvLYY2dlM57S6qJIDR30",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-search-autofill-guard.js",
+          "sha256": "77a2d2829fa99e5447ee0cb15c6f69f8c445dd3554dfac1c6e9d997e158913ed"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-min-order-quick-add.js?v=20261115-quickadd1",
+          "sha384": "sha384-uEOJ31vM/epmMtMmt3NYTWZrieq3H2KuckmmOeT+TdHJ5108zz5+iS2DLNgNtUco",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-min-order-quick-add.js",
+          "sha256": "053e1634ac7fb83bd95ff0c9719c15806cdcade70dd29bde5b05499457ba6613"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-filter-sheet.js?v=20261125-diet1",
+          "sha384": "sha384-dk/u7R2M0xbU0pH0tY9lbGMP/GesAO57OwrQPC445dQkqDdEEh0O+0N+srA23CVt",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-filter-sheet.js",
+          "sha256": "75ec70099a88346fbe9fa51db06209ef20f5aee5a53bd795f4b28618d847a5f6"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-restaurant-experience.js?v=20261125-diet1",
+          "sha384": "sha384-HgQDnwXHEFRntn+iHaaAK6ayDg1v8pVIxMSdsp4vYwDfV1TAij7EgnO7d00RWUk+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-restaurant-experience.js",
+          "sha256": "b43368e383562389fe60520dc0ab29b60b1e92570a18d1710bf6d7973ada71b2"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-scheduled-delivery.js?v=20261115-schedule1",
+          "sha384": "sha384-wXE+CkWeZRKAX9vc8Ko2aPalzcVxoPdfjV28LuswbHRy9IHJf8MHgLJWz9yGAiOa",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-scheduled-delivery.js",
+          "sha256": "52471d4d30b01a4dddebd17d7f060c43e93db35ead77873c9d99f728a194e2db"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-account-export.js?v=20261116-data1",
+          "sha384": "sha384-4ZVxEQb672r4YK9Ncidwi8SjVXorYf/RAKP2JdpTlF1VT7PueycUvN3IVUmTHKVl",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-account-export.js",
+          "sha256": "be7aa8fcd63c879e3136d375812ec0aff2972fb8b71ea189956dd3d47f4db9f7"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-inapp-order-alerts.js?v=20261116-alerts1",
+          "sha384": "sha384-Z6BMSuI51ifgBLXm9Wiz6bLBu+oXl2H6lZFIv1To+DjhOag9/xsBcujVo/nHEj9f",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-inapp-order-alerts.js",
+          "sha256": "fc521c5e5f908543dd9a7f1b6f121ceede06099e8eaedfc33d506c5ebe0e08e4"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-notification-center.js?v=20261123-verified-scope1",
+          "sha384": "sha384-5aYqKlvowaQfHJSDbzNWAXNzR3wM7kSS31FGONjWuE1PCplPQ+yiWXMNvQNCdk7S",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-notification-center.js",
+          "sha256": "d903d08fc2a1988cf926ab61f238e8563eb67edd5a890ca944182d8b92084314"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-account-center.js?v=20261116-hub6",
+          "sha384": "sha384-TdBzxqhkAl5DjwwclPQgnMyHShFaALD3GBaW8t4e/0Is3CTGTpMcihFcKTtC8Hj8",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-account-center.js",
+          "sha256": "840ff90849d6d7065da85c007f1bbba41d491348b0b166c3fee0dc4f24cf6223"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-guest-stay.js?v=20261203-private-print1",
+          "sha384": "sha384-k6KrxSk/KErUm+uIPEtIFk0NCsbPJTgDXw8hoV63aiHGA3EejEiGd2tmGa6fM0vp",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-guest-stay.js",
+          "sha256": "06bb33dc7c275c5e228e20536628dc394019f65e45e1b94b1951235bb2eeb79f"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-home-cart.js?v=20261125-diet1",
+          "sha384": "sha384-EtdN72nLpivI+Q/2ddPp9vb+hSXJo8GXHbPTgQXPjz8yrK+TGe0DV7YXRjlaonxo",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-home-cart.js",
+          "sha256": "7f56d735b33a5979704b572991cd6b248b1563a7da60b44782f636c2fa09385c"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-support-topics.js?v=20261119-help1",
+          "sha384": "sha384-gX7JCeRQJgKsfKiRoFlrukRjOfewBBA1a5ZkOTHtVhqDVt5kVOzMdijFcy8hLA84",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-support-topics.js",
+          "sha256": "9084b818c1474e45ddd15228724d222b942fa90ef6bbb255f76fadd1967b71ae"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-stay-booking.js?v=20261203-book-hotels1",
+          "sha384": "sha384-ac9itMpnVbpPTF/5WIg2USTM92JlbY5W/YM+d5+FP7NST4F3tno70K20InLR7kaL",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-stay-booking.js",
+          "sha256": "e2f34ddad9a4de30e84f694ceb9cb5f8e12d767439ddf51bccb29dda77148115"
+        }
+      ],
+      "restaurant-os/index.html": [
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-mobile-navigation.js?v=20261119-owner-home-verification2-a01a03safe1-subscription1",
+          "sha384": "sha384-62OSu+LMSq9nlEIEFafDV/rX9OTjDVGfKeZV68sy/+vvzs5FQm8g7hqnl7NMOLby",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-mobile-navigation.js",
+          "sha256": "9079d2f16bb01428e6cc8d0b5e36fa4b8deceae84537ccda86b21b4204835596"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-invoice.js?v=20261110",
+          "sha384": "sha384-1vJmn9/d4o/ikd7U8crWl0yg9pL49BMe1ZYDpbCTfaRA1ZSn/18DEH1RtbIHfFY6",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-invoice.js",
+          "sha256": "08bd32f7773d34d22627cc09530132d6f8d19e1fae922f71d4c8e7e7500d355a"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hr-mobile-tabs.js?v=20261114-onecol1",
+          "sha384": "sha384-XpP2ExsVWXFvQjjICTK8yD8ZOvSbrAHm/U1XQx2EdhEQ/evFF86FgzlDaiwHoDj+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hr-mobile-tabs.js",
+          "sha256": "99e774c83a4b58ce584116cdac09307017d7a2abe12b123659040d1f5ffed683"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-attendance.js?v=20261203-p120-integrity1",
+          "sha384": "sha384-zSm6mpasKEpTw2QU6LvciAGHAUF0hdaLLXs3kl+ZZS7rC+MGxpRQ9pwNApciVRsI",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-attendance.js",
+          "sha256": "83e83b4c1045c34ebc0be7779e50c4ab6a2212dc94ce3c6b3d3633a66e27db26"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-staff-payments.js?v=20261119-a09-1",
+          "sha384": "sha384-CtXfz4csj0mBPaJjJwHMWECmxOd66ke/VPFO81V5gC/eK1rt3Qmwmy4tVaoGTCG/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-staff-payments.js",
+          "sha256": "7e2a77bb36aaaf22fd0f64fbc04e579f5343385d6b2a0013b8216edc7bad7b14"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-closing.js?v=20261122-salary-source-count1",
+          "sha384": "sha384-/fkAVHDX83jETR4GIRE3hdWtxS4I8xm+UxB+kL0yeCR+nFWjhn+l1Qyn5bMV4C3o",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-closing.js",
+          "sha256": "f95291674f2f10751f061015c8710687f7c43db80b6047beeedbc0f991295a35"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-closing-ui.js?v=20261119-a13-1",
+          "sha384": "sha384-JGixSWhuBNeMTzhmI4vADOtYbiZG2V6MJe8GU+3WOYlMLoAebOt4P/qSXWXRkRCc",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-closing-ui.js",
+          "sha256": "0a16eadbc8b0b69772b2b9410b999a104a678c92211109bc4c4dbfdbf3bad414"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-status.js?v=20261122-salary-source-count1",
+          "sha384": "sha384-JvohN9+9haqm1SM7mj9FafjJyvj0q8hCMq9U/5WR0k7ks+J6YA7kwoC4+S/zNSsr",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-status.js",
+          "sha256": "50a5cabede3c53380940f9d0b9c7b015e177774cd26af33f7b8cd5bdb328715b"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-staff-payment-safe-save.js?v=20261119-a12-1-p119-20261204",
+          "sha384": "sha384-tbZYgUoA4/Ciq7bID7Gc1SSvRGFuNXBlDmvybCFHtZ13hxsDxVax5H24pmnhLrVJ",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-staff-payment-safe-save.js",
+          "sha256": "e7ca8fc9924530ce1cb4a16f0217c04b8bc2f153bf3c0f93d6af5e9cdd9387cd"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/admin-cashfree-audit.js?v=20261124-provider-not-initiated1",
+          "sha384": "sha384-EL0zh5iVL6UgY0jILTjyH745kwNstjW4mGiUWDO/gCLh4Moh2uI2DU/gcR1vuGcW",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/admin-cashfree-audit.js",
+          "sha256": "09ec5b01f5aa83100ea05af21d273c946198092cf35e9d3bb5c258fa9b40233d"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-mobile-forms.js?v=20261116-1",
+          "sha384": "sha384-tp2lrQnp1wB0OTO24FERYAYeIawIFxf59h+A5JY7LP8xtVoYjGl/EfVu4VcSOpcH",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-mobile-forms.js",
+          "sha256": "bbb75095541ae84aabd3bb8f77bd65b0dc3eb6d236792cfb6e5764716c85c05e"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-premium-shell.js?v=20261117-accounts1",
+          "sha384": "sha384-To596sGAHuet5jFCcVFVlxXT7bOIkqbGUKP1CBJwGQ+e/PLnhNSWos0/BQS0vwZu",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-premium-shell.js",
+          "sha256": "b41d1fed5899d757992930a7c8f6a243bf90ce716edda865a0aaee8d604262ff"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js?v=20261125-diet1",
+          "sha384": "sha384-eiVOC3r99+t+ePzrFBA4Lk+prl5//+kidaKo9z9SMFNkctvObcXWpLdH2EasLYk/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js",
+          "sha256": "1cef2e858fcda689b345a77dfb00031a97c0098f79c4637920f77001cf3a5338"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-session-recovery.js?v=20261204-p134",
+          "sha384": "sha384-fssgKRF5/Y4F59ys1hQnU2VDXQfbhgxpEo4jrk6+DUVrsRRgkElLihYMMp9elzfM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-session-recovery.js",
+          "sha256": "2e1aaa594d50323f6527a9cb41210069da43fab69289526815b4aa841dbbbd6a"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-drafts.js?v=20261203-p056-local-save-failure1",
+          "sha384": "sha384-dmDZ6RfMRLgebxhJ/wU9avLrIixj5Sa0qRtrxEUcOhomK3DRyeoXv7tprd90sj1G",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-drafts.js",
+          "sha256": "b042abef0286c6fa725ca3959fed455ff2f0bbe63b766aa9b9df4339aa32b2a3"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-v2.js?v=20261119-reconcile1-r01scope2",
+          "sha384": "sha384-fkUlHWgzSbfzFFDOcli/+KlcFH3v3Z23HCHQYBEjeWuKOIAEPhTczJUXNBlE6XDw",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-v2.js",
+          "sha256": "084cf4255727e3db83c61b3db8e69331d931053ecae9d65b2f8d231244a286d9"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-reports.js?v=20261122-r07-exact-count",
+          "sha384": "sha384-R8rJ/KiWA3JQlhtTFOHmkoGIK+vnUugFDW4NceFkYlHFqBZFtJt9TLGrgxwUszrh",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-reports.js",
+          "sha256": "56d3967579b67eeffe5bd7d436f4f1937697ad5614b66788b0f5bbc0202f2e36"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-visits.js?v=20261117-step2",
+          "sha384": "sha384-oXkLGQFY60if/Q5Y2MzvVOjFeKX099pRfy/0xnmWsD2rXpK9wxZmBWuNxU7y377S",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-visits.js",
+          "sha256": "a08d24c44520bfa0ca8fe06221148d04616d41f89b22c0cb53e7a30a2d465131"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-payment-safety.js?v=20261113-1-r04",
+          "sha384": "sha384-rRtt7OFQbb3JrqOv8hkMK5XuIn4wei9NmnhkZT8CPVh8FwUcsEugg/L/6XivEsU5",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-payment-safety.js",
+          "sha256": "142d746ca525dcc8cf16864d355d8e688fa7c4230bfdfdc328ffabc74b894801"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-payment-ui.js?v=20261114-session2-r04-pdf-recovery",
+          "sha384": "sha384-NJHlcyCVGWdCqx+SDAtcYArqF1WYLeLxsPLEk0bAky1MOLoRw3MIGFKodicHYFct",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-payment-ui.js",
+          "sha256": "bce027a2ab53dbfdfb5a8db4580185b29a31bd65bb1b463321788cc371e8b363"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/super-admin-pilot-readiness.js?v=20261129-pilot2",
+          "sha384": "sha384-QE+4xNNt1mzo0EdWWoYlxxDEqCWcqNZtWdz60YQ7ENN/04Yxbnoo59Le6Y/eZCtI",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/super-admin-pilot-readiness.js",
+          "sha256": "83f72ae6b74964dcbef18946376ebb8cbe22741c66b5af77b95febcd6ea5bd50"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/super-admin-workspace.js?v=20261129-pilot2",
+          "sha384": "sha384-+AmxK3Gcj5bod/TCHC12M4Erv7gRxiWtMM8AYNin/eD0ozxe4avzXpe0pfhOEJOL",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/super-admin-workspace.js",
+          "sha256": "a4531d8cf25188ae6c8ce42a32c5a108bb85c3862544e539389878251b0ff7f7"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-core.js",
+          "sha384": "sha384-2vOTrsg6PtzppVn533M1gaD1X+PtfzYydxB9rg5+BlwnGkEzEHnCCczALRBkzPli",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-core.js",
+          "sha256": "28d395799db54dcdf66f0839886974c8c3c006923574727dfd125d8b6ec8b7b3"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-support-tickets.js?v=20261122-a13-history1",
+          "sha384": "sha384-/jx7wU23HoETWd5HmEZzVvZYqSD7WEWFmoC5Pzhaqro2lyUgkwStow/wPQETsLGJ",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-support-tickets.js",
+          "sha256": "1ed07712ad0cc8d9e9910c8f8ddf4199fed3c07902d6d36c124589c9f2d3c3a4"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-cash-closing.js?v=20261203-denomination-guard1",
+          "sha384": "sha384-iYqVH87XhQXo38T4qL3V9gu3Y6RDvRGpFvxkTEDXj323WSjYoyMWgyw7oi6UqToY",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-cash-closing.js",
+          "sha256": "b5c288ba5bf16532f4a11f76e1fd4b88fce46568c8a3781412c0b2752c84e6fd"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-orders-workspace.js?v=20261115-urgency3",
+          "sha384": "sha384-p2IbFcxqDJLYw1JeCZSvX5l6KidQkBQOmFb4xqPaBpskbmDaahu2t1Jux4VtaFxC",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-orders-workspace.js",
+          "sha256": "f4b09df4b65e1f885d9dcb892f6f0268662922f7a8134e0d0c1bc2097310f234"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-order-confirmations.js?v=20261203-queue-recovery1",
+          "sha384": "sha384-KEaw4AEWlOODANcmK/tOcTMb4YiUMGogEbIbKnIEFxdd9nOiYJXu20nVE7mxEn0K",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-order-confirmations.js",
+          "sha256": "232200a07be90450c1cba51e662ec7e320e0e5f7a4f929804cdb03bca7f52356"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-cancellation-alerts.js?v=20261115-live1",
+          "sha384": "sha384-ux+5sBrCRGEgSH1S8phKzoWjSY/IKvVTNXj++AH9YCW5UB0b96t4W4+ojxrBPihD",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-cancellation-alerts.js",
+          "sha256": "2c6b9c178cd8c26046fe7f059c3bc40df3f00fd0229e4376ca45676bb8543ecb"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-order-burst.js?v=20261115-verified2-r09",
+          "sha384": "sha384-BVudO6D08xot+Bxv6AhWOqB8qFYZw74EKjIwmI/1TGgRlWQk4M/17a1y+geMRvB7",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-order-burst.js",
+          "sha256": "69b13396383eaedcd02c9682ab935a8639bfea221d988f8ff85fa8180807527e"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-dashboard.js",
+          "sha384": "sha384-XKxp7R1bIU4TK2BgcZOzjKQbqPF9Ced7q5/oUiAO/LTrngBJ9Hr4oOgPt2XtE+mS",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-dashboard.js",
+          "sha256": "74dcf2542b3a948f0f06b8e312d838d58ed422e16f02e35b8de3c6d6a0523793"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-subscription.js?v=sandbox-owner-overlay1",
+          "sha384": "sha384-ZW6WhvWwxXgd6GHHcQ+Ph6dWJmIC3tV98PHetzDE70atAHKtAz/X5n6uZTYlw99h",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-subscription.js",
+          "sha256": "5358dc5ea10bd3ccc49071d71a302172d060946d0e36760c052d519ad998c9fd"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-reference-v3.js?v=20261118-h02-finance1-zc02d2-subscription1",
+          "sha384": "sha384-FBlAZmFOw2SO28X3iH4vJdM2EnhjR/Xpm5WjH7641d8uLagYgI4TGX5DlhqPzG/d",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-reference-v3.js",
+          "sha256": "27fdf5679de6cae12a49b2a9c5d2ed0c8d64ca717695124732eeafc8815f6a8d"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-options-preview.js?v=20261116-preview1",
+          "sha384": "sha384-Yay1ECFDTzLrvKJ+NI0yMKhAIIUN7Uq470VqG7fPSP1EviYf3ag6yX+5dUyqZfMf",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-options-preview.js",
+          "sha256": "3a870c43d40ed942b3dc032b44331878b8c6d4cbed1997d557bd0ffa4fb60515"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-options.js?v=20261116-preview1",
+          "sha384": "sha384-tecJc/wF2/baNLyu84oaxID3W+T5emPCjtnarpirOeCDSU6UhQaAtIo4aFKp8W/o",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-options.js",
+          "sha256": "74ad2df7e35a43152df858f44e2c22f1da8c1d730d53d07935c8c444e176f189"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-editor.js?v=20261125-r14editor1",
+          "sha384": "sha384-gnXBMvSRWrkdQ0hoWH5U1e3QtN5Jfgsd1ehdxp9UTV3Xp6O3Guu2X9eeG5GNMQ8T",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-editor.js",
+          "sha256": "900f9588a3b8b6bda5f598c758b4556392ee6669c32d02f000c6f5af6cdaeca2"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-dish-photo-upload.js?v=20261125-b008-1",
+          "sha384": "sha384-uXqwsoZMc7fFeRX41B5X4iCiBdgvDdlB5g7gYlO3AoEm5wcexg5WrhPdCIbw7aDE",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-dish-photo-upload.js",
+          "sha256": "a2492ba416f8b4aa49e1842ca5fa80d4c8169d0a8ece7f95019b8c2f3835c26a"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-exports.js",
+          "sha384": "sha384-SvCs1DvfA6KxLtjUDGOvNdW/gSERkjMX45GNMrl5Qq1B5FPbtqBPD8/oXy66NkkA",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-exports.js",
+          "sha256": "40d46cf8ecf3459c1de2a6577ac2c1a26c3c9241276503f7d144df54be783626"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-direct-order.js?v=20261113-share2",
+          "sha384": "sha384-oYkMNYGvUF9GQOHwcYmjiHgBddLDPVoA5uVNewjt2k7jGhG39NSkZZhv9P///iNM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-direct-order.js",
+          "sha256": "554d33123df9a33d91d5091d843cc80afedaf28753372dd8a9f20d1a9aefa124"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js?v=20261113-covers1",
+          "sha384": "sha384-O0NkNYCzsO3qRRrsBpQHIQRLEDagvk1vrTiGH8hsUgck5T1rpAkak8AaVEppsz9N",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js",
+          "sha256": "f31e424094bb7f0b9186a66f7fa3e17cceaf2b31a3e972ceec33c59f251b9378"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-capabilities.js?v=20261118-guest-controls1",
+          "sha384": "sha384-/obfS8aQNzJ6ySwRbMPIAgj2SxV1GRXTreV07WXdMkaDwKOTMPymAXsYPBn86SDS",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-capabilities.js",
+          "sha256": "49418811e50597fa92e9c040eb79a46b68ad3d7448587d906a01d106a34002ae"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-guest-register.js?v=20261126-past-form1-simple1-compact1-guest-entry1-checkin1129-desk1",
+          "sha384": "sha384-sD7JmlwV6wJx3d7Um7wgxmDt0jAvjrpVlaG1k4SjoeoyGc97DksViSOu6az2dTzv",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-guest-register.js",
+          "sha256": "0dd1cff2f01d30eab4f15be198732cf5ff2e9ea7e8e727bcefe8662b6d1d4ab7"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hotel-billing.js?v=20261122-h13-deposit-review1-simple1-launch1-checkout-time1",
+          "sha384": "sha384-nYvWdvSFD4tfSusZJkKOOQG576H6lkQ5YfT5MyFOoehgR1NLpZCkgK0L8qAGRrEr",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hotel-billing.js",
+          "sha256": "60bc10c6d8567244aa89055add2c60c27b5e1f6fbf8c1e7e1ebe6c9350044968"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-checkin-guard.js?v=20261122-h11-overdue1",
+          "sha384": "sha384-SYGsAtiRylrVZz1ZzOan21k773rmsQ0eiZamXXylOpBjiontWdhdQWCMbtR1/zET",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-checkin-guard.js",
+          "sha256": "e2f967a08a1d8a0d1ebd48c76700c8323f6b9519e179d7b2757cdcf544326276"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-checkin-flow.js?v=20261118-guest-controls1-h09tiles1-register-contract1-checkin1129",
+          "sha384": "sha384-Y/UI2l/9LpOmTXHwesaJ1BUYDsbQaBdODjX76B2YJflggDQdlhTiJXwlpdHfUwmX",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-checkin-flow.js",
+          "sha256": "a09262d076c3a2e407d88ab01a3aa06fefc63ee3418a59382eb14471df9358fb"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-guest-documents.js?v=20261117-photo1-h09role1",
+          "sha384": "sha384-M9l5gRt51nfbMra/eoF2aimOj2SVCj4uqLWEM0T4wHvNB4bKYCzo8DBIXCw2C6aW",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-guest-documents.js",
+          "sha256": "3908f1c9c79060f1e2b29031ac65a0f0c571b52af93948654004cc0c95b85db5"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-period.js?v=20261119-a02-shared1-a01a03safe1-launch1",
+          "sha384": "sha384-N6VoU5/MumbZlyKQ2Up/HTwG+qZVk5/1nSXEu9BZgfTSixQ3B1niECoJiJFFwPrb",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-period.js",
+          "sha256": "22173794cf43da0a8ba71e5742f5e501525df0c591bf0a9db8942edce2db4695"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-expenses.js?v=20261122-a04-verified1",
+          "sha384": "sha384-Z1W7WVlP90r9UfMCASGBE7rKYQtBgcZeI066IKmRBKnWgTV4b4jqryuktMNpCr8b",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-expenses.js",
+          "sha256": "c22f26f433c3f65a95331cf2571cf169da8e2707335430d0f13452f274918bf9"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-supplier-dues.js?v=20261122-a04-retry1",
+          "sha384": "sha384-QB5+I8KvjRdIeVMqFoE5K7vGHgSCFkwAG8I6YtqLdEC/tau6X6nnEJ9BryAKIgW0",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-supplier-dues.js",
+          "sha256": "13d4502dfb6d94c9a94cec128d1809dbe88b0832bce25d689bfa0f03811a5de6"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-khata.js?v=20261119-a05-1-verify2",
+          "sha384": "sha384-F+2eqQk8hwJwkO5+51wLRz00Sf/FERgKdePz8cAALjISjPHedD9JcUp/zKsF64vM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-khata.js",
+          "sha256": "0876dc938e78d9e6916aaccfb821093667bdb9b8b4b693659d87001a117b8604"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-settlements.js?v=20261124-provider-not-initiated1",
+          "sha384": "sha384-JJPwVORpCXpyxt7+9CrzMog7LlLX4cnWKpJJvWCsPXLSYwo7R3eOGwOABZpC7MRd",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-settlements.js",
+          "sha256": "5d1b70e667538f6900182e2bacd7c2c898d59e63f060760c4ed2e39a529dc14f"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hotel-accounts.js?v=20261126-past-form1-continuity2-register-contract1-daybook2-launch1-guest-entry1-checkin1129-checkout-time1",
+          "sha384": "sha384-40IF4LNBd0uNs8oFbQ7jhVLI5xtgVGLrf/8a3dlkp48zfoLVaT77mvjQrdbaV1yt",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hotel-accounts.js",
+          "sha256": "0078881e494cd16ef17d09c7581d7dd3a1126acc43d0649b6404000b210c6449"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-collections.js?v=20261122-a03-daily-coverage1-receiving-accounts1",
+          "sha384": "sha384-6VSM2hWxxSp9nZf/CgyGuY684v1UhPJ4WXvufDXEycMAfvdIFXsY44VKZpBwf9o6",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-collections.js",
+          "sha256": "c4495010e1353d88dd6de649ac6ed874cd72f056644e12745f25ccee430d3c65"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-inventory.js?v=20261122-a07-verified1",
+          "sha384": "sha384-mGP0D6Pp/dP7nsnXjhLJHQEg7f+llGovpE1ki4yZrQVCLoYae/6NqSism5HtgHQv",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-inventory.js",
+          "sha256": "fe253b426ea767bb0cd9ea7660a9a9f2db640786a98e1d4cdd1a1d10790ee7ea"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-stock-safe-save.js?v=20261204-p116-2",
+          "sha384": "sha384-uO/C+BMyZg3/eFr3042JleIAqiHdxhZkVoiPPJiDk2V5/ysZwnIbtSjbd1+IkDTD",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-stock-safe-save.js",
+          "sha256": "d5a5036697cdd9c568a2a75a4fe15e97a63cc25e779a51dba84bcf767bde2301"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-historical-reconcile.js?v=20261201-receipt-period1",
+          "sha384": "sha384-K1JpAinQKr3J4zhQ0KQKyN7wDun+V/GrKb7SCwAfGs2Pdc+7ylNDZktkPTZsbTr9",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-historical-reconcile.js",
+          "sha256": "2964f1ba7bbf664bd60c689cd270264f7583d7cd45a76e601c86123bc1cbf699"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-family-checkin.js?v=20261121-h08preview2-deposit1",
+          "sha384": "sha384-ZAN72m2gl+FjKQloW+M2K7KkufvAGc1QXd7vxrQ/orkaS1Cdn8C7CxE6rm87Ir++",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-family-checkin.js",
+          "sha256": "6c916346912471a99afa6ff0b53d4edb64a2dcfe5d83ad80cf8ae9efa9d7ff78"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-access-controls.js?v=20261118-guest-controls1-expense-entry1-guest-entry1",
+          "sha384": "sha384-rHbev3NoAP72+FhvD2Rrcak5TelGUl56g5TCc3weBcEdYj7mtMh3oDXgJN6pCYV1",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-access-controls.js",
+          "sha256": "2600df874823a63978318d0efa711098ef1805c3a53be43b21900dbc1ef33c7d"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hospitality.js?v=20261119-h11-reservation-filter1-uat002-custom1-continuity2-register-contract1-launch1-expense-entry1-guest-entry1-trial2-checkin1129-desk1-checkout-time1-subscription1-booking-journey2-inclusive1-welcome-directions1-maharani-directions1",
+          "sha384": "sha384-9VVkEd2FNtNcQYl9Vo8IVRPHQMwBroShOLrq50EGF1cnXLkBEpwbkzGZB1FUdtXo",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hospitality.js",
+          "sha256": "feb400d0b6460799fecbaeffe1a97e46a6b6c78e42292b3bb400ce247c9f08e3"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-operations.js?v=20261117-register1-checkin1129",
+          "sha384": "sha384-1bKdY/Kjvb8AFP/zPnerLf5gwFnRigepbmktwVHMOX6bS4lcpW0HjPopqH4XhYGb",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-operations.js",
+          "sha256": "885b4a852d04561e9ded5ac2699e1f0bab1c2f6a6be34f82e6eeb1a1cfba1152"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-historical-entries.js?v=20261201-timed-ready6",
+          "sha384": "sha384-z2RaxZbn7+9UAYnnFcYCxOEwF7iftDRFEzxKmKY67t4P0rRv4pGgqk7LP4QeXcjK",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-historical-entries.js",
+          "sha256": "30445e0b8d80198b9b9fd46b7ca7e77c3176cd967102be2a998a107bfbb196ba"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-i18n.js?v=20261203-notification-language1",
+          "sha384": "sha384-9t9BvLdLH/3yTYdG3wz0MEwV6KK3ZyyUqg1CCNM9isdJdSedRoANlkelL7i6O3tM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-i18n.js",
+          "sha256": "b011fd254a599dfcf54ffa5f6841e32fac3c1ca367ff7416fcd7fc0abe035d6d"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-core.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-/x7R+FLY6kB5m4b59ECQA3uEK2+uQT8r5euZNEx2xnMRqUxT0okoK5aHkrbrwJsq",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-core.js",
+          "sha256": "1d958d19ed7bcfc0b9ed6e6901d4c06d5d8fd4b8f2f85719d39483fdeb3ddeab"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-hotel.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-1+87C48PcdpFaGH1RLiylfH7zfntm5y711E/aMeGgnhHdOcBa7tE71bBJJixuFpC",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-hotel.js",
+          "sha256": "099fa9e964f784072906b3c9534a8e7a3abe99bd154240c521a8a2ce758f9251"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-restaurant.js?v=20261216-pos-quote-context1",
+          "sha384": "sha384-kU2lkUIUZk7+ucufuh7TyHohehGUQnoL9oE6qsVRiIXg7O90IovIHIwRJM4jJqTS",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-restaurant.js",
+          "sha256": "e42d015c5170918ecc5138592473fd01aef2b9eef364004e256bafc414430670"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-month-review.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-kkiBNn1U48FgG8jMR/PSTsej9wPRnYSTS9hecS/LLyLGeVrGbzuKd6FE3GEbNmgZ",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-month-review.js",
+          "sha256": "0aa685dbea9a6e9b200f33b7667fa31b30b5a120e03cdd38c4fe425ad7711846"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-operations.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-h/cEaI1eHSs5hnfpNIqexZW327QCXm56GEd7IV8YEM/meTcewL4ZXs/S9vVAggct",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-operations.js",
+          "sha256": "b92cfca822b194d66e080475fa12f3f5ee923180ad06b2896c93360d6bb84beb"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-device.js?v=20261204-p136-fallback1",
+          "sha384": "sha384-49MMkn/C3ecmaNnOBfGGhJwhSMaQSz7hbBEMFBLRDyzg5IBDCFvYEFPMbJ31XTkq",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-device.js",
+          "sha256": "161346890b63b27dafa8ec6d7e408f5cf779b2c9507da342d24d27ef4a729d45"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-historical-csv.js?v=20261201-timed-unpaid1",
+          "sha384": "sha384-/9fdY8ShkpgSe1zJBpbfs9ttd1AJDCGb8vEHqrbh8ZuDnGfR5kDyQk++URrUxcEy",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-historical-csv.js",
+          "sha256": "5aab6f55c20a310511aaa5bbcceccee36ac36eb7965c8900fdfc67aae3dfa893"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-settings.js?v=20261204-p131",
+          "sha384": "sha384-r6xvFim+HC3EZahH/4mOMJXSRlO36DlcbkWxbgRZo/OlzuQ4D5tQkMNY7QiXOWl4",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-settings.js",
+          "sha256": "ac32de17a46a4fe61534b13f185b6b31e1f50f803f0a7a6fd52353fb2ea3317b"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-shell.js?v=20261203-room-service-menu1",
+          "sha384": "sha384-6gC9HgLUb8SHiqcuYDp7iU0WIcYG6Gu4YgZwcyNlNIHTZiAQutaUqkc2ynaAmn6+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-shell.js",
+          "sha256": "8cf14783dc5d5fd2986f15b132377399e424768fd31b1be3fab246fe1743ceca"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-save-state.js",
+          "sha384": "sha384-K9vZZDThX4bx0ZUYwssdqBTKAwgPob3NChKOpguw8Wvux+W5GKCLX2mUlp2H23x2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-save-state.js",
+          "sha256": "996ce3602e5b3e333675b3bfa193e8912c8667f3fd91491b149cd41187077349"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/workspace-completion.js?v=20261110",
+          "sha384": "sha384-Jv7X+kEQqxPS1W+ewqC5jmLCN20ZQcrRfV7UqH2ITugPso+yOJwVSyv8HgP07dA2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/workspace-completion.js",
+          "sha256": "1ebd178c089dee38c21bcad0c7d4a411168db100a30908c67e236b8659464904"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-language.js?v=20261110",
+          "sha384": "sha384-IDS/ugwwF9+vLtPatmgP8INa2C3Ns+2xNX6oU3axz7iTMyUnMMnCsrNoxUVAyWF2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-language.js",
+          "sha256": "9a2d76d24b51c3aa73c59f7b9b8d8a449db2f70a0b9bd647f8ad21a763f793c2"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/android-update-check.js",
+          "sha384": "sha384-4ed/JcPSvrm02KY3+Mh+XH869nQa1ezmQ/a/I2+5fcgMzJn8KyQPxV4FuYPTvtEM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/android-update-check.js",
+          "sha256": "78536f451fbf3acd38f9b2fd5d010237c1bc879527535ed8e3fce21fd6ff7305"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-live-refresh.js?v=20261204-timeout1",
+          "sha384": "sha384-X7TusBC3I8PM7mnME4FDezQrVD3tmpLQMK8Pij5lP0ufcNE7FW6Zh9dcSresL85b",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-live-refresh.js",
+          "sha256": "61a984f3fa6fd06fe473f651d502d2f31ed461717fa716a9deec73cfb956eef0"
+        }
+      ],
+      "restaurant-os/menu-qr-card.html": [
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/vendor/qrcode.min.js",
+          "sha384": "sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/vendor/qrcode.min.js",
+          "sha256": "c541ef06327885a8415bca8df6071e14189b4855336def4f36db54bde8484f36"
+        }
+      ],
+      "restaurant-os/menu-qr.html": [
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js?v=20261125-diet1",
+          "sha384": "sha384-eiVOC3r99+t+ePzrFBA4Lk+prl5//+kidaKo9z9SMFNkctvObcXWpLdH2EasLYk/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js",
+          "sha256": "1cef2e858fcda689b345a77dfb00031a97c0098f79c4637920f77001cf3a5338"
+        },
+        {
+          "src": "./__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js?v=20261113-cover-sync2",
+          "sha384": "sha384-O0NkNYCzsO3qRRrsBpQHIQRLEDagvk1vrTiGH8hsUgck5T1rpAkak8AaVEppsz9N",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js",
+          "sha256": "f31e424094bb7f0b9186a66f7fa3e17cceaf2b31a3e972ceec33c59f251b9378"
+        }
+      ]
+    }
+  },
+  "fallback": {
+    "review_only": true,
+    "release_authorized": false,
+    "source_sha256": "3c422abe5ff9303640eaa1e1f64650da2002c85fb2d493bd9b458a37a475741a",
+    "source_commit": "b42dd2332d7aa6da32dbb072b005f4d3d135a69c",
+    "archive_sha256": "bb3045ad4372ba50c8dd6d3958563e6c733b0886eb5c087e9504551a72a20623",
+    "entries": 682,
+    "modified_html": [
+      "restaurant-os/customer.html",
+      "restaurant-os/index.html",
+      "restaurant-os/menu-qr-card.html",
+      "restaurant-os/menu-qr.html"
+    ],
+    "local_script_tags": 109,
+    "pages": {
+      "restaurant-os/customer.html": [
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-invoice.js?v=20261110",
+          "sha384": "sha384-1vJmn9/d4o/ikd7U8crWl0yg9pL49BMe1ZYDpbCTfaRA1ZSn/18DEH1RtbIHfFY6",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-invoice.js",
+          "sha256": "08bd32f7773d34d22627cc09530132d6f8d19e1fae922f71d4c8e7e7500d355a"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-food-types.js?v=20261125-diet1",
+          "sha384": "sha384-eiVOC3r99+t+ePzrFBA4Lk+prl5//+kidaKo9z9SMFNkctvObcXWpLdH2EasLYk/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js",
+          "sha256": "1cef2e858fcda689b345a77dfb00031a97c0098f79c4637920f77001cf3a5338"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-discovery.js?v=20261125-diet1",
+          "sha384": "sha384-nF5etqn6bZ1JH2Yv1LEn7FS1x5yO5lHoTC0w8O1yryl0+1D0uUHGA32IdJ4CLYDT",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-discovery.js",
+          "sha256": "2d5454db4988d3fa457701568fcc9959ec4e3ec3d4f178530b054d62ea6e0ac0"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-menu-search.js?v=20261125-diet1",
+          "sha384": "sha384-1qydcWlXSmIex2RyEjV+xrlDaUrjxYm9pUUIUSbDxQm+AxFJgtQfMmhOv56IkIWI",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-search.js",
+          "sha256": "173a4f65d1af1e4b3f2f239562706bed71e8b8f3c67c119d18a777acad8828cd"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-menu-personalization.js?v=20261116-choice1",
+          "sha384": "sha384-JXmrZCIwgGi1sSbYKQkNQtb9Zb+EvRk0u5YqHMGvjpCQP4d1UsbfTAKEZnG4V3Uj",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-personalization.js",
+          "sha256": "ad95268ff83583d426ec2428870d45fe9bc8314c441e22993f53e2c4f2cafefc"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-item-notes.js?v=20261113-presets1",
+          "sha384": "sha384-xXBUnclgyur6H3uvoT/W8P+Oy7G7Z56u7n4SQBAUcBkAxt4whHvjd9aOCMxukq5W",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-item-notes.js",
+          "sha256": "f4a0f58c9563ac35c7d2a2bec94e072e7be7904e6dc39d063998a0738c7702f1"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-cutlery-preference.js?v=20261116-cutlery1",
+          "sha384": "sha384-KfWKYq6wypmDrGmROAPrpQ4Fs5gBDMHlmAKWkgfz8qTdBQIN5pSUSna2WGF8E5Oi",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-cutlery-preference.js",
+          "sha256": "51a559efe91918ec51a5ffc2ff1851ff088e75391969d16d33bfae749fb16c5c"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-order-confirmation.js?v=20261117-confirm1",
+          "sha384": "sha384-I0zwB8Stk6CTY/IO+0eN70MZJRaI63RBSnIXgOVmsJwTe6zRmWsRyW9IOEXkKLFp",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-order-confirmation.js",
+          "sha256": "abc7e642d35dbc1c60298132f2a6b8c81733833807263db5b0da100d3f236864"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-restaurant-covers.js?v=20261113-cover-sync2",
+          "sha384": "sha384-O0NkNYCzsO3qRRrsBpQHIQRLEDagvk1vrTiGH8hsUgck5T1rpAkak8AaVEppsz9N",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js",
+          "sha256": "f31e424094bb7f0b9186a66f7fa3e17cceaf2b31a3e972ceec33c59f251b9378"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-direct-order.js?v=20261113",
+          "sha384": "sha384-oYkMNYGvUF9GQOHwcYmjiHgBddLDPVoA5uVNewjt2k7jGhG39NSkZZhv9P///iNM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-direct-order.js",
+          "sha256": "554d33123df9a33d91d5091d843cc80afedaf28753372dd8a9f20d1a9aefa124"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-reorder-review.js?v=20261119-reorder1",
+          "sha384": "sha384-/XdM/ov4APSsZFcz7Cml6NDmrNq2uYMlKDsFOTI5eA6Kc6MnwuTAjckSg9PhFsJl",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-reorder-review.js",
+          "sha256": "edbd56f08ad9c66eee31621817ad8d9b03804e2b88e6233fecbb8896d8257978"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-completion.js?v=20261129-payment-session-recovery1",
+          "sha384": "sha384-MsDK4ImC8ChMg0c+AFSQMD5YX7RvbB5JmBFfJvcTVMJSg1G+j2a8xrYAejTvUxYS",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-completion.js",
+          "sha256": "b347545dff251f2b31e99035323ffcb76cddc3a40e69ce7a03a3d52120b048d2"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/android-update-check.js",
+          "sha384": "sha384-4ed/JcPSvrm02KY3+Mh+XH869nQa1ezmQ/a/I2+5fcgMzJn8KyQPxV4FuYPTvtEM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/android-update-check.js",
+          "sha256": "78536f451fbf3acd38f9b2fd5d010237c1bc879527535ed8e3fce21fd6ff7305"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-premium.js?v=20261116-guest-stay1",
+          "sha384": "sha384-QhgOl9y5VNdJ8EUbyuYLWvRb3bwaP3iNy8r4KcnMu9tuN+NVjeYZMre0tnEaIjY2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-premium.js",
+          "sha256": "414f8fd8c7a28eab7fd1f575ebaf520762721cc64e76fe8ec72f8ad7ce228660"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-menu-cart-premium.js?v=20261114-menu-cart2",
+          "sha384": "sha384-qCV+DnvV1wEqcumyXr5fkdC9tbJzkdeMkIxk4Z+nAl83O7C3w+YhpHWyhnEcN+Y+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-menu-cart-premium.js",
+          "sha256": "48b0e7fba1b4ace7f96d1659ba23694ec60b35d27a0d5d4feb655a11e7ed0eb9"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-refund-tracker.js?v=20261124-progress-only-after-initiation1",
+          "sha384": "sha384-h6UEQ0RrGtpkstKzn31T/0KBCQO9tVRJjXOlvN96STfDgJAj9mKAwez6m+bl+58+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-refund-tracker.js",
+          "sha256": "19e5071244d4ad2b52e7a852717637513a374f0711f417e6f5e2d3c572c624c0"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-payment-status.js?v=20261116-1",
+          "sha384": "sha384-ceqy0cb68K58FeD+LYiVLbiHMy+Exq4rlyJzKYN8KieBSQkPor89c/FQIJ0XfZ9Z",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-payment-status.js",
+          "sha256": "0bc6cbdfd7cbffbb837824434f54ec51eda3fc6302d9f82d93e7807f36a986ed"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-history-premium.js?v=20261114-history1",
+          "sha384": "sha384-IcbLV6s+NtrmhPKhq3jKlIeauQqkEDdiA83zUN+TE20ZUYy3ZPkxeebePVE2Wv+J",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-history-premium.js",
+          "sha256": "2a0521e7ad85ea328d44763c2452eac4be3eb17f05277ea67fc45c2fac585ef9"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-search-autofill-guard.js?v=20261115-search-autofill1",
+          "sha384": "sha384-+S2ok+7rzEOMi4Jue/ebf3IPeJR6SVGEl6tPiN0MLai7dvLYY2dlM57S6qJIDR30",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-search-autofill-guard.js",
+          "sha256": "77a2d2829fa99e5447ee0cb15c6f69f8c445dd3554dfac1c6e9d997e158913ed"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-min-order-quick-add.js?v=20261115-quickadd1",
+          "sha384": "sha384-uEOJ31vM/epmMtMmt3NYTWZrieq3H2KuckmmOeT+TdHJ5108zz5+iS2DLNgNtUco",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-min-order-quick-add.js",
+          "sha256": "053e1634ac7fb83bd95ff0c9719c15806cdcade70dd29bde5b05499457ba6613"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-filter-sheet.js?v=20261125-diet1",
+          "sha384": "sha384-dk/u7R2M0xbU0pH0tY9lbGMP/GesAO57OwrQPC445dQkqDdEEh0O+0N+srA23CVt",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-filter-sheet.js",
+          "sha256": "75ec70099a88346fbe9fa51db06209ef20f5aee5a53bd795f4b28618d847a5f6"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-restaurant-experience.js?v=20261125-diet1",
+          "sha384": "sha384-HgQDnwXHEFRntn+iHaaAK6ayDg1v8pVIxMSdsp4vYwDfV1TAij7EgnO7d00RWUk+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-restaurant-experience.js",
+          "sha256": "b43368e383562389fe60520dc0ab29b60b1e92570a18d1710bf6d7973ada71b2"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-scheduled-delivery.js?v=20261115-schedule1",
+          "sha384": "sha384-wXE+CkWeZRKAX9vc8Ko2aPalzcVxoPdfjV28LuswbHRy9IHJf8MHgLJWz9yGAiOa",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-scheduled-delivery.js",
+          "sha256": "52471d4d30b01a4dddebd17d7f060c43e93db35ead77873c9d99f728a194e2db"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-account-export.js?v=20261116-data1",
+          "sha384": "sha384-4ZVxEQb672r4YK9Ncidwi8SjVXorYf/RAKP2JdpTlF1VT7PueycUvN3IVUmTHKVl",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-account-export.js",
+          "sha256": "be7aa8fcd63c879e3136d375812ec0aff2972fb8b71ea189956dd3d47f4db9f7"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-inapp-order-alerts.js?v=20261116-alerts1",
+          "sha384": "sha384-Z6BMSuI51ifgBLXm9Wiz6bLBu+oXl2H6lZFIv1To+DjhOag9/xsBcujVo/nHEj9f",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-inapp-order-alerts.js",
+          "sha256": "fc521c5e5f908543dd9a7f1b6f121ceede06099e8eaedfc33d506c5ebe0e08e4"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-notification-center.js?v=20261123-verified-scope1",
+          "sha384": "sha384-5aYqKlvowaQfHJSDbzNWAXNzR3wM7kSS31FGONjWuE1PCplPQ+yiWXMNvQNCdk7S",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-notification-center.js",
+          "sha256": "d903d08fc2a1988cf926ab61f238e8563eb67edd5a890ca944182d8b92084314"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-account-center.js?v=20261116-hub6",
+          "sha384": "sha384-TdBzxqhkAl5DjwwclPQgnMyHShFaALD3GBaW8t4e/0Is3CTGTpMcihFcKTtC8Hj8",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-account-center.js",
+          "sha256": "840ff90849d6d7065da85c007f1bbba41d491348b0b166c3fee0dc4f24cf6223"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-guest-stay.js?v=20261203-private-print1",
+          "sha384": "sha384-k6KrxSk/KErUm+uIPEtIFk0NCsbPJTgDXw8hoV63aiHGA3EejEiGd2tmGa6fM0vp",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-guest-stay.js",
+          "sha256": "06bb33dc7c275c5e228e20536628dc394019f65e45e1b94b1951235bb2eeb79f"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-home-cart.js?v=20261125-diet1",
+          "sha384": "sha384-EtdN72nLpivI+Q/2ddPp9vb+hSXJo8GXHbPTgQXPjz8yrK+TGe0DV7YXRjlaonxo",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-home-cart.js",
+          "sha256": "7f56d735b33a5979704b572991cd6b248b1563a7da60b44782f636c2fa09385c"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-support-topics.js?v=20261119-help1",
+          "sha384": "sha384-gX7JCeRQJgKsfKiRoFlrukRjOfewBBA1a5ZkOTHtVhqDVt5kVOzMdijFcy8hLA84",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-support-topics.js",
+          "sha256": "9084b818c1474e45ddd15228724d222b942fa90ef6bbb255f76fadd1967b71ae"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/customer-stay-booking.js?v=20261203-book-hotels1",
+          "sha384": "sha384-ac9itMpnVbpPTF/5WIg2USTM92JlbY5W/YM+d5+FP7NST4F3tno70K20InLR7kaL",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/customer-stay-booking.js",
+          "sha256": "e2f34ddad9a4de30e84f694ceb9cb5f8e12d767439ddf51bccb29dda77148115"
+        }
+      ],
+      "restaurant-os/index.html": [
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-mobile-navigation.js?v=20261119-owner-home-verification2-a01a03safe1-subscription1",
+          "sha384": "sha384-62OSu+LMSq9nlEIEFafDV/rX9OTjDVGfKeZV68sy/+vvzs5FQm8g7hqnl7NMOLby",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-mobile-navigation.js",
+          "sha256": "9079d2f16bb01428e6cc8d0b5e36fa4b8deceae84537ccda86b21b4204835596"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-invoice.js?v=20261110",
+          "sha384": "sha384-1vJmn9/d4o/ikd7U8crWl0yg9pL49BMe1ZYDpbCTfaRA1ZSn/18DEH1RtbIHfFY6",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-invoice.js",
+          "sha256": "08bd32f7773d34d22627cc09530132d6f8d19e1fae922f71d4c8e7e7500d355a"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-hr-mobile-tabs.js?v=20261114-onecol1",
+          "sha384": "sha384-XpP2ExsVWXFvQjjICTK8yD8ZOvSbrAHm/U1XQx2EdhEQ/evFF86FgzlDaiwHoDj+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hr-mobile-tabs.js",
+          "sha256": "99e774c83a4b58ce584116cdac09307017d7a2abe12b123659040d1f5ffed683"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-attendance.js?v=20261203-p120-integrity1",
+          "sha384": "sha384-zSm6mpasKEpTw2QU6LvciAGHAUF0hdaLLXs3kl+ZZS7rC+MGxpRQ9pwNApciVRsI",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-attendance.js",
+          "sha256": "83e83b4c1045c34ebc0be7779e50c4ab6a2212dc94ce3c6b3d3633a66e27db26"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-staff-payments.js?v=20261119-a09-1",
+          "sha384": "sha384-CtXfz4csj0mBPaJjJwHMWECmxOd66ke/VPFO81V5gC/eK1rt3Qmwmy4tVaoGTCG/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-staff-payments.js",
+          "sha256": "7e2a77bb36aaaf22fd0f64fbc04e579f5343385d6b2a0013b8216edc7bad7b14"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-salary-closing.js?v=20261122-salary-source-count1",
+          "sha384": "sha384-/fkAVHDX83jETR4GIRE3hdWtxS4I8xm+UxB+kL0yeCR+nFWjhn+l1Qyn5bMV4C3o",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-closing.js",
+          "sha256": "f95291674f2f10751f061015c8710687f7c43db80b6047beeedbc0f991295a35"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-salary-closing-ui.js?v=20261119-a13-1",
+          "sha384": "sha384-JGixSWhuBNeMTzhmI4vADOtYbiZG2V6MJe8GU+3WOYlMLoAebOt4P/qSXWXRkRCc",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-closing-ui.js",
+          "sha256": "0a16eadbc8b0b69772b2b9410b999a104a678c92211109bc4c4dbfdbf3bad414"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-salary-status.js?v=20261122-salary-source-count1",
+          "sha384": "sha384-JvohN9+9haqm1SM7mj9FafjJyvj0q8hCMq9U/5WR0k7ks+J6YA7kwoC4+S/zNSsr",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-salary-status.js",
+          "sha256": "50a5cabede3c53380940f9d0b9c7b015e177774cd26af33f7b8cd5bdb328715b"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-staff-payment-safe-save.js?v=20261119-a12-1-p119-20261204",
+          "sha384": "sha384-tbZYgUoA4/Ciq7bID7Gc1SSvRGFuNXBlDmvybCFHtZ13hxsDxVax5H24pmnhLrVJ",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-staff-payment-safe-save.js",
+          "sha256": "e7ca8fc9924530ce1cb4a16f0217c04b8bc2f153bf3c0f93d6af5e9cdd9387cd"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/admin-cashfree-audit.js?v=20261124-provider-not-initiated1",
+          "sha384": "sha384-EL0zh5iVL6UgY0jILTjyH745kwNstjW4mGiUWDO/gCLh4Moh2uI2DU/gcR1vuGcW",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/admin-cashfree-audit.js",
+          "sha256": "09ec5b01f5aa83100ea05af21d273c946198092cf35e9d3bb5c258fa9b40233d"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-mobile-forms.js?v=20261116-1",
+          "sha384": "sha384-tp2lrQnp1wB0OTO24FERYAYeIawIFxf59h+A5JY7LP8xtVoYjGl/EfVu4VcSOpcH",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-mobile-forms.js",
+          "sha256": "bbb75095541ae84aabd3bb8f77bd65b0dc3eb6d236792cfb6e5764716c85c05e"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-premium-shell.js?v=20261117-accounts1",
+          "sha384": "sha384-To596sGAHuet5jFCcVFVlxXT7bOIkqbGUKP1CBJwGQ+e/PLnhNSWos0/BQS0vwZu",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-premium-shell.js",
+          "sha256": "b41d1fed5899d757992930a7c8f6a243bf90ce716edda865a0aaee8d604262ff"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-food-types.js?v=20261125-diet1",
+          "sha384": "sha384-eiVOC3r99+t+ePzrFBA4Lk+prl5//+kidaKo9z9SMFNkctvObcXWpLdH2EasLYk/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js",
+          "sha256": "1cef2e858fcda689b345a77dfb00031a97c0098f79c4637920f77001cf3a5338"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-session-recovery.js?v=20261204-p134",
+          "sha384": "sha384-fssgKRF5/Y4F59ys1hQnU2VDXQfbhgxpEo4jrk6+DUVrsRRgkElLihYMMp9elzfM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-session-recovery.js",
+          "sha256": "2e1aaa594d50323f6527a9cb41210069da43fab69289526815b4aa841dbbbd6a"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-pos-drafts.js?v=20261203-p056-local-save-failure1",
+          "sha384": "sha384-dmDZ6RfMRLgebxhJ/wU9avLrIixj5Sa0qRtrxEUcOhomK3DRyeoXv7tprd90sj1G",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-drafts.js",
+          "sha256": "b042abef0286c6fa725ca3959fed455ff2f0bbe63b766aa9b9df4339aa32b2a3"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-pos-v2.js?v=20261119-reconcile1-r01scope2",
+          "sha384": "sha384-fkUlHWgzSbfzFFDOcli/+KlcFH3v3Z23HCHQYBEjeWuKOIAEPhTczJUXNBlE6XDw",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-v2.js",
+          "sha256": "084cf4255727e3db83c61b3db8e69331d931053ecae9d65b2f8d231244a286d9"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-pos-reports.js?v=20261122-r07-exact-count",
+          "sha384": "sha384-R8rJ/KiWA3JQlhtTFOHmkoGIK+vnUugFDW4NceFkYlHFqBZFtJt9TLGrgxwUszrh",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-reports.js",
+          "sha256": "56d3967579b67eeffe5bd7d436f4f1937697ad5614b66788b0f5bbc0202f2e36"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-pos-visits.js?v=20261117-step2",
+          "sha384": "sha384-oXkLGQFY60if/Q5Y2MzvVOjFeKX099pRfy/0xnmWsD2rXpK9wxZmBWuNxU7y377S",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-visits.js",
+          "sha256": "a08d24c44520bfa0ca8fe06221148d04616d41f89b22c0cb53e7a30a2d465131"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-pos-payment-safety.js?v=20261113-1-r04",
+          "sha384": "sha384-rRtt7OFQbb3JrqOv8hkMK5XuIn4wei9NmnhkZT8CPVh8FwUcsEugg/L/6XivEsU5",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-payment-safety.js",
+          "sha256": "142d746ca525dcc8cf16864d355d8e688fa7c4230bfdfdc328ffabc74b894801"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-pos-payment-ui.js?v=20261114-session2-r04-pdf-recovery",
+          "sha384": "sha384-NJHlcyCVGWdCqx+SDAtcYArqF1WYLeLxsPLEk0bAky1MOLoRw3MIGFKodicHYFct",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-pos-payment-ui.js",
+          "sha256": "bce027a2ab53dbfdfb5a8db4580185b29a31bd65bb1b463321788cc371e8b363"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/super-admin-pilot-readiness.js?v=20261129-pilot2",
+          "sha384": "sha384-QE+4xNNt1mzo0EdWWoYlxxDEqCWcqNZtWdz60YQ7ENN/04Yxbnoo59Le6Y/eZCtI",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/super-admin-pilot-readiness.js",
+          "sha256": "83f72ae6b74964dcbef18946376ebb8cbe22741c66b5af77b95febcd6ea5bd50"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/super-admin-workspace.js?v=20261129-pilot2",
+          "sha384": "sha384-+AmxK3Gcj5bod/TCHC12M4Erv7gRxiWtMM8AYNin/eD0ozxe4avzXpe0pfhOEJOL",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/super-admin-workspace.js",
+          "sha256": "a4531d8cf25188ae6c8ce42a32c5a108bb85c3862544e539389878251b0ff7f7"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-core.js",
+          "sha384": "sha384-2vOTrsg6PtzppVn533M1gaD1X+PtfzYydxB9rg5+BlwnGkEzEHnCCczALRBkzPli",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-core.js",
+          "sha256": "28d395799db54dcdf66f0839886974c8c3c006923574727dfd125d8b6ec8b7b3"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-support-tickets.js?v=20261122-a13-history1",
+          "sha384": "sha384-/jx7wU23HoETWd5HmEZzVvZYqSD7WEWFmoC5Pzhaqro2lyUgkwStow/wPQETsLGJ",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-support-tickets.js",
+          "sha256": "1ed07712ad0cc8d9e9910c8f8ddf4199fed3c07902d6d36c124589c9f2d3c3a4"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-cash-closing.js?v=20261203-denomination-guard1",
+          "sha384": "sha384-iYqVH87XhQXo38T4qL3V9gu3Y6RDvRGpFvxkTEDXj323WSjYoyMWgyw7oi6UqToY",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-cash-closing.js",
+          "sha256": "b5c288ba5bf16532f4a11f76e1fd4b88fce46568c8a3781412c0b2752c84e6fd"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-orders-workspace.js?v=20261115-urgency3",
+          "sha384": "sha384-p2IbFcxqDJLYw1JeCZSvX5l6KidQkBQOmFb4xqPaBpskbmDaahu2t1Jux4VtaFxC",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-orders-workspace.js",
+          "sha256": "f4b09df4b65e1f885d9dcb892f6f0268662922f7a8134e0d0c1bc2097310f234"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-order-confirmations.js?v=20261203-queue-recovery1",
+          "sha384": "sha384-KEaw4AEWlOODANcmK/tOcTMb4YiUMGogEbIbKnIEFxdd9nOiYJXu20nVE7mxEn0K",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-order-confirmations.js",
+          "sha256": "232200a07be90450c1cba51e662ec7e320e0e5f7a4f929804cdb03bca7f52356"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-cancellation-alerts.js?v=20261115-live1",
+          "sha384": "sha384-ux+5sBrCRGEgSH1S8phKzoWjSY/IKvVTNXj++AH9YCW5UB0b96t4W4+ojxrBPihD",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-cancellation-alerts.js",
+          "sha256": "2c6b9c178cd8c26046fe7f059c3bc40df3f00fd0229e4376ca45676bb8543ecb"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-order-burst.js?v=20261115-verified2-r09",
+          "sha384": "sha384-BVudO6D08xot+Bxv6AhWOqB8qFYZw74EKjIwmI/1TGgRlWQk4M/17a1y+geMRvB7",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-order-burst.js",
+          "sha256": "69b13396383eaedcd02c9682ab935a8639bfea221d988f8ff85fa8180807527e"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-dashboard.js",
+          "sha384": "sha384-XKxp7R1bIU4TK2BgcZOzjKQbqPF9Ced7q5/oUiAO/LTrngBJ9Hr4oOgPt2XtE+mS",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-dashboard.js",
+          "sha256": "74dcf2542b3a948f0f06b8e312d838d58ed422e16f02e35b8de3c6d6a0523793"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-subscription.js?v=sandbox-owner-overlay1",
+          "sha384": "sha384-ZW6WhvWwxXgd6GHHcQ+Ph6dWJmIC3tV98PHetzDE70atAHKtAz/X5n6uZTYlw99h",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-subscription.js",
+          "sha256": "5358dc5ea10bd3ccc49071d71a302172d060946d0e36760c052d519ad998c9fd"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-reference-v3.js?v=20261118-h02-finance1-zc02d2-subscription1",
+          "sha384": "sha384-FBlAZmFOw2SO28X3iH4vJdM2EnhjR/Xpm5WjH7641d8uLagYgI4TGX5DlhqPzG/d",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-reference-v3.js",
+          "sha256": "27fdf5679de6cae12a49b2a9c5d2ed0c8d64ca717695124732eeafc8815f6a8d"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-menu-options-preview.js?v=20261116-preview1",
+          "sha384": "sha384-Yay1ECFDTzLrvKJ+NI0yMKhAIIUN7Uq470VqG7fPSP1EviYf3ag6yX+5dUyqZfMf",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-options-preview.js",
+          "sha256": "3a870c43d40ed942b3dc032b44331878b8c6d4cbed1997d557bd0ffa4fb60515"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-menu-options.js?v=20261116-preview1",
+          "sha384": "sha384-tecJc/wF2/baNLyu84oaxID3W+T5emPCjtnarpirOeCDSU6UhQaAtIo4aFKp8W/o",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-options.js",
+          "sha256": "74ad2df7e35a43152df858f44e2c22f1da8c1d730d53d07935c8c444e176f189"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-menu-editor.js?v=20261125-r14editor1",
+          "sha384": "sha384-gnXBMvSRWrkdQ0hoWH5U1e3QtN5Jfgsd1ehdxp9UTV3Xp6O3Guu2X9eeG5GNMQ8T",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-menu-editor.js",
+          "sha256": "900f9588a3b8b6bda5f598c758b4556392ee6669c32d02f000c6f5af6cdaeca2"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-dish-photo-upload.js?v=20261125-b008-1",
+          "sha384": "sha384-uXqwsoZMc7fFeRX41B5X4iCiBdgvDdlB5g7gYlO3AoEm5wcexg5WrhPdCIbw7aDE",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-dish-photo-upload.js",
+          "sha256": "a2492ba416f8b4aa49e1842ca5fa80d4c8169d0a8ece7f95019b8c2f3835c26a"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-exports.js",
+          "sha384": "sha384-SvCs1DvfA6KxLtjUDGOvNdW/gSERkjMX45GNMrl5Qq1B5FPbtqBPD8/oXy66NkkA",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-exports.js",
+          "sha256": "40d46cf8ecf3459c1de2a6577ac2c1a26c3c9241276503f7d144df54be783626"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-direct-order.js?v=20261113-share2",
+          "sha384": "sha384-oYkMNYGvUF9GQOHwcYmjiHgBddLDPVoA5uVNewjt2k7jGhG39NSkZZhv9P///iNM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-direct-order.js",
+          "sha256": "554d33123df9a33d91d5091d843cc80afedaf28753372dd8a9f20d1a9aefa124"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-restaurant-covers.js?v=20261113-covers1",
+          "sha384": "sha384-O0NkNYCzsO3qRRrsBpQHIQRLEDagvk1vrTiGH8hsUgck5T1rpAkak8AaVEppsz9N",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js",
+          "sha256": "f31e424094bb7f0b9186a66f7fa3e17cceaf2b31a3e972ceec33c59f251b9378"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-capabilities.js?v=20261118-guest-controls1",
+          "sha384": "sha384-/obfS8aQNzJ6ySwRbMPIAgj2SxV1GRXTreV07WXdMkaDwKOTMPymAXsYPBn86SDS",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-capabilities.js",
+          "sha256": "49418811e50597fa92e9c040eb79a46b68ad3d7448587d906a01d106a34002ae"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-guest-register.js?v=20261126-past-form1-simple1-compact1-guest-entry1-checkin1129-desk1",
+          "sha384": "sha384-sD7JmlwV6wJx3d7Um7wgxmDt0jAvjrpVlaG1k4SjoeoyGc97DksViSOu6az2dTzv",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-guest-register.js",
+          "sha256": "0dd1cff2f01d30eab4f15be198732cf5ff2e9ea7e8e727bcefe8662b6d1d4ab7"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-hotel-billing.js?v=20261122-h13-deposit-review1-simple1-launch1-checkout-time1",
+          "sha384": "sha384-nYvWdvSFD4tfSusZJkKOOQG576H6lkQ5YfT5MyFOoehgR1NLpZCkgK0L8qAGRrEr",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hotel-billing.js",
+          "sha256": "60bc10c6d8567244aa89055add2c60c27b5e1f6fbf8c1e7e1ebe6c9350044968"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-checkin-guard.js?v=20261122-h11-overdue1",
+          "sha384": "sha384-SYGsAtiRylrVZz1ZzOan21k773rmsQ0eiZamXXylOpBjiontWdhdQWCMbtR1/zET",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-checkin-guard.js",
+          "sha256": "e2f967a08a1d8a0d1ebd48c76700c8323f6b9519e179d7b2757cdcf544326276"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-checkin-flow.js?v=20261118-guest-controls1-h09tiles1-register-contract1-checkin1129",
+          "sha384": "sha384-Y/UI2l/9LpOmTXHwesaJ1BUYDsbQaBdODjX76B2YJflggDQdlhTiJXwlpdHfUwmX",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-checkin-flow.js",
+          "sha256": "a09262d076c3a2e407d88ab01a3aa06fefc63ee3418a59382eb14471df9358fb"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-guest-documents.js?v=20261117-photo1-h09role1",
+          "sha384": "sha384-M9l5gRt51nfbMra/eoF2aimOj2SVCj4uqLWEM0T4wHvNB4bKYCzo8DBIXCw2C6aW",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-guest-documents.js",
+          "sha256": "3908f1c9c79060f1e2b29031ac65a0f0c571b52af93948654004cc0c95b85db5"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-period.js?v=20261119-a02-shared1-a01a03safe1-launch1",
+          "sha384": "sha384-N6VoU5/MumbZlyKQ2Up/HTwG+qZVk5/1nSXEu9BZgfTSixQ3B1niECoJiJFFwPrb",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-period.js",
+          "sha256": "22173794cf43da0a8ba71e5742f5e501525df0c591bf0a9db8942edce2db4695"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-expenses.js?v=20261122-a04-verified1",
+          "sha384": "sha384-Z1W7WVlP90r9UfMCASGBE7rKYQtBgcZeI066IKmRBKnWgTV4b4jqryuktMNpCr8b",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-expenses.js",
+          "sha256": "c22f26f433c3f65a95331cf2571cf169da8e2707335430d0f13452f274918bf9"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-supplier-dues.js?v=20261122-a04-retry1",
+          "sha384": "sha384-QB5+I8KvjRdIeVMqFoE5K7vGHgSCFkwAG8I6YtqLdEC/tau6X6nnEJ9BryAKIgW0",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-supplier-dues.js",
+          "sha256": "13d4502dfb6d94c9a94cec128d1809dbe88b0832bce25d689bfa0f03811a5de6"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-khata.js?v=20261119-a05-1-verify2",
+          "sha384": "sha384-F+2eqQk8hwJwkO5+51wLRz00Sf/FERgKdePz8cAALjISjPHedD9JcUp/zKsF64vM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-khata.js",
+          "sha256": "0876dc938e78d9e6916aaccfb821093667bdb9b8b4b693659d87001a117b8604"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-settlements.js?v=20261124-provider-not-initiated1",
+          "sha384": "sha384-JJPwVORpCXpyxt7+9CrzMog7LlLX4cnWKpJJvWCsPXLSYwo7R3eOGwOABZpC7MRd",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-settlements.js",
+          "sha256": "5d1b70e667538f6900182e2bacd7c2c898d59e63f060760c4ed2e39a529dc14f"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-hotel-accounts.js?v=20261126-past-form1-continuity2-register-contract1-daybook2-launch1-guest-entry1-checkin1129-checkout-time1",
+          "sha384": "sha384-40IF4LNBd0uNs8oFbQ7jhVLI5xtgVGLrf/8a3dlkp48zfoLVaT77mvjQrdbaV1yt",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hotel-accounts.js",
+          "sha256": "0078881e494cd16ef17d09c7581d7dd3a1126acc43d0649b6404000b210c6449"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-collections.js?v=20261122-a03-daily-coverage1-receiving-accounts1",
+          "sha384": "sha384-6VSM2hWxxSp9nZf/CgyGuY684v1UhPJ4WXvufDXEycMAfvdIFXsY44VKZpBwf9o6",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-collections.js",
+          "sha256": "c4495010e1353d88dd6de649ac6ed874cd72f056644e12745f25ccee430d3c65"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-inventory.js?v=20261122-a07-verified1",
+          "sha384": "sha384-mGP0D6Pp/dP7nsnXjhLJHQEg7f+llGovpE1ki4yZrQVCLoYae/6NqSism5HtgHQv",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-inventory.js",
+          "sha256": "fe253b426ea767bb0cd9ea7660a9a9f2db640786a98e1d4cdd1a1d10790ee7ea"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-stock-safe-save.js?v=20261204-p116-2",
+          "sha384": "sha384-uO/C+BMyZg3/eFr3042JleIAqiHdxhZkVoiPPJiDk2V5/ysZwnIbtSjbd1+IkDTD",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-stock-safe-save.js",
+          "sha256": "d5a5036697cdd9c568a2a75a4fe15e97a63cc25e779a51dba84bcf767bde2301"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-v3-historical-reconcile.js?v=20261201-receipt-period1",
+          "sha384": "sha384-K1JpAinQKr3J4zhQ0KQKyN7wDun+V/GrKb7SCwAfGs2Pdc+7ylNDZktkPTZsbTr9",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-v3-historical-reconcile.js",
+          "sha256": "2964f1ba7bbf664bd60c689cd270264f7583d7cd45a76e601c86123bc1cbf699"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-family-checkin.js?v=20261121-h08preview2-deposit1",
+          "sha384": "sha384-ZAN72m2gl+FjKQloW+M2K7KkufvAGc1QXd7vxrQ/orkaS1Cdn8C7CxE6rm87Ir++",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-family-checkin.js",
+          "sha256": "6c916346912471a99afa6ff0b53d4edb64a2dcfe5d83ad80cf8ae9efa9d7ff78"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-access-controls.js?v=20261118-guest-controls1-expense-entry1-guest-entry1",
+          "sha384": "sha384-rHbev3NoAP72+FhvD2Rrcak5TelGUl56g5TCc3weBcEdYj7mtMh3oDXgJN6pCYV1",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-access-controls.js",
+          "sha256": "2600df874823a63978318d0efa711098ef1805c3a53be43b21900dbc1ef33c7d"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-hospitality.js?v=20261119-h11-reservation-filter1-uat002-custom1-continuity2-register-contract1-launch1-expense-entry1-guest-entry1-trial2-checkin1129-desk1-checkout-time1-subscription1-booking-journey2-inclusive1-welcome-directions1-maharani-directions1",
+          "sha384": "sha384-9VVkEd2FNtNcQYl9Vo8IVRPHQMwBroShOLrq50EGF1cnXLkBEpwbkzGZB1FUdtXo",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-hospitality.js",
+          "sha256": "feb400d0b6460799fecbaeffe1a97e46a6b6c78e42292b3bb400ce247c9f08e3"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-operations.js?v=20261117-register1-checkin1129",
+          "sha384": "sha384-1bKdY/Kjvb8AFP/zPnerLf5gwFnRigepbmktwVHMOX6bS4lcpW0HjPopqH4XhYGb",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-operations.js",
+          "sha256": "885b4a852d04561e9ded5ac2699e1f0bab1c2f6a6be34f82e6eeb1a1cfba1152"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-historical-entries.js?v=20261201-timed-ready6",
+          "sha384": "sha384-z2RaxZbn7+9UAYnnFcYCxOEwF7iftDRFEzxKmKY67t4P0rRv4pGgqk7LP4QeXcjK",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-historical-entries.js",
+          "sha256": "30445e0b8d80198b9b9fd46b7ca7e77c3176cd967102be2a998a107bfbb196ba"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-i18n.js?v=20261203-notification-language1",
+          "sha384": "sha384-9t9BvLdLH/3yTYdG3wz0MEwV6KK3ZyyUqg1CCNM9isdJdSedRoANlkelL7i6O3tM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-i18n.js",
+          "sha256": "b011fd254a599dfcf54ffa5f6841e32fac3c1ca367ff7416fcd7fc0abe035d6d"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-core.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-/x7R+FLY6kB5m4b59ECQA3uEK2+uQT8r5euZNEx2xnMRqUxT0okoK5aHkrbrwJsq",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-core.js",
+          "sha256": "1d958d19ed7bcfc0b9ed6e6901d4c06d5d8fd4b8f2f85719d39483fdeb3ddeab"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-hotel.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-1+87C48PcdpFaGH1RLiylfH7zfntm5y711E/aMeGgnhHdOcBa7tE71bBJJixuFpC",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-hotel.js",
+          "sha256": "099fa9e964f784072906b3c9534a8e7a3abe99bd154240c521a8a2ce758f9251"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-restaurant.js?v=20261203-receipt-recovery1",
+          "sha384": "sha384-ltKI5rJbVEerxmdftN8rXJwN/C+sEFU/iAMBPSi7xWW1Mb+SVFMiVDO++daI6LBb",
+          "archive_entry": "restaurant-os/__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-restaurant.js",
+          "sha256": "915c0a007c06c2eb53a662e9eb051865de29fc524f9f1eb9fa7ee5d7b78f13b8"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-month-review.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-kkiBNn1U48FgG8jMR/PSTsej9wPRnYSTS9hecS/LLyLGeVrGbzuKd6FE3GEbNmgZ",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-month-review.js",
+          "sha256": "0aa685dbea9a6e9b200f33b7667fa31b30b5a120e03cdd38c4fe425ad7711846"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-operations.js?v=20261204-checkin-receipts1",
+          "sha384": "sha384-h/cEaI1eHSs5hnfpNIqexZW327QCXm56GEd7IV8YEM/meTcewL4ZXs/S9vVAggct",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-operations.js",
+          "sha256": "b92cfca822b194d66e080475fa12f3f5ee923180ad06b2896c93360d6bb84beb"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-device.js?v=20261204-p136-fallback1",
+          "sha384": "sha384-49MMkn/C3ecmaNnOBfGGhJwhSMaQSz7hbBEMFBLRDyzg5IBDCFvYEFPMbJ31XTkq",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-device.js",
+          "sha256": "161346890b63b27dafa8ec6d7e408f5cf779b2c9507da342d24d27ef4a729d45"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-historical-csv.js?v=20261201-timed-unpaid1",
+          "sha384": "sha384-/9fdY8ShkpgSe1zJBpbfs9ttd1AJDCGb8vEHqrbh8ZuDnGfR5kDyQk++URrUxcEy",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-historical-csv.js",
+          "sha256": "5aab6f55c20a310511aaa5bbcceccee36ac36eb7965c8900fdfc67aae3dfa893"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-settings.js?v=20261204-p131",
+          "sha384": "sha384-r6xvFim+HC3EZahH/4mOMJXSRlO36DlcbkWxbgRZo/OlzuQ4D5tQkMNY7QiXOWl4",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-settings.js",
+          "sha256": "ac32de17a46a4fe61534b13f185b6b31e1f50f803f0a7a6fd52353fb2ea3317b"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-pro-shell.js?v=20261203-room-service-menu1",
+          "sha384": "sha384-6gC9HgLUb8SHiqcuYDp7iU0WIcYG6Gu4YgZwcyNlNIHTZiAQutaUqkc2ynaAmn6+",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-pro-shell.js",
+          "sha256": "8cf14783dc5d5fd2986f15b132377399e424768fd31b1be3fab246fe1743ceca"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/owner-save-state.js",
+          "sha384": "sha384-K9vZZDThX4bx0ZUYwssdqBTKAwgPob3NChKOpguw8Wvux+W5GKCLX2mUlp2H23x2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/owner-save-state.js",
+          "sha256": "996ce3602e5b3e333675b3bfa193e8912c8667f3fd91491b149cd41187077349"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/workspace-completion.js?v=20261110",
+          "sha384": "sha384-Jv7X+kEQqxPS1W+ewqC5jmLCN20ZQcrRfV7UqH2ITugPso+yOJwVSyv8HgP07dA2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/workspace-completion.js",
+          "sha256": "1ebd178c089dee38c21bcad0c7d4a411168db100a30908c67e236b8659464904"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-language.js?v=20261110",
+          "sha384": "sha384-IDS/ugwwF9+vLtPatmgP8INa2C3Ns+2xNX6oU3axz7iTMyUnMMnCsrNoxUVAyWF2",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-language.js",
+          "sha256": "9a2d76d24b51c3aa73c59f7b9b8d8a449db2f70a0b9bd647f8ad21a763f793c2"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/android-update-check.js",
+          "sha384": "sha384-4ed/JcPSvrm02KY3+Mh+XH869nQa1ezmQ/a/I2+5fcgMzJn8KyQPxV4FuYPTvtEM",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/android-update-check.js",
+          "sha256": "78536f451fbf3acd38f9b2fd5d010237c1bc879527535ed8e3fce21fd6ff7305"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-live-refresh.js?v=20261204-timeout1",
+          "sha384": "sha384-X7TusBC3I8PM7mnME4FDezQrVD3tmpLQMK8Pij5lP0ufcNE7FW6Zh9dcSresL85b",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-live-refresh.js",
+          "sha256": "61a984f3fa6fd06fe473f651d502d2f31ed461717fa716a9deec73cfb956eef0"
+        }
+      ],
+      "restaurant-os/menu-qr-card.html": [
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/vendor/qrcode.min.js",
+          "sha384": "sha384-3zSEDfvllQohrq0PHL1fOXJuC/jSOO34H46t6UQfobFOmxE5BpjjaIJY5F2/bMnU",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/vendor/qrcode.min.js",
+          "sha256": "c541ef06327885a8415bca8df6071e14189b4855336def4f36db54bde8484f36"
+        }
+      ],
+      "restaurant-os/menu-qr.html": [
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-food-types.js?v=20261125-diet1",
+          "sha384": "sha384-eiVOC3r99+t+ePzrFBA4Lk+prl5//+kidaKo9z9SMFNkctvObcXWpLdH2EasLYk/",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-food-types.js",
+          "sha256": "1cef2e858fcda689b345a77dfb00031a97c0098f79c4637920f77001cf3a5338"
+        },
+        {
+          "src": "./__bite_release/b42dd2332d7aa6da32dbb072b005f4d3d135a69c/assets/bite-restaurant-covers.js?v=20261113-cover-sync2",
+          "sha384": "sha384-O0NkNYCzsO3qRRrsBpQHIQRLEDagvk1vrTiGH8hsUgck5T1rpAkak8AaVEppsz9N",
+          "archive_entry": "restaurant-os/__bite_release/04e4337a50f4f2b3f0a11d3a183851308b7e0857/assets/bite-restaurant-covers.js",
+          "sha256": "f31e424094bb7f0b9186a66f7fa3e17cceaf2b31a3e972ceec33c59f251b9378"
+        }
+      ]
+    }
+  },
+  "hosted_evidence": {
+    "candidate": {
+      "deployment": "5e63c185-4020-4054-b0d0-610c7515309f",
+      "customer": {
+        "expected": 31,
+        "loaded": 31,
+        "failed": 0,
+        "tag_digest": "f44982a6cb9991e22a3766ff198d1a138555bc8a9fa53d33b0fecce2ef916628"
+      },
+      "owner": {
+        "expected": 75,
+        "loaded": 75,
+        "failed": 0,
+        "tag_digest": "7273fd98c8965db587d4a871eb046189a41a5c298aa34687737c09d2bf01c3a6"
+      }
+    },
+    "fallback": {
+      "deployment": "2aaf2e93-997f-454a-9fad-64d23e43f034",
+      "customer": {
+        "expected": 31,
+        "loaded": 31,
+        "failed": 0,
+        "tag_digest": "8f9d1bbb76745431dfeeca87900c4bb7be2cce0c4411597508e591324e8c73d8"
+      },
+      "owner": {
+        "expected": 75,
+        "loaded": 75,
+        "failed": 0,
+        "tag_digest": "6166f5d74ff5e81e6c7e160c84074ef735e31750466a3aa4b1ba0336b96b4ae9"
+      }
+    },
+    "same_alias_rollback": {
+      "deployment": "51c7f5c7-6d3a-4b81-9c2b-b75f22325579",
+      "initial_owner": "stale candidate, not PASS",
+      "converged_owner": "fallback 75/75 exact tag digest",
+      "customer": "fallback 31/31 exact tag digest"
+    },
+    "same_alias_restore": {
+      "deployment": "88aa9b15-b211-4e7a-9b8c-474343470d1a",
+      "initial_owner": "stale fallback, not PASS",
+      "converged_owner": "candidate 75/75 exact tag digest",
+      "customer": "candidate 31/31 exact tag digest"
+    },
+    "public_production_unchanged": "8faa89a9-b98b-4a41-923d-f44e6f1fb37c",
+    "actual_operator_accepted": false,
+    "production_rollback_executed": false,
+    "local_negative_test": "not run: Chromium executable unavailable",
+    "no_new_payments": true
+  }
+}
