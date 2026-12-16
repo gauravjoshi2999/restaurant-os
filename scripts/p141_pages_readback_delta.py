@@ -1,4 +1,6 @@
 """Only the new readback decision logic. No deployment or prior suite."""
+from contextlib import redirect_stdout
+from io import StringIO
 from pathlib import Path
 from urllib.parse import urlsplit
 from unittest.mock import patch
@@ -14,9 +16,10 @@ def browser_checks(folder):
     for role in pair:
         with ZipFile(folder/(role+'-listing-REVIEW-ONLY.zip')) as z:
             html = z.read('restaurant-os/index.html').decode()
-            src, = re.findall(r'<script src="\./([^"]*/public-presence\.js\?v=[^"]+)"', html)
-            urls.append(base+src)
-    check(len(set(urls)) == 2, 'Missing paired browser targets')
+            scripts = re.findall(r'<script src="\./([^"]*/(?:public-presence|owner-pro-settings|super-admin-workspace)\.js\?v=[^"]+)"', html)
+            check(len(scripts) == 3, 'Missing controller')
+            urls.extend(base+src for src in scripts)
+    check(len(set(urls)) == 6, 'Missing paired browser targets')
     for role in pair:
         data = expected(folder, role)
         for bad in (None, *urls):
@@ -50,7 +53,12 @@ def browser_checks(folder):
             response.geturl.return_value = readback.origin+url
             readback.get(url)
             request = opener.return_value.open.call_args.args[0]
-            check(request.full_url == readback.origin+url, 'Query lost in transit')
+            check(request.full_url == readback.origin+url and not request.has_header('Cache-control'),
+                  'Browser query lost or cache bypassed')
+            readback.get(url, revalidate=True)
+            fresh = opener.return_value.open.call_args.args[0]
+            check(fresh.full_url == request.full_url and fresh.get_header('Cache-control') == 'no-cache',
+                  'Missing independent revalidation')
         for invalid in (urls[0]+'&other=x', urls[0]+'#x', base+'../x', '//elsewhere.invalid/x',
                         urls[0]+'%0a', version+'?v=extra'):
             try:
@@ -59,8 +67,36 @@ def browser_checks(folder):
                 check(str(error) == 'Unexpected path', 'Invalid URL reached transport')
             else:
                 raise AssertionError('Invalid target accepted')
-        check(opener.call_count == 2, 'Unexpected outbound attempt')
-    print('NEW_BROWSER_URLS_BOTH_ROLES_EXACT_QUERY_8_NEGATIVES_REJECTED')
+        check(opener.call_count == 2*len(urls), 'Unexpected outbound attempt')
+    with patch.object(readback, 'get', return_value=(b'probe', 'text/html')), \
+         patch.object(readback, 'probe', readback.sha256(b'probe').hexdigest()), \
+         patch.object(sys, 'argv', ['readback', str(folder), '--expect', 'candidate', '--observe-only']):
+        try:
+            with redirect_stdout(StringIO()):
+                readback.main()
+        except SystemExit as exc:
+            check(exc.code == 2, 'Observation must block release')
+        else:
+            raise AssertionError('Probe reported success')
+    current = expected(folder, 'candidate')
+    for stale in (False, True):
+        seen = []
+        def cached(path, *, revalidate=False):
+            seen.append(revalidate)
+            if path==urls[0] and revalidate==stale:
+                return b'stale', 'text/javascript'
+            return current[path], ('application/json' if path==version else 'text/javascript'
+                                   if urlsplit(path).path.endswith('.js') else 'text/html')
+        with patch.object(readback, 'get', cached), patch.object(sys, 'argv',
+                ['readback', str(folder), '--expect', 'candidate']):
+            try:
+                readback.main()
+            except ValueError as exc:
+                check(str(exc).endswith(urls[0]) and seen[0] is False and seen[-1]==stale,
+                      'Wrong cache observation')
+            else:
+                raise AssertionError('Stale response accepted')
+    print('NEW_BROWSER_URLS_BOTH_ROLES_6_EXACT_QUERIES_24_NEGATIVES_AND_PROBE_REJECTED')
 
 
 def main():

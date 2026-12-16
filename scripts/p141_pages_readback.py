@@ -1,7 +1,6 @@
 """Read-only Pages identity check for the scoped listing pair.
 No provider session, authentication, delivery, mutation or deployment.
-Default behavior rejects the hosting probe. Observation mode can record
-that specific known blocker without claiming a live release.
+A hosting probe always fails the identity gate, including observation mode.
 """
 import argparse
 from hashlib import sha256
@@ -32,12 +31,25 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):
         return None
 
+shell_revisions = {
+    'candidate': '984bcbd0d9da54634c1602f9102077852279ef54',
+    'fallback': '5aee76fde8a67c40cd45c6c30311d4ae5bb15650',
+}
+controllers = ('public-presence.js', 'owner-pro-settings.js', 'super-admin-workspace.js')
+
+
+def controller_paths(role):
+    for name in controllers:
+        rev = pair[role][0] if name == controllers[0] else shell_revisions[role]
+        yield base+'__bite_release/'+rev+'/assets/'+name
+
+
 def safe_target(path):
-    # Only the two pinned release namespaces can have a version query.
+    # Only the six reviewed controller paths can have a version query.
     normal = path in (base, base+'customer', version)
-    script = any(re.fullmatch(re.escape(base+'__bite_release/'+rev+'/assets/public-presence.js')
+    script = any(re.fullmatch(re.escape(target)
                               + r'(?:\?v=[A-Za-z0-9_-]{1,128})?', path)
-                 for rev, _ in pair.values())
+                 for role in pair for target in controller_paths(role))
     check(normal or script, 'Unexpected path')
     return path
 
@@ -51,25 +63,30 @@ class Scripts(HTMLParser):
         check(tag != 'base', 'Unexpected HTML base')
         if tag == 'script':
             for key, value in attrs:
-                if key == 'src' and value and 'public-presence.js' in value:
+                if key == 'src' and value and any(name in value for name in controllers):
                     self.urls.append(value)
 
 
-def browser_target(index, revision):
+def browser_targets(index, role):
     parser = Scripts()
     parser.feed(index.decode('utf-8'))
     parser.close()
-    check(len(parser.urls) == 1, 'Expected one listing controller')
-    src = parser.urls[0]
-    check(src.startswith('./__bite_release/'+revision+'/assets/public-presence.js?v='),
-          'Unexpected listing script source')
-    return safe_target(base+src[2:])
+    check(len(parser.urls) == len(controllers), 'Unexpected controller count')
+    targets = []
+    for path in controller_paths(role):
+        prefix = './'+path[len(base):]+'?v='
+        matches = [src for src in parser.urls if src.startswith(prefix) and len(src)>len(prefix)]
+        check(len(matches)==1, 'Missing or duplicate script '+path)
+        targets.append(safe_target(base+matches[0][2:]))
+    return targets
 
 
-def get(path):
+def get(path, *, revalidate=False):
     safe_target(path)
-    req=Request(origin+path,headers={'User-Agent':'BITE-H01-HostingVerifier/1.0',
-                'Cache-Control':'no-cache','Accept-Encoding':'identity'})
+    headers = {'User-Agent':'BITE-H01-HostingVerifier/1.0','Accept-Encoding':'identity'}
+    if revalidate:
+        headers['Cache-Control']='no-cache'
+    req=Request(origin+path,headers=headers)
     with build_opener(NoRedirect).open(req,timeout=12) as r:
         check(r.geturl()==origin+path and r.status==200,'HTTP status or destination')
         raw=r.read(8*1024**2+1)
@@ -84,11 +101,22 @@ def archive(folder, role):
         marker = z.read(version[1:])
         check(json.loads(marker) == {'sha': revision}, 'Version mismatch')
         index = z.read(base[1:]+'index.html')
-        target = browser_target(index, revision)
+        target = browser_targets(index, role)[0]
         data = {version: marker, base: index, base+'customer': z.read(base[1:]+'customer.html')}
-        for sha, _ in pair.values():
-            path = base+'__bite_release/'+sha+'/assets/public-presence.js'
-            data[path] = z.read(path[1:])
+        # Resolve internal static rewrites from the pinned ZIP only. Network
+        # requests still go to the original browser URL, query included.
+        routes = {}
+        for line in z.read('_redirects').decode().splitlines():
+            fields = line.split()
+            if len(fields)==3 and fields[2]=='200':
+                check(fields[0] not in routes, 'Duplicate rewrite')
+                routes[fields[0]] = fields[1]
+        for name in pair:
+            for path in controller_paths(name):
+                location = routes.get(path, path)
+                check(location.startswith(base+'__bite_release/') and
+                      location.endswith('/assets/'+path.rsplit('/',1)[1]), 'Unexpected rewrite')
+                data[path] = z.read(location[1:])
         return target, data
 
 
@@ -97,10 +125,11 @@ def expected(folder, role):
     # from digest-pinned archives, never follow a URL found in a live response.
     copies = {name: archive(folder, name) for name in pair}
     result = copies[role][1]
-    for target, data in copies.values():
-        bare = urlsplit(target).path
-        check(result[bare] == data[bare], 'Paired script mismatch')
-        result[target] = data[bare]
+    for name, (_, data) in copies.items():
+        for target in browser_targets(data[base], name):
+            bare = urlsplit(target).path
+            check(result[bare] == data[bare], 'Paired script mismatch')
+            result[target] = data[bare]
     return result
 
 
@@ -127,12 +156,16 @@ def main():
     p.add_argument('--expect',choices=tuple(pair),required=True)
     p.add_argument('--observe-only',action='store_true')
     args=p.parse_args()
+    # Observe the ordinary cache path first. Forced revalidation can hide
+    # the stale bytes a browser would have received on its initial load.
     result=verify(get,args.folder,args.expect)
+    if result=='STATIC_IDENTITY_MATCH':
+        result=verify(lambda path: get(path,revalidate=True),args.folder,args.expect)
     print('P141_PAGES_READBACK',json.dumps(dict(result=result,expected=args.expect,
         release_authorized=False,hosted_rollback_accepted=False,app_acceptance=False)))
     if result!='STATIC_IDENTITY_MATCH':
-        if not args.observe_only:
-            raise SystemExit(2)
-        print('::warning::Pages still serves the hosting probe. Production is blocked.')
+        if args.observe_only:
+            print('::warning::Pages still serves the hosting probe. Production is blocked.')
+        raise SystemExit(2)
 if __name__=='__main__':
     main()

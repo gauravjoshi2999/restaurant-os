@@ -17,6 +17,9 @@ if sys.argv[1] == 'ignore':
     signal.signal(signal.SIGINT, signal.SIG_IGN)
 print('ready', flush=True)
 time.sleep(float(sys.argv[2]))
+if sys.argv[1] == 'short':
+    print(len(sys.stdin.buffer.read(32)), flush=True)
+    sys.exit(0)
 data = sys.stdin.buffer.read()
 print(len(data), hashlib.sha256(data).hexdigest(), flush=True)
 """
@@ -40,6 +43,8 @@ def run(case, delay, budget, reason=None):
             stdout, stderr = supervise(child, payload, healthy, deadline=start + budget)
         except Interrupted as exc:
             require(reason is not None and str(exc) == reason, 'Wrong stop reason')
+            if case == 'short':
+                require(isinstance(exc.__cause__, BrokenPipeError), 'Expected broken input pipe')
             require(child.poll() is not None and child.stdin.closed, 'Unreaped child')
             require(monotonic() - start < budget + 1.2, 'Unbounded cancellation')
         else:
@@ -54,5 +59,6 @@ def run(case, delay, budget, reason=None):
 
 if __name__ == '__main__':
     run('slow', 0.13, 0.70)
+    run('short', 0.10, 0.70, 'unconfirmed')
     run('ignore', 5, 1.5, 'unhealthy')
     run('timeout', 5, 0.17, 'deadline')

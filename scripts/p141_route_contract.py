@@ -81,8 +81,26 @@ def listing_state():
     block=''.join(src[138:]).split('CREATE FUNCTION private.bite_property_listing_command_v1(')[0]
     key="'published_eligible',private.bite_hotel_public_listing_enabled_v1(p.id)"
     require(block.count(key)==1 and block.count('CREATE FUNCTION')==1,'Listing read boundary')
+    # Report the effective stop for this reader, without disclosing identities.
+    # The locked write guard is still authoritative if permissions change later.
     flag="""'advancement_stopped',coalesce((
-     SELECT s.advancement_stopped AND s.property_id=p.id
+     SELECT (s.advancement_stopped AND s.property_id=p.id)
+       OR CASE
+         WHEN is_admin AND h.state='pending_review' THEN
+           h.consent_by IS NULL OR h.consent_by=auth.uid()
+           OR EXISTS(SELECT FROM public.bite_property_members m WHERE m.property_id=p.id
+                     AND m.user_id=auth.uid() AND m.role='owner' AND m.active)
+           OR NOT EXISTS(SELECT FROM public.bite_property_members m WHERE m.property_id=p.id
+                         AND m.user_id=h.consent_by AND m.role='owner' AND m.active)
+           OR EXISTS(SELECT FROM public.platform_admins a WHERE a.user_id=h.consent_by)
+         WHEN owner AND h.state='approved_unpublished' THEN
+           h.consent_by IS DISTINCT FROM auth.uid() OR h.reviewed_by IS NULL
+           OR h.reviewed_by=auth.uid()
+           OR NOT EXISTS(SELECT FROM public.platform_admins a WHERE a.user_id=h.reviewed_by)
+           OR EXISTS(SELECT FROM public.bite_property_members m WHERE m.property_id=p.id
+                     AND m.user_id=h.reviewed_by AND m.role='owner' AND m.active)
+         ELSE false
+       END
      FROM private.bite_hotel_release_scope_v1 s WHERE s.singleton
    ),true),"""
     return block.replace('CREATE FUNCTION','CREATE OR REPLACE FUNCTION').replace(key,flag+key)

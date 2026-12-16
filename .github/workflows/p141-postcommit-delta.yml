@@ -11,6 +11,14 @@ on:
       - 'scripts/p141_pages_readback*.py'
       - 'scripts/p141_preparation_client_delta.cjs'
       - 'scripts/p141_review_*'
+      - 'scripts/p141_role_race.py'
+      - 'scripts/p141_request_recovery.py'
+      - 'scripts/automatic_refund_policy.test.cjs'
+      - 'scripts/fixtures/owner_pro_supabase_baseline.sql'
+      - 'supabase/functions/_shared/bite-web-origin.mjs'
+      - 'supabase/functions/bite-auto-refund/index.ts'
+      - 'supabase/functions/bite-cashfree-operations/index.ts'
+      - 'supabase/functions/bite-order-maintenance/index.ts'
       - 'scripts/p141_route_contract.py'
 permissions:
   actions: read
@@ -53,6 +61,12 @@ jobs:
           else
             echo 'scope=changed' >> "$GITHUB_OUTPUT"
           fi
+      - name: Check browser permissions and trusted automatic processing offline
+        run: |
+          set -euo pipefail
+          node24="$(find "$RUNNER_TOOL_CACHE/node" -path '*/24.*/x64/bin/node' | sort -V | tail -1)"
+          test -x "$node24"
+          "$node24" --test scripts/automatic_refund_policy.test.cjs scripts/p141_review_edge.test.cjs
       - name: Verify full delivery, partial-write cancellation and deadline
         run: python3 scripts/p141_delivery_test.py
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -68,7 +82,7 @@ jobs:
           github-token: ${{ github.token }}
           path: legacy
       - name: Reject wrong JavaScript at current and cached browser URLs offline
-        run: python3 scripts/p141_pages_readback_delta.py --browser-only
+        run: python3 scripts/p141_pages_readback_delta.py
       - name: Check failed refresh with packaged legacy controllers
         run: python3 scripts/p141_review_clients.py
       - name: Exercise both activation outcomes and both packaged clients on PG17

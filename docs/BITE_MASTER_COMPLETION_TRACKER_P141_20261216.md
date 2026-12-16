@@ -37,3 +37,11 @@ Existing service and release gates preserved. No production changes, merge, prov
 - [PR checks](https://github.com/gauravjoshi2999/restaurant-os/pull/490/checks) must show the paired integration job on the reviewed commit. Its disposable PostgreSQL 17 tests cover a later room edit across cancellation and commit and the Owner → Admin → same Owner sequence with real packaged handlers and fixture RPC responses. The 1.5 s test ceiling is a local regression bound only.
 
 **Commercial HOLD.** Draft feedback is separate from independent human approval. Keep operator recovery clearance, service continuity, genuine listing consent, hosted app and rollback acceptance, G09, P139, the original P140 scope and P142 intact. No production change or deployment authority.
+
+## 16 December 2026 — Supplementary review of Draft #490
+
+The [220d1172 integration](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/49714422200/job/153142577498) includes the c79d14b7 line. This delta retains both pinned packages and adds a reader-specific stop for conflicting approval or publication roles. Offline checks rejected early EOF, mismatched script bytes or MIME at all six browser URLs, stale ordinary and revalidated responses, and probe-only hosting. Mocked Edge checks covered browser denials and trusted automatic processing. No transaction or provider was accessed outside the isolated fixtures.
+
+The [head checks](https://github.com/gauravjoshi2999/restaurant-os/pull/490/checks) and [commit-bound review evidence](https://github.com/gauravjoshi2999/restaurant-os/pull/490) must agree on the SHA. Require both integration and the changed-contract job. The new PostgreSQL 17 cases cover competing reservations, pending requests and room writes across cancellation and commit, early client exit, stale role decisions and separate readback after an interrupted post-commit stop.
+
+**HOLD.** Keep P140/F2 V5 accepted offline. Record the private operator, current protected recovery point and exact release binding before production. Independent human review, actual consent, service continuity, hosting and fallback acceptance, G09, P139 and P142 remain required. No deployment or merge authorized.

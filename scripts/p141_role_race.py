@@ -36,7 +36,7 @@ def main():
             'gauravjoshi2999/restaurant-os','CI only')
     pinned('client/assets/public-presence.js','db488beb62a5fc3fa05c8f1a927992a0aa1589bb')
     pinned('scripts/p141_postcommit_review.py','6809133cb227856ccccf91b709770742e3a7b1a6')
-    pinned('scripts/p141_route_contract.py','e3680308bee5e66813823edc81705e858df0c95b')
+    pinned('scripts/p141_route_contract.py','22618d6660430f8fd99f38a898f982e3e6e39e8d')
     sql("SELECT current_database()='bite_p141_stop_ci' AND current_setting('server_version_num')::int/10000=17"
         " AND to_regnamespace('private') IS NULL AND to_regnamespace('auth') IS NULL;",expected='t')
     sql(canonical_setup())

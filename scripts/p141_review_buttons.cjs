@@ -17,11 +17,17 @@ const api = win.BitePublicPresence;
 const key = 'hotel::'+action;
 const labels = {submit:'Submit for review',approve:'Approve hotel',publish:'Publish hotel',pause:'Pause hotel listing'};
 const writes = [];
+let failure, reads;
+const denied=()=>Object.assign(Error('permission changed'),{code:failure});
 async function rpc(name,payload) {
   assert.equal(payload.p_property,propertyId);
-  if (name === 'bite_property_public_presence_v1') return data;
+  if (name === 'bite_property_public_presence_v1') {
+    if (++reads>1 && failure) throw Error('refresh unavailable');
+    return data;
+  }
   assert.equal(name,'bite_property_listing_command_v1');
   writes.push(payload);
+  if (failure) throw denied();
   return {};
 }
 
@@ -39,22 +45,47 @@ async function owner() {
   assert.ok(markup.includes('['+labels[action]+']'), 'Missing Owner '+action);
   assert.ok(!markup.includes('[Approve hotel]'));
   actions['public-presence-command']({key});
-  await A.submit();
+  if (failure) {
+    await assert.rejects(A.submit(),{code:failure});
+    assert.equal(reads,2);
+    const next=routes['property-profile'].render();
+    assert.match(next,/Refresh status/);
+    assert.ok(!next.includes('['+labels[action]+']'));
+    assert.throws(()=>actions['public-presence-command']({key}),/Refresh listing/);
+  } else await A.submit();
 }
 
 async function admin() {
   const events={}, target={isConnected:true,contains:()=>true,querySelectorAll:()=>[],
     querySelector:()=>null, addEventListener:(name,cb)=>events[name]=cb};
   api.mount(target,{propertyId,isAdmin:true,isCurrent:()=>true,
-    client:{rpc:async(n,p)=>({data:await rpc(n,p)})}});
+    client:{rpc:async(n,p)=>{
+      try{return {data:await rpc(n,p)}}catch(error){return {error}}
+    }}});
   await new Promise(setImmediate);
   assert.ok(target.innerHTML.includes(labels[action]),'Missing Admin '+action);
   assert.doesNotMatch(target.innerHTML,/Submit for review|Publish hotel/);
-  await events.click({target:{closest:()=>({dataset:{presenceAction:key}})}});
+  const click=()=>events.click({target:{closest:()=>({dataset:{presenceAction:key}})}});
+  await click();
+  if(failure){
+    assert.equal(reads,failure==='55000'?2:1);
+    assert.match(target.innerHTML,/Retry status/);
+    assert.ok(!target.innerHTML.includes(labels[action]));
+    await click();
+  }
 }
 
 async function main(){
   assert.equal(data.admin,action==='approve');
+  assert.throws(()=>api.model(data,propertyId,!data.admin));
+  if (process.argv[4]==='blocked') {
+    assert.equal(data.hotel.advancement_stopped,true);
+    const stopped=api.model(data,propertyId,data.admin);
+    assert.throws(()=>api.args(stopped,key));
+    assert.ok(!stopped.actions.some(a=>a.key===key));
+    assert.ok(stopped.actions.some(a=>a.verb===(data.admin?'request_changes':'pause')));
+    return;
+  }
   assert.equal(data.hotel.advancement_stopped,false);
   if (action !== 'pause') {
     for (const flag of [true,undefined,'false',null]) {
@@ -66,8 +97,13 @@ async function main(){
       assert.ok(!blocked.actions.some(a=>a.key===key));
     }
   }
-  await (data.admin?admin():owner());
-  assert.equal(writes.length,1);
+  for(const code of ['42501','55000',null]){
+    failure=code;
+    reads=0;
+    writes.length=0;
+    await (data.admin?admin():owner());
+    assert.equal(writes.length,1);
+  }
   process.stdout.write(JSON.stringify(writes[0]));
 }
 main().catch(err=>{console.error(err);process.exitCode=1});

@@ -9,7 +9,7 @@ from p141_route_contract import (body, digest, migration, request, route_contrac
                                   request_args)
 from p141_stop_release_delta import pinned, require, src
 
-pinned('scripts/p141_route_contract.py','e3680308bee5e66813823edc81705e858df0c95b')
+pinned('scripts/p141_route_contract.py','22618d6660430f8fd99f38a898f982e3e6e39e8d')
 prefix='create function private.'+request+'('
 require(migration.count(prefix)==1,'Ambiguous request signature')
 header=migration.split(prefix)[1].split('$fn$')[0]
