@@ -360,6 +360,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
 
   const supplementalLabels={
    hotel_invoice_gst:['होटल चालान में दर्ज GST','Hotel invoice recorded GST'],
+   standalone_pos_tax_recorded:['मूल POS बिल में दर्ज GST','GST recorded on original POS bill'],
    standalone_pos_tax_missing:['अलग POS बिल का टैक्स मिलान बाकी','Standalone POS tax review needed'],
    online_recorded_tax:['ऑनलाइन ऑर्डर में दर्ज टैक्स','Online recorded tax'],
    online_recorded_commission:['ऑनलाइन ऑर्डर कमीशन','Online order commission'],
@@ -374,7 +375,12 @@ window.BiteOwnerProfessional.register('operations', function(A){
    settlement_owner_matched_receipt:['मालिक द्वारा मिलान की गई रकम','Owner-matched settlement receipt']
   };
   function supplementalEvidence(data){
-   const keys=Object.keys(supplementalLabels),seen=new Map();
+   // The reviewed production RPC reports every POS tax as missing. Only
+   // the taxable POS contract separates recorded GST from unknown tax.
+   const recorded='standalone_pos_tax_recorded';
+   const taxable=A.ctx?.getAccess?.()?.stagingVerifiedOwner===true||
+    (Array.isArray(data?.rows)&&data.rows.some(g=>g?.key===recorded));
+   const keys=Object.keys(supplementalLabels).filter(k=>taxable||k!==recorded),seen=new Map();
    if(!data||data.basis!=='recorded_source_evidence_only'||data.external_ota_reconciled!==false||
     data.inventory_valuation_verified!==false||data.statutory_tax_verified!==false||
     data.settlement_historical_asof_verified!==false||data.profit_verified!==false||
@@ -382,6 +388,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
    for(const g of data.rows){
     if(!g||!keys.includes(g.key)||seen.has(g.key)||!Number.isSafeInteger(g.count)||g.count<0||
      !Number.isSafeInteger(g.known_count)||g.known_count<0||g.known_count>g.count)throw Error('Invalid source evidence coverage.');
+    if(g.key==='standalone_pos_tax_missing'&&g.known_count!==0)throw Error('Unknown POS tax cannot be recorded.');
     let amount=null;
     if(g.known_count===0){if(g.amount_paise!==null)throw Error('Unknown source amount must not be guessed.');}
     else{
