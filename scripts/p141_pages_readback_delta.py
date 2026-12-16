@@ -10,18 +10,28 @@ import sys
 import p141_pages_readback as readback
 from p141_pages_readback import verify, expected, pair, base, version, check
 
-def browser_checks(folder):
+def browser_checks(folder, releases=pair):
+    accounting = releases is readback.accounting_pair
+    kind = 'accounting' if accounting else 'listing'
+    options = ['--accounting'] if accounting else []
     # Independent of expected(): derive the requested URLs directly from HTML.
     urls = []
-    for role in pair:
-        with ZipFile(folder/(role+'-listing-REVIEW-ONLY.zip')) as z:
+    for role in releases:
+        with ZipFile(folder/(role+'-'+kind+'-REVIEW-ONLY.zip')) as z:
             html = z.read('restaurant-os/index.html').decode()
             scripts = re.findall(r'<script src="\./([^"]*/(?:public-presence|owner-pro-settings|super-admin-workspace)\.js\?v=[^"]+)"', html)
             check(len(scripts) == 3, 'Missing controller')
+            if accounting:
+                extra = re.findall(r'<script src="\./([^"]*/owner-pro-operations\.js\?v=[^"]+)"', html)
+                check(extra == ['__bite_release/'+releases[role][0]+'/assets/owner-pro-operations.js'
+                                '?v=20261216-gst-source-compatibility1'], 'Missing accounting URL')
+                scripts += extra
+                scripts.append('__bite_release/'+readback.shell_revisions[role]+
+                               '/assets/owner-pro-operations.js?v=20261207-attendance')
             urls.extend(base+src for src in scripts)
-    check(len(set(urls)) == 6, 'Missing paired browser targets')
-    for role in pair:
-        data = expected(folder, role)
+    check(len(set(urls)) == (10 if accounting else 6), 'Missing paired browser targets')
+    for role in releases:
+        data = expected(folder, role, releases)
         for bad in (None, *urls):
             for defect in (('ok',) if bad is None else ('bytes', 'mime')):
                 calls = []
@@ -37,7 +47,7 @@ def browser_checks(folder):
                     return data[path], mime
 
                 try:
-                    result = verify(fetch, folder, role)
+                    result = verify(fetch, folder, role, releases)
                 except ValueError as error:
                     check(bad is not None and bad in calls and str(error).endswith(bad),
                           'Unrelated readback failure')
@@ -59,8 +69,11 @@ def browser_checks(folder):
             fresh = opener.return_value.open.call_args.args[0]
             check(fresh.full_url == request.full_url and fresh.get_header('Cache-control') == 'no-cache',
                   'Missing independent revalidation')
-        for invalid in (urls[0]+'&other=x', urls[0]+'#x', base+'../x', '//elsewhere.invalid/x',
-                        urls[0]+'%0a', version+'?v=extra'):
+        invalid_urls = [urls[0]+'&other=x', urls[0]+'#x', base+'../x', '//elsewhere.invalid/x',
+                        urls[0]+'%0a', version+'?v=extra']
+        if accounting:
+            invalid_urls.append(urls[3].split('?')[0]+'?v=20261207-attendance')
+        for invalid in invalid_urls:
             try:
                 readback.get(invalid)
             except ValueError as error:
@@ -70,7 +83,7 @@ def browser_checks(folder):
         check(opener.call_count == 2*len(urls), 'Unexpected outbound attempt')
     with patch.object(readback, 'get', return_value=(b'probe', 'text/html')), \
          patch.object(readback, 'probe', readback.sha256(b'probe').hexdigest()), \
-         patch.object(sys, 'argv', ['readback', str(folder), '--expect', 'candidate', '--observe-only']):
+         patch.object(sys, 'argv', ['readback', *options, str(folder), '--expect', 'candidate', '--observe-only']):
         try:
             with redirect_stdout(StringIO()):
                 readback.main()
@@ -78,33 +91,39 @@ def browser_checks(folder):
             check(exc.code == 2, 'Observation must block release')
         else:
             raise AssertionError('Probe reported success')
-    current = expected(folder, 'candidate')
+    current = expected(folder, 'candidate', releases)
+    cached_url = urls[3] if accounting else urls[0]
     for stale in (False, True):
         seen = []
         def cached(path, *, revalidate=False):
             seen.append(revalidate)
-            if path==urls[0] and revalidate==stale:
+            if path==cached_url and revalidate==stale:
                 return b'stale', 'text/javascript'
             return current[path], ('application/json' if path==version else 'text/javascript'
                                    if urlsplit(path).path.endswith('.js') else 'text/html')
         with patch.object(readback, 'get', cached), patch.object(sys, 'argv',
-                ['readback', str(folder), '--expect', 'candidate']):
+                ['readback', *options, str(folder), '--expect', 'candidate']):
             try:
                 readback.main()
             except ValueError as exc:
-                check(str(exc).endswith(urls[0]) and seen[0] is False and seen[-1]==stale,
+                check(str(exc).endswith(cached_url) and seen[0] is False and seen[-1]==stale,
                       'Wrong cache observation')
             else:
                 raise AssertionError('Stale response accepted')
-    print('NEW_BROWSER_URLS_BOTH_ROLES_6_EXACT_QUERIES_24_NEGATIVES_AND_PROBE_REJECTED')
+    if accounting:
+        print('ACCOUNTING_PAIR_10_VERSIONED_URLS_40_SUBSTITUTIONS_REJECTED_BOTH_CACHES_AND_PROBE_BLOCKED')
+    else:
+        print('NEW_BROWSER_URLS_BOTH_ROLES_6_EXACT_QUERIES_24_NEGATIVES_AND_PROBE_REJECTED')
 
 
 def main():
-    folder=Path('pair')
-    browser_checks(folder)
+    accounting = '--accounting' in sys.argv[1:]
+    releases = readback.accounting_pair if accounting else pair
+    folder = Path('out' if accounting else 'pair')
+    browser_checks(folder, releases)
     if '--browser-only' in sys.argv[1:]:
         return
-    copies={role:expected(folder,role) for role in pair}
+    copies={role:expected(folder,role,releases) for role in releases}
     for role,data in copies.items():
         other=copies['candidate' if role=='fallback' else 'fallback']
         stale=next(k for k in data if k.endswith('.js') and pair[role][0] not in k)
@@ -121,7 +140,7 @@ def main():
                     return data[base],mime
                 return data[path],mime
             try:
-                res=verify(fetch,folder,role)
+                res=verify(fetch,folder,role,releases)
             except ValueError:
                 if fail is None:
                     raise
