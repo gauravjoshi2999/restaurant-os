@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     errors = []
     page.on('pageerror', lambda exc: errors.append(str(exc)))
     base = 'https://preview.invalid'
-    for width in [320, 360, 390, 430, 1280]:
+    for width in [320, 360, 390, 430, 760, 768, 1024, 1280]:
         page.set_viewport_size({'width': width, 'height': 800})
         for path in ['/', '/business']:
             page.goto(base + path)
@@ -62,6 +62,22 @@ with sync_playwright() as pw:
             assert page.evaluate("""Array.from(document.querySelectorAll('a[href^="#"]')).every(a=>document.getElementById(a.hash.slice(1)))""")
             page.keyboard.press('Tab')
             assert page.locator('.skip').evaluate('el=>el===document.activeElement')
+            if path == '/business':
+                assert not page.locator('.destination, .landscape').count()
+                assert page.locator('.workspace input:checked').get_attribute('id') == 'rooms'
+                for option, visible in [('pos', 'pos-view'), ('book', 'book-view'), ('rooms', 'room-view')]:
+                    page.locator(f'label[for="{option}"]').click()
+                    assert page.locator('.view:visible').count() == 1
+                    assert page.locator('.view:visible').get_attribute('id') == visible
+                    assert page.locator('.view:visible .line').count() == 3
+                    assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+                page.locator('#rooms').focus()
+                page.keyboard.press('ArrowRight')
+                assert page.locator('#pos-view').is_visible()
+            else:
+                assert not page.locator('.workspace').count()
+                assert page.locator('a.destination').count() == 2
+                assert page.locator('a.destination').first.get_attribute('href') == '/restaurant-os/customer'
             page.locator('#privacy summary').focus()
             page.keyboard.press('Enter')
             assert page.locator('#privacy p').is_visible()
