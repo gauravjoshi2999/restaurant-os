@@ -16,7 +16,7 @@ function harness({readTimeout}={}){
  return{A,resource,scope,calls,tables,setAllowed:v=>permitted=v,setStale:()=>stale=true,setRole:v=>restaurantRole=v,setRPC:fn=>rpcOverride=fn};
 }
 test('actual loader maps production-shaped fixture; every approved route renders without sample seed',async()=>{const h=harness();await h.resource.load(h.scope);assert.equal(Object.keys(h.A.routes).length,15);assert.equal(h.A.s.restaurant.menu.length,13);assert.equal(h.A.s.restaurant.bills.length,3);assert.equal(h.A.s.restaurant.held.length,2);assert.equal(h.A.s.restaurant.archive.length,2);assert.equal(h.A.s.restaurant.orders.length,3);for(const [id,r]of Object.entries(h.A.routes)){h.A.view=id;h.A.p=fixture._meta.routeIds[id]?{id:fixture._meta.routeIds[id]}:{};const html=r.render();assert.equal(typeof html,'string',id);assert.ok(html.length>20,id);assert.doesNotMatch(html,/NaN|undefined|Online paid sample|2026-10.*अक्टूबर 2026/);}assert.equal(h.A.s.restaurant.ledger.filter(x=>x.kind==='sale').reduce((n,x)=>n+x.amountPaise,0),285000);assert.equal(h.A.s.restaurant.ledger.filter(x=>x.kind==='collection').reduce((n,x)=>n+x.amountPaise,0),205000);});
-test('reference 54 actions and 21 forms are registered; extra real workflows are explicit',async()=>{const h=harness();await h.resource.load(h.scope);const expected=['r-filter-category','r-filter-menuCategory','r-filter-menuChannel','r-filter-billStatus','r-filter-orderStatus','r-filter-orderType','r-filter-tableArea','r-filter-heldType','r-filter-archiveMonth','r-filter-reviewFilter','r-filter-reportSource','r-close','r-search','r-start','r-show-cart','r-context','r-item','r-item-total','r-qty','r-remove-line','r-discount','r-hold','r-resume','r-void-held','r-split-items','r-payment','r-payment-mode','r-tender-total','r-print','r-download-receipt','r-export-bills','r-archive-view','r-refund','r-refund-review','r-menu-category','r-menu-availability','r-variant-add','r-variant-remove','r-photo-file','r-photo-remove','r-addon-edit','r-addon-toggle','r-table-open','r-table-start','r-table-reserve','r-table-edit','r-table-move','r-order-next','r-order-cancel','r-order-create','r-order-export','r-filter-qrCategory','r-review-reply','r-report-export'];for(const id of expected)assert.equal(typeof h.A.actions[id],'function',id);assert.equal(Object.keys(h.A.forms).length,23);assert.equal(typeof h.A.forms['r-archive-correct-save'],'function');assert.equal(typeof h.A.actions['r-archive-correct'],'function');assert.equal(typeof h.A.actions['r-review-publish'],'function');});
+test('reference 54 actions and 21 forms are registered; extra real workflows are explicit',async()=>{const h=harness();await h.resource.load(h.scope);const expected=['r-filter-category','r-filter-menuCategory','r-filter-menuChannel','r-filter-billStatus','r-filter-orderStatus','r-filter-orderType','r-filter-tableArea','r-filter-heldType','r-filter-archiveMonth','r-filter-reviewFilter','r-filter-reportSource','r-close','r-search','r-start','r-show-cart','r-context','r-item','r-item-total','r-qty','r-remove-line','r-discount','r-hold','r-resume','r-void-held','r-split-items','r-payment','r-payment-mode','r-tender-total','r-print','r-download-receipt','r-export-bills','r-archive-view','r-refund','r-refund-review','r-menu-category','r-menu-availability','r-variant-add','r-variant-remove','r-photo-file','r-photo-remove','r-addon-edit','r-addon-toggle','r-table-open','r-table-start','r-table-reserve','r-table-edit','r-table-move','r-order-next','r-order-cancel','r-order-create','r-order-export','r-filter-qrCategory','r-review-reply','r-report-export'];for(const id of expected)assert.equal(typeof h.A.actions[id],'function',id);assert.equal(Object.keys(h.A.forms).length,24);assert.equal(typeof h.A.forms['r-quick-create-save'],'function');assert.equal(typeof h.A.actions['r-quick-add'],'function');assert.equal(typeof h.A.actions['r-quick-create'],'function');assert.equal(typeof h.A.forms['r-archive-correct-save'],'function');assert.equal(typeof h.A.actions['r-archive-correct'],'function');assert.equal(typeof h.A.actions['r-review-publish'],'function');});
 test('cart options are server quoted and distinct lines include notes; no client ledger posting',async()=>{const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});const p=h.A.s.restaurant.menu[0];await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'2',note:'less spice'});const d=h.A.s.restaurant.draft;assert.equal(d.lines.length,1);assert.equal(d.lines[0].qty,2);assert.equal(d.lines[0].unitPricePaise,24000);assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_quote_v1').length,1);assert.ok(!('post'in h.A));await h.A.actions['r-payment']();assert.match(h.A.lastModal.body,/confirmed/);assert.doesNotMatch(h.A.lastModal.body,/DEMO|1234|नमूना/);});
 test('role change after opening a form blocks business mutation',async()=>{const h=harness();await h.resource.load(h.scope);h.A.actions['r-addon-edit']({});h.setAllowed(false);const before=h.calls.length;const outcome=await h.A.forms['r-addon-save']({name:'New',price:'5',available:'yes'});assert.equal(outcome,false);assert.equal(h.calls.length,before);});
 test('stale scope response never becomes visible property data',async()=>{const h=harness();h.setStale();await assert.rejects(()=>h.resource.load(h.scope),/stale scope/);assert.equal(h.A.s.restaurant.menu.length,0);});
@@ -416,4 +416,116 @@ test('P135 receipt recovery clears only the already issued draft and refuses rev
  await h.A.actions['r-recover-issued-receipt']({});assert.equal(h.A.s.restaurant.draft,null);
  const denied=harness();await denied.resource.load(denied.scope);const d=recoveryFixture(denied),n=denied.calls.length;denied.setAllowed(false);
  assert.equal(await denied.A.actions['r-recover-issued-receipt']({}),false);assert.equal(d.pending(),true);assert.equal(denied.calls.length,n);
+});
+
+/* P0 room-bound POS and quick billing regressions. Synthetic fixtures only. */
+const quickRoomTargets=fixture.rpcs.bite_room_charge_targets;
+const legacyQuickRoomTargets=quickRoomTargets.map(({room_id,...row})=>row);
+const quickRoomContext={roomId:quickRoomTargets[0].room_id,stayId:quickRoomTargets[0].stay_id,folioId:quickRoomTargets[0].folio_id,number:quickRoomTargets[0].room,guestName:quickRoomTargets[0].guest,channel:'room-service'};
+const quickSimple=(h,channel)=>h.A.s.restaurant.menu.find(p=>p.available&&p.channels[channel]&&p.variants.length===1&&!p.optionGroups.some(g=>g.is_available));
+async function quickRoomReview(){
+ const h=harness();h.setRPC(name=>name==='bite_room_charge_targets'?copy(legacyQuickRoomTargets):undefined);await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const p=quickSimple(h,'room');assert.ok(p);
+ await h.A.forms['r-item-save']({menuId:p.id,variant:p.variants[0].id,qty:'1'});await h.A.actions['r-payment']();return h;
+}
+test('P0 guest-origin POS: legacy room target without room UUID binds exact guest, hides other rooms',async()=>{
+ const h=await quickRoomReview();assert.ok(h.A.lastModal.body.includes(quickRoomTargets[0].guest));assert.ok(!h.A.lastModal.body.includes(quickRoomTargets[1].guest));assert.ok(h.A.lastModal.body.includes(quickRoomContext.folioId));
+ h.A.actions['r-context']();assert.ok(!h.A.lastModal.body.includes(quickRoomTargets[1].guest));
+});
+test('P0 guest-origin POS: substituted room and cash method denied before issue',async()=>{
+ const h=await quickRoomReview();
+ await assert.rejects(()=>h.A.forms['r-issue']({method:'room',confirmed:'yes',roomId:quickRoomTargets[1].folio_id}));
+ await assert.rejects(()=>h.A.forms['r-issue']({method:'cash',confirmed:'yes',received:'999'}));
+ assert.equal(h.calls.filter(c=>['bite_owner_pos_issue_v1','bite_owner_room_issue_v1'].includes(c.rpc)).length,0);
+});
+test('P0 guest-origin POS: exact legacy folio issues once without collection',async()=>{
+ const h=await quickRoomReview();let issued=0;
+ h.setRPC((name,args)=>{if(name==='bite_owner_room_issue_v1'){issued++;assert.equal(args.p_payload.folio_id,quickRoomContext.folioId);assert.ok(!args.p_payload.tenders);return {order_id:randomUUID()};}});
+ await h.A.forms['r-issue']({method:'room',confirmed:'yes',roomId:quickRoomContext.folioId});assert.equal(issued,1);assert.equal(h.A.s.restaurant.draft,null);
+});
+test('P0 guest-origin POS: verified empty target list cannot fall back to a stale hotel stay',async()=>{
+ const h=await quickRoomReview();h.A.hotelRooms=()=>[{id:quickRoomContext.roomId,...quickRoomContext}];h.setRPC(name=>name==='bite_room_charge_targets'?[]:undefined);await h.resource.load(h.scope);
+ await assert.rejects(()=>h.A.actions['r-payment']());assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_room_issue_v1').length,0);
+});
+test('P0 quick search crosses selected category, renders compact matching rows and quotes simple item',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});const p=quickSimple(h,'pos');assert.ok(p);
+ h.A.s.restaurant.filters.category='not-the-item-category';h.A.s.restaurant.filters.posSearch=p.name;
+ const rendered=h.A.routes['new-bill'].render();assert.ok(rendered.includes(p.name)&&rendered.includes('r-quick-add'));
+ await h.A.actions['r-quick-add']({id:p.id});assert.ok(h.A.s.restaurant.draft.lines.some(l=>l.menuId===p.id));assert.ok(h.calls.some(c=>c.rpc==='bite_owner_pos_quote_v1'));
+});
+test('P0 quick create saves canonical internal-only menu item then quotes exact quantity without issuing sale',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});h.A.actions['r-quick-create']();
+ const token=h.A.lastModal.body.match(/name="token" value="([^"]+)"/)?.[1],cat=h.A.s.restaurant.quickCategories[0],id=randomUUID(),g=randomUUID(),v=randomUUID();assert.ok(token);
+ h.setRPC((name,args)=>{if(name!=='bite_owner_menu_save_v1')return;const p=args.p_payload;assert.ok(p.channels.pos&&!p.channels.online&&!p.channels.qr&&!p.channels.room);
+  h.tables.menu_items.push({id,restaurant_id:h.scope.restaurantId,category_id:cat.id,name:p.name,price:55,dietary_type:'veg',is_available:true,owner_pos:true,owner_online:false,owner_qr:false,owner_room:false,owner_variant_group_id:g});
+  h.tables.menu_option_groups.push({id:g,restaurant_id:h.scope.restaurantId,name:'Serving',owner_kind:'variant',is_available:true,min_select:1,max_select:1});
+  h.tables.menu_option_choices.push({id:v,restaurant_id:h.scope.restaurantId,option_group_id:g,name:'Regular',price_delta:0,is_available:true});
+  h.tables.menu_item_option_groups.push({restaurant_id:h.scope.restaurantId,menu_item_id:id,option_group_id:g,is_available:true});return {id};
+ });
+ await h.A.forms['r-quick-create-save']({token,name:'Synthetic new dish',price:'55',qty:'2',dietary:'veg',category:cat.id,confirmed:'yes'});
+ const line=h.A.s.restaurant.draft.lines.find(l=>l.menuId===id);assert.ok(line&&line.qty===2&&line.totalPaise===11000);
+ assert.equal(h.calls.filter(c=>['bite_owner_pos_issue_v1','bite_owner_room_issue_v1'].includes(c.rpc)).length,0);
+});
+test('P0 quick create denies staff and existing dish name before menu write',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS({channel:'takeaway'});
+ h.setRole('staff');h.A.actions['r-quick-create']();assert.ok(!h.A.lastModal);
+ h.setRole('owner');h.A.actions['r-quick-create']();const token=h.A.lastModal.body.match(/name="token" value="([^"]+)"/)?.[1];
+ await assert.rejects(()=>h.A.forms['r-quick-create-save']({token,name:h.A.s.restaurant.menu[0].name,price:'10',qty:'1',dietary:'veg',category:h.A.s.restaurant.quickCategories[0].id,confirmed:'yes'}));
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_menu_save_v1').length,0);
+});
+
+/* Pending quotes must never move between guests, dialogs or revoked roles. */
+async function pendingQuickQuote(h){
+ const p=quickSimple(h,'room');assert.ok(p);
+ let release;const gate=new Promise(resolve=>release=resolve);
+ h.setRPC(async name=>{if(name==='bite_owner_pos_quote_v1')await gate;});
+ const result=h.A.actions['r-quick-add']({id:p.id});
+ assert.equal(h.calls.filter(c=>c.rpc==='bite_owner_pos_quote_v1').length,1);
+ return {result,release,p};
+}
+function secondRoomContext(){
+ const r=quickRoomTargets[1];return {roomId:r.room_id,stayId:r.stay_id,folioId:r.folio_id,number:r.room,guestName:r.guest,channel:'room-service'};
+}
+test('P0 pending quote cannot add a dish to a second guest in the same property',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const original=h.A.s.restaurant.draft, pending=await pendingQuickQuote(h);
+ await h.A.startPOS(secondRoomContext());
+ const replacement=h.A.s.restaurant.draft;assert.notEqual(original,replacement);assert.equal(replacement.folioId,secondRoomContext().folioId);
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(original.lines.length,0);assert.equal(replacement.lines.length,0);assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
+});
+test('P0 pending quote cannot mutate the draft after permission revocation',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const pending=await pendingQuickQuote(h);h.setAllowed(false);
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
+});
+test('P0 pending quote cannot close a different dialog on the same bill',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ h.A._modalSequence=1;const pending=await pendingQuickQuote(h);h.A._modalSequence=2;h.A.modal({title:'Other dialog',body:'Other dialog'});
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(h.A.s.restaurant.draft.lines.length,0);assert.equal(h.A.lastModal.title,'Other dialog');assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
+});
+test('P0 pending quote still adds a dish to the unchanged guest bill',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const pending=await pendingQuickQuote(h);pending.release();await pending.result;
+ assert.equal(h.A.s.restaurant.draft.folioId,quickRoomContext.folioId);assert.equal(h.A.s.restaurant.draft.lines[0].menuId,pending.p.id);
+ assert.equal(h.calls.filter(c=>['bite_owner_pos_issue_v1','bite_owner_room_issue_v1'].includes(c.rpc)).length,0);
+});
+
+test('P0 pending quote permits two intentional quick adds to the unchanged guest bill',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ h.A._modalSequence=1;const oldClose=h.A.close;h.A.close=()=>{h.A._modalSequence++;oldClose();};
+ const p=quickSimple(h,'room');let release;const gate=new Promise(resolve=>release=resolve);
+ h.setRPC(async name=>{if(name==='bite_owner_pos_quote_v1')await gate;});
+ const first=h.A.actions['r-quick-add']({id:p.id}),second=h.A.actions['r-quick-add']({id:p.id});
+ release();await Promise.all([first,second]);
+ assert.equal(h.A.s.restaurant.draft.lines.length,1);assert.equal(h.A.s.restaurant.draft.lines[0].qty,2);
+});
+test('P0 pending quote rejects room context changed on the same draft object',async()=>{
+ const h=harness();await h.resource.load(h.scope);await h.A.startPOS(quickRoomContext);
+ const d=h.A.s.restaurant.draft,pending=await pendingQuickQuote(h);
+ d.folioId=secondRoomContext().folioId;
+ const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
+ assert.equal(d.lines.length,0);assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
 });

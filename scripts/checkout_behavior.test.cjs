@@ -139,7 +139,7 @@ async function readinessRequest(options={}){
  const env={BITE_LIVE_CHECKOUT_ENABLED:'true',SUPABASE_URL:'https://example.supabase.co',SUPABASE_ANON_KEY:'test-anon',SUPABASE_SERVICE_ROLE_KEY:'test-service',CASHFREE_APP_ID:'test-app',CASHFREE_SECRET_KEY:'test-secret',...options.env};
  const raw=fs.readFileSync('supabase/functions/bite-live-create-session/index.ts','utf8').replace(/^import .*;\n/gm,'');
  const code=stripTypeScriptTypes(raw,{mode:'strip'});
- const context={Deno:{env:{get:key=>env[key]},serve:fn=>handler=fn},createClient:()=>({auth:{getUser:async()=>({data:{user:options.invalidUser?null:{id:'test-user'}},error:options.invalidUser?Error('invalid'):null})},from:()=>{reads++;throw Error('Readiness must not access checkout rows');}}),fetch:async()=>{providerCalls++;throw Error('Readiness must not call provider');},Response,Date,JSON,Number,String,Math};
+ const context={...require('../supabase/functions/_shared/bite-web-origin.mjs'),...require('../supabase/functions/_shared/live-checkout-durable.mjs'),Deno:{env:{get:key=>env[key]},serve:fn=>handler=fn},createClient:()=>({auth:{getUser:async()=>({data:{user:options.invalidUser?null:{id:'test-user'}},error:options.invalidUser?Error('invalid'):null})},from:()=>{reads++;throw Error('Readiness must not access checkout rows');}}),fetch:async()=>{providerCalls++;throw Error('Readiness must not call provider');},Response,Date,JSON,Number,String,Math};
  vm.createContext(context);vm.runInContext(code,context);
  const response=await handler(new Request('https://example.test',{method:'POST',headers:{authorization:'Bearer test-user-token'},body:JSON.stringify({action:'readiness'})}));
  return {status:response.status,body:await response.json(),reads,providerCalls};
