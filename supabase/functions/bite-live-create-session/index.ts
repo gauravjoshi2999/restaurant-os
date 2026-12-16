@@ -1,10 +1,17 @@
+import { webOrigin, rejectOrigin, LEGACY_ORIGIN } from "../_shared/bite-web-origin.mjs";
+import {claimDurableCheckout,reconcileDurableUnpaid,reconcileDurablePaid,matchingProviderOrder} from "../_shared/live-checkout-durable.mjs";
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "npm:@supabase/supabase-js@2.49.8";
-const cors={"access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
-const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
 Deno.serve(async req=>{
+ const configuredOrigin=Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN");
+ const origin=webOrigin(req,configuredOrigin);
+ if(!origin)return rejectOrigin();
+ const cors={"access-control-allow-origin":origin,"vary":"Origin","access-control-allow-headers":"authorization, apikey, content-type, x-client-info, x-supabase-api-version","access-control-allow-methods":"POST, OPTIONS"};
+ const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{"content-type":"application/json","cache-control":"no-store",...cors}});
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
  if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ // A new browser origin cannot use payment APIs before the coordinated guard is enabled.
+ if(origin!==LEGACY_ORIGIN&&Deno.env.get("BITE_DURABLE_CHECKOUT_GUARD_ENABLED")!=="true")return json({error:"Website payment safety gate not enabled",status:"payment_check_required"},503);
  if(Deno.env.get("BITE_LIVE_CHECKOUT_ENABLED")!=="true")return json({error:"Live checkout is not enabled; sandbox testing remains available"},503);
  const token=req.headers.get("authorization")||"";if(!token.startsWith("Bearer "))return json({error:"Login required"},401);
  const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -16,6 +23,7 @@ Deno.serve(async req=>{
  if(body?.action==="readiness")return json({ready:true,provider:"cashfree",environment:"production"});
  const id=String(body?.intent_id||"");if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return json({error:"Invalid checkout"},400);
  const db=createClient(url,service);
+ const durable=(Deno.env.get("BITE_DURABLE_CHECKOUT_GUARD_ENABLED")==="true");
  const {data:intent,error:ie}=await db.from("bite_live_checkout_intents").select("id,customer_id,restaurant_id,amount,currency,status,confirmation_required,provider_order_id,provider_attempted_at,priced_items,food_subtotal,delivery_fee,discount_amount,customer_snapshot,created_at").eq("id",id).maybeSingle();
  if(ie)return json({error:"Database unavailable"},503);
  if(!intent||intent.customer_id!==user.id)return json({error:"Checkout not found"},404);
@@ -46,6 +54,7 @@ Deno.serve(async req=>{
   if(intent.provider_order_id)return json({error:"Old checkout has a provider reference. Verify or cancel before starting over.",status:"awaiting_payment"},409);
   const cutoff=new Date(Date.now()-120000).toISOString();
   if(intent.provider_attempted_at){
+   if(durable)return json({error:"Previous payment requires verification before replacement.",status:"payment_check_required"},409);
    if(new Date(intent.provider_attempted_at).getTime()>Date.parse(cutoff))
     return json({error:"Payment request is still settling. Check status before cancelling.",status:"awaiting_payment"},409);
    const ref="bite_live_"+id.replaceAll("-","");
@@ -74,10 +83,24 @@ Deno.serve(async req=>{
  const {data:profile}=await db.from("customer_contact_profiles").select("full_name,phone").eq("customer_id",user.id).maybeSingle();
  const contact=intent.customer_snapshot||profile;
  if(!contact?.phone)return json({error:"Customer phone required"},409);
- const amount=Number(intent.amount);if(!Number.isFinite(amount)||amount<1||amount>1000000||intent.currency!=="INR")return json({error:"Invalid checkout amount"},409);
- const payload={order_id:cfId,order_amount:amount,order_currency:"INR",order_expiry_time:new Date(Date.now()+20*60*1000).toISOString(),customer_details:{customer_id:user.id,customer_name:contact.full_name||"Customer",customer_phone:contact.phone,customer_email:user.email||"customer@example.com"},order_meta:{return_url:"https://gauravjoshi2999.github.io/restaurant-os/customer.html?live_checkout_return="+encodeURIComponent(id)}};
- const {error:attemptError}=await db.from("bite_live_checkout_intents").update({provider_attempted_at:new Date().toISOString()}).eq("id",id).eq("status","awaiting_payment");
+ const amount=Number(intent.amount);if(!Number.isFinite(amount)||amount<1||amount>1000000||!matchingProviderOrder(intent,{order_id:cfId,order_currency:"INR",order_amount:intent.amount}))return json({error:"Invalid checkout amount"},409);
+ const payload={order_id:cfId,order_amount:amount,order_currency:"INR",order_expiry_time:new Date(Date.now()+20*60*1000).toISOString(),customer_details:{customer_id:user.id,customer_name:contact.full_name||"Customer",customer_phone:contact.phone,customer_email:user.email||"customer@example.com"},order_meta:{return_url:origin+(origin===LEGACY_ORIGIN?"/restaurant-os/customer.html":"/restaurant-os/customer")+"?live_checkout_return="+encodeURIComponent(id)}};
+ // Claim the exact observed intent state before making an external request.
+ // A zero-row UPDATE is not success: cancellation or another claim may have won.
+ let claimTime:string;
+ if(durable){
+  const result=await claimDurableCheckout(db,intent);
+  if(result.status!=="claimed")return json({...result,error:"Review the previous payment or order before paying again."},409);
+  claimTime=result.claimed_at;
+ }else{
+ claimTime=new Date(Math.max(Date.now(),Number.isFinite(previousAttemptMs)?previousAttemptMs+1:0)).toISOString();
+ let claim=db.from("bite_live_checkout_intents").update({provider_attempted_at:claimTime}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment");
+ claim=intent.provider_attempted_at?claim.eq("provider_attempted_at",intent.provider_attempted_at):claim.is("provider_attempted_at",null);
+ claim=intent.provider_order_id?claim.eq("provider_order_id",intent.provider_order_id):claim.is("provider_order_id",null);
+ const {data:claimed,error:attemptError}=await claim.select("id").maybeSingle();
  if(attemptError)return json({error:"Could not record provider attempt; no payment session requested"},503);
+ if(!claimed)return json({error:"Checkout changed before payment session creation. Verify payment status before retrying.",status:"payment_check_required"},409);
+ }
  let res:Response;let data:any;
  const providerHeaders={"content-type":"application/json","x-api-version":"2023-08-01","x-client-id":app,"x-client-secret":secret};
  try{
@@ -93,7 +116,7 @@ Deno.serve(async req=>{
     return json({error:"Old Cashfree payment session is no longer reusable. Check status and start fresh.",status:"session_stale"},409);
   }
  }catch{return json({error:"Provider session uncertain. Retry this same checkout; do not create another payment."},503);}
- if(!res.ok||data.order_id!==cfId||!data.payment_session_id||data.order_currency!=="INR"||!Number.isFinite(Number(data.order_amount))||Math.abs(Number(data.order_amount)-amount)>0.001){
+ if(!res.ok||!data.payment_session_id||!matchingProviderOrder(intent,data)){
   const providerCode=String(data?.code||data?.type||"ORDER_CREATE_FAILED").replace(/[^a-zA-Z0-9_-]/g,"").slice(0,64);
   console.warn("Cashfree order creation rejected:",{status:res.status,providerCode,has_session:!!data?.payment_session_id});
   return json({error:"Cashfree order creation was rejected; retry or cancel this checkout",provider_status:res.status,provider_code:providerCode},503);
@@ -107,16 +130,25 @@ Deno.serve(async req=>{
  // Never forward a stale or already-paid provider session to Cashfree SDK.
  if(data.order_status==="PAID")return json({error:"Cashfree reports payment paid. Verify order status instead of paying again.",status:"payment_check_required"},409);
  if(["EXPIRED","TERMINATED"].includes(data.order_status)){
-  const {data:expirySaved,error:expiryError}=await db.from("bite_live_checkout_intents").update({status:"expired",updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").select("id").maybeSingle();
+  if(durable){
+   const result=await reconcileDurableUnpaid({db,intent:{...intent,provider_attempted_at:claimTime},order:data,headers:providerHeaders});
+   return json({...result,error:"Previous checkout status reviewed. Check payment before trying again."},409);
+  }
+  const {data:expirySaved,error:expiryError}=await db.from("bite_live_checkout_intents").update({status:"expired",updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").eq("provider_attempted_at",claimTime).select("id").maybeSingle();
   if(expiryError)return json({error:"Provider expiry confirmed but status update failed. Verify payment status.",status:"payment_check_required"},503);
   if(!expirySaved)return json({error:"Checkout status changed while checking provider expiry. Verify payment status.",status:"payment_check_required"},409);
   return json({error:"Cashfree order has expired. Check status then start a new checkout.",status:"expired"},409);
  }
  if(data.order_status!=="ACTIVE")return json({error:"Cashfree status uncertain. Verify payment before retrying.",status:"payment_check_required"},409);
+ // A successful idempotent replay can refer to a session minted on the other host.
+ // During migration require the exact return URL even after a conflict + GET.
+ const returnedUrl=data.order_meta?.return_url;
+ if((origin!==LEGACY_ORIGIN||returnedUrl!=null)&&returnedUrl!==payload.order_meta.return_url)
+  return json({error:"Payment return address could not be confirmed. Check payment status.",status:"payment_check_required"},409);
  const expiryMs=Date.parse(String(data.order_expiry_time||""));
  if(!Number.isFinite(expiryMs))return json({error:"Cashfree expiry was not supplied. Payment session withheld.",status:"payment_check_required"},409);
  if(expiryMs<Date.now()+5*60*1000)return json({error:"Cashfree order is too close to expiry. Check or cancel the previous checkout.",status:"session_expiring"},409);
- const {data:savedIntent,error:ue}=await db.from("bite_live_checkout_intents").update({provider_order_id:cfId,updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").select("id").maybeSingle();
+ const {data:savedIntent,error:ue}=await db.from("bite_live_checkout_intents").update({provider_order_id:cfId,updated_at:new Date().toISOString()}).eq("id",id).eq("customer_id",user.id).eq("status","awaiting_payment").eq("provider_attempted_at",claimTime).select("id").maybeSingle();
  if(ue||!savedIntent)return json({error:"Checkout was cancelled or expired before session confirmation; no payment session was issued"},409);
  return json({intent_id:id,order_id:cfId,payment_session_id:data.payment_session_id,amount,priced_items:intent.priced_items,delivery_fee:Number(intent.delivery_fee),discount_amount:Number(intent.discount_amount||0),currency:"INR",environment:"production",issued_at:new Date().toISOString(),expires_at:data.order_expiry_time});
 });

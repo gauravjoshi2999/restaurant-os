@@ -8,11 +8,12 @@ const path = require('node:path');
 const vm = require('node:vm');
 const {webcrypto} = require('node:crypto');
 const {stripTypeScriptTypes} = require('node:module');
+const webOriginHelpers = require('../supabase/functions/_shared/bite-web-origin.mjs');
 
 const file = path.join(__dirname, '..', 'supabase', 'functions', 'bite-owner-feedback', 'index.ts');
 const ts = fs.readFileSync(file, 'utf8');
 assert.match(ts, /Deno\.serve\(/, 'Test must execute the actual versioned handler');
-const js = stripTypeScriptTypes(ts.replace(/^import\s+["']jsr:[^\n]+;\s*/m, ''));
+const js = stripTypeScriptTypes(ts.replace(/^import .*;\n/gm, ''));
 
 function fixture({insertFailure = false} = {}) {
   const rows = [];
@@ -41,6 +42,7 @@ function fixture({insertFailure = false} = {}) {
     return new Response('', {status: 201});
   }
   const sandbox = {
+    ...webOriginHelpers,
     Deno: {env: {get(name) {return name === 'SUPABASE_SECRET_KEYS' ? JSON.stringify({default: secret}) : '';}},
       serve(fn) {handler = fn;}},
     Request, Response, AbortSignal, TextEncoder, crypto: webcrypto, URL,

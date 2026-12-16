@@ -15,14 +15,36 @@ TOKEN = "a" * 64
 BAD = "b" * 64
 MOCK = """
 window.__roomCalls=[];
+window.__foodRows=[];
+window.__foodMode='disabled';
+window.__serviceRows=[];
+window.__serviceAttempts=[];
 window.supabase={createClient:()=>({rpc:async(name,args)=>{
  window.__roomCalls.push(name);
  const ok=args.p_token==='""" + TOKEN + """';
  const deny={data:null,error:{code:'42501'}};
  if(name==='bite_room_guest_entry_v1')return ok&&args.p_room==='""" + ROOM + """'?{data:true,error:null}:deny;
  if(!ok)return deny;
- if(name==='bite_room_guest_view_v1')return {data:{property:{name:'Synthetic QA Hotel',phone:''},room_number:'109',outlets:[],food_enabled:false,services:['water']},error:null};
- if(name==='bite_guest_food_list_v1'||name==='bite_guest_assistance_list_v1')return {data:[],error:null};
+ if(name==='bite_room_guest_view_v1'){
+  const enabled=window.__foodMode!=='disabled';
+  const choices=window.__foodMode==='missing-choice'?[]:[{id:'milk',name:'Milk',price_delta:5}];
+  const outlets=enabled?[{id:'hotel-restaurant',name:'Hotel restaurant',menu:[{id:'tea',name:'Tea',price:20,option_groups:[]},{id:'coffee',name:'Coffee',price:30,option_groups:[{name:'Additions',min_select:0,max_select:1,choices}]}]}]:[];
+  return {data:{property:{name:'Synthetic QA Hotel',phone:''},room_number:'109',bill:{charges:1000,paid:100,balance:900,deposit_held:0},outlets,food_enabled:enabled,services:['water','checkout']},error:null};
+ }
+ if(name==='bite_guest_food_list_v1')return {data:window.__foodRows,error:null};
+ if(name==='bite_guest_assistance_list_v1')return {data:window.__serviceRows,error:null};
+ if(name==='bite_guest_assistance_submit_v1'){
+  if(!['water','checkout'].includes(args.p_service)||!args.p_request)throw Error('Invalid synthetic service request');
+  window.__serviceAttempts.push({key:args.p_request,service:args.p_service,note:args.p_note});
+  let row=window.__serviceRows.find(x=>x.request_key===args.p_request);
+  if(!row){
+   row={id:args.p_request,request_key:args.p_request,service:args.p_service,note:args.p_note,status:'requested'};
+   window.__serviceRows.push(row);
+   // Server durably recorded first request but its response was lost.
+   if(args.p_service==='water')throw Error('Synthetic response lost');
+  }
+  return {data:row,error:null};
+ }
  throw Error('Unexpected RPC '+name);
 }})};
 """
@@ -79,7 +101,51 @@ try:
             page.wait_for_function("document.querySelector('[data-sr-status]').textContent==='Hotel access verified.'")
             check("Synthetic QA Hotel" in page.locator("#biteSmartRoomDialog").inner_text(),f"verified stay opens guest-only portal at {width}px")
             check("Room 109" in page.locator("#biteSmartRoomDialog").inner_text(),f"verified room shown at {width}px")
+            check("Current room bill" in page.locator("#biteSmartRoomDialog").inner_text() and "900.00" in page.locator("#biteSmartRoomDialog").inner_text(),f"canonical balance shown at {width}px")
             check(page.evaluate("window.__roomCalls.every(n=>['bite_room_guest_view_v1','bite_guest_food_list_v1','bite_guest_assistance_list_v1'].includes(n))"), f"guest view uses only read RPCs at {width}px")
+            check(page.locator("#biteSRRestaurant").count()==0 and page.get_by_role("heading",name="My food requests").count()==0, f"P092 hotel-only guest has no empty food section at {width}px")
+            # Refresh must keep the unsubmitted service details without sending a request.
+            page.locator("#biteSRService").select_option("checkout")
+            page.locator("#biteSRServiceNote").fill("Unsent draft")
+            page.get_by_role("button",name="Refresh status").click()
+            page.wait_for_function("document.querySelector('[data-sr-status]').textContent==='Hotel access verified.'")
+            check(page.locator("#biteSRService").input_value()=="checkout" and page.locator("#biteSRServiceNote").input_value()=="Unsent draft", f"P098/P101 refresh preserves unsent service selection and note at {width}px")
+            check(page.evaluate("window.__serviceAttempts.length===0 && window.__serviceRows.length===0"), f"P098/P101 refresh sends no service request at {width}px")
+            page.locator("#biteSRService").select_option("water")
+            page.locator("#biteSRServiceNote").fill("Two bottles")
+            page.get_by_role("button",name="Send service request").click()
+            page.wait_for_function("document.querySelector('[data-sr-status]').textContent.includes('Request outcome is unknown')")
+            page.get_by_role("button",name="Retry same request").click()
+            page.wait_for_function("document.querySelector('[data-sr-status]').textContent==='Hotel access verified.'")
+            check(page.evaluate("window.__serviceAttempts.length===2 && window.__serviceRows.length===1 && window.__serviceAttempts[0].key===window.__serviceAttempts[1].key && window.__serviceAttempts[1].note==='Two bottles'"), f"P098 lost response retries identical water key without duplicate task at {width}px")
+            check("Drinking water" in page.locator("#biteSmartRoomDialog article").inner_text() and "No charge" in page.locator("#biteSmartRoomDialog article").inner_text(),f"P098 water status and no charge visible at {width}px")
+            page.locator("#biteSRService").select_option("checkout")
+            page.get_by_role("button",name="Send service request").click()
+            page.wait_for_function("document.querySelector('[data-sr-status]').textContent==='Hotel access verified.'")
+            check(page.evaluate("window.__serviceRows.length===2 && window.__serviceRows[1].service==='checkout' && window.__serviceRows[1].status==='requested'"), f"P101 checkout remains a reception request at {width}px")
+            check("Room 109 · active stay" in page.locator("#biteSmartRoomDialog").inner_text() and "900.00" in page.locator("#biteSmartRoomDialog").inner_text(), f"P098/P101 room remains active and balance unchanged at {width}px")
+            check(page.evaluate("window.__roomCalls.every(n=>['bite_room_guest_view_v1','bite_guest_food_list_v1','bite_guest_assistance_list_v1','bite_guest_assistance_submit_v1'].includes(n))"), f"P098/P101 no financial or occupancy mutation RPC at {width}px")
+            page.evaluate("window.__foodRows=[{id:'synthetic-previous-food',status:'completed',posted:true,quoted_total:40,items:[{quantity:1,item_name:'Tea'}]}]")
+            page.get_by_role("button",name="Refresh status").click()
+            page.get_by_role("heading",name="My food requests").wait_for()
+            check("Tea" in page.locator("#biteSmartRoomDialog").inner_text() and page.locator("#biteSRRestaurant").count()==0, f"P092 existing food history remains visible without new ordering at {width}px")
+            # P093: a refresh must retain an unsubmitted food draft only while the authoritative selection remains valid.
+            page.evaluate("window.__foodMode='enabled'")
+            page.get_by_role("button",name="Refresh status").click()
+            page.locator("#biteSRItem").wait_for()
+            page.locator("#biteSRItem").select_option("coffee")
+            page.locator("#biteSRQuantity").fill("2")
+            page.locator("#biteSRNote").fill("Less sugar")
+            page.locator('[data-choice][value="milk"]').check()
+            page.evaluate("window.__foodDraftReadStart=window.__roomCalls.length")
+            page.get_by_role("button",name="Refresh status").click()
+            page.wait_for_function("document.querySelector('[data-sr-status]').textContent==='Hotel access verified.'")
+            check(page.locator("#biteSRItem").input_value()=="coffee" and page.locator("#biteSRQuantity").input_value()=="2" and page.locator("#biteSRNote").input_value()=="Less sugar" and page.locator('[data-choice][value="milk"]').is_checked(), f"P093 refresh preserves unsent food item, quantity, options and note at {width}px")
+            page.evaluate("window.__foodMode='missing-choice'")
+            page.get_by_role("button",name="Refresh status").click()
+            page.wait_for_function("document.querySelector('[data-sr-status]').textContent.includes('Menu changed')")
+            check(page.locator("#biteSRQuantity").input_value()=="1" and page.locator("#biteSRNote").input_value()=="" and page.locator("[data-choice]:checked").count()==0, f"P093 removed option requires a new review at {width}px")
+            check(page.evaluate("window.__roomCalls.slice(window.__foodDraftReadStart).every(n=>['bite_room_guest_view_v1','bite_guest_food_list_v1','bite_guest_assistance_list_v1'].includes(n))"), f"P093 refresh makes no quote, payment or food-submit RPC at {width}px")
             page.close()
         browser.close()
 finally:

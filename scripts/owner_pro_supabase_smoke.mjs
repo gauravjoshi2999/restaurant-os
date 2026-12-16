@@ -431,7 +431,10 @@ try {
   assert.equal((await p031Audit()).length,2);assert.ok((await p031Audit()).every(x=>x.n===1));
   assert.deepEqual(await p031StaySnapshot(),p031Before,'Completing the back copy alone cannot post money or check in');
   done('P031 native interrupted back copy retains original private front, blocks partial check-in, retries same ID and audits completion once');
-  assert.equal((await hotelWorkspace()).named_checkin_receipts,true);
+  const workspaceAfterReceipts=await hotelWorkspace();
+  assert.equal(workspaceAfterReceipts.named_checkin_receipts,true);
+  assert.ok(Array.isArray(workspaceAfterReceipts.guest_service_inbox.food)&&Array.isArray(workspaceAfterReceipts.guest_service_inbox.assistance));
+  console.log('PASS P087 installing named receipts after Smart Room preserves both workspace capabilities');
   const arrivalRequest=randomUUID(),checkedIn=await hotelCmd(owner,'book',arrivalPayload,arrivalRequest);
   assert.deepEqual(await hotelCmd(owner,'book',arrivalPayload,arrivalRequest),checkedIn);
   const named=(await db.query("select id,kind,account_note,status,amount::int as amount from public.bite_folio_entries where folio_id=$1 and kind in ('payment','deposit_hold') order by kind",[arrivalStay.folio_id])).rows;

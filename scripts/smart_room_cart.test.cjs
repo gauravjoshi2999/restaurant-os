@@ -45,3 +45,30 @@ test('QR verification rejects missing or substituted credential before any guest
  assert.equal(await qr.verifyEntry({rpc:async()=>({data:true,error:{code:'42501'}})},a,fixtureSecret),false);
  assert.equal(await qr.verifyEntry({rpc:async()=>({data:[],error:null})},a,fixtureSecret),false);
 });
+
+test('guest bill uses only explicit canonical amounts, zero and credit preserved',()=>{
+ const {billSummary}=require('../assets/customer-smart-room.js');
+ const valid={charges:100.25,paid:120.5,balance:-20.25,deposit_held:0,reference:'PRIVATE-ACCOUNT'};
+ const html=billSummary(valid);assert.match(html,/Current room bill/);assert.match(html,/100\.25/);assert.match(html,/-20\.25/);assert.match(html,/0\.00/);assert(!html.includes('PRIVATE-ACCOUNT'));
+ for(const bad of [null,{}, {...valid,balance:null},{...valid,paid:''},{...valid,charges:'100.25'},{...valid,balance:Infinity}])assert.equal(billSummary(bad),'');
+});
+
+test('P087 Cloudflare canonical room and legacy Customer links stay within the current app',()=>{
+ const base='https://biteos.pages.dev/restaurant-os/room-guest';
+ for(const name of ['room-guest','room-guest.html','customer','customer.html']){
+  const url=new URL(name,base);url.hash='room='+fixtureSecret;
+  assert.equal(qr.privateToken(url.href,base),fixtureSecret);
+ }
+ for(const name of ['/room-guest','other/room-guest','customer-archive','room-guest/','room-guest?address=1']){
+  const url=new URL(name,base);url.hash='room='+fixtureSecret;
+  assert.equal(qr.privateToken(url.href,base),null);
+ }
+});
+test('P087 Guest and Customer entry agree on duplicate and mixed room fragments',()=>{
+ const {guestToken}=require('../assets/customer-smart-room.js');
+ for(const hash of ['#room='+fixtureSecret,'#room='+fixtureSecret+'&room='+fixtureSecret,
+  '#room='+fixtureSecret+'&room-entry='+a,'#other=1&room='+fixtureSecret,'#room-entry='+a,'#room=invalid','']){
+  const parsed=qr.parseRoute(hash);
+  assert.equal(guestToken(hash),parsed?.kind==='guest'?parsed.token:null);
+ }
+});

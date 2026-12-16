@@ -192,7 +192,8 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       },
       async refreshOpenOrderQueue(){
         const view=this.view,scope=this.scope(),navigation=this._navigationSequence;
-        const module=['orders','order-detail'].includes(view)?'restaurant':['hotel','housekeeping','room-service'].includes(view)&&resources.get('hotel')?.queueEnabled?.()?'hotel':null;
+        const hotel=resources.get('hotel');
+        const module=['orders','order-detail'].includes(view)?'restaurant':['hotel','housekeeping','room-service'].includes(view)&&hotel?.load&&(hotel.queueEnabled?.()||!this.ready('hotel'))?'hotel':null;
         if(!module||!this.allowed(view)||!this.current(scope)||
            this.busy||this.modalOptions||root.navigator?.onLine===false||
            realDocument?.visibilityState==='hidden')return;
@@ -214,13 +215,17 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
           return ticket.followup;
         }
         if(this.loading?.[module])return;
+        const previousReadError=this._errors[module];
         try{
           await this.loadModule(module,true,{view,params:this.p},{initialRenderDone:true});
         }catch(error){
           if(error.code==='BITE_STALE_SCOPE')return;
           // loadModule records the read failure and exposes the existing Retry action.
         }
-        if(this.current(scope)&&this._navigationSequence===navigation&&!this.modalOptions&&!this.busy)this.refresh();
+        if(this.current(scope)&&this._navigationSequence===navigation&&!this.modalOptions&&!this.busy){
+          if(previousReadError&&this._pageError===previousReadError&&!this._errors[module]&&this.ready(module))this._pageError='';
+          this.refresh();
+        }
       },
       async preloadRoute(id){
         if(this._destroyed||this.busy||this.modalOptions||this.view!=='home'||!this.routes[id]||!this.allowed(id)||root.navigator?.onLine===false)return false;
@@ -250,11 +255,12 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         this.assertCurrent(scope);
         const fingerprint=Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
         const key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
-        let saved;try{saved=JSON.parse(root.localStorage.getItem(key)||'null');}catch{throw Error('Safe retry details पढ़े नहीं गए। Request नहीं भेजी गई।');}
+        let saved,raw;try{raw=root.localStorage.getItem(key);saved=raw===null?null:JSON.parse(raw);if(raw!==null&&(!saved||typeof saved.id!=='string'||!saved.id.trim()||typeof saved.fingerprint!=='string'))throw Error('Invalid retry record.');}catch{throw Error('Safe retry details पढ़े नहीं गए। Request नहीं भेजी गई।');}
         if(saved&&saved.fingerprint!==fingerprint)throw Error('पहली request की पुष्टि बाकी है। वही details फिर भेजें या saved record जाँचें।');
-        if(!saved){saved={id:this.uid(),fingerprint};try{root.localStorage.setItem(key,JSON.stringify(saved));}catch{throw Error('Safe retry storage उपलब्ध नहीं है। Request नहीं भेजी गई।');}}
-        try{this.assertCurrent(scope);const result=await send(saved.id);this.assertCurrent(scope);root.localStorage.removeItem(key);return result;}
-        catch(error){if(['P0001','42501','P0002','40001'].includes(error.code)||/^(22|23)/.test(error.code||''))root.localStorage.removeItem(key);throw error;}
+        if(!saved){saved={id:this.uid(),fingerprint};try{raw=JSON.stringify(saved);root.localStorage.setItem(key,raw);}catch{throw Error('Safe retry storage उपलब्ध नहीं है। Request नहीं भेजी गई।');}}
+        const clearOwnRequest=()=>{try{if(root.localStorage.getItem(key)===raw)root.localStorage.removeItem(key);}catch{/* A confirmed server response must not become a failed mutation because local cleanup failed. */}};
+        try{this.assertCurrent(scope);const result=await send(saved.id);this.assertCurrent(scope);clearOwnRequest();return result;}
+        catch(error){if(['P0001','42501','P0002','40001'].includes(error.code)||/^(22|23)/.test(error.code||''))clearOwnRequest();throw error;}
       },
       hasPendingRequest(action){
         const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
@@ -264,10 +270,10 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         const scope=this.scope(),key=['bite_pro_request',scope.userId,scope.propertyId,scope.restaurantId||'',action].join(':');
         this.assertCurrent(scope);
         let saved,raw;try{raw=root.localStorage.getItem(key);saved=JSON.parse(raw||'null');}catch{return false;}
-        if(!saved?.id)return false;
+        if(!saved||typeof saved.id!=='string'||!saved.id.trim()||typeof saved.fingerprint!=='string')return false;
         const confirmed=await findConfirmed(saved.id);this.assertCurrent(scope);
         // A delayed recovery response must not remove a replacement request.
-        if(confirmed===true&&root.localStorage.getItem(key)===raw){root.localStorage.removeItem(key);return true;}return false;
+        try{if(confirmed===true&&root.localStorage.getItem(key)===raw){root.localStorage.removeItem(key);return true;}}catch{/* Keep unresolved recovery visible when the journal cannot be cleared. */}return false;
       },
       manualFoodPermission(){const s=this.scope();return this.can('cap:hotel_rooms')&&this.can('perm:hotel_rooms')&&['owner','manager','receptionist'].includes(s.role)&&(this.can('perm:checkin')||this.can('perm:stay_manage'));},
       manualFoodPending(){
@@ -296,7 +302,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
             saved={raw,attempt};
           }
           const a=saved.attempt,p=a.payload,base={p_property:scope.propertyId,p_stay:p.stay,p_request:a.request};
-          const clear=()=>{if(root.localStorage.getItem(key)===saved.raw)root.localStorage.removeItem(key);};
+          const clear=()=>{try{if(root.localStorage.getItem(key)===saved.raw)root.localStorage.removeItem(key);}catch{/* Preserve the confirmed server result or original rejection; retain the unresolved journal for recovery if cleanup fails. */}};
           let result;
           // A retry first asks the authoritative server, even for a closed stay.
           // If no record is returned, resend the exact same key and payload.
@@ -422,21 +428,62 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     return A;
   }
   function isLocalPreview(){return ['localhost','127.0.0.1','[::1]'].includes(root.location?.hostname);}
-  async function rolloutEnabled(context,request){
-    if(isLocalPreview()&&new URLSearchParams(root.location.search).get('owner_ui')==='professional')return true;
-    const p=context.getAccess()?.property;if(!p?.id)return false;
-    const result=await context.sb.from('bite_property_ui_preferences').select('owner_workspace').eq('property_id',p.id).maybeSingle();
-    if(request!==syncRequest)return false;
-    // Absent migration or denied preference leaves the stable Owner app available.
-    return !result.error&&result.data?.owner_workspace==='professional';
+  // A failed preference read and a real legacy choice are different outcomes.
+  // Retry only a known transient transport/server failure; never retry or override denied access.
+  function transientPreferenceFailure(result){
+    const status=Number(result?.status);
+    const code=String(result?.error?.code||'');
+    if([401,403,404,406].includes(status)||['42501','PGRST301','PGRST116','42P01'].includes(code))return false;
+    return [0,429,500,502,503,504].includes(status)||/failed to fetch|network error|networkerror|load failed|fetch failed|timeout|timed out/i.test(String(result?.error?.message||''));
+  }
+  async function readWorkspacePreference(context,isCurrent,wait=()=>new Promise(resolve=>root.setTimeout(resolve,350))){
+    const property=context.getAccess()?.property;
+    if(!property?.id||!isCurrent())return 'stale';
+    for(let attempt=0;attempt<2;attempt++){
+      let result;
+      try{result=await context.sb.from('bite_property_ui_preferences').select('owner_workspace').eq('property_id',property.id).maybeSingle();}
+      catch(error){result={error,status:undefined};}
+      if(!isCurrent())return 'stale';
+      if(result&&!result.error){
+        if(result.data?.owner_workspace==='professional')return 'professional';
+        if(result.data?.owner_workspace==='legacy')return 'legacy';
+        return 'not_configured';
+      }
+      if(attempt===0&&transientPreferenceFailure(result)){
+        await wait();
+        if(!isCurrent())return 'stale';
+        continue;
+      }
+      return 'unavailable';
+    }
+    return 'unavailable';
+  }
+  function clearRolloutNotice(){realDocument?.getElementById('biteOwnerWorkspaceNotice')?.remove();}
+  function showRolloutNotice(status){
+    clearRolloutNotice();
+    if(!['unavailable','not_configured','no_property'].includes(status))return;
+    const content=realDocument?.querySelector('#mainApp .content');
+    if(!content)return;
+    const box=realDocument.createElement('div');
+    box.id='biteOwnerWorkspaceNotice';box.setAttribute('role','status');
+    box.style.cssText='border:1px solid #f0c7bd;background:#fff5f2;color:#873825;border-radius:10px;padding:12px;margin:0 0 12px;font-size:13px;line-height:1.4';
+    box.textContent=status==='unavailable'?'Professional Dashboard ki setting abhi verify nahi hui. Stable Dashboard khula hai. Kaam save karke page refresh karein.':status==='no_property'?'Is account ke liye authorized property workspace nahi mila. Stable Dashboard khula hai. Apni Owner property aur account check karein.':'Is property ke liye Professional Dashboard selection nahi mila. Stable Dashboard khula hai.';
+    content.prepend(box);
+  }
+  async function rolloutEnabled(context,request,scopeKey){
+    if(isLocalPreview()&&new URLSearchParams(root.location.search).get('owner_ui')==='professional')return 'professional';
+    return readWorkspacePreference(context,()=>request===syncRequest&&signature(context)===scopeKey);
   }
   async function sync(options={}){
     const request=++syncRequest,a=ctx?.getAccess?.(),user=ctx?.getUser?.(),scopeKey=signature(ctx);
-    if(!user?.id||a?.role!=='owner'||a?.isPlatformAdmin||!a?.property?.id||user.app_metadata?.must_change_password===true){clear();return false;}
+    if(!user?.id||a?.role!=='owner'||a?.isPlatformAdmin||user.app_metadata?.must_change_password===true){clear();return false;}
+    if(!a?.property?.id){clear();showRolloutNotice('no_property');return false;}
     if(app&&app.scope().key===app._mountedKey)return true;
     // Erase the previous account/property before awaiting the new pilot preference.
     if(app)clear(false);
-    if(!(await rolloutEnabled(ctx,request))||request!==syncRequest||signature(ctx)!==scopeKey)return false;
+    const rollout=await rolloutEnabled(ctx,request,scopeKey);
+    if(request!==syncRequest||signature(ctx)!==scopeKey||rollout==='stale')return false;
+    if(rollout!=='professional'){showRolloutNotice(rollout);return false;}
     clear(false);generation++;
     host=realDocument.createElement('div');host.id='biteOwnerProfessional';host.lang='hi';host.className='bite-owner-professional-host';
     const shadow=host.attachShadow({mode:'open'});
@@ -448,7 +495,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     const mounted=app;
     await mounted.go(mounted.routes[id]?id:'home',{}, {replace:true,onRender:()=>{if(app===mounted&&request===syncRequest&&signature(ctx)===scopeKey)options.onRender?.();}});return app===mounted&&signature(ctx)===scopeKey;
   }
-  function clear(increment=true){if(increment)syncRequest++;generation++;app?.destroy();app=null;host?.remove();host=null;realDocument?.body.classList.remove('bite-owner-professional');const main=realDocument?.getElementById('mainApp');if(main)delete main.dataset.ownerProfessional;}
+  function clear(increment=true){clearRolloutNotice();if(increment)syncRequest++;generation++;app?.destroy();app=null;host?.remove();host=null;realDocument?.body.classList.remove('bite-owner-professional');const main=realDocument?.getElementById('mainApp');if(main)delete main.dataset.ownerProfessional;}
   const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},preloadPOS(){const target=app;if(!target||target.view!=='home'||!target.allowed('new-bill'))return;const scope=target.scope();const run=()=>{if(app===target&&target.current(scope)&&target.view==='home'&&realDocument?.visibilityState!=='hidden')void target.preloadRoute('new-bill');};if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:1500});else root.setTimeout(run,250);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
   // The open professional queue has its own projection. Refresh it from canonical
   // records even when the Android notification or a Realtime event was missed.
@@ -467,5 +514,5 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
   root.BiteOwnerProfessional=api;
   root.addEventListener?.('popstate',event=>{if(app&&event.state?.biteOwnerProfessional)void app.go(event.state.id,event.state.params||{},{replace:true});});
   root.addEventListener?.('bite:owner-summary',()=>api.refresh());
-  if(typeof module!=='undefined'&&module.exports)module.exports={signature,minorUnits,permission,initialState,businessDay,makeApp};
+  if(typeof module!=='undefined'&&module.exports)module.exports={signature,minorUnits,permission,initialState,businessDay,makeApp,readWorkspacePreference,transientPreferenceFailure};
 })(typeof window!=='undefined'?window:globalThis);

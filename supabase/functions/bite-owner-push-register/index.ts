@@ -1,14 +1,16 @@
+import { webOrigin, rejectOrigin } from "../_shared/bite-web-origin.mjs";
 import { createClient } from "npm:@supabase/supabase-js@2.95.0";
 
-const allowedOrigin="https://gauravjoshi2999.github.io";
-const cors={"Access-Control-Allow-Origin":allowedOrigin,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};
-const respond=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json",...cors}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 Deno.serve(async(req:Request)=>{
+ const configuredOrigin=Deno.env.get("BITE_VERIFIED_PAGES_ORIGIN");
+ const origin=webOrigin(req,configuredOrigin);
+ if(!origin)return rejectOrigin();
+ const cors={"Access-Control-Allow-Origin":origin,"Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info,x-supabase-api-version","Access-Control-Allow-Methods":"POST,OPTIONS","Vary":"Origin"};
+ const respond=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json",...cors}});
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  if(req.method!=="POST")return respond({error:"Method not allowed"},405);
- if(req.headers.get("origin")&&req.headers.get("origin")!==allowedOrigin)return respond({error:"Origin forbidden"},403);
  const bearer=req.headers.get("authorization")||"";
  if(!/^Bearer\s+\S+$/i.test(bearer))return respond({error:"Authentication required"},401);
  const url=Deno.env.get("SUPABASE_URL")||"";

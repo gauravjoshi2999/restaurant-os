@@ -17,7 +17,8 @@ function privateToken(value,base){
  try{
   const here=new URL(base),url=new URL(input);
   if(url.origin!==here.origin||url.username||url.password||url.search)return null;
-  if(!['room-guest.html','customer.html'].some(name=>url.pathname===new URL(name,here).pathname))return null;
+  // Cloudflare Pages canonicalizes .html routes; keep both exact paths valid.
+  if(!['room-guest.html','room-guest','customer.html','customer'].some(name=>url.pathname===new URL(name,here).pathname))return null;
   const route=parseRoute(url.hash);
   return route?.kind==='guest'?route.token:null;
  }catch{return null;}
@@ -28,8 +29,12 @@ function roomUrl(base,room){
 }
 async function verifyEntry(client,room,secret){
  if(!uuid.test(room||'')||!token.test(secret||''))return false;
- const result=await client.rpc('bite_room_guest_entry_v1',{p_room:room.toLowerCase(),p_token:secret});
- return !result.error&&result.data===true;
+ let timer;
+ try{
+  const deadline=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Unable to verify guest access.')),15000);});
+  const result=await Promise.race([client.rpc('bite_room_guest_entry_v1',{p_room:room.toLowerCase(),p_token:secret}),deadline]);
+  return !result.error&&result.data===true;
+ }finally{clearTimeout(timer);}
 }
 const api={parseRoute,privateToken,roomUrl,verifyEntry};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BiteRoomQrEntry=api;

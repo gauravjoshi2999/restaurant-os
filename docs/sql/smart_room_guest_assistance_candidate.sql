@@ -204,11 +204,32 @@ begin
 end $fn$;
 revoke all on function public.bite_guest_service_inbox_v1(uuid) from public,anon,authenticated;
 grant execute on function public.bite_guest_service_inbox_v1(uuid) to authenticated;
-create or replace function public.bite_owner_pro_hotel_workspace(p_property uuid)
-returns jsonb language sql stable security definer set search_path='' as $fn$
- select private.bite_owner_pro_hotel_workspace(p_property)||
- case when private.bite_can(p_property,'hotel_rooms') then jsonb_build_object('guest_service_inbox',public.bite_guest_service_inbox_v1(p_property)) else '{}'::jsonb end
-$fn$;
-revoke all on function public.bite_owner_pro_hotel_workspace(uuid) from public,anon;
-grant execute on function public.bite_owner_pro_hotel_workspace(uuid) to authenticated;
+-- Preserve the active workspace contract in both supported installation orders.
+-- Only extend a known invoker body. Never drop the named-receipt capability.
+do $workspace$
+declare
+ target constant regprocedure := 'public.bite_owner_pro_hotel_workspace(uuid)'::regprocedure;
+ base_body constant text := 'select private.bite_owner_pro_hotel_workspace(p_property)';
+ named_body constant text := base_body || $named$ || jsonb_build_object('named_checkin_receipts',true)$named$;
+ addition constant text := $inbox$ ||
+ case when private.bite_can(p_property,'hotel_rooms') then jsonb_build_object('guest_service_inbox',public.bite_guest_service_inbox_v1(p_property)) else '{}'::jsonb end$inbox$;
+ source_body text;
+ original text;
+ revised text;
+begin
+ select btrim(p.prosrc),pg_get_functiondef(p.oid) into strict source_body,original
+ from pg_proc p join pg_language l on l.oid=p.prolang
+ where p.oid=target and l.lanname='sql' and not p.prosecdef and p.prorettype='jsonb'::regtype;
+ if source_body not in (base_body,named_body)
+    or array_length(string_to_array(original,source_body),1) is distinct from 2
+    or has_function_privilege('anon',target,'execute')
+    or not has_function_privilege('authenticated',target,'execute') then
+  raise exception 'Unrecognized hotel workspace contract';
+ end if;
+ revised:=replace(original,source_body,source_body || addition);
+ execute revised;
+ if pg_get_functiondef(target) is distinct from revised then
+  raise exception 'Hotel workspace extension did not match review';
+ end if;
+end $workspace$;
 commit;
