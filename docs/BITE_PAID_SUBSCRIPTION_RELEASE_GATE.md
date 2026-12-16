@@ -28,3 +28,24 @@ Pause new paid offer sales and disable the dedicated sales switch; leave verifie
 ## Current blocker
 
 The connected tools cannot directly configure Cashfree live Edge secrets or confirm merchant dashboard status. The signed readiness probe requires tested reconciliation deployment. The production payment flow is not yet commercially live.
+
+## Website First — production Pages compatibility candidate
+
+The subscription checkout and verification APIs must retain the existing Owner JWT,
+property pilot allowlist, server quote, provider verification and receipt rules.
+Use the same verified Pages-origin configuration as the existing Owner APIs, never a
+wildcard and never request JSON to select an allowed origin. Keep the legacy host
+and authenticated non-browser path unchanged. An exact Pages host can read subscription
+status and verify an existing attempt without enabling new purchases.
+The new `BITE_SUBSCRIPTION_PAGES_SALES_ENABLED` flag is absent/false by default and
+must be true **in addition to** the original live sales switch and dedicated gateway
+credentials before a Pages checkout may be prepared. This is a host-specific rollout
+hold, not an authentication boundary and not a substitute for the property allowlist.
+Do not enable it based on a successful mock test or an already-indexed website.
+
+Before setting that flag: verify provider merchant configuration/allowed domain,
+valid pilot billing contact and explicit Owner acceptance of a real payment via
+normal Cashfree checkout. Obtain the release gates above for the exact reviewed
+candidate, preserve the existing hotel operations and discard no financial history.
+Rollback: disable the new host flag, preserve verification/reconciliation and the
+legacy host. No change to customer food checkout gates or existing offer prices.
