@@ -1,0 +1,35 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import {createClient} from "npm:@supabase/supabase-js@2.49.8";
+const headers={"content-type":"application/json","cache-control":"no-store","access-control-allow-origin":"https://gauravjoshi2999.github.io","access-control-allow-headers":"authorization, apikey, content-type","access-control-allow-methods":"POST, OPTIONS"};
+const json=(data:unknown,status=200)=>new Response(JSON.stringify(data),{status,headers});
+Deno.serve(async req=>{
+ if(req.method==="OPTIONS")return new Response(null,{status:204,headers});
+ if(req.method!=="POST")return json({error:"Method not allowed"},405);
+ const auth=req.headers.get("authorization")||"";
+ if(!auth.startsWith("Bearer "))return json({error:"Authentication required"},401);
+ const url=Deno.env.get("SUPABASE_URL")!,anon=Deno.env.get("SUPABASE_ANON_KEY")!,service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+ const userClient=createClient(url,anon,{global:{headers:{Authorization:auth}}});
+ const {data:{user},error}=await userClient.auth.getUser();if(error||!user)return json({error:"Invalid session"},401);
+ let payload;try{payload=await req.json()}catch{return json({error:"Invalid JSON"},400)}
+ const id=String(payload?.order_id||"");
+ if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id))return json({error:"Invalid order ID"},400);
+ const admin=createClient(url,service);
+ const {data:order}=await admin.from("orders").select("id,customer_id,is_demo,status").eq("id",id).maybeSingle();
+ if(!order||order.customer_id!==user.id||order.is_demo)return json({error:"Order not found"},404);
+ if(["Cancelled","Rejected"].includes(String(order.status)))return json({error:"Order cancelled; contact support for refund"},409);
+ const {data:fin}=await admin.from("order_financials").select("id,payment_status,customer_payable_amount,currency,is_demo").eq("order_id",id).maybeSingle();
+ if(!fin||fin.is_demo)return json({error:"Payment unavailable"},404);
+ if(fin.payment_status==="paid")return json({status:"paid",verified:true});
+ const app=Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");
+ if(!app||!secret)return json({error:"Provider not configured"},503);
+ const cfId="bite_"+id.replaceAll("-","");
+ const response=await fetch("https://api.cashfree.com/pg/orders/"+encodeURIComponent(cfId),{headers:{"x-api-version":"2023-08-01","x-client-id":app,"x-client-secret":secret}});
+ if(response.status===404)return json({status:"pending",verified:false});
+ if(!response.ok)return json({error:"Provider unavailable"},503);
+ const cf=await response.json();
+ if(cf.order_id!==cfId||cf.order_currency!=="INR"||fin.currency!=="INR"||Math.abs(Number(cf.order_amount)-Number(fin.customer_payable_amount))>0.001)return json({error:"Amount mismatch"},409);
+ if(cf.order_status!=="PAID")return json({status:"pending",verified:false});
+ const {error:ue}=await admin.from("order_financials").update({payment_status:"paid"}).eq("id",fin.id).neq("payment_status","paid");
+ if(ue)return json({error:"Database update failed"},503);
+ return json({status:"paid",verified:true});
+});
