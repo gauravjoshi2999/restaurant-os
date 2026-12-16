@@ -17,8 +17,17 @@ function harness(path,opts={}){
  const storage=opts.storage??new Map(),calls=[],notices=[],timers=[];
  const location={href:'https://biteos.pages.dev'+path};
  const history={replaceState(_,__,route){location.href=new URL(route,location.href).href;}};
- const node=tag=>({tag,children:[],textContent:'',style:{},setAttribute(){},appendChild(n){this.children.push(n);},addEventListener(_,fn){this.click=fn;},remove(){this.removed=true;}});
- const document={createElement:node,body:{appendChild(n){notices.push(n);}},getElementById:()=>null};
+ const elements=new Map();
+ for(const id of ['biteReturnStatusLive','biteReturnStatusLegacy']){
+   const message={textContent:''},button={hidden:true,disabled:false,addEventListener(_,fn){this.click=fn;}};
+   let hidden=true;
+   const notice={children:[message,button],get hidden(){return hidden;},set hidden(v){hidden=v;if(!v&&!notices.includes(this))notices.push(this);}};
+   for(const [key,element] of [[id,notice],[id+'Message',message],[id+'Retry',button]]){
+     assert.ok(html.includes('id="'+key+'"'),'Inline status must exist in the actual document');
+     elements.set(key,element);
+   }
+ }
+ const document={createElement(){throw Error('Never create an additional payment popup');},body:{appendChild(){throw Error('Never append an additional payment popup');}},getElementById:id=>elements.get(id)||null};
  let result=opts.result??{data:{status:'awaiting_payment'}};
  const sb={auth:{getSession:async()=>({data:{session:ctx.activeCustomerId?{user:{id:ctx.activeCustomerId}}:null}})},functions:{invoke:async(slug,arg)=>{
    calls.push([slug,JSON.parse(JSON.stringify(arg))]);
@@ -39,7 +48,7 @@ assert.match(a.notices[0].children[0].textContent,/Sign in/);checks++;
 // Same-origin OAuth navigation (callback query is absent); new document recovers only the reference.
 const b=harness('/restaurant-os/customer',{storage:a.storage,user:'original',result:{data:{status:'activated',order_id:'existing-order'}}});
 await b.flush();
-eq(b.calls,[['bite-live-verify-checkout',{body:{intent_id:uuid}}]]);eq(b.storage.has(live),false);eq(b.notices[0].children[1].removed,true);
+eq(b.calls,[['bite-live-verify-checkout',{body:{intent_id:uuid}}]]);eq(b.storage.has(live),false);eq(b.notices[0].children[1].hidden,true);
 // Same-page login, wrong user or temporary verification error: don't lose ref; manually retry.
 const c=harness('/restaurant-os/customer?cashfree_return=1&order_id='+cf+'&r=keep');
 await c.flush();eq(c.storage.get(legacy),uuid);eq(c.calls.length,0);eq(new URL(c.location.href).search,'?r=keep');
@@ -54,7 +63,7 @@ let resolve;
 const d=harness('/restaurant-os/customer?live_checkout_return='+uuid,{user:'old',result:()=>new Promise(r=>resolve=r)});
 await d.flush();eq(d.calls.length,1);d.ctx.activeCustomerId=null;d.ctx.bitePaymentAccountSequence++;
 resolve({data:{status:'activated',order_id:'existing-order'}});await d.flush();
-eq(d.storage.get(live),uuid);eq(d.notices[0].children[1].removed,undefined);
+eq(d.storage.get(live),uuid);eq(d.notices[0].children[1].hidden,false);
 // Storage disabled: keep reference in URL and allow same-page recovery.
 const e=harness('/restaurant-os/customer?live_checkout_return='+uuid+'&r=keep',{unavailable:true});
 await e.flush();eq(e.calls.length,0);eq(new URL(e.location.href).searchParams.get('live_checkout_return'),uuid);
