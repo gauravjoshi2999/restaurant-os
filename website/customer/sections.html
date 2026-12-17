@@ -1,0 +1,85 @@
+<nav id="bitePlaces" aria-label="Explore Bite" hidden>
+  <a href="/restaurant-os/customer" data-place="food">Food</a>
+  <a href="/stays" data-place="stays">Stays</a>
+  <a href="/business" data-place="business">For business</a>
+  <a href="/about" data-place="about">About us</a>
+  <a href="/contact" data-place="contact">Contact us</a>
+</nav>
+<section id="bitePages" hidden aria-label="Bite">
+  <section data-page="stays" hidden>
+    <header class="bp-hero bp-lake"><div class="bp-kicker">BITE STAYS</div>
+      <h1 tabindex="-1">Find a room in Rajsamand.</h1>
+      <p>Choose dates and guests to see rates from participating hotels.</p>
+    </header>
+    <div id="biteStaySlot">
+      <p id="biteStayOff" role="status">Room search is unavailable right now. Please try again later.</p>
+      <div hidden>%%STAY_CONTROL%%</div>
+    </div>
+  </section>
+  <section data-page="business" hidden>
+    <header class="bp-hero bp-partner">
+      <div class="bp-kicker">BITE FOR BUSINESS</div>
+      <h1 tabindex="-1">From the kitchen<br>to the front desk.</h1>
+      <p>Run your restaurant, hotel or both with one team. Keep orders, room charges and the daily book together.</p>
+      <div class="bp-actions"><a href="/join" data-place="join" class="bp-main">Join Bite</a><a class="bp-quiet" href="/restaurant-os/">Owner login ↗</a></div>
+    </header>
+    <section class="bp-row">
+      <article><h2>Restaurant</h2><p>Manage a menu, take a table or takeaway order and issue the bill at the counter.</p></article>
+      <article><h2>Hotel</h2><p>Review room requests, check guests in and see what is due at checkout.</p></article>
+      <article><h2>Hotel with dining</h2><p>Post a meal to the right guest’s stay and review room and food charges together.</p></article>
+    </section>
+    <section class="bp-strip"><div><h2>Tell us about your business</h2><p>Ask about setup and pricing. Follow the reply in your Bite account.</p></div><a href="/join" data-place="join" class="bp-main">Make an enquiry</a></section>
+  </section>
+  <section data-page="join" class="bp-grid" hidden>
+    <div><div class="bp-kicker">BITE FOR BUSINESS</div><h1 tabindex="-1">Join Bite</h1>
+      <p>Send a private enquiry to the Bite team using your customer account. We’ll reply in Help &amp; Support.</p>
+      <p>Sending a request doesn’t publish your property or start a subscription.</p>
+      <button type="button" data-bite-help class="bp-link">My support requests</button>
+    </div>
+    <div class="bp-paper">
+      <h2>Business enquiry</h2>
+      <div id="bpSignIn"><p>Sign in first so you can track our reply.</p><button type="button" data-bite-login class="bp-main">Sign in to enquire</button></div>
+      <form id="biteJoinForm" hidden autocomplete="off">
+        <fieldset>
+          <label>Business type<select name="businessType"><option>Restaurant</option><option>Hotel</option><option>Hotel with restaurant</option></select></label>
+          <label>Business name<input name="businessName" required minlength="2" maxlength="72" placeholder="Name on your signboard"></label>
+          <label>Town or city<input name="city" required minlength="2" maxlength="64" placeholder="Your location"></label>
+          <label>How can we help?<textarea name="question" required rows="4" minlength="10" maxlength="1600" placeholder="Tell us about your rooms, billing or menu needs."></textarea></label>
+          <small>Leave out passwords, OTPs, ID documents and payment details.</small>
+          <button class="bp-main" type="submit">Send enquiry</button>
+        </fieldset>
+      </form>
+      <div id="bpStatus" role="status" tabindex="-1"></div>
+      <button id="bpAnother" type="button" class="bp-link" hidden>New enquiry</button>
+    </div>
+  </section>
+  <section data-page="contact" class="bp-grid" hidden>
+    <div><div class="bp-kicker">HELP &amp; SUPPORT</div><h1 tabindex="-1">Contact us</h1><p>Send the Bite team a private message. For a specific order, choose the order in the support form.</p>
+      <button type="button" class="bp-main" data-bite-help>Open Help &amp; Support</button></div>
+    <div class="bp-paper"><h2>Already contacted us?</h2><p>Check the status and read replies in My support requests before sending again.</p><button class="bp-link" type="button" data-bite-help>My support requests</button>
+      <h2>Run a restaurant or hotel?</h2><a class="bp-link" href="/join" data-place="join">Send a business enquiry</a></div>
+  </section>
+  <section data-page="about" hidden>
+    <header class="bp-hero bp-partner"><div class="bp-kicker">ABOUT BITE</div><h1 tabindex="-1">Local food.<br>Independent stays.</h1>
+    <p>Bite connects guests in Rajsamand with local kitchens and hotels. The same platform helps the people behind the counter run their day.</p></header>
+    <div class="bp-row"><article><h2>For diners</h2><p>Find a restaurant, check its menu and keep track of orders.</p><a href="/restaurant-os/customer" data-place="food">Explore food</a></article>
+    <article><h2>For travellers</h2><p>Compare available rooms and follow your request through to the hotel’s decision.</p><a href="/stays" data-place="stays">Explore stays</a></article>
+    <article><h2>For local owners</h2><p>Explore daily billing, rooms and guest service for your team.</p><a href="/business" data-place="business">Bite for business</a></article></div>
+    <p>Operated by Gaurav Joshi · Rajsamand, Rajasthan</p>
+  </section>
+  <section data-page="help" class="bp-reading" hidden>
+    <h1 tabindex="-1">Help centre</h1>
+    <details><summary>How can I find a restaurant?</summary><p>Open Food and choose your delivery PIN. Search by restaurant or dish. Service options and availability depend on the restaurant.</p></details>
+    <details><summary>Is my room confirmed?</summary><p>A request is pending until the hotel confirms. Open Stays and check My hotel requests for the latest status. No payment is collected with a request.</p></details>
+    <details><summary>Where can I check a payment?</summary><p>Look in My Orders. If a payment is unclear, avoid paying twice. Open Help &amp; Support and select the related order.</p></details>
+    <details><summary>How do I get my business listed?</summary><p>Send an enquiry from Join Bite. The team will reply in Help &amp; Support. Listing approval is a separate step.</p></details>
+    <a class="bp-main" href="/contact" data-place="contact">Contact us</a>
+  </section>
+  <section data-page="privacy" class="bp-reading" hidden>
+    <h1 tabindex="-1">Privacy &amp; data</h1><h2>When you contact us</h2><p>Your enquiry and the team’s response are stored as a support ticket linked to your Bite account. Authorised platform admins can review it. Your message is not a public listing.</p>
+    <h2>When you look for a room</h2><p>Search uses your dates and guest counts. A booking request shares the details you submit with the selected hotel. Use the secure guest flow for documents, never a support message.</p>
+    <h2>On a shared device</h2><p>Sign out after use. Bite uses browser storage to maintain your session, preferences and cart. The business enquiry form does not save your answers as a local draft.</p>
+    <a href="/contact" data-place="contact">Ask about your data</a>
+  </section>
+  <section data-page="site-map" class="bp-reading" hidden><h1 tabindex="-1">Site map</h1><div id="bpDirectory"></div></section>
+</section>

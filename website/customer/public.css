@@ -1,0 +1,130 @@
+/* Scoped to the website release. QR and native customer screens keep their own layout. */
+.bite-web {--bp-ink:#221d26;--bp-rust:#b73707;--bp-edge:#e8e5e1;--bp-muted:#5a5860;--bp-teal:#006d61}
+.bite-web body {padding-bottom:calc(80px + env(safe-area-inset-bottom))}
+.bite-web body[data-view="website"] .header-location,.bite-web body[data-view="website"] .header .search,
+.bite-web body[data-view="website"] #cartFloating,.bite-web body[data-view="website"] .bite-location-opener,
+.bite-web footer.footer,.bite-web main[hidden],#bitePages[hidden],#bitePages [hidden],#bitePlaces[hidden],#bitePublicFooter[hidden]{display:none!important}
+.bite-web body[data-view="website"] .storefront-header{display:flex!important;justify-content:space-between}
+.bite-web body[data-view="website"] .headright{margin-left:auto}
+#bitePlaces,#bitePages,#bitePublicFooter{width:min(1150px,calc(100% - 48px));margin-inline:auto;color:var(--bp-ink);line-height:1.55}
+#bitePlaces{display:flex;align-items:center;gap:30px;border-bottom:1px solid var(--bp-edge);padding:0;margin-bottom:16px;white-space:nowrap}
+#bitePlaces a{font-size:15px;font-weight:720;color:#55515a;text-decoration:none;padding:16px 2px 13px;border-bottom:3px solid transparent}
+#bitePlaces a:nth-child(4){margin-left:auto}
+#bitePlaces .active,#bitePlaces a:hover{color:var(--bp-rust);border-color:currentColor}
+body[data-place="business"] #bitePlaces .active,body[data-place="join"] #bitePlaces .active{color:var(--bp-teal)}
+#bitePages,#bitePublicFooter,#bitePlaces{font-family:inherit;overflow-wrap:anywhere}
+#bitePages h1,#bitePages h2,#bitePages h3,#bitePages p{margin:0;text-transform:none}
+#bitePages h1{font-size:clamp(36px,4.7vw,63px);line-height:1.05;letter-spacing:-.055em;color:var(--bp-ink);max-width:17ch;margin:14px 0;font-weight:850}
+#bitePages h1:focus{outline:none}
+#bitePages h2{font-size:clamp(20px,2.1vw,25px);line-height:1.2;letter-spacing:-.035em;font-weight:800;color:var(--bp-ink)}
+#bitePages h3{font-size:18px;letter-spacing:-.02em}
+#bitePages p{font-size:16px;color:var(--bp-muted);max-width:57ch;margin:10px 0 16px}
+#bitePages a,#bitePages .bp-link{color:var(--bp-rust);font-weight:730;text-underline-offset:4px}
+#bitePages .bp-link{background:none;min-height:44px;padding:0;border:none;cursor:pointer;font-size:15px}
+#bitePages .bp-hero{border-radius:24px;padding:clamp(30px,5vw,68px);background-size:cover;background-position:center;overflow:hidden}
+#bitePages .bp-hero h1,#bitePages .bp-hero p,#bitePages .bp-hero a{color:white}
+#bitePages .bp-hero p{max-width:46ch;font-size:17px;margin-bottom:0}
+#bitePages .bp-kicker{font-size:12px;letter-spacing:.145em;font-weight:820;color:var(--bp-teal)}
+#bitePages .bp-hero .bp-kicker{color:#a6f8dc}
+#bitePages .bp-partner{--bite-partner-photo:url('@@hospitality.webp@@');background-image:linear-gradient(90deg,#0e2035 0%,#0e2539f7 28%,#10263770 64%,#07142908),var(--bite-partner-photo);background-position:center 43%}
+#bitePages .bp-partner h1{max-width:16ch}
+#bitePages .bp-lake{background-image:linear-gradient(90deg,#261209e8,#3c170770 57%,transparent),url('@@lake.webp@@');background-position:center 55%;padding-bottom:94px}
+#bitePages .bp-lake .bp-kicker{color:#ffd8a1}
+#bitePages .bp-actions{display:flex;align-items:center;flex-wrap:wrap;gap:24px;margin-top:26px}
+#bitePages .bp-actions .bp-quiet{display:inline-flex;align-items:center;min-height:44px}
+#bitePages .bp-main,#bitePages #biteStayBooking button[type="submit"]{display:inline-flex;justify-content:center;align-items:center;min-height:48px;border:none;background:var(--bp-rust);color:white;padding:12px 23px;border-radius:13px;font-weight:760;text-decoration:none;cursor:pointer;font-size:15px}
+#bitePages .bp-partner .bp-main{background:#92f1d1;color:#102538}
+#bitePages .bp-grid .bp-main,#bitePages .bp-strip .bp-main{background:var(--bp-teal)}
+#bitePages .bp-main:hover,#bitePages #biteStayBooking button:hover{filter:brightness(.92)}
+#bitePages .bp-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5%;padding:40px 10px 24px}
+#bitePages .bp-strip{display:flex;align-items:center;justify-content:space-between;background:#eaf8f3;border-radius:18px;gap:18px;padding:30px}
+#bitePages .bp-strip p{margin-bottom:0}
+#bitePages .bp-grid{display:grid;grid-template-columns:1fr 1.12fr;align-items:start;gap:8%;padding:48px 3%}
+#bitePages .bp-grid>div{min-width:0}
+#bitePages .bp-paper,#biteStaySlot{box-shadow:0 9px 40px #18191c0b;border:1px solid var(--bp-edge);border-radius:21px;padding:clamp(20px,3.8vw,40px);background:white}
+#bitePages .bp-paper h2:not(:first-child){margin-top:25px}
+#biteJoinForm fieldset{display:grid;border:none;padding:0;min-width:0;margin:18px 0 0;gap:14px}
+#biteJoinForm label,#biteStayBooking label{display:grid;gap:5px;font-weight:730;font-size:14px;color:var(--bp-ink);min-width:0}
+#biteJoinForm :is(input,select,textarea),#bitePages #biteStayBooking input{display:block;box-sizing:border-box;font:inherit;font-size:16px;font-weight:450;max-width:100%;width:100%;min-width:0;color:var(--bp-ink);min-height:46px;border:1px solid #bebbb6;border-radius:10px;padding:10px;background:#fff}
+#biteJoinForm textarea{resize:vertical}
+#biteJoinForm small{color:var(--bp-muted);font-size:13px}
+#bpStatus:not(:empty){padding:14px;margin-top:14px;border-radius:12px;background:#f4f4ef}
+#bitePages .bp-reading{max-width:740px;margin:48px auto}
+#bitePages .bp-reading h2{margin-top:30px}
+#bitePages .bp-reading details{border-bottom:1px solid var(--bp-edge)}
+#bitePages .bp-reading summary{cursor:pointer;padding:20px 0;font-size:17px;font-weight:720}
+#bitePages .bp-reading .bp-main{margin-top:26px}
+#biteStaySlot{position:relative;width:92%;margin:-54px auto 0}
+#biteStaySlot #biteStayBooking{position:static;width:100%;max-width:none;height:auto;max-height:none;overflow:visible;inset:auto;background:white;border:0;padding:0;outline:none}
+#biteStaySlot #biteStayBooking:not([open]){display:none}
+#biteStaySlot #biteStayBooking p{font-size:15px;margin:6px 0 12px}
+#biteStaySlot .bite-stay-fields{gap:14px}
+#biteStaySlot #biteStayBooking section{border-top:1px solid var(--bp-edge);padding-top:22px;margin-top:25px}
+#biteStaySlot #biteStayBooking article{border-radius:14px;padding:18px;background:#fffaf5}
+#biteStaySlot #biteStayBooking button{font-size:14px}
+#biteStaySlot #biteStayBooking [data-stay-search]{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px;align-items:end;margin:24px 0}
+#biteStaySlot #biteStayBooking [data-stay-search] .bite-stay-fields{grid-template-columns:1.6fr 1.6fr 1fr 1fr;margin:0;min-width:0}
+#bitePublicFooter,#bpDirectory{display:grid;align-items:start;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+#bitePublicFooter{border-top:1px solid var(--bp-edge);margin-top:46px;padding:34px 0 42px}
+#bitePublicFooter small{grid-column:1/-1;color:var(--bp-muted)}
+#bitePublicFooter b,#bpDirectory b{display:block;margin-bottom:8px;font-size:15px}
+#bitePublicFooter a,#bitePages #bpDirectory a{display:block;width:fit-content;padding:8px 0;text-decoration:none;font-size:15px;color:var(--bp-muted);font-weight:500}
+#bitePublicFooter a:hover,#bitePages #bpDirectory a:hover{text-decoration:underline}
+.bite-web #homeView .food-hero{display:block!important;position:relative;min-height:0!important;background:linear-gradient(90deg,#1c0901e8,#37160ba3 48%,#2415090a),url('@@feast.webp@@') center 54% / cover!important;border:0!important;box-shadow:none!important}
+.bite-web #homeView .food-hero-art,.bite-web #homeView .food-hero-notes,.bite-web #homeView .food-hero-stamp{display:none!important}
+.bite-web #homeView .food-hero-copy{padding:clamp(32px,4.7vw,64px);width:100%;max-width:640px}
+.bite-web #homeView .food-hero h1,.bite-web #homeView .food-hero h1 em,.bite-web #homeView .food-hero p{color:white!important;max-width:none}
+.bite-web #homeView .food-hero .food-eyebrow{color:#ffdaaf!important}
+.bite-web #homeView .food-hero h1{font-size:clamp(38px,4.5vw,60px);line-height:1.02;letter-spacing:-.05em;margin:12px 0}
+.bite-web #homeView .food-hero p{font-size:16px;line-height:1.5;margin:0 0 22px}
+.bite-web #homeSearchBtn{background:var(--bp-rust)!important}
+.bite-web #homeBottomNav{grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+.bite-web #homeBottomNav button{padding:4px 1px;min-width:0;flex:1;font-size:clamp(10px,2.85vw,12px);white-space:nowrap}
+.bite-web #homeBottomNav button svg,.bite-web #homeBottomNav button strong{height:22px;width:22px;font-size:20px;line-height:22px}
+.bite-web #homeBottomNav button.active{color:var(--bp-rust);background:#fff1e8}
+.bite-web body:is([data-place=join],[data-place=business]) #homeBottomNav button.active{background:#eaf8f3;color:var(--bp-teal)}
+@media(max-width:900px){
+  #biteStaySlot #biteStayBooking [data-stay-search]{grid-template-columns:minmax(0,1fr)}
+  #biteStaySlot #biteStayBooking [data-stay-search] .bite-stay-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #bitePages .bp-grid{gap:4%;padding:30px 0}
+  #bitePages .bp-partner{background-image:linear-gradient(90deg,#0e2035fa,#102637b8 80%),var(--bite-partner-photo)}
+}
+@media(max-width:760px){
+  #bitePlaces,#bitePages,#bitePublicFooter{width:calc(100% - 28px)}
+  #bitePlaces{gap:15px;overflow-x:auto;margin-bottom:12px;scrollbar-width:none}
+  #bitePlaces a{padding:10px 1px;font-size:13px}
+  #bitePlaces a:nth-child(4){margin-left:0}
+  #bitePages .bp-hero{padding:30px 20px;border-radius:18px}
+  #bitePages .bp-hero h1,#bitePages h1{font-size:clamp(32px,8.6vw,44px)}
+  #bitePages .bp-hero p,#bitePages p{font-size:15px}
+  #bitePages .bp-lake{padding-bottom:68px}
+  #bitePages .bp-row,#bitePages .bp-grid{grid-template-columns:minmax(0,1fr);gap:22px;padding:24px 2px}
+  #bitePages .bp-strip{padding:20px;display:grid}
+  #bitePages .bp-row p{margin-bottom:0}
+  #biteStaySlot{margin:-44px auto 0;width:96%;padding:15px 12px}
+  #biteStaySlot #biteStayBooking input{font-size:14px;padding:7px 5px}
+  #biteStaySlot .bite-stay-fields{gap:8px}
+  #biteStaySlot #biteStayBooking .bite-stay-heading{flex-wrap:wrap}
+  #biteStaySlot #biteStayBooking [data-stay-search]{margin:16px 0}
+  #bitePublicFooter,#bpDirectory{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+  #bitePublicFooter a,#bitePages #bpDirectory a{padding:10px 0;font-size:14px}
+  .bite-web #homeView .food-hero-copy{padding:26px 16px}
+  .bite-web #homeView .food-hero p{font-size:14px;margin-bottom:16px}
+  .bite-web #homeView .food-hero h1{font-size:36px}
+  .bite-web #homeView .food-hero{background-position:62% center!important}
+  .bite-web #homeView .home-searchrow input{font-size:14px;min-width:0}
+}
+@media(max-width:375px){
+  #bitePlaces{gap:12px}
+  #bitePlaces a{font-size:12px}
+  #biteStaySlot #biteStayBooking input[type=date]{font-size:12px}
+}
+@media(max-width:760px){
+  .bite-web #homeView .bite-search-container{order:5;margin:0;width:100%}
+  #bitePlaces{justify-content:space-between;gap:6px}
+  #bitePlaces a{min-height:44px;padding:11px 0 9px}
+}
+@media(max-width:355px){
+  #bitePlaces a{letter-spacing:-.25px}
+  #bitePlaces{width:calc(100% - 20px)}
+}
