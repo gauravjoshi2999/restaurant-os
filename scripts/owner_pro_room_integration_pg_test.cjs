@@ -73,11 +73,11 @@ async function main(){
  const p=(await q('select p.* from public.bite_properties p join public.bite_property_outlets o on o.property_id=p.id where o.restaurant_id=$1',[rid]))[0];assert(p,'canonical outlet backfill must exist');const pid=p.id;
  await admin("select set_config('bite.smart_room_property',$1,true)",[pid]);
  await admin(read('docs/sql/smart_room_property_scope.sql'));
- const otherProperty=randomUUID();
- await admin("select set_config('bite.smart_room_property',$1,true)",[otherProperty]);
- await rejected('P090 deployment scope cannot be changed by a caller setting',()=>rpc('bite_room_guest_issue_v1',[otherProperty,randomUUID()]),/Smart Room permission denied/);
- await rejected('P090 other hotel cannot access manual quoting',()=>rpc('bite_guest_food_manual_menu_v1',[otherProperty,randomUUID()]),/Smart Room permission denied/);
- await rejected('P090 other hotel cannot submit manual assistance',()=>rpc('bite_guest_assistance_manual_v1',[otherProperty,randomUUID(),randomUUID(),'water','']),/Smart Room permission denied/);
+ const nonEnabledProperty=randomUUID();
+ await admin("select set_config('bite.smart_room_property',$1,true)",[nonEnabledProperty]);
+ await rejected('P090 deployment scope cannot be changed by a caller setting',()=>rpc('bite_room_guest_issue_v1',[nonEnabledProperty,randomUUID()]),/Smart Room permission denied/);
+ await rejected('P090 other hotel cannot access manual quoting',()=>rpc('bite_guest_food_manual_menu_v1',[nonEnabledProperty,randomUUID()]),/Smart Room permission denied/);
+ await rejected('P090 other hotel cannot submit manual assistance',()=>rpc('bite_guest_assistance_manual_v1',[nonEnabledProperty,randomUUID(),randomUUID(),'water','']),/Smart Room permission denied/);
  await rpc('bite_property_command',[pid,'config',{name:p.name,business_type:'hybrid',address:p.address,phone:p.phone,capabilities:['hotel_rooms','reservations','guest_register','folios','hotel_incidentals','housekeeping','room_service','charge_to_room','restaurant_pos','restaurant_menu','dine_in','takeaway','online_food_orders','inventory','staff_management','expenses','reporting'],tax_profile:p.tax_profile},randomUUID()]);
  const room=(await rpc('bite_property_command',[pid,'room_save',{number:'701',room_type:'Synthetic integration room',floor:'7',nightly_rate:1000,adults:2,children:1},randomUUID()])).id;
  const guest=(await rpc('bite_property_command',[pid,'guest_save',{full_name:'Synthetic integration guest',phone:'7777777771',address:'Synthetic address',country:'India'},randomUUID()])).id;
