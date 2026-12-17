@@ -6,7 +6,7 @@ import subprocess
 import re
 import tempfile
 
-FILES = ("customer.html", "index.html", "delivery.html")
+FILES = ("customer.html", "index.html", "delivery.html", "room-qr-card.html", "room-guest.html")
 
 class Scripts(HTMLParser):
     def __init__(self):
