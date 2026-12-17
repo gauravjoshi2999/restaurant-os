@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src '%%SCRIPT%%'; style-src '%%STYLE%%'">
+<title>Continue to Bite</title>
+<script>
+(() => {
+  // The fallback never creates a client, chooses a role from a token, fetches
+  // remote resources or forwards arbitrary parameters. Preserve the existing
+  // provider's implicit owner invitation and unscoped reset links only.
+  const f = new URLSearchParams(location.hash.slice(1));
+  const clean = !location.search && !f.has('error') && !f.has('error_code');
+  history.replaceState(null,'','/auth-return');
+  if (location.origin !== 'https://biteos.pages.dev' || !clean ||
+      !['invite','recovery'].includes(f.get('type')) || !f.get('access_token') ||
+      !f.get('refresh_token') || f.get('token_type') !== 'bearer') return;
+  const allowed = new URLSearchParams();
+  for (const key of ['access_token','refresh_token','expires_in','expires_at','token_type','type']) {
+    if (f.getAll(key).length>1) return;
+    if (f.has(key)) allowed.set(key,f.get(key));
+  }
+  location.replace('/restaurant-os/#'+allowed.toString());
+})();
+</script>
+<style>
+*{box-sizing:border-box}body{margin:0;display:grid;place-items:center;min-height:100svh;background:#fff9f4;color:#2a2019;font:16px/1.55 system-ui,sans-serif;padding:20px}
+main{background:white;border:1px solid #eddfd4;border-radius:24px;padding:clamp(22px,5vw,44px);width:min(100%,448px);box-shadow:0 16px 54px #4820050c}
+b{color:#bd400a;font-size:30px;letter-spacing:-1.6px}h1{font-size:1.68rem;line-height:1.2;margin:20px 0 8px}p{margin:0 0 24px;color:#614e43}
+a{display:block;padding:12px;border-radius:14px;text-decoration:none;font-weight:650;text-align:center;background:#be400a;color:#fff;margin-top:10px}
+a+a{background:#fff3e8;color:#853209}a:focus-visible{outline:3px solid #173b83;outline-offset:3px}
+</style>
+</head>
+<body><main><b>Bite</b><h1>Continue to Bite</h1><p>Choose where you want to sign in. If you were resetting your password, request a fresh link from that sign-in screen.</p>
+<a href="/restaurant-os/customer">Customer sign in</a><a href="/restaurant-os/">Owner &amp; staff sign in</a></main></body></html>
