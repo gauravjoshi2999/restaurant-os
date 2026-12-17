@@ -4,7 +4,7 @@ require('../assets/owner-hospitality.js');
 const helpers=globalThis.BiteHospitality;
 const fixture=require('./fixtures/owner_pro_hotel_data.json');
 test('professional group booking uses exact package allocation and canonical server review',async()=>{
- const h=harness(structuredClone(fixture));h.root.BiteHospitality=helpers;
+ const h=harness({...structuredClone(fixture),manual_ota_reference:true});h.root.BiteHospitality=helpers;
  await h.module.load(h.A.scope());
  const rooms=h.A.s.hotel.rooms.filter(r=>r.condition!=='blocked').slice(0,3);
  assert.equal(rooms.length,3);

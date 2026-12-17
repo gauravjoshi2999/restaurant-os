@@ -18,6 +18,12 @@ const fixturePath=path.join(__dirname,'fixtures/owner_pro_hotel_data.json');if(f
  const unchanged=h.A.s.hotel.stays.find(stay=>stay.status==='inhouse');
  assert(unchanged,'fixture must include an occupied stay');
  await h.A.actions['h-booking-new']({});
+ assert.doesNotMatch(h.A.dialog.body,/external_booking|bookingReference/);
+ await h.A.actions['h-group-booking-new']({});
+ assert.doesNotMatch(h.A.dialog.body,/external_booking|bookingReference/);
+ await assert.rejects(()=>h.A.forms['h-group-booking-save']({name:'Synthetic QA Guest',phone:'9876543210',city:'Synthetic address',country:'India',arrival:'2026-12-10',departure:'2026-12-12',arrivalTime:'12:00',departureTime:'11:00',source:'external_booking',bookingReference:'Synthetic OTA'}),/booking source|बुकिंग का स्रोत/);
+ h=harness({...fixture,manual_ota_reference:true});await h.module.load(h.A.scope());
+ await h.A.actions['h-booking-new']({});
  assert.match(h.A.dialog.body,/external_booking/);
  await h.A.actions['h-group-booking-new']({});
  assert.match(h.A.dialog.body,/external_booking/);
