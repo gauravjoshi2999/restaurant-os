@@ -14,3 +14,16 @@
 #exit{font-size:30px;width:36px}#workspace input{display:block;font:inherit;width:100%;padding:11px;border:1px solid #cccac6;border-radius:9px;margin:6px 0 14px}#workspace label{font-weight:600;font-size:15px}#workspace select,#workspace input{font-weight:400;font-size:16px}#workspace p{margin-bottom:15px}#ask,.existing,#restart{width:100%;font-size:15px;padding:12px 0}#ask{color:#c33b07}#restart{margin-top:12px}#property{overflow-wrap:anywhere}.existing{border-top:1px solid var(--line)}#practiceBody>.outline{margin:0 0 14px}#workspace{max-height:90dvh}
 @media(max-width:760px){nav .start{display:inline-flex;font-size:13px;padding:10px}nav{gap:10px}.login{font-size:13px}.login i{display:none}}
 @media(max-width:370px){nav .start{display:none}}
+
+/* Practice counter uses the public entry palette, never Owner styles. */
+#practiceControls label{display:block;font-weight:600;margin-top:10px}
+#practiceSearch{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid #c7c6c2;margin:7px 0 10px}
+.practice-menu{max-height:230px;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:0 10px}
+.practice-item{padding:9px 0;border-bottom:1px solid var(--line)}
+.practice-item:last-child{border:0}
+.practice-item small{margin:0}
+.practice-item .qty{gap:7px;flex-shrink:0}
+.practice-item .qty button{width:36px;height:36px}
+.practice-cart,.practice-ticket{margin-top:15px;padding:13px;border-radius:12px;background:#fff7ef}
+#practiceBack{margin-top:12px;width:100%}
+dialog{max-height:90dvh;overflow:auto}
