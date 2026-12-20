@@ -1,4 +1,4 @@
-"""Overlay only public entry pages on the verified Smart Room release."""
+"""Build the public entry and complete the verified Smart Room asset directory."""
 import base64
 import hashlib
 import json
@@ -20,6 +20,22 @@ def extract(pattern, source):
     return match
 
 
+def restore_owner_styles(files, desk):
+    # owner-pro-core resolves shadow styles relative to document.currentScript.
+    # The previous overlay moved the JS alone. Ordinary host styles do not cross
+    # the shadow boundary. Package the original styles alongside the exact core.
+    folder = extract(r'<script src="[.]/(__bite_release/[a-f0-9]{40}/assets/)owner-pro-core[.]js(?:[?][^"]*)?"', desk)
+    dest = 'restaurant-os/' + folder
+    core = files[dest + 'owner-pro-core.js'].decode()
+    styles = set(re.findall(r"['\"](owner-pro(?:-[a-z0-9-]+)?[.]css)['\"]", core))
+    if 'owner-pro.css' not in styles:
+        raise ValueError('Owner shadow style dependencies missing')
+    for name in sorted(styles):
+        source = files['restaurant-os/assets/' + name]
+        if not source.strip() or files.setdefault(dest + name, source) != source:
+            raise ValueError('Unexpected owner stylesheet ' + name)
+
+
 def build(src, revision, output):
     if hashlib.sha256(Path(src).read_bytes()).hexdigest() != BASE or not re.fullmatch('[0-9a-f]{40}', revision):
         raise ValueError('Expected verified Smart Room package and full source revision')
@@ -28,6 +44,7 @@ def build(src, revision, output):
     if json.loads(files['restaurant-os/bite-deploy-version.json'])['sha'] != PREVIOUS:
         raise ValueError('Unexpected dashboard revision')
     desk = files['restaurant-os/index.html'].decode()
+    restore_owner_styles(files, desk)
     url = extract(r"const SUPABASE_URL='(https://wedbgpybbgsszcmffoha[.]supabase[.]co)';", desk)
     key = extract(r"const SUPABASE_KEY='(sb_publishable_[a-zA-Z0-9_-]+)';", desk)
     tag = extract(r'(<meta name="google-site-verification" content="[^"]+">)', files['index.html'].decode())
