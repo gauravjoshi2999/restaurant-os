@@ -19,7 +19,7 @@ begin
    perform set_config('request.jwt.claim.role','authenticated',true);
    doc:=jsonb_build_object('name','Fixture','type',kind,'owner','Fixture','city','Test','address','Test address','phone','9000000000',
        'rooms',case when kind='restaurant' then '[]' else '[{"number":"101","type":"Standard","rate":1400,"adults":2,"children":0}]' end::jsonb,
-       'menu',case when kind='hotel' then '[]' else '[{"name":"Tea","price":20,"diet":"veg"}]' end::jsonb,
+       'menu',case when kind='hotel' then '[]' else '[{"name":"Tea","price":20,"diet":"veg"},{"name":"Omelette","price":55,"diet":"egg"},{"name":"Chicken","price":240,"diet":"nonveg"}]' end::jsonb,
        'tables',case when kind='hotel' then 0 else 2 end);
    begin perform public.bite_start_owner_v1(actor,reference,doc);raise exception 'unverified accepted';
    exception when insufficient_privilege then null;end;
@@ -45,6 +45,7 @@ begin
      select restaurant_id into strict outlet from public.bite_outlet_applications where property_id=pid;
      if (select count(*) from public.restaurant_tables where restaurant_id=outlet)<>2
        or not exists(select 1 from public.menu_items where restaurant_id=outlet and not owner_online and not owner_qr and price=20)
+       or (select count(*) from public.menu_items where restaurant_id=outlet and dietary_type in ('egg','nonveg') and not is_vegetarian)<>2
        or not exists(select 1 from public.restaurants where id=outlet and not is_published and onboarding_status='pending')
        then raise exception 'private application failed';end if;
      begin

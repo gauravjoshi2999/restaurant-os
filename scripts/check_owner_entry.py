@@ -143,7 +143,7 @@ def run(base, candidate):
                 fill('menu','Tea, 25, veg\nTea, 30, veg')
                 submit()
                 expect(loc('#result')).to_contain_text('row 2')
-                fill('menu','Tea, 25, veg\nOmelette\t55\tegg')
+                fill('menu','Tea, 25, veg\nOmelette\t55\tegg\nChicken, 240, non-veg')
             width_ok()
             submit()
             expect(loc('h1')).to_have_text('Review and confirm')
@@ -166,7 +166,9 @@ def run(base, candidate):
             setup = call['p_setup']
             assert call['p_actor']=='owner1' and setup['type']==kind
             assert len(setup['rooms']) == (0 if kind=='restaurant' else 2)
-            assert len(setup['menu']) == (0 if kind=='hotel' else 2)
+            assert len(setup['menu']) == (0 if kind=='hotel' else 3)
+            if kind!='hotel':
+                assert setup['menu'][-1]['diet']=='nonveg'
             assert not js('localStorage.length')
         browser.close()
     assert not failures, failures

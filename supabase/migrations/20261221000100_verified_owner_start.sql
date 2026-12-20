@@ -89,7 +89,7 @@ begin
        jsonb_typeof(d->'name') is distinct from 'string'
        or coalesce(length(btrim(d->>'name')),0) not between 1 and 100
        or coalesce(d->>'price','') !~ '^[1-9][0-9]{0,5}([.][0-9]{1,2})?$'
-       or coalesce(d->>'diet','') not in ('veg','non_veg','egg'))
+       or coalesce(d->>'diet','') not in ('veg','nonveg','egg'))
      or exists(select 1 from jsonb_array_elements(dishes) d group by lower(btrim(d->>'name')) having count(*)>1) then
     raise exception 'Invalid setup rows or duplicate room or menu' using errcode='22023';
   end if;

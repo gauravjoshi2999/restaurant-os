@@ -22,6 +22,9 @@ alter table auth.users add column role text, add column aud text, add column ema
 create function auth.role() returns text language sql stable as $$select current_setting('request.jwt.claim.role',true)$$;
 alter table public.menu_categories alter column id set default gen_random_uuid(),add column name text,add column is_active boolean;
 alter table public.menu_items alter column id set default gen_random_uuid(), add column category_id uuid references public.menu_categories,add column name text,add column price numeric,add column dietary_type text,add column is_vegetarian boolean,add column is_available boolean,add column owner_pos boolean,add column owner_qr boolean,add column owner_online boolean,add column owner_room boolean,add column sort_order int;
+alter table public.menu_items add check (
+ (dietary_type='veg' and is_vegetarian) or (dietary_type in ('egg','nonveg') and not is_vegetarian)
+);
 create table public.restaurant_tables(restaurant_id uuid references public.restaurants,table_name text,sort_order integer,created_by uuid);
 \ir ../supabase/migrations/20261221000100_verified_owner_start.sql
 \ir owner_start_fixture.sql

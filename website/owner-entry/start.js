@@ -41,7 +41,7 @@
  function menuFields(){
    return '<h2>'+hi('Restaurant application','रेस्टोरेंट आवेदन')+'</h2>'+info(hi('Only your application is created. POS requires approval. You can also add tables and items later.','केवल आवेदन बनेगा। POS के लिए मंज़ूरी ज़रूरी है। टेबल और आइटम बाद में भी जोड़ सकते हैं।'))+
    inp('tables',hi('Number of tables','टेबल की संख्या'),'required type="number" min="0" max="150" inputmode="numeric"')+
-   '<label class="field">'+hi('Paste menu (optional)','मेन्यू पेस्ट करें (वैकल्पिक)')+'<textarea rows="5" name="menu" maxlength="25000" placeholder="Tea, 20, veg&#10;Egg curry, 150, egg">'+esc(state.menu)+'</textarea><small>'+hi('Up to 250 rows. Name, price and veg / egg / non_veg. Use commas or spreadsheet tabs.','250 लाइन तक। नाम, कीमत और veg / egg / non_veg को कॉमा या टैब से अलग करें।')+'</small></label>';
+   '<label class="field">'+hi('Paste menu (optional)','मेन्यू पेस्ट करें (वैकल्पिक)')+'<textarea rows="5" name="menu" maxlength="25000" placeholder="Tea, 20, veg&#10;Egg curry, 150, egg">'+esc(state.menu)+'</textarea><small>'+hi('Up to 250 rows. Name, price and veg / egg / nonveg. Use commas or spreadsheet tabs.','250 लाइन तक। नाम, कीमत और veg / egg / nonveg को कॉमा या टैब से अलग करें।')+'</small></label>';
  }
  function formBody(){
    switch(screen){
@@ -60,7 +60,7 @@
    case 'profile':return header(hi('Your business','आपका बिज़नेस'),hi('One private workspace for your first property.','अपनी पहली प्रॉपर्टी के लिए एक निजी डैशबोर्ड।'))+
      '<div class="choice">'+Object.entries(kindLabels()).map(([k,v])=>'<label><input type="radio" name="kind" value="'+k+'" '+(k===state.kind?'checked':'')+'>'+v+'</label>').join('')+'</div>'+
      text('owner',hi('Owner name','मालिक का नाम'),80)+text('name',hi('Business name','बिज़नेस का नाम'),100)+
-     duo(inp('phone',hi('Contact mobile','मोबाइल नंबर'),'required type="tel" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 digits" inputmode="tel"'),text('city',hi('City','शहर'),80))+
+     duo(inp('phone',hi('Contact mobile','मोबाइल नंबर'),'required type="tel" autocomplete="tel-national" pattern="[6-9][0-9]{9}" maxlength="10" placeholder="10 digits" inputmode="tel"'),text('city',hi('City','शहर'),80))+
      inp('address',hi('Business address','बिज़नेस का पता'),'required minlength="3" maxlength="300"')+submit(hi('Continue','आगे बढ़ें'));
    case 'inventory':return header(esc(state.name),hi('Add only real business details. You can finish inventory later.','सिर्फ़ सही जानकारी भरें। बाकी सेटअप बाद में कर सकते हैं।'))+
      (hotel()?'<h2>'+hi('Rooms & rates','कमरे और किराया')+'</h2><small>'+hi('Up to 15 rooms. Add rooms of the same type and rate together.','अधिकतम 15 कमरे। एक जैसे किराये और प्रकार के कमरे साथ जोड़ें।')+'</small><div id="rows">'+state.groups.map(group).join('')+'</div>'+btn('add',hi('+ Add room type','+ कमरे का प्रकार जोड़ें'),'outline'):'')+
@@ -110,8 +110,9 @@
    if(food())for(const [row,raw] of state.menu.split(/\r?\n/).entries()){
      if(!raw.trim())continue;
      const parts=raw.split(raw.includes('\t')?'\t':',').map(s=>s.trim());
-     const [name,price,diet]=parts,k=name.toLowerCase();
-     if(parts.length!==3||!name||name.length>100||names.has(k)||!/^[1-9]\d{0,5}(\.\d{1,2})?$/.test(price)||!['veg','non_veg','egg'].includes(diet)||menu.length>=250)throw Error(hi('Check menu row ','मेन्यू लाइन जाँचें ')+(row+1));
+     const [name,price,group]=parts,k=name.toLowerCase();
+     const diet=(group||'').toLowerCase().replace(/[-_ ]/g,'');
+     if(parts.length!==3||!name||name.length>100||names.has(k)||!/^[1-9]\d{0,5}(\.\d{1,2})?$/.test(price)||!['veg','nonveg','egg'].includes(diet)||menu.length>=250)throw Error(hi('Check menu row ','मेन्यू लाइन जाँचें ')+(row+1));
      menu.push({name,price:Number(price),diet});names.add(k);
    }
    const {name,owner,phone,city,address}=state;
