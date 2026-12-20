@@ -1,5 +1,13 @@
 # Bite master completion tracker
 
+## 21 December 2026 — Owner self-service entry, release candidate
+
+- Keep the current owner workspace, admin, Smart Room, existing customer links and checkout holds. The public entry at / is business software. /start uses verified owner auth and the existing owner session. Pending restaurant applications cannot issue orders. Private hotel trials use the existing 30-day meter. Paid activation, public listing and new payment operations are out of scope.
+- Review against main 2bf98a3a and the live Smart Room web package 171db8b4. Verified all eight disposable PostgreSQL fixture dependencies against main. A staging-only pre-approval rule prevented the earlier staging simulation. No staging rule was changed. The independent PostgreSQL 16 transaction passed hotel, hybrid, restaurant, wrong identity, unverified email, duplicate, staff, pending and approved order checks, with rollback. It uses a reduced schema.
+- Offline Chromium passed at 320, 360, 390, 430, 768 and 1366 px with intercepted auth and database calls. Verified lost-response recovery, existing access, blocked admin, signup return, enquiry handoff and unchanged bytes under restaurant-os/. No production signup, financial test or message sent. These results do not attest hosted email delivery or deployment.
+- Reproduce on a fresh disposable cluster with psql -d bite_owner_start_qa -f scripts/owner_start_pg_test.sql. Build with python scripts/build_owner_entry.py BASE_ZIP FULL_REVISION NEW_ZIP and run python scripts/check_owner_entry.py BASE_ZIP NEW_ZIP. Reuse only the pinned Smart Room package. Verify the existing Cloudflare rollback deployment and reviewed backend before releasing the entry page. Confirm /owner-entry/version.json independently from the unchanged dashboard version.
+- Release pending protected checks, normal merge, backend rollout and Cloudflare verification. Roll back the public entry to the previous deployment if necessary, revoke authenticated execution of the new registration function to stop signups, and preserve existing records and the pending order guard.
+
 ## 5 December 2026 — Main compatibility integration and scoped hotel invoice guard
 
 - Requested [47498102578](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47498102578), [47498180502](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47498180502), and tracker 9f7657a [47498205738](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/47498205738): latest observation each 21/22 jobs successful, static running, zero failed jobs. Do not infer final CI.
