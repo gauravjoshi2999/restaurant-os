@@ -1,0 +1,62 @@
+*{box-sizing:border-box}
+:root{--ink:#182b28;--muted:#53635f;--line:#dee5df;--warm:#fff5ec;--accent:#b0370b;--brand:#ee5017}
+body{font:16px/1.65 Arial,sans-serif;color:var(--ink);margin:0;overflow-wrap:anywhere}
+.wrap{width:min(91%,1080px);margin:auto}
+a{color:var(--accent);text-underline-offset:3px;text-decoration-thickness:1px}
+a:hover{text-decoration-thickness:2px}
+a:focus-visible{outline:3px solid #15665a;outline-offset:4px}
+.skip{position:fixed;top:-110px;background:white;padding:10px;z-index:5}
+.skip:focus{top:10px;left:12px}
+.bar,footer .wrap,.contact{display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+.bar{min-height:74px}.bar a,nav a,.contact a,footer a{text-decoration:none;font-weight:600}
+.bar a:hover,footer a:hover,nav a:hover{text-decoration:underline}
+.bar .brand{margin-right:auto;color:var(--brand);font:bold 47px/.95 Arial,sans-serif;letter-spacing:-4px;padding:0 5px 6px 0}
+.brand span, .home{color:var(--ink)}.home,.login{font-size:15px}
+.login{border:1px solid #cfd9d4;padding:8px 16px;border-radius:10px;color:var(--ink)}
+.mast{background:var(--warm);border-block:1px solid #f5e5d7;padding:46px 0 38px}
+.eyebrow{display:flex;align-items:center;gap:12px;font-size:12px;letter-spacing:1.55px;font-weight:700;color:var(--accent);text-transform:uppercase}
+.eyebrow span{color:#bd886d}
+h1,h2,p,ul,ol,dl,dd{margin:0}
+h1{font-size:clamp(34px,5vw,58px);line-height:1.09;letter-spacing:-.046em;margin:15px 0 13px;text-wrap:balance}
+.mast p{color:#44534e;max-width:720px;font-size:18px;line-height:1.55}
+.date{display:block;color:#665d54;font-size:14px;margin-top:18px}
+.layout{display:grid;grid-template-columns:270px minmax(0,1fr);align-items:start;gap:clamp(32px,6vw,84px);padding:44px 0 64px}
+nav{position:sticky;top:24px;border:1px solid var(--line);border-radius:16px;padding:10px;background:white}
+nav b{display:block;padding:12px 14px;color:var(--muted);font-size:14px}
+nav a{color:#46554f;display:block;padding:11px 14px;border-radius:9px;font-size:15px;line-height:1.45}
+nav a[aria-current]{background:#fff0e4;color:#a02e04}
+article{min-width:0;color:#3b4c47;max-width:720px}
+article h2{font-size:23px;line-height:1.28;letter-spacing:-.025em;color:var(--ink);margin-bottom:10px;text-wrap:balance}
+article h2:not(:first-child){margin-top:30px}
+article p+p,article ul,article ol{margin-top:10px}
+li+li{margin-top:9px}li::marker{color:var(--accent);font-weight:bold}ul,ol{padding-left:23px}
+article strong{color:var(--ink)}
+.note,.contact{border-radius:15px;padding:20px 24px}
+.note{background:#eff7f3;color:#254e42;border-left:4px solid #277456;margin-bottom:28px}
+.note p{margin-top:5px}
+dl{display:grid;grid-template-columns:minmax(110px,1fr) minmax(0,2.1fr);margin:14px 0 22px;border-top:1px solid var(--line)}
+dt,dd{padding:13px 0;border-bottom:1px solid var(--line)}
+dt{padding-right:14px;color:var(--muted);font-weight:600}
+dd{color:var(--ink)}
+.contact{margin-top:34px;justify-content:space-between;background:#153c33;color:white;gap:15px}
+.contact h2{color:white;font-size:20px;margin-bottom:4px}.contact p{color:#e1eee8;font-size:15px}
+.contact a{color:#153c33;background:#fff;padding:10px 14px;border-radius:9px;font-size:15px}
+.contact a:hover{background:#fff0e4}.contact a:focus-visible{outline-color:white}
+.top{display:inline-block;margin-top:22px;font-size:14px}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--muted);padding:25px 0}
+footer span{margin-right:auto}footer a{color:#304940}
+@media(max-width:840px){
+.layout{display:flex;flex-direction:column;padding:22px 0 40px;gap:28px}
+nav{position:static;width:100%;display:flex;flex-wrap:wrap;column-gap:4px;padding:0;border:0}
+nav b{display:none}nav a{padding:11px 10px;font-size:14px}
+article{max-width:100%;width:100%}.mast{padding:30px 0 26px}
+}
+@media(max-width:540px){
+.wrap{width:89%}.bar{gap:14px;min-height:63px}.bar .brand{font-size:38px}
+.login,.home{font-size:14px}.login{padding:8px 10px}.eyebrow{font-size:10px;letter-spacing:1.08px;gap:7px}
+h1{font-size:34px}.mast p{font-size:16px}.date{font-size:13px}
+article h2{font-size:21px}.contact,.note{padding:17px}
+footer .wrap{gap:12px 18px}footer span{width:100%}footer a{padding-block:6px}
+dl{display:block}dt{padding:10px 0 0;font-size:14px;border:0}dd{padding:3px 0 11px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:3px}nav a{display:flex;align-items:center;padding:9px 8px;min-height:44px}
+}

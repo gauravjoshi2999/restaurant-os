@@ -164,6 +164,7 @@ jobs:
         run: |
           python scripts/check_practice_pos.py
           python scripts/check_menu_file_import.py
+          python scripts/check_owner_policies.py
           python scripts/owner_pro_browser_ci.py
           python scripts/owner_menu_editor_browser.py
           python scripts/food_types_browser.py
