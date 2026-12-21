@@ -1,5 +1,11 @@
 # Bite master completion tracker
 
+## 21 December 2026 — Spreadsheet menu import (candidate, dependent on #500)
+
+- Existing setup accepts up to 250 pasted rows, and issued POS, receipt/PDF, khata, inventory/recipes and draft workflows already exist in the pinned production package. A direct file-selection workflow is absent from Owner entry. Do not rebuild these existing modules or modify Owner Dashboard.
+- Add optional UTF-8 CSV/TSV selection to existing restaurant/hybrid setup. Shared parser preserves existing registration shape and limits, rejects duplicate names, invalid prices/diet, excessive rows/characters and wrong extension/size, supports BOM, optional name/price/diet header and quoted fields. Import affects the local menu draft only, checks that the input and draft are still current, and never automatically submits an application. No new dependency, service, database migration, payment or upload.
+- Local isolated Chromium at 320px PASS: BOM/header, escaped quotes, commas, TSV, invalid/duplicate/251-row/extension rejection preserving original draft, language toggle, review, no registration writes or session storage. Exact-head PR QA and pinned package comparison required before release. Existing approvals/checkout holds remain unchanged. This is not an import into an existing restaurant dashboard or support for binary XLSX.
+
 ## 21 December 2026 — Competitor-informed public practice counter (candidate)
 
 - Current Main e95a6c80 (#499), [QA 50696330370](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50696330370) verified 22/22 success without rerunning. The previous entry release already has verified-owner setup, room/menu paste, private hotel trial, restaurant application, pricing, three guided demos, and a protected Owner dashboard. Do not rebuild these or change the release holds.

@@ -41,6 +41,7 @@
  function menuFields(){
    return '<h2>'+hi('Restaurant application','रेस्टोरेंट आवेदन')+'</h2>'+info(hi('Only your application is created. POS requires approval. You can also add tables and items later.','केवल आवेदन बनेगा। POS के लिए मंज़ूरी ज़रूरी है। टेबल और आइटम बाद में भी जोड़ सकते हैं।'))+
    inp('tables',hi('Number of tables','टेबल की संख्या'),'required type="number" min="0" max="150" inputmode="numeric"')+
+   '<label class="field">'+hi('Import CSV / TSV (optional)','CSV / TSV फ़ाइल से मेन्यू जोड़ें (वैकल्पिक)')+'<input id="menuFile" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"><small>'+hi('Choose a spreadsheet exported as UTF-8 CSV or TSV. Valid rows replace the menu draft below; review them before submitting.','स्प्रेडशीट को UTF-8 CSV या TSV में सेव करें। सही लाइनें नीचे के मेन्यू ड्राफ्ट को बदलेंगी; जमा करने से पहले जाँचें।')+'</small></label>'+
    '<label class="field">'+hi('Paste menu (optional)','मेन्यू पेस्ट करें (वैकल्पिक)')+'<textarea rows="5" name="menu" maxlength="25000" placeholder="Tea, 20, veg&#10;Egg curry, 150, egg">'+esc(state.menu)+'</textarea><small>'+hi('Up to 250 rows. Name, price and veg / egg / nonveg. Use commas or spreadsheet tabs.','250 लाइन तक। नाम, कीमत और veg / egg / nonveg को कॉमा या टैब से अलग करें।')+'</small></label>';
  }
  function formBody(){
@@ -100,21 +101,69 @@
      if(food()){state.menu=v.get('menu');state.tables=+v.get('tables')}
    }
  }
+ // Keep the existing validation limits and registration data contract.
+ function parseMenu(value,fromFile=false){
+   const menu=[],names=new Set();
+   const lines=(fromFile?value.replace(/^\uFEFF/,''):value).split(/\r?\n/);
+   let first=true;
+   for(const [row,raw] of lines.entries()){
+     if(!raw.trim())continue;
+     const fail=()=>Error(hi('Check menu row ','मेन्यू लाइन जाँचें ')+(row+1));
+     const parts=(fromFile?splitMenuFileRow(raw,fail):raw.split(raw.includes('\t')?'\t':',')).map(s=>s.trim());
+     if(first&&fromFile&&parts.map(x=>x.toLowerCase()).join(',')==='name,price,diet'){first=false;continue}
+     first=false;
+     const [name,price,group]=parts,k=(name||'').toLowerCase();
+     const diet=(group||'').toLowerCase().replace(/[-_ ]/g,'');
+     if(parts.length!==3||!name||name.length>100||/[\t\r\n]/.test(name)||names.has(k)||!/^[1-9]\d{0,5}(\.\d{1,2})?$/.test(price)||!['veg','nonveg','egg'].includes(diet)||menu.length>=250)throw fail();
+     menu.push({name,price:Number(price),diet});names.add(k);
+   }
+   return menu;
+ }
+ function splitMenuFileRow(raw,fail){
+   // CSV permits quoted commas and escaped quotes; reject multiline fields.
+   const sep=raw.includes('\t')?'\t':',';
+   const cells=[];let value='',quoted=false,closed=false;
+   for(let i=0;i<raw.length;i++){
+     const c=raw[i];
+     if(quoted){
+       if(c==='"'&&raw[i+1]==='"'){value+='"';i++}
+       else if(c==='"'){quoted=false;closed=true}
+       else value+=c;
+     }else if(c===sep){cells.push(value);value='';closed=false}
+     else if(closed){if(c!==' ')throw fail()}
+     else if(c==='"'&&!value.trim()){value='';quoted=true}
+     else if(c==='"')throw fail();
+     else value+=c;
+   }
+   if(quoted)throw fail();
+   cells.push(value);return cells;
+ }
+ document.addEventListener('change',async event=>{
+   const input=event.target;
+   if(input.id!=='menuFile'||screen!=='inventory'||busy||!food())return;
+   const file=input.files?.[0],field=$('form').elements.menu,original=field.value,actor=identity;
+   if(!file)return;
+   const current=()=>input.isConnected&&screen==='inventory'&&!busy&&identity===actor&&input.files?.[0]===file&&$('form').elements.menu===field&&field.value===original;
+   try{
+     if(!/\.(csv|tsv)$/i.test(file.name)||file.size>100000)throw Error(hi('Use a CSV or TSV file under 100 KB.','100 KB तक की CSV या TSV फ़ाइल चुनें।'));
+     const rows=parseMenu(await file.text(),true);
+     if(!current())return;
+     if(!rows.length)throw Error(hi('The file has no menu items.','फ़ाइल में कोई मेन्यू आइटम नहीं है।'));
+     const draft=rows.map(r=>[r.name,r.price.toFixed(2),r.diet].join('\t')).join('\n');
+     if(draft.length>25000)throw Error(hi('Menu exceeds 25,000 characters.','मेन्यू 25,000 अक्षरों से अधिक है।'));
+     field.value=draft;
+     note(hi('Imported '+rows.length+' items into your draft. Review before submitting.','ड्राफ्ट में '+rows.length+' आइटम जोड़े गए। भेजने से पहले जाँचें।'),false);
+   }catch(error){if(current())note(error.message||hi('Could not read file.','फ़ाइल नहीं पढ़ पाए।'))}
+   finally{if(input.isConnected&&input.files?.[0]===file)input.value=''}
+ });
  function prepare(){
-   const rooms=[],menu=[],ids=new Set(),names=new Set();
+   const rooms=[],menu=[],ids=new Set();
    if(hotel())for(const g of state.groups)for(const n of g.numbers.split(',')){
      let number=n.trim(),k=number.toLowerCase();
      if(!g.type||!number||number.length>20||ids.has(k)||rooms.length>=15)throw Error(hi('Check room types and numbers. Up to 15 unique rooms.','प्रकार और नंबर जाँचें। 15 अलग कमरे ही जोड़ें।'));
      rooms.push({number,type:g.type,rate:Number(g.rate),adults:+g.adults,children:+g.children});ids.add(k);
    }
-   if(food())for(const [row,raw] of state.menu.split(/\r?\n/).entries()){
-     if(!raw.trim())continue;
-     const parts=raw.split(raw.includes('\t')?'\t':',').map(s=>s.trim());
-     const [name,price,group]=parts,k=name.toLowerCase();
-     const diet=(group||'').toLowerCase().replace(/[-_ ]/g,'');
-     if(parts.length!==3||!name||name.length>100||names.has(k)||!/^[1-9]\d{0,5}(\.\d{1,2})?$/.test(price)||!['veg','nonveg','egg'].includes(diet)||menu.length>=250)throw Error(hi('Check menu row ','मेन्यू लाइन जाँचें ')+(row+1));
-     menu.push({name,price:Number(price),diet});names.add(k);
-   }
+   if(food())menu.push(...parseMenu(state.menu));
    const {name,owner,phone,city,address}=state;
    return {type:state.kind,name,owner,phone,city,address,rooms,menu,tables:food()?state.tables:0};
  }
