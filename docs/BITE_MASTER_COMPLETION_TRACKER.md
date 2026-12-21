@@ -1,5 +1,13 @@
 # Bite master completion tracker
 
+## 21 December 2026 — Hospitality design and Owner 3.1 (release candidate)
+
+- LIVE baseline [#504](https://github.com/gauravjoshi2999/restaurant-os/pull/504) at 2aa063772bdb6a80590716e5d0399f3de804ea74. [Exact Main CI](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50843318000) passed 22/22. Reuse its 725-file production package only by SHA256 41b7ea7a1cf555f57f1c9fa9f793457fda90238a78da10603f89f09cab846a34. Roll back to 4f5c84f2-cea8-4364-b228-c5d09c8ea4c7 only while it is the verified prior production deployment.
+- Hospitality home and authenticated Owner now use the approved warm background, dark green rail, accent and controls. Use the two approved Sites versions as visual references only. No preview data, simulated sessions or private preview URLs enter the application. Keep the existing optional offline practice module isolated. Keep original onboarding, sign-in, contact review, help, legal and existing service callbacks. No public food or stay directory.
+- 71 Owner pages remain in the authenticated runtime. Scope checks around room status, a compact room strip, scoped navigation, existing staff and Smart Room permissions, a lighter POS search and fewer repeated home renders. No new RPCs, tables, auth changes, billing activation or paid services.
+- Isolated checks against #504 used test records with writes blocked. 710 route renders across ten widths, 142 paired route comparisons (339 actions and 129 forms preserved), 264 public page checks across thirteen widths. Two new room-board tests verify denial, stale property state and displayed fields. No real user transaction or guest data involved.
+- Package using python scripts/build_hospitality.py BASE_504_ZIP FULL_REVISION NEW_ZIP. Require exact protected PR and Main checks, previous version and asset checks, Cloudflare preview, and verification of both live version documents. The merged PR's release section records the final deployment ID, build hash, status and limitations. The pilot remains scoped. Physical operator checks and the existing commercial and financial holds remain separate.
+
 ## 21 December 2026 — Professional 3.0 business entry and authenticated Owner (release candidate)
 
 - Base 9d1c379f. The deployed #501 entry is the release anchor, with the previous 171db8b4 Smart Room runtime. Reuse the verified archive SHA256 98ee6141c1bbc7c5ae1a959fe65624c67eee16795f48f4ec0dea54ef5123d2d0. Rollback target is Cloudflare production 75fa6f0c-c413-45aa-85b4-2faee4c8cec7 only while still the confirmed predecessor. Abort promotion on drift.

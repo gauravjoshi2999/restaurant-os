@@ -96,14 +96,22 @@ function posSearchProducts(d){
   if(tokens.every(t=>words.some(w=>w.includes(t))))return 3;
   return 4;
  };
- return candidates.map(p=>({p,score:score(p)})).filter(x=>x.score<4).sort((a,b)=>a.score-b.score||Number(b.p.available)-Number(a.p.available)||Number(b.p.favourite)-Number(a.p.favourite)||a.p.name.localeCompare(b.p.name)).map(x=>x.p);
+ // Bucket by the same rank. Avoid one allocation per dish per keypress.
+ const ranks=[[],[],[],[]];
+ for(const p of candidates){
+  const rank=score(p);
+  if(rank<4)ranks[rank].push(p);
+ }
+ const tie=(a,b)=>Number(b.available)-Number(a.available)||Number(b.favourite)-Number(a.favourite)||a.name.localeCompare(b.name);
+ for(const group of ranks)if(group.length>1)group.sort(tie);
+ return ranks[0].concat(ranks[1],ranks[2],ranks[3]);
 }
 const mayQuickCreate=()=>R.features.menu_channels===true&&R.features.atomic_pos===true&&A.can('menu')&&A.can('pos')&&['owner','manager'].includes((A.ctx.getAccess().memberships||[]).find(m=>m.restaurant_id===A.scope().restaurantId)?.role);
 A.posEnter=value=>{
  if(!A.allowed('new-bill')||!A.ready('restaurant')||!R.draft||A._errors?.restaurant||A._pageError)return;
  const query=posNorm(value);
  if(!query||query!==posNorm(R.filters.posSearch))return;
- const items=posSearchProducts(R.draft),exact=items.filter(p=>[posNorm(p.name),posNorm(p.code)].includes(query));
+ const items=posSearchProducts(R.draft),exact=items.filter(p=>{const {name,code}=indexedText(p);return name===query||code===query;});
  const result=exact.length===1?exact[0]:items.length===1?items[0]:null;
  return result?.available?result.id:undefined;
 };
