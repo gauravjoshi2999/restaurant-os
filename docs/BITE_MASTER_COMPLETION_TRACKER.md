@@ -1,5 +1,12 @@
 # Bite master completion tracker
 
+## 21 December 2026 — #500/#501 verified public-entry production release
+
+- LIVE (scoped public entry; not operator acceptance): [#500](https://github.com/gauravjoshi2999/restaurant-os/pull/500), [PR CI 50697905800](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50697905800), [Main CI 50699114521](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50699114521), merged checkpoint b0417dad. Practice POS is browser-only: sample KOT/receipt simulated, no real order/payment. [Release evidence](https://github.com/gauravjoshi2999/restaurant-os/pull/500#issuecomment-7897553519).
+- LIVE (scoped public entry): [#501](https://github.com/gauravjoshi2999/restaurant-os/pull/501), [PR CI 50699026997](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50699026997), [Main CI 50700549582](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50700549582), pinned Main 72b944e3f7fc0710064f81b5ffcdad1b9566912e; both exact Main CI checkpoints 22/22 PASS reused without rerun. Public routes [entry](https://biteos.pages.dev/) and [/start](https://biteos.pages.dev/start) verified against the pinned package; no production account creation or real menu import. Isolated spreadsheet import acceptance reused. Deployment/version/SRI and rollback evidence: [release verification](https://github.com/gauravjoshi2999/restaurant-os/pull/501#issuecomment-7897762522).
+- Owner Dashboard is unchanged by both entry releases. No production database changes, new paid service or expenditure for these releases. Existing listing and financial activation scope is unchanged; no overall commercial GO or authenticated live import acceptance is claimed.
+- Decision: incremental public-entry improvements LIVE. New paid subscription sales remain HOLD pending applicable provider and financial acceptance gates. Do not treat software readiness as actual payment acceptance; keep the existing service continuity and launch restrictions intact. This checkpoint is documentation-only; no changes to code, database, deployment or payment scope. Prior candidate and historical evidence remain intact.
+
 ## 21 December 2026 — Spreadsheet menu import (candidate, dependent on #500)
 
 - Existing setup accepts up to 250 pasted rows, and issued POS, receipt/PDF, khata, inventory/recipes and draft workflows already exist in the pinned production package. A direct file-selection workflow is absent from Owner entry. Do not rebuild these existing modules or modify Owner Dashboard.
