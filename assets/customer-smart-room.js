@@ -59,6 +59,13 @@ function billSummary(bill){
  const row=(name,key)=>'<p>'+name+' <strong>'+money(bill[key])+'</strong></p>';
  return '<section class="bite-guest-refund"><h3>Current room bill</h3><p>Confirmed charges only. Pending requests are shown separately below.</p>'+row('Total charges','charges')+row('Paid / applied advance','paid')+row(bill.balance<0?'Credit balance':'Balance due','balance')+row('Refundable deposit held','deposit_held')+'<p>Reception confirms the final checkout invoice.</p></section>';
 }
+function checkoutNotice(v){
+ const at=Date.parse(v.checkout_at),remaining=at-Date.parse(v.server_now);
+ if(!Number.isFinite(remaining)||remaining<=0)return '';
+ const date=new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'}).format(at);
+ return '<section class="bite-guest-refund" role="status"><strong>Checkout · चेकआउट '+esc(date)+' IST</strong>'+
+  (remaining<=1800000?'<p>Checking out soon? Request checkout below or call reception to extend your stay.</p><p lang="hi">चेकआउट का समय पास है। ठहराव बढ़ाने के लिए रिसेप्शन से बात करें।</p>':'')+'</section>';
+}
 function render(){
  if(!state.view)return;
  const v=state.view,outlets=v.outlets||[],out=outlets.find(x=>x.id===state.outlet)||outlets[0];state.outlet=out?.id||null;
@@ -75,7 +82,7 @@ function render(){
  const freeForm=!state.recoveryBlocked&&!state.attempt&&allowed.length?'<h3>Room assistance</h3><label>Service<select id="biteSRService">'+allowed.map(x=>'<option value="'+esc(x)+'">'+esc(services[x])+'</option>').join('')+'</select></label><label>Request details (optional)<textarea id="biteSRServiceNote" maxlength="250" rows="2"></textarea></label><p>No charge. Checkout requests are reviewed by reception; your room stays active until reception completes checkout.</p><button data-sr="service" type="button">Send service request</button>':'';
  const serviceRows=state.assistance.map(x=>'<article class="bite-guest-refund"><strong>'+esc(services[x.service]||'Service')+' · '+esc(x.status==='completed'?'Completed':x.status==='in_progress'?'In progress':label(x.status))+'</strong><p>'+esc(x.note||'')+'</p><p>No charge'+(x.overdue?' · Awaiting staff':'')+'</p>'+(x.resolution?'<p>'+esc(x.resolution)+'</p>':'')+'</article>').join('');
  const foodHistory=foodEnabled||state.requests.length?'<h3>My food requests</h3>'+(orders||'<p>No request recorded.</p>'):'';
- content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>Room '+esc(v.room_number)+' · active stay</p><p>Reception '+esc(v.property.phone||'')+'</p>'+billSummary(v.bill)+form+freeForm+'<h3>My service requests</h3>'+(serviceRows||'<p>No service request recorded.</p>')+foodHistory+'<div class="bite-guest-stay-actions"><button data-sr="refresh" type="button">Refresh status</button></div></section>';
+ content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>Room '+esc(v.room_number)+' · active stay</p><p>Reception '+esc(v.property.phone||'')+'</p>'+checkoutNotice(v)+billSummary(v.bill)+form+freeForm+'<h3>My service requests</h3>'+(serviceRows||'<p>No service request recorded.</p>')+foodHistory+'<div class="bite-guest-stay-actions"><button data-sr="refresh" type="button">Refresh status</button></div></section>';
  if(foodEnabled&&!state.recoveryBlocked&&!state.attempt)renderOptions();
  for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=state.busy;
 }

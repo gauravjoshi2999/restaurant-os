@@ -56,12 +56,19 @@ module.exports=async({pid,stay,admin,sign,rpc,owner,other,rejected,pass,day,room
  // Choose checkout near now (local calendar day), then test the audit and turnover guard.
  await admin(`update bite_stays set departure=((now() at time zone 'Asia/Kolkata')-interval '4 hours')::date,
  policy_snapshot=policy_snapshot||jsonb_build_object('checkout_time',to_char((now() at time zone 'Asia/Kolkata')-interval '4 hours','HH24:MI')) where id=$1`,[id]);
+ await admin('savepoint conflict_case');
+ await admin(`insert into public.bite_stays(property_id,guest_id,room_id,arrival,departure,adults,children,nightly_rate,room_tax_rate,status,scheduled_arrival_at,expected_checkout_at)
+ select property_id,guest_id,room_id,departure+1,departure+2,1,0,nightly_rate,room_tax_rate,'reserved',now()+interval '20 hours',now()+interval '44 hours' from public.bite_stays where id=$1`,[id]);
+ const conflictVersion=await version();await rejected('P025 conflicting turnover prevents extension',()=>action('extend',{...ext,version:conflictVersion}),/conflict/i);
+ assert.equal(await run(),0);
+ assert.equal((await board()).departures.rooms[id].event,'blocked');
+ await admin('rollback to conflict_case');
  await admin('savepoint blocked_case');
  await admin("update bite_rooms set housekeeping='blocked' where id=$1",[room]);assert.equal(await run(),0);
  assert.equal((await board()).departures.rooms[id].event,'blocked');await admin('rollback to blocked_case');
  await admin('savepoint held_case');await action('hold',{id,version:await version(),reason:'Guest unreachable'});assert.equal(await run(),0);
  await admin('rollback to held_case');
- await admin("update bite_folio_entries set service_from=null,service_to=null where folio_id=$1 and category='room'",[stay.folio_id]);
+ await admin("update bite_folio_entries set service_from=(select departure-1 from bite_stays where id=$2),service_to=(select departure from bite_stays where id=$2),policy_tag=null where folio_id=$1 and category='room'",[stay.folio_id,id]);
  assert.equal(await run(),1);assert.equal(await run(),0);
  assert.equal((await admin("select count(*)::int n from bite_folio_entries where folio_id=$1 and description like 'Auto extend%'",[stay.folio_id]))[0].n,1);
  pass('P025/P026 optional automatic extra night, no duplicate rent, no ledger entry on hold or block');

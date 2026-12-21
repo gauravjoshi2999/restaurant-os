@@ -1,5 +1,13 @@
 # Bite master completion tracker
 
+## 21 December 2026 — Hotel overstay and checkout review · [#506](https://github.com/gauravjoshi2999/restaurant-os/pull/506)
+
+- Reuse verified #505 Main [dd8a5030](https://github.com/gauravjoshi2999/restaurant-os/commit/dd8a5030f6578544afef33f1d39b89a86a4b7eb2), [CI 22/22](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50852270794), Cloudflare 2f88a15d-c136-42f6-936c-6f4104e747c5 and the exact archive digest pinned by scripts/build_departures.py. Retain the public page, service links, all Owner routes, payment holds and property scope.
+- Candidate for P013/P025/P026, P041–P047, P088/P097/P101. Due and overdue alerts are in-app. The active guest view shows expected checkout with a 30 minute reminder. The hotel reviews availability, occupied rooms, contact holds, late checkout, actual departure, unpaid reports and the night review. Settlement stays in the existing checkout with explicit Guest Khata authorization. Actual departure is a separate audited observation and never backdates a posted receipt.
+- New rules are opt-in. No scheduled job on install. Only explicit Owner consent enables automatic nightly charges on eligible stays with a future due time at opt-in. An active guest link may be extended within the original 72h limit if authorized. Expired links require fresh issuance. No SMS provider, external notification service, order, payment or extra subscription.
+- Scoped SQL in docs/sql/owner_departures_v1.sql, on a clean matching schema in one transaction. Check ACLs and RLS after application. Before rollback disable any opted-in audit job and review recorded extensions. Revert UI to the verified predecessor only if it is still the applicable release. Preserve accounting and observations. No destructive schema rollback.
+- First disposable database run caught an inconsistent synthetic room allocation. Keep the real constraint and verify the corrected fixture on the final revision. The [release record](https://github.com/gauravjoshi2999/restaurant-os/pull/506) holds exact-head, Main, preview, deployment, limitations and live verification evidence as available. No new physical operator or commercial acceptance implied.
+
 ## 21 December 2026 — Hospitality design and Owner 3.1 (release candidate)
 
 - LIVE baseline [#504](https://github.com/gauravjoshi2999/restaurant-os/pull/504) at 2aa063772bdb6a80590716e5d0399f3de804ea74. [Exact Main CI](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50843318000) passed 22/22. Reuse its 725-file production package only by SHA256 41b7ea7a1cf555f57f1c9fa9f793457fda90238a78da10603f89f09cab846a34. Roll back to 4f5c84f2-cea8-4364-b228-c5d09c8ea4c7 only while it is the verified prior production deployment.
