@@ -42,8 +42,8 @@ $('.choice').onclick=e=>{if(e.target.dataset.type)choose(+e.target.dataset.type)
 function openDemo(){if(!dlg.open)dlg.showModal();dlg.scrollTop=0}
 function food(){reset();openDemo();$('#next').focus()}
 const panel=$('#demo')
-function pick(){panel.innerHTML='<h3>Choose your demo</h3><p>Try a shift at Mewar Kitchen & Hotel.</p><button class="primary" id="combined">Hotel + room service</button><button class="outline" id="rooms">Hotel check-in & checkout</button><button class="outline" id="pos">POS + WhatsApp order</button>';openDemo()
-$('#combined').onclick=()=>hotel(false);$('#rooms').onclick=()=>hotel(true);$('#pos').onclick=food;$('#combined').focus()}
+function pick(){panel.innerHTML='<h3>Choose your demo</h3><p>Try a shift at Mewar Kitchen & Hotel.</p><button class="primary" id="combined">Hotel + room service</button><button class="outline" id="rooms">Hotel check-in & checkout</button><button class="outline" id="pos">POS + WhatsApp order</button><button class="outline" id="practicePos">Practice restaurant billing</button>';openDemo()
+$('#combined').onclick=()=>hotel(false);$('#rooms').onclick=()=>hotel(true);$('#pos').onclick=food;$('#combined').focus();$('#practicePos').onclick=practicePOS}
 function hotel(only=false){
 let step=0,advance=500
 function draw(){
@@ -86,3 +86,57 @@ $('#copyLead').onclick=async()=>{try{await navigator.clipboard.writeText(message
 const socialLinks=[]
 for(const {label,url} of socialLinks){if(!url.startsWith('https://'))continue;const link=document.createElement('a');link.textContent=label;link.href=url;link.target='_blank';link.rel='noopener noreferrer';$('#social').append(link);$('#social').hidden=false}
 
+
+// A browser-only practice counter. It intentionally does not import the Owner
+// runtime, access session/storage, send requests or create canonical records.
+function practicePOS(){
+ const menu=[['Veg thali',210],['Dal fry',140],['Paneer masala',220],['Roti',15],['Rice',90],['Chaas',40],['Tea',25],['Poha',60]];
+ const cart=new Map();
+ let phase='draft',total=0,tender='Cash',service='Dine-in',table='Table 1';
+ const money=n=>'₹'+n.toLocaleString('en-IN');
+ panel.innerHTML='<b>Practice counter · sample outlet</b><h3>Restaurant POS</h3><p>Make a sample KOT and settle a sample bill. Prices are illustrative totals; no tax or payment is processed.</p><div id="practiceControls"></div><button class="outline" id="practiceBack">Choose another demo</button>';
+ const controls=$('#practiceControls');
+ $('#practiceBack').onclick=pick;
+ function draw(){
+   const rows=[...cart.entries()].map(([i,q])=>line(q+' × '+menu[i][0],money(menu[i][1]*q))).join('');
+   total=[...cart.entries()].reduce((n,[i,q])=>n+menu[i][1]*q,0);
+   if(phase==='draft'){
+     controls.innerHTML='<label for="practiceService">Order type</label><select id="practiceService"><option>Dine-in</option><option>Takeaway</option></select><div id="practiceTableWrap"><label for="practiceTable">Table</label><select id="practiceTable"><option>Table 1</option><option>Table 2</option><option>Table 3</option></select></div><label for="practiceSearch">Search menu</label><input type="search" id="practiceSearch" placeholder="Search dishes" autocomplete="off"><div class="practice-menu" id="practiceMenu"></div><div class="practice-cart" aria-live="polite" id="practiceCart"></div><button class="primary" id="practiceKot" disabled>Create sample KOT</button>';
+     $('#practiceService').value=service;$('#practiceTable').value=table;
+     $('#practiceTableWrap').hidden=service!=='Dine-in';
+     $('#practiceService').onchange=e=>{service=e.target.value;$('#practiceTableWrap').hidden=service!=='Dine-in'};
+     $('#practiceTable').onchange=e=>table=e.target.value;
+     function paintMenu(){
+       const query=$('#practiceSearch').value.trim().toLowerCase();
+       const matches=menu.map(([name,price],i)=>({name,price,i})).filter(x=>x.name.toLowerCase().includes(query));
+       $('#practiceMenu').innerHTML=matches.length?matches.map(({name,price,i})=>'<div class="row practice-item"><span>'+name+'<small>'+money(price)+'</small></span><span class="qty"><button data-remove="'+i+'" aria-label="Remove '+name+'" '+(!cart.has(i)?'disabled':'')+'>−</button><span>'+ (cart.get(i)||0) +'</span><button data-add="'+i+'" aria-label="Add '+name+'" '+((cart.get(i)||0)>=20?'disabled':'')+'>+</button></span></div>').join(''):'<p>No matching sample dishes.</p>';
+       total=[...cart.entries()].reduce((n,[i,q])=>n+menu[i][1]*q,0);
+       $('#practiceCart').innerHTML=line('Items',[...cart.values()].reduce((a,b)=>a+b,0))+line('Sample total',money(total));
+       $('#practiceKot').disabled=!cart.size;
+     }
+     $('#practiceSearch').oninput=paintMenu;
+     $('#practiceMenu').onclick=e=>{
+       const button=e.target.closest('button');if(!button||button.disabled)return;
+       const add=button.hasAttribute('data-add'),i=Number(add?button.dataset.add:button.dataset.remove);
+       if(!Number.isInteger(i)||!menu[i])return;
+       const next=(cart.get(i)||0)+(add?1:-1);if(next<0||next>20)return;
+       if(next)cart.set(i,next);else cart.delete(i);
+       const attr=add?'data-add':'data-remove';paintMenu();
+       const same=controls.querySelector('['+attr+'="'+i+'"]');if(same&&!same.disabled)same.focus();else controls.querySelector('[data-add="'+i+'"]')?.focus();
+     };
+     $('#practiceKot').onclick=()=>{if(!cart.size||phase!=='draft')return;phase='kitchen';draw()};
+     paintMenu();$('#practiceSearch').focus();
+   }else if(phase==='kitchen'){
+     controls.innerHTML='<div class="practice-ticket"><b>KOT · Sample #1</b><small>'+service+(service==='Dine-in'?' · '+table:'')+'</small>'+rows+line('Total',money(total))+'</div><button class="primary" id="practiceReady">Mark prepared</button>';
+     $('#practiceReady').onclick=()=>{if(phase!=='kitchen')return;phase='payment';draw()};$('#practiceReady').focus();
+   }else if(phase==='payment'){
+     controls.innerHTML='<div class="practice-ticket"><b>Ready for settlement</b>'+rows+line('Sample total',money(total))+'</div><label for="practiceTender">Recorded payment method (simulation)</label><select id="practiceTender"><option>Cash</option><option>UPI</option><option>Card</option></select><button class="primary" id="practiceSettle">Settle sample bill</button>';
+     $('#practiceTender').value=tender;
+     $('#practiceSettle').onclick=()=>{if(phase!=='payment')return;tender=$('#practiceTender').value;phase='receipt';draw()};$('#practiceTender').focus();
+   }else{
+     controls.innerHTML='<div class="practice-ticket"><b>Sample receipt · not a tax invoice</b>'+rows+line('Recorded '+tender,money(total))+line('Balance',money(0))+'</div><h3>Practice daily book</h3>'+line('Bills completed',1)+line('Sample collections',money(total))+'<button class="primary" id="practiceReset">Reset practice counter</button>';
+     $('#practiceReset').onclick=practicePOS;$('#practiceReset').focus();
+   }
+ }
+ openDemo();draw();
+}

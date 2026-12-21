@@ -162,6 +162,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Run Chromium customer journey smoke tests
         run: |
+          python scripts/check_practice_pos.py
           python scripts/owner_pro_browser_ci.py
           python scripts/owner_menu_editor_browser.py
           python scripts/food_types_browser.py
