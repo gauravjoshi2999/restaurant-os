@@ -21,6 +21,35 @@ module.exports=async({pid,stay,admin,sign,rpc,owner,other,rejected,pass,day,room
  const fees=await admin('select private.bite_departure_fee(hotel_policy,m) fee from bite_properties cross join unnest(array[0,1,60,61,240,480]) m where id=$1 order by m',[pid]);
  assert.deepEqual(fees.map(x=>+x.fee),[0,100,100,200,600,1000]);
  pass('P026 grace, hourly and flat tiers do not stack. Owner opt in and version checks enforced');
+ await admin('savepoint late_decision');
+ await admin(`update public.bite_stays set day_use=false,arrival=$2::date-1,departure=$2::date+1,
+   standard_checkout_at=($2::date+1+time '11:00') at time zone 'Asia/Kolkata',
+   expected_checkout_at=($2::date+1+time '11:00') at time zone 'Asia/Kolkata',
+   policy_snapshot=(select hotel_policy from bite_properties where id=$3)
+   where id=$1`,[id,day,pid]);
+ const newDate=(await admin('select departure::text day from bite_stays where id=$1',[id]))[0].day;
+ const liveLink=await rpc('bite_room_guest_issue_v1',[pid,id]);
+ const approvedLate={id,version:await version(),until:newDate+'T13:30',waive:false,reason:'Guest agreed'};
+ await action('late',approvedLate);
+ const renewed=await rpc('bite_room_guest_view_v1',[liveLink.token]);
+ assert.equal(Date.parse(renewed.checkout_at)-Date.parse(liveLink.expires_at),9000000);
+ assert.equal(renewed.expires_at,renewed.checkout_at);
+ const later={...approvedLate,version:await version(),until:newDate+'T14:30'};
+ await admin("update private.bite_room_guest_sessions set revoked_at=now() where stay_id=$1",[id]);
+ await action('late',later);
+ await rejected('P088 extension never revives revoked tokens',()=>rpc('bite_room_guest_view_v1',[liveLink.token]),/expired|invalid/i);
+ await admin('rollback to late_decision');
+ await admin('savepoint tiered_fee');
+ await admin(`update public.bite_stays set day_use=false,arrival=$2::date-1,departure=$2::date,
+   scheduled_arrival_at=now()-interval '16 hours',room_occupied_from=now()-interval '16 hours',checked_in_at=now()-interval '16 hours',
+   standard_checkout_at=now()-interval '5 hours',expected_checkout_at=now()-interval '5 hours',
+   policy_snapshot=(select hotel_policy from bite_properties where id=$3) where id=$1`,[id,day,pid]);
+ const fee=(await board()).checkout_quotes[id];assert.equal(+fee.late_fee,600);
+ const applyFee=()=>rpc('bite_property_command',[pid,'apply_checkout_policy',{folio_id:stay.folio_id,quote_hash:fee.quote_hash},randomUUID()]);
+ await applyFee();await applyFee();
+ assert.equal((await admin("select count(*)::int n from public.bite_folio_entries where folio_id=$1 and policy_tag='late_checkout' and amount=600",[stay.folio_id]))[0].n,1);
+ await admin('rollback to tiered_fee');
+ pass('P026/P088 late extension respects a live private link, revoked link stays invalid, reviewed half-day fee posts once');
  const token=(await rpc('bite_room_guest_issue_v1',[pid,id])).token;
  assert.ok((await rpc('bite_room_guest_view_v1',[token])).checkout_at);
  const now=(await admin("select to_char(now() at time zone 'Asia/Kolkata','YYYY-MM-DD\"T\"HH24:MI') t"))[0].t;

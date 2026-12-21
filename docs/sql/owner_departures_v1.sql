@@ -15,6 +15,7 @@ create table private.bite_departure_events (
  occurred_at timestamptz not null default clock_timestamp(), primary key(property_id,request_id)
 );
 create index bite_departure_latest on private.bite_departure_events(property_id,stay_id,occurred_at desc);
+create index bite_departure_actor on private.bite_departure_events(property_id,actor,occurred_at desc);
 alter table private.bite_departure_settings enable row level security;
 alter table private.bite_departure_events enable row level security;
 revoke all on private.bite_departure_settings,private.bite_departure_events from public,anon,authenticated,service_role;
@@ -102,7 +103,8 @@ begin
  left join lateral (select min(coalesce(z.scheduled_arrival_at,(z.arrival+p.checkin_time) at time zone p.timezone)) arrives
   from public.bite_stays z where z.property_id=pid and z.room_id=st.room_id and z.status='reserved' and z.departure>=st.departure) nx on true
  where st.property_id=pid and st.status='in_house';
- return jsonb_build_object('rooms',rows,'reviewed_at',last_review,'checkout',p.checkout_time,
+ return jsonb_build_object('rooms',rows,
+   'confirmed',array(select request_id from private.bite_departure_events where property_id=pid and actor=auth.uid() order by occurred_at desc limit 50),'reviewed_at',last_review,'checkout',p.checkout_time,
    'owner_delay',coalesce(cfg.owner_delay,30),'audit_time',coalesce(cfg.audit_time,'02:00'::time),
    'auto_extend',coalesce(cfg.auto_extend,false),'smart_extend',coalesce(cfg.smart_extend,false)) ||
  case when private.bite_property_role(pid)='owner' then jsonb_build_object('revision',cfg.revision,'policy',p.hotel_policy,'checkin',p.checkin_time) else '{}'::jsonb end;
@@ -243,6 +245,10 @@ begin
     or data->'approved' is distinct from 'true'::jsonb then raise exception 'Review audit time and settings';end if;
   auto_on:=(data->>'auto')::boolean;
   if auto_on and data->'accept_rent' is distinct from 'true'::jsonb then raise exception 'Automatic rent must be explicitly authorized';end if;
+  if not coalesce((p.hotel_policy->>'reviewed')::boolean,false) and
+    (coalesce((p.hotel_policy->>'early_checkin_fee')::numeric,0)>0 or coalesce((p.hotel_policy->>'unused_night_credit_percent')::numeric,0)>0) then
+   raise exception 'Review existing arrival and early-departure terms before enabling fees';
+  end if;
   tariff:=p.hotel_policy||jsonb_build_object('reviewed',true,'departure_tariff','tiers_1',
     'grace_minutes',(data->>'grace')::int,'late_fee_per_hour',(data->>'hourly')::numeric,
     'half_after',(data->>'half_after')::int,'full_after',(data->>'full_after')::int,
