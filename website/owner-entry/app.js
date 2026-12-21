@@ -1,3 +1,5 @@
+const biteAliases=new Map(Object.entries({'पनीर':'paneer',panir:'paneer',paneer:'paneer','दाल':'dal',daal:'dal','रोटी':'roti','चावल':'rice',chawal:'rice','चाय':'tea',chai:'tea','आलू':'aloo',alu:'aloo','जीरा':'jeera',jira:'jeera','मसाला':'masala','बटर':'butter','नान':'naan','तड़का':'tadka','तड़का':'tadka','लस्सी':'lassi','सब्जी':'sabzi',sabji:'sabzi','थाली':'thali','मटर':'matar',mutter:'matar','दही':'curd',dahi:'curd','कढ़ाई':'kadai',kadhai:'kadai'}));
+const biteTerms=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\p{L}\p{M}]+/gu,s=>biteAliases.get(s)||s);
 const $=s=>document.querySelector(s), paths={menu:'M3 6h18M3 12h18M3 18h18',user:'M5 21v-2a7 5 0 0 1 14 0v2M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0',play:'M4 12a8 8 0 1 1 16 0 8 8 0 1 1-16 0M10 9l5 3-5 3z',bed:'M2 5v15m0-5h20v5M3 11h7v4m0-7h8q4 0 4 4v3M5 9h2',bill:'M5 3l3 2 4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2zM9 9h6m-6 5h4',book:'M5 3h14v18H5zM8 3v18m3-13h5m-5 4h4',team:'M2 20q0-6 7-6t7 6M13 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M17 4q5 3 0 6m1 4q4 1 4 6'}
 const icon=k=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'
 document.querySelectorAll('i').forEach(i=>i.innerHTML=icon(i.dataset.icon))
@@ -107,8 +109,8 @@ function practicePOS(){
      $('#practiceService').onchange=e=>{service=e.target.value;$('#practiceTableWrap').hidden=service!=='Dine-in'};
      $('#practiceTable').onchange=e=>table=e.target.value;
      function paintMenu(){
-       const query=$('#practiceSearch').value.trim().toLowerCase();
-       const matches=menu.map(([name,price],i)=>({name,price,i})).filter(x=>x.name.toLowerCase().includes(query));
+       const query=biteTerms($('#practiceSearch').value.trim());
+       const matches=menu.map(([name,price],i)=>({name,price,i})).filter(x=>biteTerms(x.name).includes(query));
        $('#practiceMenu').innerHTML=matches.length?matches.map(({name,price,i})=>'<div class="row practice-item"><span>'+name+'<small>'+money(price)+'</small></span><span class="qty"><button data-remove="'+i+'" aria-label="Remove '+name+'" '+(!cart.has(i)?'disabled':'')+'>−</button><span>'+ (cart.get(i)||0) +'</span><button data-add="'+i+'" aria-label="Add '+name+'" '+((cart.get(i)||0)>=20?'disabled':'')+'>+</button></span></div>').join(''):'<p>No matching sample dishes.</p>';
        total=[...cart.entries()].reduce((n,[i,q])=>n+menu[i][1]*q,0);
        $('#practiceCart').innerHTML=line('Items',[...cart.values()].reduce((a,b)=>a+b,0))+line('Sample total',money(total));

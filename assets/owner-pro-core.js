@@ -2,6 +2,8 @@
 (function (root) {
   'use strict';
   const factories = new Map();
+  // Reuse the currency formatter only. Never retain a tenant value or a formatted balance.
+  const inr = new Intl.NumberFormat('en-IN',{maximumFractionDigits:2});
   const realDocument = root.document;
   const assetBase = realDocument?.currentScript?.src ? new URL('.', realDocument.currentScript.src).href : 'assets/';
   const legacyRoutes = {overview:'home',rooms:'hotel','hotel-register':'checkin',guests:'guest-register',folios:'guest-bills',checkouts:'checkout','owner-settlements':'settlements',hr:'staff'};
@@ -97,7 +99,7 @@
     const A={ctx,dom:domFacade(shadow),s:initialState(ctx),routes:{},actions:{},forms:{},p:{},view:'home',trail:[],issues:[],version:'1.0-production',today:localDay(),businessDay:root.BiteOwner?.businessDay?.()||businessDay(),_module:'shell',_navigationSequence:0,_modalSequence:0,_loading:false,_errors:{},_destroyed:false};
     Object.assign(A,{
 e(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));},
-money(n){return '₹'+(Number(n)||0).toLocaleString('en-IN',{maximumFractionDigits:2});},
+money(n){return '₹'+inr.format(Number(n)||0);},
 moneyPaise(n){return this.money((Number(n)||0)/100);},
 localize(v){return globalThis.BiteOwnerLocale?.translate(v,this.s.uiLanguage)??v;},
 localizeDOM(el){if(host){host.lang=this.s.uiLanguage;const skip=host.shadowRoot?.querySelector('.skip');if(skip)skip.textContent=this.s.uiLanguage==='en'?'Skip to main content':'मुख्य स्क्रीन पर जाएँ';}globalThis.BiteOwnerLocale?.apply(el,this.s.uiLanguage);},
@@ -118,7 +120,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     Object.assign(A,{
       uid(){return root.crypto.randomUUID();},
       paise:minorUnits,
-      money(value){if(value===null||value===undefined||!Number.isFinite(Number(value)))return '—';return '₹'+Number(value).toLocaleString('en-IN',{maximumFractionDigits:2});},
+      money(value){if(value===null||value===undefined||!Number.isFinite(Number(value)))return '—';return '₹'+inr.format(Number(value));},
       moneyPaise(value){return Number.isSafeInteger(value)?this.money(value/100):'—';},
       can(value){return !this._destroyed&&(!this._mountedKey||this._mountedKey===signature(ctx))&&permission(ctx,value);},
       scope(){const a=ctx.getAccess(),p=a.property||{};return {userId:ctx.getUser()?.id,propertyId:p.id,restaurantId:a.restaurantId||null,role:p.role,key:signature(ctx),version:generation};},
@@ -131,6 +133,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         const route=this.routes[id];
         if(!route||route.section==='hotel'&&!this.can('cap:hotel_rooms'))return false;
         return !route.permission||this.can(route.permission);
+      },
+      reviewReady(view){
+        if(!this.routes[view]||!this.allowed(view))return false;
+        const resource=resources.get(this.routes[view].module);
+        return !!resource&&fresh(this.routes[view].module,resource,this.scope(),{view,params:{}});
       },
       ready(name){const resource=resources.get(name);return !resource?.load||entries(resource).some(entry=>!!entry.loadedAt&&!entry.readFailed&&entry.key===signature(ctx)&&matchesRead(resource,{view:this.view,params:this.p||{}},entry));},
       refresh(){
@@ -409,6 +416,20 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     A.on('confirm-now',async()=>{const confirmation=A._confirm;if(!confirmation)return false;A.assertCurrent(confirmation.scope);if(confirmation.required&&!A.can(confirmation.required))throw Error('Permission changed.');const result=await confirmation.callback?.();if(result!==false&&A._modalSequence===confirmation.sequence)A.close();return result;});
     A.on('pro-retry',()=>A.reload());
     for(const [name,factory] of factories){A._module=name;resources.set(name,factory(A)||{});}A._module='shell';
+    shadow.addEventListener('keydown',event=>{
+      if((event.ctrlKey||event.metaKey)&&!event.altKey&&!event.repeat&&!event.isComposing&&event.key?.toLowerCase()==='k'&&!A.busy&&!A.modalOptions&&!locks.size&&A.actions['global-search']){
+        event.preventDefault();void A.dispatch('action','global-search',{},event.target);return;
+      }
+      if(event.key!=='Enter'||event.isComposing||event.repeat||event.keyCode===229||event.defaultPrevented||event.altKey||event.ctrlKey||event.metaKey)return;
+      if(A.view!=='new-bill'||A.busy||A.modalOptions||locks.size||!event.target.matches?.('[data-pos-key]'))return;
+      event.preventDefault();
+      const id=A.posEnter?.(event.target.value);
+      if(id)void A.dispatch('action','r-quick-add',{id},event.target);
+    });
+    shadow.addEventListener('input',event=>{
+      const form=event.target.closest?.('form[data-form="r-menu-save"]');
+      if(form&&A.view==='menu-item')A.menuReview?.(form);
+    });
     shadow.addEventListener('click',event=>{
       const skip=event.composedPath().find(node=>node?.nodeType===1&&node.matches?.('a.skip'));
       if(skip){event.preventDefault();const main=shadow.getElementById('main');if(main){main.tabIndex=-1;main.focus();main.scrollIntoView({block:'start'});}return;}

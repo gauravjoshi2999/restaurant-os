@@ -44,6 +44,14 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const csv=(filename,headers,rows)=>A.download(filename,A.csv([headers,...rows]));
   const salesAmount=xs=>sum(xs.filter(x=>x.kind==='sale'||x.kind==='sale-adjustment'),'amountPaise');
   const collectionAmount=xs=>sum(xs.filter(x=>x.kind==='collection'),'amountPaise');
+  // Home must never label a filtered historical range as today's turnover.
+  A.deskLedger=()=>{
+    if(!A.can('finance')||!O.ready||!A.reviewReady?.('daily-book')||!O.rights?.finance||
+       period().from>BUSINESS_DAY||period().to<BUSINESS_DAY)return null;
+    const rows=O.ledger.filter(x=>currentDay(x)===BUSINESS_DAY&&workspace(x));
+    const totals=['hotel','pos','online'].map(source=>salesAmount(rows.filter(x=>x.source===source)));
+    return {sales:salesAmount(rows),inflow:collectionAmount(rows),totals};
+  };
   const expenseAmount=x=>sum(x.payments,'amountPaise'),expenseDue=x=>Math.max(0,x.amountPaise-expenseAmount(x));
   const expenseStatus=x=>expenseDue(x)===0?'paid':expenseAmount(x)>0?'partial':'unpaid';
   const supplier=id=>I.suppliers.get(id),stock=id=>I.stock.get(id),staff=id=>I.staff.get(id);

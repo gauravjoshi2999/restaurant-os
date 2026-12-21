@@ -1,5 +1,13 @@
 # Bite master completion tracker
 
+## 21 December 2026 — Professional 3.0 business entry and authenticated Owner (release candidate)
+
+- Base 9d1c379f. The deployed #501 entry is the release anchor, with the previous 171db8b4 Smart Room runtime. Reuse the verified archive SHA256 98ee6141c1bbc7c5ae1a959fe65624c67eee16795f48f4ec0dea54ef5123d2d0. Rollback target is Cloudflare production 75fa6f0c-c413-45aa-85b4-2faee4c8cec7 only while still the confirmed predecessor. Abort promotion on drift.
+- Business-only public navigation, scoped links and callback continuity. Keep Owner authentication, property choice, all 71 registered screens, per-route permission checks and server-backed invoice, POS and Smart Room commands. The private design demo and fixtures never enter the release. New scoped desktop rail, mobile shortcuts, permission-filtered task search and canonical business-day breakdown. No new service, schema change, role change or payment activation.
+- Isolated checks on the integrated shell against #501, using synthetic records. 71 routes at 10 widths, 320 to 1600 px. Paired mobile Hindi and desktop English comparison found no lost actions, forms or route permissions. Earlier 335 actions and 129 forms retained. Check final revision after polish. P005/P041/P059/P067/P087/P088/P130/P133/P141 retain their independent acceptance requirements. Frontend checks do not establish physical QR, printer, production authorization or new financial acceptance.
+- Supabase read-only catalog confirmed the Professional preference on the pilot, role grants on 13 relevant public functions and RLS on the checked operational relations. No customer records, user logins or real financial writes used for tests.
+- Build with python scripts/build_owner_professional.py PREVIOUS_501_ZIP FULL_MERGED_SHA OUTPUT_ZIP. Verify SRI, distinct release assets, retained historical assets, #501 session paths, no public discovery, scoped room handoff, exact revision QA and Cloudflare preview before promotion. Record final deployment evidence separately. Commercial and subscription holds unchanged.
+
 ## 21 December 2026 — #500/#501 verified public-entry production release
 
 - LIVE (scoped public entry; not operator acceptance): [#500](https://github.com/gauravjoshi2999/restaurant-os/pull/500), [PR CI 50697905800](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50697905800), [Main CI 50699114521](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50699114521), merged checkpoint b0417dad. Practice POS is browser-only: sample KOT/receipt simulated, no real order/payment. [Release evidence](https://github.com/gauravjoshi2999/restaurant-os/pull/500#issuecomment-7897553519).
