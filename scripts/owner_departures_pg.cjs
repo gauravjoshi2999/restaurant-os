@@ -27,7 +27,7 @@ module.exports=async({pid,stay,admin,sign,rpc,owner,other,rejected,pass,day,room
    expected_checkout_at=($2::date+1+time '11:00') at time zone 'Asia/Kolkata',
    policy_snapshot=(select hotel_policy from bite_properties where id=$3)
    where id=$1`,[id,day,pid]);
- const newDate=(await admin('select departure::text day from bite_stays where id=$1',[id]))[0].day;
+ const newDate=(await admin('select departure::text as departure_date from bite_stays where id=$1',[id]))[0].departure_date;
  const liveLink=await rpc('bite_room_guest_issue_v1',[pid,id]);
  const approvedLate={id,version:await version(),until:newDate+'T13:30',waive:false,reason:'Guest agreed'};
  await action('late',approvedLate);
