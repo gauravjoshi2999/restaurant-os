@@ -33,9 +33,10 @@ const dashboardLink=id=>!!A.routes[id]&&A.allowed(id)
  && !(id==='inventory'&&!A.s.settings.inventory);
 const itemTitle=id=>id==='room-service'?T('स्मार्ट रूम','Smart Room'):routeName(id,A.routes[id]?.title||id);
 const jump=(id,ic,label=itemTitle(id),className='desk-link')=>dashboardLink(id)?nav(label,id,{},className,ic):'';
-let folded=false;
+let folded=!!window.matchMedia?.('(min-width:801px) and (max-width:1100px)').matches;
 A.on('desk-width',()=>{folded=!folded;document.getElementById('app').classList.toggle('desk-folded',folded);document.querySelector('.desk-fold')?.setAttribute('aria-expanded',String(!folded));});
 function sidePanel(){
+ document.getElementById?.('app')?.classList?.toggle?.('desk-folded',folded);
  const menus=[
   [T('कार्यस्थल','Workspace'),[['home','home',T('सारांश','Overview')],['more','more',T('सभी काम','All tasks')]]],
   [T('होटल','Front desk'),[['hotel','bed'],['reservations','calendar'],['room-service','bell'],['guest-register','document'],['housekeeping','cleaning']]],
@@ -51,7 +52,7 @@ function sidePanel(){
   }).join('');
   return links?'<section><h2>'+E(title)+'</h2>'+links+'</section>':'';
  }).join('');
- return '<aside class="desk-side"><div class="desk-top"><button type="button" class="desk-logo" data-act="navigate" data-args="{&quot;id&quot;:&quot;home&quot;}">bite<span>.</span></button><button type="button" aria-label="'+T('मेन्यू का आकार','Toggle sidebar')+'" aria-expanded="'+!folded+'" class="desk-fold" data-act="desk-width"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M8 3v14"/></svg></button></div><nav aria-label="'+T('मुख्य मेन्यू','Workspace')+'">'+sections+'</nav><div class="desk-end">'+jump('support','help',T('सहायता','Help & support'))+'</div></aside>';
+ return '<aside class="desk-side"><div class="desk-top"><button type="button" class="desk-logo" data-act="navigate" data-args="{&quot;id&quot;:&quot;home&quot;}"><span class="bite-mark" aria-hidden="true">b<i>.</i></span><span class="bite-word">BITE<small>OWNER</small></span></button><button type="button" aria-label="'+T('मेन्यू का आकार','Toggle sidebar')+'" aria-expanded="'+!folded+'" class="desk-fold" data-act="desk-width"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M8 3v14"/></svg></button></div><nav aria-label="'+T('मुख्य मेन्यू','Workspace')+'">'+sections+'</nav><div class="desk-end">'+jump('support','help',T('सहायता','Help & support'))+'</div></aside>';
 }
 function deskTools(){
  return '<div class="desk-tools"><button type="button" class="desk-search" data-act="global-search">'+A.icon('search')+'<span>'+T('सभी पेज','All pages')+'</span><kbd>Ctrl K</kbd></button>'+jump('language-settings','',T('English','हिन्दी'),'desk-lang')+'</div>';
@@ -75,7 +76,8 @@ async function loadOverview(explicit=false){
  try{
   const small=pending.filter(id=>!['orders','held-bills'].includes(id));
   if(stillHere())await Promise.all(small.map(id=>A.preloadRoute(id)));
-  if(stillHere()&&small.length)A.refresh();
+  // Paint independent results early only if another read is still required.
+  if(stillHere()&&small.length&&pending.length>small.length)A.refresh();
   for(const id of pending.filter(id=>['orders','held-bills'].includes(id))){
    if(!stillHere())break;
    if(!A.reviewReady(id))await A.preloadRoute(id);
@@ -98,22 +100,29 @@ function priorityHome(hotel,restaurant){
  const icons={hotel:'calendar','room-service':'bell',orders:'food','held-bills':'receipt'};
  return items.length?'<div class="desk-jobs">'+items.map(x=>'<button type="button" data-act="navigate" data-args="'+E(JSON.stringify({id:x.route,p:{priority:x.filter}}))+'">'+A.icon(icons[x.route])+'<span>'+E(x.title)+'</span><b>'+(x.count==null?'—':E(x.count))+'</b></button>').join('')+'</div>':'';
 }
-function daySummary(){
+function roomStrip(beds){
+ if(!beds?.strip?.length||!dashboardLink('room-detail')||!dashboardLink('hotel'))return '';
+ const stateText={ready:T('तैयार','Ready'),occupied:T('भरा','Occupied'),cleaning:T('सफाई','Cleaning'),blocked:T('बंद','Blocked'),reserved:T('आरक्षित','Reserved')};
+ const chips=beds.strip.map(r=>'<button class="room-chip '+(Object.hasOwn(stateText,r.state)?r.state:'blocked')+'" type="button" data-act="navigate" data-args="'+E(JSON.stringify({id:'room-detail',p:{id:r.id}}))+'"><b data-bite-user-value>'+E(r.number??'—')+'</b><span>'+E(stateText[r.state]||'—')+'</span></button>').join('');
+ return '<section class="desk-room-panel"><header><h2>'+T('कमरों की स्थिति','Room status')+'</h2>'+jump('hotel','',T('सभी कमरे','All rooms')+' ('+beds.total+')','ghost')+'</header><div class="desk-rooms">'+chips+'</div></section>';
+}
+function daySummary(beds){
  const finance=dashboardLink('daily-book')&&A.can('finance'),rooms=dashboardLink('hotel'),orders=dashboardLink('orders')&&A.can('orders');
- const book=finance?A.deskLedger?.():null, beds=rooms?A.deskRooms?.():null, queue=orders?A.deskOrders?.():null;
+ const book=finance?A.deskLedger?.():null, queue=orders?A.deskOrders?.():null;
  const amount=x=>x==null?'—':A.moneyPaise(x);
- const tile=(id,label,value,caption)=>'<button type="button" class="desk-metric" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'"><span>'+E(label)+'</span><strong>'+E(value)+'</strong><small>'+E(caption)+'</small></button>';
+ const tile=(id,label,value,caption,ic)=>'<button type="button" class="desk-metric" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'"><span class="desk-caption">'+A.icon(ic)+E(label)+'</span><strong>'+E(value)+'</strong><small>'+E(caption)+'</small></button>';
  const cards=[
-  finance?tile('daily-book',T('आज की बिक्री','Today’s sales'),amount(book?.sales),T('डेली बुक','Daily Book')):'',
-  finance?tile('daily-book',T('प्राप्त राशि','Recorded inflows'),amount(book?.inflow),T('जाँच बाकी','Pending review')):'',
-  rooms?tile('hotel',T('भरे कमरे','Occupied'),beds?beds.occupied+' / '+beds.total:'—',beds?beds.ready+T(' तैयार',' ready'):T('कमरे देखें','Room status')):'',
-  orders?tile('orders',T('सक्रिय ऑर्डर','Active orders'),queue?queue.total:'—',queue?queue.newCount+T(' नए',' new'):T('ऑर्डर देखें','View orders')):''
+  finance?tile('daily-book',T('आज की बिक्री','Today’s sales'),amount(book?.sales),T('डेली बुक','Daily Book'),'chart'):'',
+  finance?tile('daily-book',T('प्राप्त राशि','Recorded inflows'),amount(book?.inflow),T('जाँच बाकी','Pending review'),'wallet'):'',
+  rooms?tile('hotel',T('भरे कमरे','Occupied'),beds?beds.occupied+' / '+beds.total:'—',beds?beds.ready+T(' तैयार',' ready'):T('कमरे देखें','Room status'),'bed'):'',
+  orders?tile('orders',T('सक्रिय ऑर्डर','Active orders'),queue?queue.total:'—',queue?queue.newCount+T(' नए',' new'):T('ऑर्डर देखें','View orders'),'orders'):''
  ].join('');
  return cards?'<div class="desk-metrics">'+cards+'</div>':'';
 }
 function dailyPanel(){
  const day=A.date(A.businessDay||A.today);
- const quick=[['room-service','bell'],['reservations','calendar'],['expense-entry','plus'],['reports','chart']].map(([id,ic])=>jump(id,ic)).join('');
+ const beds=dashboardLink('hotel')?A.deskRooms?.():null;
+ const quick=[['hotel','bed'],['room-service','bell'],['reservations','calendar'],['expense-entry','plus'],['reports','chart']].map(([id,ic])=>jump(id,ic)).join('');
  const notes=A.s.inbox.filter(x=>!x.read&&x.route&&dashboardLink(x.route)).slice(0,4);
  const alerts=notes.map(n=>nav(n.title,n.route,{},'desk-notice','bell')).join('');
  const actions=A.btn(pendingOverview?T('लोड हो रहा है…','Loading…'):T('बाकी काम देखें','Check open tasks'),'priority-read',{},'ghost','refresh');
@@ -124,10 +133,10 @@ function dailyPanel(){
   '<div><span>'+E(sources[i])+'</span><div class="desk-track"><i style="width:'+Math.min(100,Math.abs(n)*100/highest)+'%"></i></div><b>'+E(A.moneyPaise(n))+'</b></div>'
  ).join('')+'</div></section>':'';
  const attention=alerts?'<section><h2>'+T('ध्यान दें','Needs attention')+'</h2><div class="desk-notices">'+alerts+'</div></section>':'';
- return '<div class="home-welcome"><div><div class="desk-date">'+A.icon('calendar')+E(day)+'</div><h1>'+T('कारोबार का सारांश','Business overview')+'</h1><span class="desk-scope">'+T('आज का काम','Today’s work')+'</span></div><div class="desk-cta">'+jump('new-bill','plus',T('नया POS बिल','New POS bill'),'primary')+jump('checkin','user',T('चेक-इन','Guest check-in'),'secondary')+'</div></div>'+daySummary()+
+ return '<div class="home-welcome"><div><div class="desk-date">'+A.icon('calendar')+E(day)+'</div><h1>'+T('कारोबार का सारांश','Business overview')+'</h1><span class="desk-scope">'+T('आज का काम','Today’s work')+'</span></div><div class="desk-cta">'+jump('new-bill','plus',T('नया POS बिल','New POS bill'),'primary')+jump('checkin','user',T('चेक-इन','Guest check-in'),'secondary')+'</div></div>'+daySummary(beds)+
  (quick?'<div class="desk-shortcuts">'+quick+'</div>':'')+
  (chart||attention?'<div class="desk-insights">'+chart+attention+'</div>':'')+
- '<div class="desk-work"><p class="desk-day">'+T('कारोबारी दिन · सुबह 11 से अगली सुबह 11','Business day · 11 AM to 11 AM next day')+'</p>'+actions+'</div>';
+ roomStrip(beds)+'<div class="desk-work"><p class="desk-day">'+T('कारोबारी दिन · सुबह 11 से अगली सुबह 11','Business day · 11 AM to 11 AM next day')+'</p>'+actions+'</div>';
 }
 register('home','Owner workspace','', 'home','home',()=>{
 const hasHotel=A.s.mode!=='restaurant',hasRestaurant=A.s.mode!=='hotel';let html=priorityHome(hasHotel,hasRestaurant)+dailyPanel();

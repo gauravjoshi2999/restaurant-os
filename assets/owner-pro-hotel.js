@@ -69,7 +69,16 @@ const lateTasks=()=>[...guestAssistanceRows,...guestFoodRows].filter(delayed);
 A.deskRooms=()=>{
  if(!A.reviewReady?.('hotel')||!A.can('cap:hotel_rooms')||loadedScope!==A.scope().key)return null;
  const list=H.rooms.filter(r=>r.active!==false);
- return {total:list.length,occupied:list.filter(r=>active(r.id)).length,ready:list.filter(r=>roomStatus(r,day)==='ready').length};
+ // Derive the compact board in the same permission and property scope as the counts.
+ let occupied=0,ready=0;
+ const strip=[];
+ for(const r of list){
+  const state=roomStatus(r,day);
+  if(active(r.id))occupied++;
+  if(state==='ready')ready++;
+  if(strip.length<12&&A.allowed?.('room-detail'))strip.push({id:r.id,number:r.number,state});
+ }
+ return {total:list.length,occupied,ready,strip};
 };
 A.hotelPriorities=()=>[
  {route:'hotel',filter:'late-checkout',title:T('चेकआउट में देरी','Late checkout'),count:A.reviewReady?.('hotel')?lateDepartures().length:null},
