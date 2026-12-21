@@ -23,22 +23,127 @@ const menus=[
 ];
 function visibleMenu(m){return (!m.mode||A.s.mode==='hybrid'||A.s.mode===m.mode)?m.items.filter(x=>A.routes[x[0]]&&A.allowed(x[0])&&(x[0]!=='housekeeping'||A.s.settings.housekeeping)&&(x[0]!=='inventory'||A.s.settings.inventory)&&(x[0]!=='room-service'||A.s.settings.roomService!==false)):[];}
 function art(type){const stroke=type==='pos'?'#e99268':'#8aada0';return '<svg class="tile-art" viewBox="0 0 170 115" fill="none" aria-hidden="true"><circle cx="115" cy="61" r="47" fill="'+(type==='pos'?'#fff0e8':'#e9f2ed')+'"/>'+(type==='hotel'?'<path d="M64 101V30h69v71M56 101h88M77 44h9v10h-9zm28 0h9v10h-9zM77 67h9v10h-9zm28 0h9v10h-9zM91 101V84h16v17M67 30l31-18 32 18" stroke="'+stroke+'" stroke-width="2.4"/>':type==='pos'?'<rect x="65" y="25" width="65" height="77" rx="9" stroke="'+stroke+'" stroke-width="2.4"/><path d="M78 38h39v17H78zM80 67h5m11 0h5m11 0h5M80 78h5m11 0h5m11 0h5M80 89h5m11 0h5m11 0h5" stroke="'+stroke+'" stroke-width="3"/>':type==='guest'?'<path d="M60 91h88M75 91V74a26 26 0 0 1 52 0v17M91 43a11 11 0 1 0 22 0 11 11 0 0 0-22 0zM139 51v24m-12-12h24" stroke="'+stroke+'" stroke-width="2.4"/>':'<path d="M63 28h68v74H63zM76 43h40M76 57h40M76 71h25M76 85h33" stroke="'+stroke+'" stroke-width="2.4"/><path d="m124 72 16 15 18-25" stroke="#d77f56" stroke-width="5"/>')+'</svg>';}
-function homeTile(title,sub,id,ic,type,cls='',detail=''){return '<button type="button" class="home-tile '+cls+'" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'">'+art(type)+'<span class="tile-symbol">'+A.icon(ic)+'</span><h2>'+E(title)+'</h2><p>'+E(sub)+'</p>'+(detail?'<span class="tile-detail">'+E(detail)+'</span>':'')+'</button>';}
+function homeTile(title,sub,id,ic,type,cls='',detail=''){if(!dashboardLink(id))return '';return '<button type="button" class="home-tile '+cls+'" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'">'+art(type)+'<span class="tile-symbol">'+A.icon(ic)+'</span><h2>'+E(title)+'</h2><p>'+E(sub)+'</p>'+(detail?'<span class="tile-detail">'+E(detail)+'</span>':'')+'</button>';}
+// Use the existing page permissions and scope-aware reads. No second ledger or mutation path.
+const dashboardLink=id=>!!A.routes[id]&&A.allowed(id)
+ && !(A.routes[id].section==='restaurant'&&A.s.mode==='hotel')
+ && !(A.routes[id].section==='hotel'&&A.s.mode==='restaurant')
+ && !(id==='room-service'&&A.s.settings.roomService===false)
+ && !(id==='housekeeping'&&!A.s.settings.housekeeping)
+ && !(id==='inventory'&&!A.s.settings.inventory);
+const itemTitle=id=>id==='room-service'?T('स्मार्ट रूम','Smart Room'):routeName(id,A.routes[id]?.title||id);
+const jump=(id,ic,label=itemTitle(id),className='desk-link')=>dashboardLink(id)?nav(label,id,{},className,ic):'';
+let folded=false;
+A.on('desk-width',()=>{folded=!folded;document.getElementById('app').classList.toggle('desk-folded',folded);document.querySelector('.desk-fold')?.setAttribute('aria-expanded',String(!folded));});
+function sidePanel(){
+ const menus=[
+  [T('कार्यस्थल','Workspace'),[['home','home',T('सारांश','Overview')],['more','more',T('सभी काम','All tasks')]]],
+  [T('होटल','Front desk'),[['hotel','bed'],['reservations','calendar'],['room-service','bell'],['guest-register','document'],['housekeeping','cleaning']]],
+  [T('रेस्टोरेंट','Restaurant'),[['new-bill','plus',T('नया POS बिल','New POS bill')],['orders','orders'],['tables','tables'],['menu','menu'],['pos','pos',T('POS डेस्क','POS desk')]]],
+  [T('कारोबार','Business'),[['daily-book','document'],['inventory','box'],['staff','users'],['reports','chart'],['settings','settings']]]
+ ];
+ const matches={checkin:'hotel','family-checkin':'hotel','guest-profile':'guest-register','room-detail':'hotel','hotel-stay':'hotel','order-detail':'orders','menu-item':'menu','reservation-detail':'reservations','held-bills':'pos','bill-detail':'pos'};
+ const active=matches[A.view]||A.view;
+ const sections=menus.map(([title,items])=>{
+  const links=items.filter(([id])=>dashboardLink(id)).map(([id,ic,label])=>{
+   const name=E(label||itemTitle(id));
+   return '<button type="button" data-act="navigate" title="'+name+'" aria-label="'+name+'" data-args="'+E(JSON.stringify({id}))+'"'+(id===active?' aria-current="page"':'')+'>'+A.icon(ic)+'<span>'+name+'</span></button>';
+  }).join('');
+  return links?'<section><h2>'+E(title)+'</h2>'+links+'</section>':'';
+ }).join('');
+ return '<aside class="desk-side"><div class="desk-top"><button type="button" class="desk-logo" data-act="navigate" data-args="{&quot;id&quot;:&quot;home&quot;}">bite<span>.</span></button><button type="button" aria-label="'+T('मेन्यू का आकार','Toggle sidebar')+'" aria-expanded="'+!folded+'" class="desk-fold" data-act="desk-width"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="3" width="16" height="14" rx="3"/><path d="M8 3v14"/></svg></button></div><nav aria-label="'+T('मुख्य मेन्यू','Workspace')+'">'+sections+'</nav><div class="desk-end">'+jump('support','help',T('सहायता','Help & support'))+'</div></aside>';
+}
+function deskTools(){
+ return '<div class="desk-tools"><button type="button" class="desk-search" data-act="global-search">'+A.icon('search')+'<span>'+T('सभी पेज','All pages')+'</span><kbd>Ctrl K</kbd></button>'+jump('language-settings','',T('English','हिन्दी'),'desk-lang')+'</div>';
+}
+let pendingOverview=null;
+function homeReads(){
+ const need=[];
+ if(A.s.mode!=='restaurant')need.push('hotel');
+ if(A.can('finance'))need.push('daily-book');
+ if(A.s.mode!=='hotel'&&A.can('orders'))need.push('orders');
+ return need.filter(id=>dashboardLink(id)&&!A.reviewReady?.(id));
+}
+async function loadOverview(explicit=false){
+ if(pendingOverview||A.view!=='home'||!A.current(A.scope())||!A.preloadRoute||!A.ready('shell'))return;
+ const scope=A.scope(), seq=A._navigationSequence, stillHere=()=>A.view==='home'&&A.current(scope)&&seq===A._navigationSequence&&!A.modalOptions&&!A.busy;
+ const pending=homeReads();
+ // The full POS dataset is intentionally only requested from the explicit refresh.
+ if(explicit&&A.s.mode!=='hotel'&&A.can('pos')&&dashboardLink('held-bills')&&!A.reviewReady('held-bills'))pending.push('held-bills');
+ if(!pending.length)return;
+ const marker={};pendingOverview=marker;
+ try{
+  const small=pending.filter(id=>!['orders','held-bills'].includes(id));
+  if(stillHere())await Promise.all(small.map(id=>A.preloadRoute(id)));
+  if(stillHere()&&small.length)A.refresh();
+  for(const id of pending.filter(id=>['orders','held-bills'].includes(id))){
+   if(!stillHere())break;
+   if(!A.reviewReady(id))await A.preloadRoute(id);
+  }
+ }finally{
+  if(pendingOverview===marker)pendingOverview=null;
+  if(stillHere())A.refresh();
+ }
+}
+A.on('priority-read',()=>loadOverview(true));
+let queued=-1;
+A.afterOverview=()=>{
+ if(A.view!=='home'||!A.ready('shell')||queued===A._navigationSequence||!A.preloadRoute||typeof window.setTimeout!=='function')return;
+ const scope=A.scope(),seq=queued=A._navigationSequence;
+ if(window.navigator?.connection?.saveData||window.navigator?.onLine===false)return;
+ window.setTimeout(()=>{if(A.current(scope)&&A.view==='home'&&seq===A._navigationSequence&&!A.modalOptions&&!A.busy)void loadOverview().catch(()=>{});},180);
+};
+function priorityHome(hotel,restaurant){
+ const items=[...(hotel&&A.hotelPriorities?A.hotelPriorities():[]),...(restaurant&&A.diningPriorities?A.diningPriorities():[])].filter(x=>dashboardLink(x.route));
+ const icons={hotel:'calendar','room-service':'bell',orders:'food','held-bills':'receipt'};
+ return items.length?'<div class="desk-jobs">'+items.map(x=>'<button type="button" data-act="navigate" data-args="'+E(JSON.stringify({id:x.route,p:{priority:x.filter}}))+'">'+A.icon(icons[x.route])+'<span>'+E(x.title)+'</span><b>'+(x.count==null?'—':E(x.count))+'</b></button>').join('')+'</div>':'';
+}
+function daySummary(){
+ const finance=dashboardLink('daily-book')&&A.can('finance'),rooms=dashboardLink('hotel'),orders=dashboardLink('orders')&&A.can('orders');
+ const book=finance?A.deskLedger?.():null, beds=rooms?A.deskRooms?.():null, queue=orders?A.deskOrders?.():null;
+ const amount=x=>x==null?'—':A.moneyPaise(x);
+ const tile=(id,label,value,caption)=>'<button type="button" class="desk-metric" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'"><span>'+E(label)+'</span><strong>'+E(value)+'</strong><small>'+E(caption)+'</small></button>';
+ const cards=[
+  finance?tile('daily-book',T('आज की बिक्री','Today’s sales'),amount(book?.sales),T('डेली बुक','Daily Book')):'',
+  finance?tile('daily-book',T('प्राप्त राशि','Recorded inflows'),amount(book?.inflow),T('जाँच बाकी','Pending review')):'',
+  rooms?tile('hotel',T('भरे कमरे','Occupied'),beds?beds.occupied+' / '+beds.total:'—',beds?beds.ready+T(' तैयार',' ready'):T('कमरे देखें','Room status')):'',
+  orders?tile('orders',T('सक्रिय ऑर्डर','Active orders'),queue?queue.total:'—',queue?queue.newCount+T(' नए',' new'):T('ऑर्डर देखें','View orders')):''
+ ].join('');
+ return cards?'<div class="desk-metrics">'+cards+'</div>':'';
+}
+function dailyPanel(){
+ const day=A.date(A.businessDay||A.today);
+ const quick=[['room-service','bell'],['reservations','calendar'],['expense-entry','plus'],['reports','chart']].map(([id,ic])=>jump(id,ic)).join('');
+ const notes=A.s.inbox.filter(x=>!x.read&&x.route&&dashboardLink(x.route)).slice(0,4);
+ const alerts=notes.map(n=>nav(n.title,n.route,{},'desk-notice','bell')).join('');
+ const actions=A.btn(pendingOverview?T('लोड हो रहा है…','Loading…'):T('बाकी काम देखें','Check open tasks'),'priority-read',{},'ghost','refresh');
+ const finance=dashboardLink('daily-book')&&A.can('finance')?A.deskLedger?.():null;
+ const sources=[T('होटल','Hotel'),'POS',T('ऑनलाइन','Online')];
+ const highest=finance?Math.max(1,...finance.totals.map(Math.abs)):1;
+ const chart=finance?'<section><h2>'+T('आज की बिक्री','Sales overview')+'</h2><div class="desk-bars">'+finance.totals.map((n,i)=>
+  '<div><span>'+E(sources[i])+'</span><div class="desk-track"><i style="width:'+Math.min(100,Math.abs(n)*100/highest)+'%"></i></div><b>'+E(A.moneyPaise(n))+'</b></div>'
+ ).join('')+'</div></section>':'';
+ const attention=alerts?'<section><h2>'+T('ध्यान दें','Needs attention')+'</h2><div class="desk-notices">'+alerts+'</div></section>':'';
+ return '<div class="home-welcome"><div><div class="desk-date">'+A.icon('calendar')+E(day)+'</div><h1>'+T('कारोबार का सारांश','Business overview')+'</h1><span class="desk-scope">'+T('आज का काम','Today’s work')+'</span></div><div class="desk-cta">'+jump('new-bill','plus',T('नया POS बिल','New POS bill'),'primary')+jump('checkin','user',T('चेक-इन','Guest check-in'),'secondary')+'</div></div>'+daySummary()+
+ (quick?'<div class="desk-shortcuts">'+quick+'</div>':'')+
+ (chart||attention?'<div class="desk-insights">'+chart+attention+'</div>':'')+
+ '<div class="desk-work"><p class="desk-day">'+T('कारोबारी दिन · सुबह 11 से अगली सुबह 11','Business day · 11 AM to 11 AM next day')+'</p>'+actions+'</div>';
+}
 register('home','Owner workspace','', 'home','home',()=>{
-const hasHotel=A.s.mode!=='restaurant',hasRestaurant=A.s.mode!=='hotel';let html='<div class="home-welcome"><div><h1>'+E(T('आज का काम','Today’s work'))+'</h1></div><div class="business-date">'+A.icon('calendar')+'<span><strong>'+E(A.date(A.businessDay||A.today))+'</strong><br>'+E(T('सुबह 11 से अगली सुबह 11','11 AM to 11 AM next day'))+'</span></div></div>';
+const hasHotel=A.s.mode!=='restaurant',hasRestaurant=A.s.mode!=='hotel';let html=priorityHome(hasHotel,hasRestaurant)+dailyPanel();
 html+='<div class="home-actions"'+(!(hasHotel&&hasRestaurant)?' style="grid-template-columns:1fr;max-width:850px"':'')+'>';
 if(hasHotel)html+='<div class="home-column"><div class="column-label">'+E(T('होटल','HOTEL'))+'</div>'+homeTile('Room Status',T('खाली कमरे और चेकआउट','Rooms and checkout'),'hotel','bed','hotel','green','')+homeTile('Check-in',T('नए मेहमान की एंट्री','Register a guest'),'checkin','user','guest','green','')+'</div>';
 if(hasRestaurant)html+='<div class="home-column"><div class="column-label">'+E(T('रेस्टोरेंट','RESTAURANT'))+'</div>'+homeTile('New POS Bill',T('नया बिल बनाएं','Create a bill'),'new-bill','pos','pos','emphasis','')+homeTile('Daily Book',T('बिक्री और भुगतान','Sales and payments'),'daily-book','document','book','','')+'</div>';
 if(!hasRestaurant)html+='<div class="home-column"><div class="column-label">'+E(T('हिसाब','ACCOUNTS'))+'</div>'+homeTile('Guest Bills',T('कमरे के बिल और बाकी राशि','Guest bills and balance'),'guest-bills','receipt','book')+homeTile('Daily Book',T('आज का हिसाब','Daily accounts'),'daily-book','document','book')+'</div>';
 html+='</div>';
-if(hasHotel)html+='<div class="register-strip">'+A.icon('document')+'<div><h2>Hotel Register</h2><p>'+E(T('मेहमानों की एंट्री','Guest records'))+'</p></div>'+nav(T('रजिस्टर खोलें','Open register'),'guest-register',{},'secondary','document')+'</div>';
+if(hasHotel&&dashboardLink('guest-register'))html+='<div class="register-strip">'+A.icon('document')+'<div><h2>Hotel Register</h2><p>'+E(T('मेहमानों की एंट्री','Guest records'))+'</p></div>'+nav(T('रजिस्टर खोलें','Open register'),'guest-register',{},'secondary','document')+'</div>';
 if(A.can('expenseEntry')&&!A.can('finance'))html+='<div class="guide-callout"><div><h3>Reception quick entry</h3><p>खर्च दर्ज करें; financial history अलग अनुमति से खुलती है।</p></div>'+nav('Expense entry','expense-entry',{},'primary','plus')+'</div>';return html;
 });
 register('more','सभी काम','','home','more',()=>'<div class="toolbar">'+F(T('काम खोजें','Find a task'),'moreSearch','',{placeholder:T('जैसे स्टाफ, बिल','e.g. staff, bills'),input:'more-search'})+'</div><div id="more-results" class="more-grid">'+renderMore('')+'</div>');
 function renderMore(q){return menus.map(m=>{const items=visibleMenu(m).filter(x=>!q||[...x,...(names[x[0]]||[])].join(' ').toLowerCase().includes(q.toLowerCase()));return items.length?'<section class="menu-card"><h2>'+E(A.s.uiLanguage==='en'?({'होटल और मेहमान':'Hotel & guests','रेस्टोरेंट और POS':'Restaurant & POS','हिसाब और भुगतान':'Accounts & payments','स्टॉक और टीम':'Stock & staff','मालिक का नियंत्रण':'Settings','डेटा':'Data'}[m.title]||m.title):m.title)+'</h2>'+items.map(x=>'<button class="menu-item" type="button" data-act="navigate" data-args="'+E(JSON.stringify({id:x[0]}))+'">'+A.icon(x[3])+'<span><strong>'+E(routeName(x[0],x[1]))+'</strong></span>'+A.icon('down')+'</button>').join('')+'</section>':'';}).join('')||A.empty(T('काम नहीं मिला','No tasks found'),T('दूसरा नाम लिखें।','Try another name.'));}
 A.on('more-search',({value})=>{document.getElementById('more-results').innerHTML=renderMore(value);});
-A.on('global-search',()=>{A.modal({title:'काम खोजें',subtitle:'Screen, record या action का नाम लिखें।',body:F('Search','globalSearch','',{placeholder:'Check-in, cashbook, staff...',input:'search-results'})+'<div id="search-results" class="search-results">'+searchResults('')+'</div>'});document.querySelector('[name=globalSearch]')?.focus();});
-function searchResults(q){const all=Object.entries(A.routes).filter(([id,r])=>A.allowed(id)&&!['loading-state','empty-state','offline-state'].includes(id)&&(!q||(id+' '+r.title+' '+r.subtitle+' '+(names[id]||[]).join(' ')).toLowerCase().includes(q.toLowerCase()))).slice(0,q?24:12);return all.map(([id,r])=>'<button class="search-hit" type="button" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'">'+A.icon(r.icon)+'<div><strong>'+E(routeName(id,r.title))+'</strong><small>'+E(groupName(r.section))+'</small></div></button>').join('')||A.empty(T('कोई काम नहीं मिला','No tasks found'),T('दूसरा नाम लिखें।','Try another name.'));}
+A.on('global-search',()=>{A.modal({title:T('सभी पेज','All pages'),subtitle:T('पेज या काम का नाम लिखें।','Find a page or a task.'),body:F('Search','globalSearch','',{placeholder:'Check-in, cashbook, staff...',input:'search-results'})+'<div id="search-results" class="search-results">'+searchResults('')+'</div>'});document.querySelector('[name=globalSearch]')?.focus();});
+function searchResults(q){const all=Object.entries(A.routes).filter(([id,r])=>dashboardLink(id)&&!['loading-state','empty-state','offline-state'].includes(id)&&(!q||(id+' '+r.title+' '+r.subtitle+' '+(names[id]||[]).join(' ')).toLowerCase().includes(q.toLowerCase())));return all.map(([id,r])=>'<button class="search-hit" type="button" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'">'+A.icon(r.icon)+'<div><strong>'+E(itemTitle(id))+'</strong><small>'+E(groupName(r.section))+'</small></div></button>').join('')||A.empty(T('कोई काम नहीं मिला','No tasks found'),T('दूसरा नाम लिखें।','Try another name.'));}
 A.on('search-results',({value})=>{document.getElementById('search-results').innerHTML=searchResults(value);});
 register('settings','Settings','','settings','settings',()=>'<div class="grid cols-2"><div class="setting-list">'+settingLink('Property profile','नाम, address, logo और vegetarian declaration','property-profile','hotel')+settingLink('Business modules','कौन से काम और navigation दिखें','business-modules','more')+settingLink('Operating hours & delivery','Opening hours और delivery areas','operating-hours','clock')+settingLink('Hotel rules','Checkout time, day-use और housekeeping','hotel-settings','bed')+settingLink('Billing & receipt','GST details, numbering और print preview','billing-settings','receipt')+'</div><div class="setting-list">'+settingLink('Staff access','Entry और finance की अलग अनुमति','access-settings','shield')+settingLink('Notifications','Order, guest और low-stock alerts','notification-settings','bell')+settingLink('Plan & usage','Plan, limits और payment receipts','subscription','spark')+settingLink('Connections','Channels, payment और printer setup','integrations','link')+settingLink('Language / भाषा','Hindi / English','language-settings','globe')+settingLink('Account & data','Account, exports और access','account-settings','user')+'</div></div>','settings');
 register('property-profile','प्रॉपर्टी की जानकारी','अपनी पहचान और contact details एक जगह रखें।','settings','hotel',()=>P('Business profile','<form data-form="save-property"><div class="form-grid">'+F('प्रॉपर्टी का नाम','name',A.s.property.name,{required:true})+F('शहर','city',A.s.property.city,{required:true})+F('पूरा address','address',A.s.property.address,{type:'textarea'})+F('Contact number','phone',A.s.property.phone,{type:'tel',placeholder:'10 digit mobile'})+F('Email','email',A.s.property.email,{type:'email'})+F('Logo चुनें','logo','',{type:'file',accept:'image/*',change:'logo-preview'})+'<div class="span-2" id="property-logo-preview">'+(A.s.property.logo?'<img src="'+E(A.s.property.logo)+'" alt="Property logo" style="max-height:100px">':'')+'</div>'+F('Pure vegetarian property','pureVeg',A.s.property.pureVeg,{type:'checkbox',hint:'Menu की हर dish की dietary setting भी सही रखें।'})+'</div><div class="form-actions"><button type="submit" class="btn primary">Profile सेव करें</button></div></form>'),'settings');
@@ -72,5 +177,5 @@ register('data-tools','Data exports','अपने authorized records export क
 register('language-settings','Language / भाषा','','settings','globe',()=>P('Language / भाषा','<form data-form="save-interface-language">'+F('Language / भाषा','language',A.s.uiLanguage||'hi',{type:'select',options:[{value:'hi',label:'आसान हिंदी'},{value:'en',label:'English'}]})+'<p class="muted small">'+E(T('Owner इंटरफ़ेस की भाषा बदलें। कुछ अंदरूनी और पुराने स्क्रीन के संदेश अभी अनुवादित नहीं हैं। पसंद इस डिवाइस पर सेव होगी।','Change the Owner interface language. Some inner and legacy screen messages are not yet translated. Your choice is saved on this device.'))+'</p>'+footer('Save / सेव करें')+'</form>'),'settings');
 function mainNav(){const items=[['home',T('होम','Home'),'home']];if(A.s.mode!=='restaurant')items.push(['hotel',T('होटल','Hotel'),'hotel']);if(A.s.mode!=='hotel'){items.push(['orders',T('ऑर्डर','Orders'),'orders']);items.push(['pos','POS','pos']);}items.push(['more',T('और','More'),'more']);return items;}
 function activeNav(){const r=A.routes[A.view];if(A.view==='home')return 'home';if(r?.section==='hotel')return 'hotel';if(['orders','order-detail'].includes(A.view))return 'orders';if(r?.section==='restaurant'&&['pos','new-bill','pos-history','bill-detail','held-bills','pos-historical','restaurant-reports'].includes(A.view))return 'pos';return 'more';}
-return window.BiteOwnerProfessionalSettings(A,{plans,getSubTab:()=>subTab,setSubTab:value=>{subTab=value;},mainNav,activeNav,labelMode,groups,routeName,groupName});
+return window.BiteOwnerProfessionalSettings(A,{sidePanel,deskTools,plans,getSubTab:()=>subTab,setSubTab:value=>{subTab=value;},mainNav,activeNav,labelMode,groups,routeName,groupName});
 });
