@@ -383,6 +383,46 @@ def main():
                 (artifacts / 'english-owner-audit.json').write_text(json.dumps(english_report, ensure_ascii=False, indent=2))
                 assert not english_route_failures, json.dumps(english_route_failures, ensure_ascii=False)
                 # Read-only approved reference screenshots for visual comparison.
+                # Target the actual authenticated views with read-only, synthetic departure statuses.
+                page.evaluate("""async () => {
+                  const q=window.qaOwner,h=q.rpcFixtures.bite_owner_pro_hotel_workspace;
+                  h.departures={rooms:{},owner_delay:30,checkout:'11:00',audit_time:'02:00',auto_extend:false,smart_extend:false,policy:{},revision:null};
+                  h.server_time=new Date().toISOString();
+                  const x=new Date(Date.now()+19800000).toISOString().slice(0,10);
+                  h.stays.filter(s=>s.status==='in_house').forEach((s,i)=>{
+                    s.departure=x;s.day_use=false;s.expected_checkout_at=new Date(Date.now()+(i===0?-100:25)*60000).toISOString();
+                    h.departures.rooms[s.id]={extension_time:'11:00',locked:false,next:i===0?new Date(Date.now()+300000).toISOString():null,reviewed:true};
+                  });
+                  await q.app.go('hotel');await q.app.reload('hotel');
+                }""")
+                for width in [320,360,390,430,768,1280]:
+                    page.set_viewport_size({'width':width,'height':900})
+                    page.evaluate("async lang=>{qaOwner.app.s.uiLanguage=lang;await qaOwner.app.go('hotel')}",'en' if width in [360,1280] else 'hi')
+                    assert page.locator('.dep-card').count() >= 2, (width,'departure alerts')
+                    assert not page.locator('.dep-card,.dep-desk,.dep-card button').evaluate_all('(items)=>items.filter(el=>el.scrollWidth>el.clientWidth+2).map(el=>el.className)'), (width,'departure overflow')
+                    page.screenshot(path=str(artifacts/f'{width}-departures.png'),full_page=True)
+                    for selector in ['h-dep-policy','h-decision','h-dep-review']:
+                        page.locator(f'[data-act="{selector}"]').first.click(timeout=3500)
+                        dialog=page.locator('dialog[open]')
+                        assert dialog.count()==1 and dialog.evaluate('d=>d.scrollWidth<=d.clientWidth+2'),(width,selector)
+                        if selector=='h-dep-policy':
+                            assert not dialog.locator('input[name=auto]').is_checked()
+                            dialog.locator('button[type=submit]').click()
+                            assert not page.locator('dialog[open] input[name=auto]').count(), 'Expected policy confirmation'
+                        page.keyboard.press('Escape')
+                    if width==390:
+                        for op in ['late','extend','left','hold']:
+                            page.locator('[data-act=h-decision][data-args*="'+op+'"]').first.click(timeout=3500)
+                            dialog=page.locator('dialog[open]')
+                            dialog.locator('[name=reason]').fill('Synthetic check')
+                            if op=='late':
+                                dialog.locator('[name=until]').fill('23:59')
+                            dialog.locator('button[type=submit]').click()
+                            assert not page.locator('dialog[open] [name=reason]').count(),op
+                            assert 'Synthetic check' in page.locator('dialog[open]').inner_text(),op
+                            page.keyboard.press('Escape')
+                assert not errors,errors
+                print('Departure desk verified across six widths with owner policy off and confirmation before writes')
                 ref = browser.new_page(viewport={'width': 1440, 'height': 1000})
                 ref.goto(base + '/reference.html')
                 ref.screenshot(path=str(artifacts / 'reference-1440-home.png'), full_page=True)

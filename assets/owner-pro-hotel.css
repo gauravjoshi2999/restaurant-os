@@ -22,3 +22,18 @@
 #h-checkin-steps{scroll-margin-top:5rem}
 #h-checkin-form [data-checkin-deposit]{margin-top:.75rem}
 #h-checkin-form [data-checkin-deposit]>summary{cursor:pointer;padding:.5rem 0}
+
+/* Hotel departure desk */
+.dep-desk,.dep-card{background:var(--surface,#fff);border:1px solid var(--line,#dedfd9);border-radius:16px;padding:clamp(12px,2vw,20px);min-width:0;overflow-wrap:anywhere}
+.dep-desk{margin-block:12px}.dep-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 14px}
+.dep-top h3,.dep-card dl,.dep-card dd{margin:0}.dep-top span,.dep-card dt,.dep-card p{font-size:13px;color:#52675f}
+.dep-top strong{background:#e4f4ea;color:#124c38;font-size:12px;padding:6px 10px;border-radius:12px}
+.dep-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:12px;margin-top:12px}
+.dep-warn{border-color:#e3bb9d}.dep-warn .dep-top strong{color:#923c15;background:#fff0db}
+.dep-card p{margin:8px 0}.dep-card .dep-arrival{color:#934316;font-weight:600}
+.dep-card dl{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,105px),1fr));background:#f5f7f3;border-radius:10px;padding:12px}
+.dep-card dd{font-weight:700;font-size:15px;color:#143d31;font-variant-numeric:tabular-nums}
+.dep-desk .actions,.dep-card .actions{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+.dep-desk .actions .btn,.dep-card .actions .btn{font-size:13px;min-height:44px;white-space:normal;max-width:100%;text-decoration:none}
+.dep-card+.dep-card{margin-block-start:8px}.dep-rows>.dep-card{margin:0}
+@media(max-width:520px){.dep-desk{padding:10px}.dep-desk .actions .btn,.dep-card .actions .btn{flex:1 1 108px;justify-content:center}}

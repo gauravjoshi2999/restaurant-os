@@ -65,6 +65,7 @@ async function main(){
  await file('docs/sql/smart_room_active_stay_candidate.sql');
  await file('docs/sql/smart_room_guest_food_candidate.sql');
  await file('docs/sql/smart_room_guest_assistance_candidate.sql');
+ await file('docs/sql/owner_departures_v1.sql');
  const workspaceAcl=(await q("select p.prosecdef,has_function_privilege('anon',p.oid,'execute') as anon,has_function_privilege('authenticated',p.oid,'execute') as staff from pg_proc p where p.oid='public.bite_owner_pro_hotel_workspace(uuid)'::regprocedure"))[0];
  assert.deepEqual(workspaceAcl,{prosecdef:false,anon:false,staff:true});
  pass('P087 workspace preserves invoker permissions and denies anonymous callers');
@@ -86,6 +87,10 @@ async function main(){
  const registration={flow_version:3,male:1,female:0,children:0,arrived_from:'Synthetic origin',next_destination:'Synthetic destination',transport:'Other',id_front:front,id_back:back,guest_snapshot:{full_name:'Synthetic integration guest',phone:'7777777771',country:'India',address:'Synthetic address',email:'',id_type:'Masked ID',id_last4:'1234'},additional_ids:[]};
  const spec={mode:'checkin',arrival:day,departure:day,arrival_time:'00:01',departure_time:'23:59',rooms:[{room_id:room,nightly_rate:1000,adults:1,children:0}]},hq=await rpc('bite_owner_pro_hotel_quote',[pid,spec]);
  const booking=await rpc('bite_owner_pro_hotel_command',[pid,'book',{quote:spec,quote_hash:hq.hash,guest_id:guest,registration},randomUUID()]),stay=booking.stays[0];
+ await c.query('savepoint departures');
+ await require('./owner_departures_pg.cjs')({pid,stay,admin,sign,rpc,owner,other,rejected,pass,day,room,q});
+ await c.query('rollback to departures');
+ await c.query('release departures');
  const menu=await rpc('bite_owner_menu_save_v1',[rid,pid,randomUUID(),{id:null,name:'Synthetic Chai',category_name:'Room drinks',dietary_type:'veg',available:true,code:'T01',favourite:false,channels:{pos:false,online:false,qr:false,room:true},variants:[{id:randomUUID(),name:'Cup',price:'20.05'},{id:randomUUID(),name:'Pot',price:'50.05'}],addon_ids:[]}]);
  const cup=(await q('select c.id from menu_option_choices c join menu_items m on m.owner_variant_group_id=c.option_group_id where m.id=$1 order by c.price_delta limit 1',[menu.id]))[0].id;
  const ops=(action,payload)=>rpc('owner_operations_command',[pid,rid,action,payload,randomUUID()]);
