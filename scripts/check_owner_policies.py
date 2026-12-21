@@ -47,7 +47,26 @@ def check(package=None):
     assert 'biteadmin123@gmail.com' in files['support.html']
     for number in ('917426819484', '919829319484'):
         assert 'tel:+' + number in files['support.html'] and 'https://wa.me/' + number in files['support.html']
-    assert 'Office hours' in files['support.html']
+    assert '<dt>Call availability</dt><dd>Office hours</dd>' in files['support.html']
+    assert 'Starter does not use AutoPay' in files['subscription.html']
+    assert 'No physical shipment' in files['subscription.html']
+    refunds = files['refunds.html']
+    for clause in (
+        'a change of mind or early cancellation generally does not qualify',
+        'duplicate payment for the same purchase',
+        'refund a confirmed charge for a service we cannot provide',
+        'original payment method', '7 to 10 business days',
+        'All applicable statutory remedies remain available',
+    ):
+        assert clause in refunds, clause
+    assert 'mailto:biteadmin123@gmail.com?subject=Bite%20subscription%20refund' in refunds
+    pricing = files['index.html'].split('id="pricing"', 1)[1].split('</section>', 1)[0]
+    for path in ('/subscription', '/refunds'):
+        assert f'href="{path}"' in pricing
+    links = re.findall(r'<a [^>]+>', files['start.html'].split('aria-label="Bite policies">', 1)[1].split('</nav>', 1)[0])
+    assert len(links) == len(PAGES)
+    for anchor in links:
+        assert 'target="_blank"' in anchor and 'rel="noopener noreferrer"' in anchor
     assert 'id="grievance"' in files['support.html']
     assert re.fullmatch('Bite [|] https://biteos[.]pages[.]dev/\nWebsite reference: BITE-[0-9A-F]{14}\n', files['site-reference.txt'])
     errors = []
