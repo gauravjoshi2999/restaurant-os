@@ -95,6 +95,28 @@ def make(source,original_app,practice,style,image,revision):
  result.update(assets)
  result['sitemap.xml']=('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+ORIGIN+url(k)+'</loc></url>' for k in PAGES)+'</urlset>').encode()
  return result
+# Cloudflare follows explicit redirects before matching static page assets.
+# Replace only the nine known legacy marketing rules; retain all app rules.
+LEGACY_MARKETING_REDIRECTS={"about":"about","contact":"enquiry","help":"faq"}
+def sales_redirects(raw):
+ lines=raw.decode().splitlines(keepends=True)
+ for slug,anchor in LEGACY_MARKETING_REDIRECTS.items():
+  for suffix in ('','.html','/'):
+   old=f'/{slug}{suffix} /#{anchor} 302\n'
+   if lines.count(old)!=1:raise ValueError(f'Expected one pinned legacy rule: {old.strip()}')
+   index=lines.index(old)
+   # Canonical page is a real directory: do not redirect it at all.
+   lines[index]='' if suffix=='/' else f'/{slug}{suffix} /{slug}/ 302\n'
+ return ''.join(lines).encode()
+def sales_headers(raw):
+ # New SEO routes only on the exact production origin; previews stay noindex.
+ if b'https://biteos.pages.dev/\n  ! X-Robots-Tag\n' not in raw:raise ValueError('Missing pinned production-only root index rule')
+ for slug in PAGES:
+  if slug:
+   entry=f'{ORIGIN}/{slug}/\n  ! X-Robots-Tag\n'.encode()
+   if entry in raw:raise ValueError('Unexpected existing route rule')
+   raw+=entry
+ return raw
 def build(base,revision,dest):
  if not re.fullmatch('[a-f0-9]{40}',revision) or revision==PREVIOUS:raise ValueError('New full revision required')
  if hashlib.sha256(Path(base).read_bytes()).hexdigest()!=BASE:raise ValueError('Expected verified #506 archive')
@@ -115,6 +137,8 @@ def build(base,revision,dest):
    if x.findtext(ns+'loc') not in known:oldmap.append(x)
   ET.register_namespace('',ns[1:-1]);patch['sitemap.xml']=ET.tostring(oldmap,encoding='utf-8',xml_declaration=True)
  files.update(patch)
+ files['_redirects']=sales_redirects(files['_redirects'])
+ files['_headers']=sales_headers(files['_headers'])
  version=json.loads(files['owner-entry/version.json']);version['entry']=revision
  files['owner-entry/version.json']=json.dumps(version,sort_keys=True).encode()
  with ZipFile(dest,'x') as z:
@@ -127,6 +151,10 @@ def preview(dest):
  exec(compile(ast.Module(body=[n for n in a.body if isinstance(n,ast.FunctionDef) and n.name=='practice'],type_ignores=[]),'<existing practice>','exec'),ns)
  practice=ns['practice']
  files=make((WEB/'index.html').read_text(),(WEB/'app.js').read_text(),practice((ROOT/'website/owner-entry/app.js').read_text()),(WEB/'styles.css').read_bytes(),(WEB/'hospitality.webp').read_bytes(),'preview')
+ # Test representative hosting rules locally, including the pinned legacy paths.
+ fixture=''.join(f'/{slug}{suffix} /#{anchor} 302\n' for slug,anchor in LEGACY_MARKETING_REDIRECTS.items() for suffix in ('','.html','/'))
+ files['_redirects']=sales_redirects(fixture.encode())
+ files['_headers']=sales_headers(b'/*\n  X-Robots-Tag: noindex, nofollow\nhttps://biteos.pages.dev/\n  ! X-Robots-Tag\n')
  for k,v in files.items():
   p=Path(dest)/k;p.parent.mkdir(parents=True,exist_ok=True);p.write_bytes(v)
 if __name__=='__main__':

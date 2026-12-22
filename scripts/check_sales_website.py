@@ -40,3 +40,19 @@ assert '\u20b91,499' in (root/'index.html').read_text()
 urls={x.text for x in ET.parse(root/'sitemap.xml').getroot().iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
 assert {'https://biteos.pages.dev'+p for p in routes}<=urls
 print('PASS: 12 independent pages, canonical URLs, navigation, duplicate IDs, asset integrity, preserved CSP, pricing, demo and contact, sitemap.')
+
+# Test Cloudflare-hosted routes, not merely file existence under Python HTTPServer.
+redirects=[line.split() for line in (root/'_redirects').read_text().splitlines() if line.strip() and not line.lstrip().startswith('#')]
+assert not any(rule[0] in routes for rule in redirects), 'Cloudflare redirect overrides a canonical sales page'
+for slug in ('about','contact','help'):
+ for suffix in ('','.html'):
+  assert [r for r in redirects if r[0]=='/'+slug+suffix]==[['/'+slug+suffix,'/'+slug+'/','302']],slug
+headers=(root/'_headers').read_text()
+assert '/*\n  X-Robots-Tag: noindex, nofollow\n' in headers
+for route in routes:
+ assert f'https://biteos.pages.dev{route}\n  ! X-Robots-Tag\n' in headers,route
+header_path=None
+for line in headers.splitlines():
+ if line and not line[0].isspace():header_path=line
+ if line.strip()=='! X-Robots-Tag':assert header_path and header_path.startswith('https://biteos.pages.dev/'),header_path
+print('PASS: Cloudflare canonical routes and legacy aliases, production-only indexing; preview remains noindex.')
