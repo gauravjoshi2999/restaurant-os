@@ -177,5 +177,7 @@ def run(base, candidate):
 
 if __name__ == '__main__':
     from check_owner_release_styles import check
+    from check_owner_policies import check as check_policies
     run(*sys.argv[1:])
     check(sys.argv[2])
+    check_policies(sys.argv[2])

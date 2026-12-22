@@ -27,3 +27,13 @@
 .practice-cart,.practice-ticket{margin-top:15px;padding:13px;border-radius:12px;background:#fff7ef}
 #practiceBack{margin-top:12px;width:100%}
 dialog{max-height:90dvh;overflow:auto}
+
+footer .legal.row{display:flex;flex-wrap:wrap;justify-content:flex-start;align-items:center;gap:8px 24px}
+footer .legal a{font-size:14px;text-align:left;padding:5px 0}
+#pricing .policy-note{color:#a8370c;font-size:15px;margin:12px 0 0}
+#pricing .policy-note a{text-decoration:underline;text-underline-offset:3px}
+@media(max-width:680px){
+ footer .legal.row{margin:0 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 14px}
+ footer .legal span{grid-column:1/-1}
+ footer .legal a{min-height:44px;justify-content:flex-start;line-height:1.45;overflow-wrap:anywhere}
+}
