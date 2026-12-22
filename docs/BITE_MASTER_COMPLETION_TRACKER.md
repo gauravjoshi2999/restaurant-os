@@ -1,5 +1,12 @@
 # Bite master completion tracker
 
+## 22 December 2026 — Multi-page sales website (candidate)
+
+- Exact baseline #506 Main 4b40af1d; reuse prior CI 22/22 and production archive digest 1917ad19ddd01a725754c79c5c9ff48ffbef0c6de48cf4375d059eca96a50772 only. Previous production deployment aca4a612-0e18-4521-98cc-547a81add41f remains rollback candidate only after live verification.
+- Public-only candidate: 12 separately navigable routes, shortened home, product-specific pages, existing sample practice/contact workflows, catalog comparison and local plan finder, canonical URLs and additive sitemap. Retain /start, existing login, legal and private guest links. No collection of real leads, activation, API, backend, payment, app release or user data access. All new sales remain on hold; Starter catalog enabled alone does not authorize checkout.
+- Local generated preview passed static contract for all 12 routes, links, one H1, duplicate IDs, SRI, CSP, plans, demo/contacts and sitemap. Python and JavaScript syntax PASS. Physical browser execution NOT RUN: system and Playwright Chromium binaries missing. Existing static-qa runs the new isolated Python browser suite at six widths (72 renders, plan finder, sample POS, enquiry review and anchor redirect), with external requests blocked. Exact-head CI still necessary.
+- Build python scripts/build_sales_website.py VERIFIED_506_ARCHIVE FULL_MERGED_SHA OUTPUT_ZIP. Verify output route collision, existing sitemap and byte identity of all protected application/runtime assets, entry/dashboard versions and preview; no production promotion until exact CI/preview and protected merge pass. P005/P137/P138/P139 only insofar as public performance and subscription disclosure, not acceptance of actual paid flow. Cashfree KYC/provider gate, APK signing, marketing lead capture and authenticated operator acceptance remain separate. No added paid service.
+
 ## 21 December 2026 — Hotel overstay and checkout review · [#506](https://github.com/gauravjoshi2999/restaurant-os/pull/506)
 
 - Reuse verified #505 Main [dd8a5030](https://github.com/gauravjoshi2999/restaurant-os/commit/dd8a5030f6578544afef33f1d39b89a86a4b7eb2), [CI 22/22](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/50852270794), Cloudflare 2f88a15d-c136-42f6-936c-6f4104e747c5 and the exact archive digest pinned by scripts/build_departures.py. Retain the public page, service links, all Owner routes, payment holds and property scope.
