@@ -8,7 +8,7 @@ function fixture(){
  const document={visibilityState:'visible',body:{dataset:{}},getElementById:()=>null},dialog={open:false,close(){this.open=false;},showModal(){this.open=true;}},status={textContent:''};
  const control={disabled:false},calls=[],saved=new Map();let renders=0;
  const root={crypto:{randomUUID:()=>KEY},location:{hash:'',pathname:'/',search:''}};
- const ctx={state,document,dialog,status,root,content:{querySelectorAll:()=>[control]},tokenPattern:/^[a-f0-9]{64}$/,recoveryWarning:'blocked',timer:null,returnFocus:null,URLSearchParams,history:{replaceState(){}},setInterval:()=>1,clearInterval(){},safeError:()=> 'unavailable',current:(seq,token)=>seq===state.sequence&&token===state.token&&dialog.open&&document.visibilityState!=='hidden',clearView(){state.view=null;state.quote=null;},render(){renders++;control.disabled=state.busy;},persist(){if(state.attempt)saved.set(state.token,state.attempt);else saved.delete(state.token);return true;},async refresh({initial=false}={}){state.sequence++;state.view={services:['water']};state.storageKey=state.token;if(initial)state.attempt=saved.get(state.token)||null;ctx.render();},rpc(name,args){return new Promise((resolve,reject)=>calls.push({name,args,resolve,reject}));}};
+ const ctx={ui:{page:"home",query:""},state,document,dialog,status,root,content:{querySelectorAll:()=>[control]},tokenPattern:/^[a-f0-9]{64}$/,recoveryWarning:'blocked',timer:null,returnFocus:null,URLSearchParams,history:{replaceState(){}},setInterval:()=>1,clearInterval(){},safeError:()=> 'unavailable',current:(seq,token)=>seq===state.sequence&&token===state.token&&dialog.open&&document.visibilityState!=='hidden',clearView(){state.view=null;state.quote=null;},render(){renders++;control.disabled=state.busy;},persist(){if(state.attempt)saved.set(state.token,state.attempt);else saved.delete(state.token);return true;},async refresh({initial=false}={}){state.sequence++;state.view={services:['water']};state.storageKey=state.token;if(initial)state.attempt=saved.get(state.token)||null;ctx.render();},rpc(name,args){return new Promise((resolve,reject)=>calls.push({name,args,resolve,reject}));}};
  vm.createContext(ctx);vm.runInContext(functions,ctx);
  return {state,dialog,status,document,control,calls,ctx,get renders(){return renders;}};
 }
@@ -35,3 +35,4 @@ test('P094 hidden current request still releases its own busy state, retaining r
  const f=fixture();f.ctx.open(TOKEN);const pending=f.ctx.mutate('service',{service:'water',note:''});f.document.visibilityState='hidden';f.state.sequence++;f.calls[0].resolve(ok);await pending;
  assert.equal(f.state.busy,false);assert.equal(f.state.attempt.key,KEY);
 });
+
