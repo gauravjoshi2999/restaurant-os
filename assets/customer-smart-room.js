@@ -70,7 +70,75 @@ const ui={page:'home',lang:'en',query:''};
 const tr=(en,hi)=>ui.lang==='hi'?hi:en;
 const screenNames=()=>({home:tr('Home','होम'),menu:tr('Food','खाना'),orders:tr('Orders','अनुरोध'),bill:tr('My stay','मेरा ठहराव'),services:tr('Services','सेवाएँ')});
 const serviceLabel=k=>({water:tr('Drinking water','पीने का पानी'),assistance:tr('Reception assistance','रिसेप्शन सहायता'),housekeeping:tr('Housekeeping','कमरे की सफ़ाई'),checkout:tr('Request checkout','चेकआउट अनुरोध')}[k]||services[k]||'Service');
+const srIcons={'home': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>', 'menu': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v8m0 2v8M18 3c-3 2-4 5-4 8h4m0-8v18"/></svg>', 'orders': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2m6 2V2M9 10h6M9 14h6m-6 4h3"/></svg>', 'bill': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19v-8m18 8v-6a2 2 0 0 0-2-2H3m0 5h18M5 11V6h6a3 3 0 0 1 3 3v2"/></svg>', 'services': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M5 15a7 7 0 1 1 14 0H5Zm7-9V3m-2 0h4"/></svg>'};
+const navTab=(page,label)=>'<button type="button" data-sr="nav" data-page="'+page+'"><span class="sr-nav-glyph">'+srIcons[page]+'</span><span class="sr-nav-label">'+esc(label)+'</span></button>';
 const tab=(page,label,extra='')=>'<button type="button" data-sr="nav" data-page="'+page+'" '+extra+'>'+esc(label)+'</button>';
+const pushUI={token:'',key:null,enabled:false,pending:false,message:''};
+function supportsGuestPush(){return !!(root.isSecureContext&&root.navigator?.serviceWorker&&root.PushManager&&root.Notification);}
+function pushPanel(){
+ const available=supportsGuestPush();
+ const message=pushUI.message||tr('Get a discreet alert when your request changes, even when this page is closed.','पेज बंद होने पर भी अनुरोध बदलने की सूचना पाएँ।');
+ const action=!available?'':pushUI.enabled?'push-off':pushUI.key?'push-on':'push-check';
+ return '<aside class="sr-card sr-push"><strong>'+tr('Request notifications','अनुरोध की सूचनाएँ')+'</strong><p role="status">'+esc(available?message:tr('This browser does not support background alerts. Reopen your private stay link to check status.','इस ब्राउज़र में बैकग्राउंड सूचनाएँ उपलब्ध नहीं हैं। स्थिति के लिए निजी लिंक खोलें।'))+'</p>'+(action?'<button class="sr-outline" type="button" data-sr="'+action+'" '+(pushUI.pending?'disabled':'')+'>'+esc(pushUI.enabled?tr('Turn off alerts','सूचनाएँ बंद करें'):pushUI.key?tr('Allow notifications','सूचनाओं की अनुमति दें'):tr('Set up alerts','सूचनाएँ सेट करें'))+'</button>':'')+'</aside>';
+}
+function updatePushPanel(token){
+ if(state.token!==token||pushUI.token!==token||!state.view)return;
+ const panel=content.querySelector('.sr-push');if(panel)panel.outerHTML=pushPanel();
+}
+async function guestPushRegistration(){
+ const worker=new URL('assets/guest-push/sw.js',root.location.href);
+ worker.hash='';worker.search='';
+ const reg=await root.navigator.serviceWorker.register(worker.href,{scope:new URL('./',worker).pathname});
+ // The guest page is deliberately outside the worker scope; navigator.serviceWorker.ready
+ // would wait for a controlling registration that must never control Owner or guest pages.
+ if(!reg.active)await new Promise((resolve,reject)=>{
+  const deadline=Date.now()+10000;
+  const poll=()=>{if(reg.active)return resolve();if(Date.now()>=deadline)return reject(Error('Worker unavailable'));setTimeout(poll,100);};poll();
+ });
+ return reg;
+}
+function decodePushKey(key){
+ if(typeof key!=='string'||!/^[A-Za-z0-9_-]{87}$/.test(key))throw Error('Invalid push key');
+ const bytes=Uint8Array.from(root.atob(key.replace(/-/g,'+').replace(/_/g,'/')+'='),x=>x.charCodeAt(0));
+ if(bytes.length!==65||bytes[0]!==4)throw Error('Invalid push key');return bytes;
+}
+async function changeGuestPush(action){
+ const token=state.token;
+ if(!state.view||!supportsGuestPush()||pushUI.pending)return;
+ if(pushUI.token!==token)Object.assign(pushUI,{token,key:null,enabled:false,pending:false,message:''});
+ pushUI.pending=true;updatePushPanel(token);
+ try{
+  // Permission must be requested directly from explicit guest interaction.
+  if(action==='push-on'){
+   if(!pushUI.key)throw Error('Configuration unavailable');
+   const permission=await root.Notification.requestPermission();
+   if(state.token!==token)return;
+   if(permission!=='granted'){pushUI.message=tr('Notifications were not allowed. Keep or reopen your private stay link.','सूचना की अनुमति नहीं मिली। निजी लिंक से स्थिति देखें।');return;}
+  }
+  if(state.token!==token)return;
+  const reg=await guestPushRegistration();
+  const existing=await reg.pushManager.getSubscription();
+  if(action==='push-off'){
+   if(existing){const removed=await rpc('bite_guest_push_set_v1',{p_token:token,p_endpoint:existing.endpoint,p_enable:false});if(removed===true)await existing.unsubscribe();}
+   if(state.token!==token)return;
+   pushUI.enabled=false;pushUI.message=tr('Alerts are off for this device.','इस डिवाइस की सूचनाएँ बंद हैं।');return;
+  }
+  if(action==='push-check'){
+   const config=await rpc('bite_guest_push_config_v1',{p_token:token,p_endpoint:existing?.endpoint||null});
+   if(state.token!==token)return;
+   if(!config?.enabled){pushUI.key=null;pushUI.message=tr('Background alerts are not enabled at this hotel yet. Check your private stay link for updates.','होटल में अभी बैकग्राउंड सूचनाएँ चालू नहीं हैं। निजी लिंक से स्थिति देखें।');return;}
+   decodePushKey(config.public_key);pushUI.key=config.public_key;pushUI.enabled=!!config.subscribed;
+   pushUI.message=pushUI.enabled?tr('Alerts are enabled on this device.','इस डिवाइस पर सूचनाएँ चालू हैं।'):tr('Tap Allow notifications to receive alerts.','सूचनाएँ पाने के लिए अनुमति दें।');return;
+  }
+  const sub=existing||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decodePushKey(pushUI.key)});
+  try{await rpc('bite_guest_push_set_v1',{p_token:token,p_endpoint:sub.endpoint,p_enable:true});}
+  catch(e){if(!existing)await sub.unsubscribe().catch(()=>{});throw e;}
+  if(state.token!==token)return;
+  pushUI.enabled=true;pushUI.message=tr('Alerts are enabled on this device.','इस डिवाइस पर सूचनाएँ चालू हैं।');
+ }catch{
+  if(state.token===token)pushUI.message=tr('Could not verify alerts. Check your private link or contact reception.','सूचनाओं की पुष्टि नहीं हुई। निजी लिंक देखें या रिसेप्शन से संपर्क करें।');
+ }finally{if(pushUI.token===token){pushUI.pending=false;updatePushPanel(token);}}
+}
 function displayPage(){
  if(!content)return;
  for(const node of content.querySelectorAll('[data-sr-page]'))node.hidden=node.dataset.srPage!==ui.page;
@@ -108,11 +176,11 @@ function render(){
  (state.quote?'<section class="sr-card sr-quote"><h3>'+tr('Review your request','ऑर्डर की समीक्षा')+'</h3>'+state.quote.lines.map(x=>'<p>'+esc(x.quantity)+'× '+esc(x.item_name)+' · '+esc((x.options||[]).map(o=>o.name).join(', '))+' · '+money(x.line_total)+'</p>').join('')+'<div class="sr-row"><b>'+tr('Total','कुल')+'</b><strong>'+money(state.quote.food_subtotal)+'</strong></div><p>'+tr('Charged only after confirmed delivery.','डिलीवरी की पुष्टि के बाद ही बिल में जुड़ेगा।')+'</p><button data-sr="submit" type="button">'+tr('Send food request','ऑर्डर भेजें')+'</button></section>':'');}
  const freeForm=!locked&&allowed.length?'<label>'+tr('Service','सेवा')+'<select id="biteSRService">'+allowed.map(x=>'<option value="'+esc(x)+'">'+esc(serviceLabel(x))+'</option>').join('')+'</select></label><label>'+tr('Request details (optional)','विवरण (वैकल्पिक)')+'<textarea id="biteSRServiceNote" maxlength="250" rows="3"></textarea></label><p>'+tr('No charge. Checkout is completed by reception.','निःशुल्क। चेकआउट रिसेप्शन पूरा करेगा।')+'</p><button data-sr="service" type="button">'+tr('Send service request','अनुरोध भेजें')+'</button>':'';
  const menu='<section data-sr-page="menu"><h3>'+tr('In-room dining','कमरे में खाना')+'</h3>'+form+'</section>';
- const tasks='<section data-sr-page="orders"><div class="sr-row"><h3>'+tr('Track your requests','अपने अनुरोध देखें')+'</h3><button class="sr-outline" data-sr="refresh" type="button">'+tr('Refresh','ताज़ा करें')+'</button></div>'+'<p>'+tr('Keep this page open for live updates. If you close it, reopen your private link or contact reception.','लाइव अपडेट के लिए यह पेज खुला रखें। बंद होने पर निजी लिंक फिर खोलें या रिसेप्शन से संपर्क करें।')+'</p>'+orders+serviceRows+(!orders&&!serviceRows?'<p>'+tr('No requests recorded yet.','अभी कोई अनुरोध नहीं है।')+'</p>':'')+'</section>';
+ const tasks='<section data-sr-page="orders"><div class="sr-row"><h3>'+tr('Track your requests','अपने अनुरोध देखें')+'</h3><button class="sr-outline" data-sr="refresh" type="button">'+tr('Refresh','ताज़ा करें')+'</button></div>'+'<p>'+tr('Keep this page open for live updates. If you close it, reopen your private link or contact reception.','लाइव अपडेट के लिए यह पेज खुला रखें। बंद होने पर निजी लिंक फिर खोलें या रिसेप्शन से संपर्क करें।')+'</p>'+pushPanel()+orders+serviceRows+(!orders&&!serviceRows?'<p>'+tr('No requests recorded yet.','अभी कोई अनुरोध नहीं है।')+'</p>':'')+'</section>';
  const bill='<section data-sr-page="bill"><h3>'+tr('Your stay','आपका ठहराव')+'</h3>'+checkoutNotice(v)+billSummary(v.bill)+(allowed.includes('checkout')?serviceTile('checkout',tr('Reception confirms your departure','रिसेप्शन प्रस्थान की पुष्टि करेगा')):'')+(allowed.includes('assistance')?'<button class="sr-outline" data-sr="extend" type="button">'+tr('Request stay extension','ठहराव बढ़ाने का अनुरोध')+'</button>':'')+call+'</section>';
  const servicesPage='<section data-sr-page="services"><h3>'+tr('Room assistance','कमरे की सहायता')+'</h3>'+freeForm+call+'</section>';
  const links=['home',...(foodEnabled?['menu']:[]),'orders','bill','services'];
- content.innerHTML='<div class="sr-app">'+banner+recovery+'<div class="sr-content">'+home+menu+tasks+bill+servicesPage+'</div><nav class="sr-nav" aria-label="Guest navigation">'+links.map(k=>tab(k,screenNames()[k])).join('')+'</nav></div>';
+ content.innerHTML='<div class="sr-app">'+banner+recovery+'<div class="sr-content">'+home+menu+tasks+bill+servicesPage+'</div><nav class="sr-nav" aria-label="Guest navigation">'+links.map(k=>navTab(k,screenNames()[k])).join('')+'</nav></div>';
  if(foodEnabled&&!locked)renderOptions();
  displayPage();
  for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=state.busy;
@@ -239,6 +307,7 @@ function init(client){
  });
  content.addEventListener('click',e=>{
   const target=e.target.closest('[data-sr]');if(!target||state.busy)return;const a=target.dataset.sr;
+  if(['push-check','push-on','push-off'].includes(a)){void changeGuestPush(a);return;}
   if(a==='language'){ui.lang=ui.lang==='en'?'hi':'en';void refresh();return;}
   if(a==='nav'){ui.page=target.dataset.page;displayPage();return;}
   if(a==='refresh'){void refresh();return;}
@@ -256,7 +325,7 @@ function init(client){
   if(['quote','submit','retry'].includes(a))void mutate(a);
  });
  document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.visibilityState==='hidden'){state.sequence++;clearView();status.textContent='Guest information hidden.';}else void refresh();});
- function route(){const t=guestToken(root.location.hash);if(t)open(t);else if(dialog.open)close();}
+ function route(){const t=guestToken(root.location.hash);if(t){if(state.token!==t)Object.assign(pushUI,{token:t,key:null,enabled:false,pending:false,message:''});open(t);}else if(dialog.open)close();}
  root.addEventListener('hashchange',route);root.addEventListener('online',()=>{if(dialog.open&&!state.busy)void refresh();});route();
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={addLine,validAttempt,readSavedAttempt,billSummary,guestToken};else root.BiteSmartRoom={init};

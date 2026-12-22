@@ -51,15 +51,37 @@
 #biteSmartRoomDialog [hidden]{display:none!important}
 @media(max-width:480px){#biteSmartRoomDialog{width:100%;max-width:100%;height:100dvh;max-height:100dvh;border-radius:0;border:0}#biteSmartRoomDialog .sr-hero{margin:10px 12px 0;padding:16px}#biteSmartRoomDialog .sr-content{padding:14px 12px}#biteSmartRoomDialog .bite-guest-stay-head{padding:9px 14px}#biteSmartRoomDialog [data-sr-status]{padding:7px 14px}#biteSmartRoomDialog .sr-tile{padding:12px;min-height:82px}#biteSmartRoomDialog .sr-nav{padding-inline:4px}}
 @media(prefers-reduced-motion:reduce){#biteSmartRoomDialog *{scroll-behavior:auto!important}}
+
+/* App-style navigation; no network fonts, no animation library. */
+#biteSmartRoomDialog[open]{display:flex;flex-direction:column;height:min(920px,calc(100dvh - 24px));overflow:hidden}
+#biteSmartRoomDialog [data-sr-content]{display:flex;flex-direction:column;flex:1;min-height:0}
+#biteSmartRoomDialog .sr-app{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;max-width:none;margin:0}
+#biteSmartRoomDialog .sr-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scroll-padding-bottom:12px}
+#biteSmartRoomDialog .sr-hero{flex-shrink:0}
+#biteSmartRoomDialog .sr-warning{max-height:95px;overflow:auto}
+#biteSmartRoomDialog .sr-nav{position:relative;flex:none;min-height:80px;display:flex;gap:3px;padding:8px 8px max(8px,env(safe-area-inset-bottom));background:#fff;box-shadow:0 -8px 28px #12382c12;border-top:1px solid #dce5df}
+#biteSmartRoomDialog .sr-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px;padding:4px 1px;border-radius:16px;color:#52655c;line-height:1.2;font-weight:700;transition:color 160ms ease,background-color 160ms ease,transform 150ms ease}
+#biteSmartRoomDialog .sr-nav-glyph{width:47px;height:33px;display:grid;place-items:center;border-radius:22px;transition:background-color 160ms ease,transform 170ms ease}
+#biteSmartRoomDialog .sr-nav-icon{width:24px;height:24px}
+#biteSmartRoomDialog .sr-nav-label{font-size:clamp(10px,3vw,12px);text-align:center;white-space:normal;overflow-wrap:anywhere}
+#biteSmartRoomDialog .sr-nav button[aria-current=page]{background:transparent;color:#124f3d}
+#biteSmartRoomDialog .sr-nav button[aria-current=page] .sr-nav-glyph{background:#d6eddf;animation:sr-nav-pop 300ms cubic-bezier(.2,.8,.3,1.25)}
+#biteSmartRoomDialog .sr-nav button:active{transform:scale(.93)}
+#biteSmartRoomDialog .sr-nav button:focus-visible{outline-offset:-2px}
+@keyframes sr-nav-pop{from{transform:translateY(3px) scale(.88)}to{transform:translateY(0) scale(1)}}
+@media(max-width:480px){#biteSmartRoomDialog[open]{width:100%;height:100dvh;max-height:100dvh}#biteSmartRoomDialog .sr-hero h2{font-size:clamp(22px,6vw,28px)}#biteSmartRoomDialog .sr-hero p{margin-bottom:8px}#biteSmartRoomDialog .sr-hero{padding:13px 16px}#biteSmartRoomDialog .sr-nav{padding-inline:4px}}
+@media(max-height:540px){#biteSmartRoomDialog .sr-hero{padding:10px 16px}#biteSmartRoomDialog .sr-hero p{display:none}#biteSmartRoomDialog .sr-hero h2{margin:4px 0;font-size:22px}#biteSmartRoomDialog .sr-nav{min-height:69px}#biteSmartRoomDialog .sr-nav button{min-height:52px}}
+@media(prefers-reduced-motion:reduce){#biteSmartRoomDialog .sr-nav button,#biteSmartRoomDialog .sr-nav-glyph{animation:none!important;transition:none!important}}
+
 </style></head><body><main><img src="assets/bite-selected-wordmark.webp" alt="Bite — Eat. Repeat."><h1>Smart Room</h1><p id="entryStatus" role="status" aria-live="polite">Checking room link…</p><form id="entryForm" hidden><label>Private stay link or access code <input type="password" name="access" required autocomplete="off" spellcheck="false" maxlength="2048"></label><button type="submit">Verify guest access</button><p>Ask reception for your private stay link. The printed room QR alone cannot open bills, food orders or guest services.</p></form><noscript>Enable JavaScript and ask reception for assistance.</noscript></main>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.js"></script>
-<script src="assets/room-qr-entry.js?v=20261210-canonical-path1"></script><script src="assets/customer-smart-room.js?v=20261222-smart-room4"></script>
+<script src="assets/room-qr-entry.js?v=20261210-canonical-path1"></script><script src="assets/customer-smart-room.js?v=20261222-smart-room4-nav-push"></script>
 <script>
 (function(){
 'use strict';
 const api=window.BiteRoomQrEntry,status=document.getElementById('entryStatus'),form=document.getElementById('entryForm');
 const route=api?.parseRoute(location.hash);
-if(!route){status.textContent='Invalid room link. Ask reception for a new private stay link.';return;}
+if(!route){status.textContent=location.hash?'Invalid room link. Ask reception for a new private stay link.':'Open the private stay link provided by reception to check your hotel requests.';return;}
 if(!window.supabase?.createClient||!window.BiteSmartRoom){status.textContent='Guest services could not load. Reload or contact reception.';return;}
 const client=window.supabase.createClient('https://wedbgpybbgsszcmffoha.supabase.co','sb_publishable_9rvWwRCJ86dz13perbmcSg_SE4iFnXn',{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
 if(route.kind==='guest'){status.textContent='Private guest access. Reopen your current stay link to access services.';window.BiteSmartRoom.init(client);return;}
