@@ -1,5 +1,5 @@
-// Standalone candidate. Configure JWT verification OFF only with the required
-// high-entropy dispatcher secret, no public CORS and no anonymous execution.
+// Standalone candidate. Keep gateway JWT verification ON. Independently require
+// the high-entropy dispatcher secret, no public CORS and no anonymous execution.
 const b64 = (value: Uint8Array) => btoa(String.fromCharCode(...value))
   .replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
 const unb64 = (value: string) => Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/")

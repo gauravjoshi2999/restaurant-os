@@ -155,19 +155,21 @@ end $$;
 -- current free-quota confirmation. Failed requests consume budget too; at most 100/day.
 create function private.bite_guest_push_tick_v1() returns void
 language plpgsql security definer set search_path='' as $$
-declare secret text;allowed integer;
+declare secret text;gateway_jwt text;allowed integer;
 begin
  delete from private.bite_guest_push_outbox where created_at<now()-interval '1 day';
  delete from private.bite_guest_push_devices d where not exists(select 1 from private.bite_guest_push_eligible_v1 e where e.endpoint_hash=d.endpoint_hash);
  delete from private.bite_guest_push_budget where day<current_date-31;
  if not exists(select 1 from private.bite_guest_push_outbox o where not o.delivered and o.attempts<3 and o.created_at>now()-interval '15 minutes' and o.next_attempt<=now()) then return;end if;
  select decrypted_secret into secret from vault.decrypted_secrets where name='bite_guest_push_dispatch_secret' limit 1;
- if secret is null or length(secret)<32 then return;end if;
+ select decrypted_secret into gateway_jwt from vault.decrypted_secrets where name='bite_guest_push_dispatch_jwt' limit 1;
+ if secret is null or length(secret)<32 or gateway_jwt is null
+ or gateway_jwt !~ '^[A-Za-z0-9_-]+[.][A-Za-z0-9_-]+[.][A-Za-z0-9_-]+$' then return;end if;
  insert into private.bite_guest_push_budget as b(day,calls) values(current_date,1)
  on conflict(day) do update set calls=b.calls+1 where b.calls<100 returning calls into allowed;
  if allowed is null then return;end if;
  perform net.http_post(url:='https://wedbgpybbgsszcmffoha.supabase.co/functions/v1/bite-guest-push-dispatch',
- headers:=jsonb_build_object('Content-Type','application/json','x-bite-dispatch-secret',secret),body:='{}'::jsonb,timeout_milliseconds:=10000);
+ headers:=jsonb_build_object('Content-Type','application/json','x-bite-dispatch-secret',secret,'Authorization','Bearer '||gateway_jwt),body:='{}'::jsonb,timeout_milliseconds:=10000);
 end $$;
 revoke all on function private.bite_guest_push_endpoint_ok_v1(text),private.bite_guest_push_revoke_v1(),private.bite_guest_push_enqueue_v1(),private.bite_guest_push_tick_v1() from public,anon,authenticated,service_role;
 revoke all on function public.bite_guest_push_config_v1(text,text),public.bite_guest_push_set_v1(text,text,boolean),public.bite_guest_push_claim_v1(text),public.bite_guest_push_finish_v1(uuid,integer,text) from public,anon,authenticated,service_role;
