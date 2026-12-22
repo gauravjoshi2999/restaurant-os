@@ -95,3 +95,6 @@
 @media(max-width:480px){.desk-caption{gap:5px;font-size:12px}.desk-caption svg{width:24px;height:24px;padding:4px}.room-chip{font-size:11px}}
 @media(max-width:375px){.brand .bite-word{display:none}.mobile-nav button{font-size:11px}.desk-rooms{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media print{.desk-room-panel{display:none}#app{min-height:auto;background:white}}
+
+/* Mobile preview navigation polish. */
+@media(max-width:767px){.mobile-nav{padding:7px 4px max(8px,env(safe-area-inset-bottom));gap:3px;background:white;box-shadow:0 -6px 28px #173d3514}.mobile-nav button{min-height:62px;font-size:11px;font-weight:700;gap:5px;transition:background .18s,color .18s,transform .16s;min-width:0}.mobile-nav button svg{height:25px;width:25px;flex-shrink:0}.mobile-nav button.active{color:#19553f;background:#d9eee0}.mobile-nav button.active svg{animation:owner-nav-pop .28s cubic-bezier(.2,.8,.3,1.25)}.mobile-nav button:active{transform:scale(.94)}.workspace{padding-bottom:92px}}@keyframes owner-nav-pop{from{transform:translateY(3px) scale(.88)}to{transform:translateY(0) scale(1)}}@media(prefers-reduced-motion:reduce){.mobile-nav button,.mobile-nav button svg{transition:none!important;animation:none!important}}

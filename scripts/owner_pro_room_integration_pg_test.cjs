@@ -66,6 +66,7 @@ async function main(){
  await file('docs/sql/smart_room_guest_food_candidate.sql');
  await file('docs/sql/smart_room_guest_assistance_candidate.sql');
  await file('docs/sql/owner_departures_v1.sql');
+ await file('docs/sql/smart_room_guest_push_candidate.sql');
  const workspaceAcl=(await q("select p.prosecdef,has_function_privilege('anon',p.oid,'execute') as anon,has_function_privilege('authenticated',p.oid,'execute') as staff from pg_proc p where p.oid='public.bite_owner_pro_hotel_workspace(uuid)'::regprocedure"))[0];
  assert.deepEqual(workspaceAcl,{prosecdef:false,anon:false,staff:true});
  pass('P087 workspace preserves invoker permissions and denies anonymous callers');
@@ -312,6 +313,20 @@ async function main(){
  await c.query('rollback to guest_food_suite');await c.query('release guest_food_suite');
  await c.query('savepoint free_guest_services');
  const assistanceLink=await rpc('bite_room_guest_issue_v1',[pid,stay.id]);
+ const pushEndpoint='https://fcm.googleapis.com/fcm/send/synthetic-device-001',pushKey='B'+'A'.repeat(86);
+ assert.deepEqual(await rpc('bite_guest_push_config_v1',[assistanceLink.token,null]),{enabled:false,subscribed:false});
+ await admin('insert into private.bite_guest_push_config(property_id,enabled,public_key) values($1,true,$2)',[pid,pushKey]);
+ await anon();
+ await rejected('wrong guest token cannot subscribe',()=>rpc('bite_guest_push_set_v1',['b'.repeat(64),pushEndpoint,true]),/invalid or expired/);
+ await rejected('push rejects arbitrary endpoint',()=>rpc('bite_guest_push_set_v1',[assistanceLink.token,'https://example.com/unsafe/endpoint',true]),/Invalid push subscription/);
+ await rejected('guest cannot claim notification outbox',()=>rpc('bite_guest_push_claim_v1',[pushKey]),/permission denied/);
+ await rejected('guest cannot read notification destinations',()=>q('select * from private.bite_guest_push_devices'),/permission denied/);
+ assert.equal(await rpc('bite_guest_push_set_v1',[assistanceLink.token,pushEndpoint,true]),true);
+ assert.equal(await rpc('bite_guest_push_set_v1',[assistanceLink.token,pushEndpoint,true]),true);
+ assert.deepEqual(await rpc('bite_guest_push_config_v1',[assistanceLink.token,pushEndpoint]),{enabled:true,public_key:pushKey,subscribed:true});
+ await sign();
+ pass('push defaults off, requires valid stay, rejects unsafe endpoints and denies anonymous direct reads');
+
  const moneyState=()=>admin("select (select count(*)::int from orders) orders,(select count(*)::int from bite_folio_entries) entries,(select count(*)::int from private.owner_recipe_uses) stock,(select count(*)::int from restaurant_order_payments) receipts");
  const beforeFree=await moneyState(),waterKey=randomUUID();
  await anon();const water=await rpc('bite_guest_assistance_submit_v1',[assistanceLink.token,waterKey,'water','Two bottles']);
@@ -326,7 +341,16 @@ async function main(){
  await sign(other);await rejected('foreign owner cannot accept complimentary service',()=>rpc('bite_guest_assistance_staff_v1',[pid,water.id,'accept','requested','']),/permission/);await sign();
  const freeAct=(id,action,expected)=>rpc('bite_guest_assistance_staff_v1',[pid,id,action,expected,'']);
  assert.equal((await freeAct(water.id,'accept','requested')).status,'in_progress');assert.equal((await freeAct(water.id,'accept','requested')).status,'in_progress');
+ assert.equal((await admin("select count(*)::int n from private.bite_guest_push_outbox where task_id=$1",[water.id]))[0].n,1);
  assert.equal((await freeAct(water.id,'complete','in_progress')).status,'completed');
+ assert.equal((await admin("select count(*)::int n from private.bite_guest_push_outbox where task_id=$1",[water.id]))[0].n,2);
+ await c.query('reset role');await c.query('set role service_role');
+ const leased=await q('select * from public.bite_guest_push_claim_v1($1)',[pushKey]);assert.equal(leased.length,2);assert.ok(leased.every(x=>x.endpoint===pushEndpoint&&x.attempt===1));
+ assert.equal((await q('select * from public.bite_guest_push_claim_v1($1)',[pushKey])).length,0);
+ await q("select public.bite_guest_push_finish_v1($1,$2,'sent')",[leased[0].id,leased[0].attempt]);
+ await sign();
+ pass('push transition outbox deduplicates staff replay, scoped service role leases once');
+
  assert.equal((await freeAct(checkoutReq.id,'accept','requested')).status,'in_progress');
  await rejected('checkout request cannot close stay by task completion',()=>freeAct(checkoutReq.id,'complete','in_progress'),/actual reception checkout/);
  const manualKey=randomUUID(),manual=()=>rpc('bite_guest_assistance_manual_v1',[pid,stay.id,manualKey,'assistance','Reception entered for guest']);
@@ -342,6 +366,8 @@ async function main(){
  await c.query('reset role');await q("update bite_stays set status='checked_out' where id=$1",[stay.id]);await sign();
  const closed=(await admin("select phase from private.bite_guest_assistance_requests where task_id=$1",[checkoutReq.id]))[0];assert.equal(closed.phase,'completed');
  assert.equal((await admin("select phase from private.bite_guest_assistance_requests where task_id=$1",[manualResult.id]))[0].phase,'cancelled');
+ assert.equal((await admin('select count(*)::int n from private.bite_guest_push_devices where stay_id=$1',[stay.id]))[0].n,0);
+ assert.equal((await admin('select count(*)::int n from private.bite_guest_push_outbox'))[0].n,0);
  await anon();await rejected('closed stay cannot send complimentary service',()=>rpc('bite_guest_assistance_submit_v1',[assistanceLink.token,randomUUID(),'water','']),/invalid or expired/);await sign();
  assert.deepEqual(await moneyState(),beforeFree);pass('actual stay closure resolves complimentary tasks and revokes guest request access without sale');
  await c.query('rollback to free_guest_services');await c.query('release free_guest_services');

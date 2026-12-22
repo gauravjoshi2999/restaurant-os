@@ -84,7 +84,7 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
       if(needs('support'))task('support',async()=>{let q=A.ctx.sb.from('owner_support_tickets').select('id,property_id,restaurant_id,owner_id,category,subject,message,status,admin_response,created_at,updated_at').eq('owner_id',scope.userId);q=scope.restaurantId?q.or('property_id.eq.'+p.id+',restaurant_id.eq.'+scope.restaurantId):q.eq('property_id',p.id);S.tickets=await query(q.order('created_at',{ascending:false}).limit(100),scope);A.s.supportTickets=S.tickets.map(x=>({id:x.id,subject:x.subject,date:x.created_at,status:x.status,module:x.category}));await A.recoverRequest('support-create',async id=>S.tickets.some(t=>t.id===id));});
     }
     await Promise.all(jobs);A.assertCurrent(scope);if(request.view==='notifications'){const names=[A.can('cap:hotel_rooms')?'hotel':null,A.can('orders')?'restaurant':null,A.can('cap:inventory')?'operations':null].filter(Boolean);const results=await Promise.allSettled(names.map(name=>A.loadModule(name,true)));results.forEach((result,index)=>{if(result.status==='rejected')S.errors['inbox-'+names[index]]=result.reason.message;else delete S.errors['inbox-'+names[index]];});}A.assertCurrent(scope);S.loaded=true;
-    A.s.inbox=(root.BiteOwnerSubscription?.notices?.()||[]).map(x=>({id:x.id,title:x.title,body:x.subtitle||'',route:'subscription',kind:'subscription',read:(S.preferences?.preferences.notificationReads||[]).includes(x.id)}));
+    S.subscriptionNotices=(root.BiteOwnerSubscription?.notices?.()||[]).map(x=>({id:x.id,title:x.title,body:x.subtitle||'',route:'subscription',kind:'subscription',read:(S.preferences?.preferences.notificationReads||[]).includes(x.id)}));
   }
   async function savePreferences(changes){
     requireOwner();if(!S.preferences)throw Error('Saved preferences पहले load करें।');
@@ -288,7 +288,53 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   changed('support',()=>errorPanel('support')+original.support());
   changed('change-requests',()=>!restaurantOwner()?A.empty('Restaurant approval requests','इस काम के लिए mapped restaurant Owner access चाहिए।'):errorPanel('requests')+original['change-requests']());
   changed('audit-log',()=>!S.auditVerified?(errorPanel('audit')||A.note('Verified activity history unavailable.')):original['audit-log']()+A.note('यह latest 200 property audit records हैं। Domain ledger और payment events अपने detail pages में मिलेंगे।'));
-  changed('notifications',()=>Object.keys(S.errors).filter(key=>key.startsWith('inbox-')).map(errorPanel).join('')+(A.s.inbox.length?original.notifications():P('Inbox',A.empty(A.s.settings.notifications===false?'Inbox alerts बंद हैं':'अभी कोई action reminder नहीं','Current permitted records refresh करने के लिए नीचे का button दबाएँ।',btn('Refresh inbox','pro-retry',{},'secondary','refresh')))));
+  // Per-operator/device display state. No operations, orders or receipts are deleted.
+  let notificationFilter='inbox',localNoticeKey='',localNotice={read:[],hidden:[],repeat:false,volume:0.5},allNotices=[];
+  let toneContext=null,toneScope='',toneSeen=new Map();
+  function noticeState(){
+    const scope=A.scope(),key='bite:owner-notice-v4:'+scope.userId+':'+scope.propertyId;
+    if(localNoticeKey!==key){localNoticeKey=key;notificationFilter='inbox';toneSeen.clear();toneScope='';
+      try{const raw=JSON.parse(root.localStorage.getItem(key)||'{}');localNotice={read:Array.isArray(raw.read)?raw.read.filter(v=>typeof v==='string').slice(-300):[],hidden:Array.isArray(raw.hidden)?raw.hidden.filter(v=>typeof v==='string').slice(-300):[],repeat:raw.repeat===true,volume:Number.isFinite(raw.volume)?Math.min(1,Math.max(0,raw.volume)):0.5};}
+      catch{localNotice={read:[],hidden:[],repeat:false,volume:0.5};}
+    }return localNotice;
+  }
+  function noticeSave(){try{root.localStorage.setItem(localNoticeKey,JSON.stringify(localNotice));}catch{}}
+  function notificationRows(){
+    const n=noticeState(),hidden=new Set(n.hidden);
+    const rows=allNotices.filter(x=>notificationFilter==='action'?x.urgent===true:notificationFilter==='hidden'?hidden.has(x.id):!hidden.has(x.id)&&(notificationFilter!=='unread'||!x.read));
+    return rows.length?'<div class="record-list sr-inbox-list">'+rows.map(x=>'<div class="record"><div class="record-main"><div class="row"><strong>'+E(x.title)+'</strong>'+(!x.read?B('New','orange'):'')+(x.urgent?B('Action required','red'):'')+'</div><p class="small muted">'+E(x.body)+'</p></div><div class="actions">'+btn('Open','notification-open',{id:x.id},'secondary')+btn(notificationFilter==='hidden'?'Restore':'Dismiss',notificationFilter==='hidden'?'notification-restore':'notification-dismiss',{id:x.id},'ghost')+'</div></div>').join('')+'</div>':A.empty('No notifications','Any required operational actions remain in their original queues.');
+  }
+  function notificationCenter(){return P('Notification center',
+   '<div class="metrics sr-desk-metrics">'+[['Unread',allNotices.filter(x=>!x.read&&!noticeState().hidden.includes(x.id)).length],['Needs action',allNotices.filter(x=>x.urgent).length],['Dismissed',allNotices.filter(x=>noticeState().hidden.includes(x.id)).length]].map(([k,v])=>A.metric(k,v,'')).join('')+'</div>'+
+   '<div class="actions">'+[['inbox','Inbox'],['unread','Unread'],['action','Needs action'],['hidden','Dismissed']].map(([id,name])=>btn(name,'notification-filter',{id},notificationFilter===id?'primary':'secondary')).join('')+'</div>'+
+   A.note('Clear All hides reminders only on this device. Active orders remain in Room Service and Needs action. Dismissed shows still-current reminders, not an accounting history.')+notificationRows(),
+   '<div class="actions">'+btn('Mark all as read','notifications-read',{},'secondary')+btn('Clear all','notifications-clear',{},'secondary')+btn('Refresh','pro-retry',{},'ghost','refresh')+'</div>');}
+  changed('notifications',()=>Object.keys(S.errors).filter(key=>key.startsWith('inbox-')).map(errorPanel).join('')+notificationCenter());
+  A.on('notification-filter',({id})=>{if(['inbox','unread','action','hidden'].includes(id)){noticeState();notificationFilter=id;A.refresh();}});
+  const scopedId=id=>allNotices.some(n=>n.id===id);
+  A.on('notification-dismiss',({id})=>{if(scopedId(id)){noticeState().hidden=[...new Set([...localNotice.hidden,id])].slice(-300);noticeSave();A.refresh();}});
+  A.on('notification-restore',({id})=>{noticeState().hidden=localNotice.hidden.filter(x=>x!==id);noticeSave();A.refresh();});
+  A.on('notifications-clear',()=>{noticeState().hidden=[...new Set([...localNotice.hidden,...allNotices.map(x=>x.id)])].slice(-300);noticeSave();A.refresh();});
+  function playSignature(kind='guest-food'){
+    if(!toneContext||toneContext.state!=='running')return false;
+    const notes=kind==='guest-food'?[587.33,783.99,880]:kind==='guest-checkout'?[523.25,659.25]:[659.25,523.25],start=toneContext.currentTime,volume=noticeState().volume;
+    if(volume<=0)return true;for(let i=0;i<notes.length;i++){const o=toneContext.createOscillator(),g=toneContext.createGain(),at=start+i*.14;o.type='sine';o.frequency.value=notes[i];g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(volume*.16,at+.025);g.gain.exponentialRampToValueAtTime(.001,at+.16);o.connect(g);g.connect(toneContext.destination);o.start(at);o.stop(at+.17);}return true;
+  }
+  A.on('bite-test-signature',async()=>{
+    if(!root.AudioContext&&!root.webkitAudioContext)throw Error('This device does not support browser audio.');
+    noticeState();const scope=A.scope();toneContext||=new (root.AudioContext||root.webkitAudioContext)();await toneContext.resume();A.assertCurrent(scope);toneScope=localNoticeKey;playSignature();A.toast('BITE bell enabled for this open dashboard. Browser/device sound permission applies.');
+  },'settings');
+  A.form('bite-signature-preferences',v=>{noticeState();const level=Number(v.volume);if(!Number.isFinite(level)||level<0||level>100)throw Error('Volume must be 0–100');localNotice.volume=level/100;localNotice.repeat=v.repeat==='yes';noticeSave();A.refresh();},'settings');
+  function signaturePanel(){const n=noticeState();return P('BITE room service bell','<p class="small muted">An original three-note chime for food orders. Enable it in each open dashboard session; locked or closed browsers depend on system notification support.</p><form data-form="bite-signature-preferences">'+F('Volume 0–100','volume',Math.round(n.volume*100),{type:'number',min:0,max:100,required:true})+'<label class="check-row"><input type="checkbox" name="repeat" value="yes" '+(n.repeat?'checked':'')+'> Repeat unacknowledged request after 2 minutes (when dashboard is open)</label>'+footer('Save bell preferences')+'</form><div class="actions">'+btn('Enable & test BITE bell','bite-test-signature',{},'secondary','bell')+'</div>');}
+  const oldNotificationSettings=A.routes['notification-settings'].render;
+  changed('notification-settings',()=>oldNotificationSettings()+signaturePanel());
+  function checkGuestBell(rows){
+    if(toneScope!==localNoticeKey||!toneContext||A.s.settings.sound===false||root.document?.visibilityState==='hidden')return;
+    const now=Date.now(),pending=rows.filter(x=>x.urgent&&x.kind?.startsWith('guest'));
+    const keys=new Set(pending.map(x=>x.id));for(const key of toneSeen.keys())if(!keys.has(key))toneSeen.delete(key);
+    const next=pending.find(x=>!toneSeen.has(x.id)||(localNotice.repeat&&now-toneSeen.get(x.id)>=120000));
+    if(next&&playSignature(next.kind))for(const x of pending)if(!toneSeen.has(x.id)||x.id===next.id)toneSeen.set(x.id,now);
+  }
   A.routes.support.permission='settings';A.routes['account-settings'].permission=undefined;
   A.on('property-menu',()=>{const access=A.ctx.getAccess();A.modal({title:A.s.property.name,subtitle:reference.labelMode()+' · '+A.scope().role,body:'<div class="setting-list">'+(A.can('settings')?nav('प्रॉपर्टी की जानकारी','property-profile',{},'secondary','hotel')+nav('Plan & usage','subscription',{},'secondary','spark'):'')+nav('Account','account-settings',{},'secondary','user')+'</div>'+((access.properties||[]).length>1?'<div class="divider"></div>'+F('Property बदलें','property',A.scope().propertyId,{type:'select',options:access.properties.map(p=>({value:p.id,label:p.name})),change:'property-switch'}):'')});});
   A.on('property-switch',async({value})=>{if(!A.ctx.getAccess().properties.some(p=>p.id===value))throw Error('Property access unavailable.');A.close();await A.ctx.switchProperty(value);});
@@ -300,8 +346,8 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   A.on('ticket-sample',()=>A.unavailable('Support reply','केवल वास्तविक support reply ticket की timeline में दिखता है।'));
   A.on('demo-reset',()=>A.actions['role-change']());A.form('backup-import',()=>A.unavailable('Production restore उपलब्ध नहीं','Approved recovery प्रक्रिया के बिना business records नहीं बदले जाते।'));
   A.on('retry-demo',()=>A.go('home'));
-  A.on('notification-open',async({id})=>{const n=A.s.inbox.find(x=>x.id===id);if(!n)return;if(A.can('settings'))await savePreferences({notificationReads:[...new Set([...(S.preferences?.preferences.notificationReads||[]),id])].slice(-200)});return A.go(n.route,n.params||{});});
-  A.on('notifications-read',()=>A.mutate('read-notifications',()=>savePreferences({notificationReads:A.s.inbox.map(x=>x.id).slice(-200)}),{reload:'shell',success:'सूचनाएँ पढ़ी हुई सेव हो गईं।',permission:'settings'}));
+  A.on('notification-open',async({id})=>{const n=allNotices.find(x=>x.id===id);if(!n)return;const scope=A.scope();noticeState().read=[...new Set([...localNotice.read,id])].slice(-300);noticeSave();if(A.can('settings')&&S.preferences){try{await savePreferences({notificationReads:[...new Set([...(S.preferences.preferences.notificationReads||[]),id])].slice(-200)});}catch(error){if(A.current(scope))A.toast(T('इस डिवाइस पर पढ़ा गया; सर्वर sync बाकी है।','Read on this device; server sync pending.'));}}A.assertCurrent(scope);return A.go(n.route,n.params||{});});
+  A.on('notifications-read',()=>{const ids=allNotices.map(n=>n.id);noticeState().read=[...new Set([...localNotice.read,...ids])].slice(-300);noticeSave();A.refresh();if(A.can('settings')&&S.preferences)return A.mutate('read-notifications',()=>savePreferences({notificationReads:[...new Set([...(S.preferences.preferences.notificationReads||[]),...ids])].slice(-200)}),{reload:'shell',success:'सूचनाएँ पढ़ी हुई सेव हो गईं।',permission:'settings'});});
   A.form('save-notifications',v=>A.mutate('notifications',()=>savePreferences(Object.fromEntries(['notifications','sound','orderAlerts','guestAlerts','paymentAlerts','lowStock'].map(k=>[k,!!v[k]]))),{reload:'shell',success:'Preferences सेव हो गईं।',permission:'settings'}));
   A.on('pro-order-sound',async({value},input)=>{if(!A.ctx.setOrderSound){input.checked=false;throw Error('इस environment में device sound उपलब्ध नहीं है।');}const scope=A.scope(),enabled=await A.ctx.setOrderSound(value===true);A.assertCurrent(scope);A.s.settings.sound=enabled;input.checked=enabled;if(value&&!enabled)throw Error('Sound चालू नहीं हुआ। Browser/device permission जाँचें।');A.toast(enabled?'इस device पर order sound चालू है।':'इस device पर order sound बंद है।');},'settings');
   A.on('logo-preview',(_,input)=>{const file=input.files?.[0];if(!file)return;if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>2097152)throw Error('Logo के लिए 2 MB तक JPG, PNG या WebP चुनें।');const scope=A.scope(),reader=new FileReader();S.logoReader?.abort();S.logoReader=reader;reader.onload=()=>{if(!A.current(scope)||S.logoReader!==reader)return;const target=D.getElementById('property-logo-preview');if(target)target.innerHTML='<img src="'+E(reader.result)+'" alt="Selected property logo" style="max-height:100px">';};reader.readAsDataURL(file);});
@@ -552,8 +598,10 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
   A.on('audit-export',()=>{if(!S.auditVerified||S.errors.audit)throw Error('Verified activity history पहले load करें।');A.download('bite-property-activity.csv',A.csv([['Time','Actor ID','Action','Entity','Request'],...S.audit.map(x=>[x.created_at,x.actor_id,x.action,x.entity_id,x.request_id])]));},'settings');
   A.on('backup-export',()=>A.go('reports'),'settings');
   A.render=function(){
-    const saved=S.preferences?.preferences||{},reads=new Set(saved.notificationReads||[]),derived=A.notices().filter(n=>({order:saved.orderAlerts,guest:saved.guestAlerts,payment:saved.paymentAlerts,stock:saved.lowStock}[n.kind?.startsWith('guest')?'guest':n.kind])!==false),existing=A.s.inbox.filter(n=>n.kind==='subscription');
-    A.s.inbox=(saved.notifications===false?[]:[...new Map([...existing,...derived].map(n=>[n.id,{...n,read:reads.has(n.id)}])).values()]);
+    const saved=S.preferences?.preferences||{},reads=new Set(saved.notificationReads||[]),derived=A.notices().filter(n=>({order:saved.orderAlerts,guest:saved.guestAlerts,payment:saved.paymentAlerts,stock:saved.lowStock}[n.kind?.startsWith('guest')?'guest':n.kind])!==false),existing=S.subscriptionNotices||[];
+    const local=noticeState(),hidden=new Set(local.hidden);for(const id of local.read)reads.add(id);
+    allNotices=(saved.notifications===false?[]:[...new Map([...existing,...derived].map(n=>[n.id,{...n,read:reads.has(n.id)}])).values()]);
+    A.s.inbox=allNotices.filter(n=>!hidden.has(n.id));checkGuestBell(allNotices);
     const r=A.routes[A.view]||A.routes.home,active=reference.activeNav(),unread=A.s.settings.notifications===false?0:A.s.inbox.filter(x=>!x.read).length;
     let body='';
     if(!A.allowed(A.view))body='<section class="locked"><div class="icon">'+A.icon('lock')+'</div><h2>इस screen की permission नहीं है</h2><p class="muted">आपके account का role और property access server से तय होता है।</p><div class="actions" style="justify-content:center">'+nav('Home खोलें','home',{},'primary')+'</div></section>';
@@ -578,6 +626,6 @@ root.BiteOwnerProfessionalSettings=function(A,reference){
     root.document.title=(reference.routeName?reference.routeName(A.view,r.title):r.title)+' · BITE Owner';if(A.busy)A.setPending(true);
     if(A.view==='home')A.afterOverview?.();
   };
-  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
+  return {load,readKey:settingsReadKey,readTtlMs:30000,leave(from,to){if(from==='data-tools'&&to!==from){pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;}if(from==='property-profile'&&to!==from){S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();}},clear(){if(toneContext)void toneContext.close?.().catch(()=>{});toneContext=null;toneScope='';toneSeen.clear();localNoticeKey='';allNotices=[];S.subscriptionNotices=[];pendingRoomImport=null;pendingPosImport=null;pendingUnpaidExpense=null;S.logoReader?.abort();S.logoReader=null;releaseCoverPreview();for(const key of ['restaurant','catalog','paid','preferences','pendingCheckout'])S[key]=null;for(const key of ['members','tickets','requests','zones','audit'])S[key]=[];S.loaded=false;S.membersVerified=false;S.auditVerified=false;}};
 };
 })(window);
