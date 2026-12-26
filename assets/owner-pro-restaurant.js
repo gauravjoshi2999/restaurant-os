@@ -36,6 +36,10 @@ A.deskOrders=()=>{
  const open=R.orders.filter(o=>['new','preparing','ready','handed-over'].includes(o.status)&&!handoffReview(o));
  return {total:open.length,newCount:open.filter(o=>o.status==='new').length,preparing:open.filter(o=>o.status==='preparing').length,ready:open.filter(o=>o.status==='ready').length};
 };
+A.auditOrders=()=>{
+ const active=A.deskOrders();
+ return active?{...active,review:R.orders.filter(handoffReview).length}:null;
+};
 A.diningPriorities=()=>[
  ...(A.can('orders')?[{title:T('तैयार खाना','Ready food'),count:A.reviewReady?.('orders')?R.orders.filter(o=>o.status==='ready').length:null,route:'orders',filter:'ready'}]:[]),
  ...(A.can('pos')?[{title:T('खुले बिल','Held bills'),count:A.reviewReady?.('held-bills')?R.held.filter(d=>d.status==='held'&&allowedServices().includes(d.service)).length:null,route:'held-bills',filter:'open'}]:[])

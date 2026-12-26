@@ -19,7 +19,7 @@ def build(base, revision, output):
     prefix = '__bite_release/'+revision+'/assets/'
     if any(k.startswith(DESK+prefix) for k in files):
         raise ValueError('Cannot overwrite an immutable release')
-    for name in ['owner-pro-'+item+'.js' for item in ('core','settings','hotel','restaurant')]+list(CSS)+['owner-pro-mewar.svg']:
+    for name in ['owner-pro-'+item+'.js' for item in ('core','settings','hotel','restaurant','operations')]+list(CSS)+['owner-pro-mewar.svg']:
         body = (ROOT/'assets'/name).read_bytes()
         if name.endswith('.js'):
             old, = re.findall(r'src="[.]/([^"]*/assets/'+re.escape(name)+r')"',page)
@@ -47,7 +47,13 @@ def build(base, revision, output):
             replacement = '<script src="./'+prefix+name+'" integrity="'+integrity(data)+'" data-bite-sri="1"></script>'
         guest = substitute(guest,original,replacement)
     files[DESK+'room-guest.html'] = guest.encode()
-    files[DESK+'assets/bite-arrival.js'] = (ROOT/'assets/bite-arrival.js').read_bytes()
+    arrival = (ROOT/'assets/bite-arrival.js').read_bytes()
+    files[DESK+'assets/bite-arrival.js'] = files[DESK+prefix+'bite-arrival.js'] = arrival
+    entry = DESK+'assets/bite-arrival.html'
+    files[entry] = substitute(files[entry].decode(),'<script src="bite-arrival.js"></script>',
+        '<script src="../'+prefix+'bite-arrival.js" integrity="'+integrity(arrival)+'"></script>').encode()
+    if ('integrity="'+integrity(files[DESK+prefix+'bite-arrival.js'])+'"') not in files[entry].decode():
+        raise ValueError('Arrival integrity mismatch')
     for name in ["index.html",'start.html',DESK+'index.html',DESK+'room-guest.html',DESK+'customer.html']:
         for tag in re.findall(r'<(?:script|link)\b[^>]*>',files[name].decode()):
             urls = re.findall(r'(?:src|href)="([^"]+)"',tag)

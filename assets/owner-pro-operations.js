@@ -508,6 +508,15 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const routeRights={'inventory':'inventory','stock-ledger':'inventory','recipes':'inventory','wastage':'inventory','suppliers':'inventory','purchases':'inventory','khata':'customers','customer-ledger':'customers','staff':'staff','staff-profile':'staff','attendance':'staff','leave':'staff','payroll':'payroll','settlements':'settlements'};
   for(const id of Object.keys(A.routes).filter(id=>A.routes[id].module==='operations')){const render=A.routes[id].render;A.routes[id].render=()=>!O.ready?A.panel('रिकॉर्ड लोड हो रहे हैं',A.note('Current property के server records की पुष्टि हो रही है।')):id==='khata'&&A.s.mode==='hotel'?A.panel('Hotel guest credit',A.note('हर unpaid hotel bill अपने folio पर सुरक्षित है।')+N('Guest Khata खोलें','guest-bills',{filter:'credit'})):routeRights[id]&&!O.rights[routeRights[id]]?A.empty('इस हिस्से की अनुमति नहीं है','इस property और restaurant की सही membership चाहिए।',N('सभी काम','more')):render();}
   A.ops={customerBalance,customerEntries,stockQty,supplierDue,cashOpening,cashExpected,cashAllowed,purchaseTotal,purchaseDue,expenseDue,reportRows};
+  // Open exactly the reviewed business date, including the previous day.
+  A.on('op-audit-source',({business,view})=>{
+    if(!A.can('finance')||!['cashbook','daily-book'].includes(view)||!A.allowed(view)||
+       !/^\d{4}-\d{2}-\d{2}$/.test(business)||!Number.isFinite(Date.parse(business)))return;
+    cashReview=null;
+    if(view==='cashbook')O.cashDay=business;
+    else A.s.period={from:business,to:business};
+    return A.go(view);
+  },'finance');
   const operationsReadKey=()=>[period().from,period().to,O.cashDay||BUSINESS_DAY,O.attendanceDay||DAY,O.selectedMonth+'-01'];
   async function load(scope){
     const [from,to,cashDay,attendanceDay,month]=operationsReadKey();
