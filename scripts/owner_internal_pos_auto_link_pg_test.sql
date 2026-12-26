@@ -55,9 +55,27 @@ begin
   insert into cases values(k,pid,actor,outlet);
  end loop;
 end $test$;
+create temp table original_registration_guard as
+ select oid,pg_get_triggerdef(oid) as definition,tgenabled,tgfoid
+ from pg_trigger where tgrelid='public.orders'::regclass and tgname='bite_registration_order_guard';
 commit;
 \ir ../docs/sql/owner_internal_pos_auto_link.sql
 begin;
+do $test$
+begin
+ if (select count(*) from original_registration_guard)<>1
+  or not exists(select 1 from original_registration_guard s join pg_trigger t on t.oid=s.oid
+    where t.tgrelid='public.orders'::regclass and t.tgname='bite_registration_order_guard'
+      and pg_get_triggerdef(t.oid)=s.definition and s.tgenabled='O' and t.tgenabled=s.tgenabled
+      and t.tgfoid=s.tgfoid)
+  or not exists(select 1 from pg_trigger t where t.tgrelid='public.orders'::regclass
+     and t.tgname='bite_registration_channel_guard' and t.tgenabled='O' and t.tgtype=19
+     and t.tgfoid='private.bite_registration_order_guard()'::regprocedure and t.tgqual is not null
+     and t.tgattr::text=(select attnum::text from pg_attribute where attrelid='public.orders'::regclass
+       and attname='channel' and not attisdropped)) then
+  raise exception 'Original guard altered or additive channel guard missing';
+ end if;
+end $test$;
 do $test$
 declare c record;
 begin
@@ -138,6 +156,24 @@ begin
    update public.orders set channel='Website' where id=bill;
    raise exception 'Private bill switched to public';
   exception when insufficient_privilege then null;end;
+  -- Original trigger still prevents outlet-only and combined updates,
+  -- including attempts to escape to a legacy outlet not in registration.
+  update public.orders set channel=channel where id=bill;
+  begin
+   update public.orders set restaurant_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' where id=bill;
+   raise exception 'Private bill moved to legacy outlet';
+  exception when insufficient_privilege then
+   if sqlerrm<>'Private POS bill outlet or channel cannot be changed' then raise;end if;
+  end;
+  begin
+   update public.orders set restaurant_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',channel='Website' where id=bill;
+   raise exception 'Private bill outlet and channel switched';
+  exception when insufficient_privilege then
+   if sqlerrm<>'Private POS bill outlet or channel cannot be changed' then raise;end if;
+  end;
+  if not exists(select 1 from public.orders where id=bill and restaurant_id=c.outlet and channel='POS - Counter') then
+   raise exception 'Private bill changed despite guard';
+  end if;
   select * into other from cases where kind='hotel';
   perform set_config('request.jwt.claim.sub',other.actor::text,true);
   begin
@@ -164,4 +200,4 @@ begin
   or has_table_privilege('authenticated','public.bite_property_outlets','INSERT') then raise exception 'Link ACL weakened';end if;
 end $test$;
 rollback;
-select 'Internal POS: scoped existing/new attachment, no application or unverified/rejected backfill, owner context, public denial, trial and paid quota, cross-tenant and anonymous denial, suspension, ACL passed' result;
+select 'Internal POS: scoped existing/new attachment, no application or unverified/rejected backfill, owner context, public denial, trial and paid quota, cross-tenant and anonymous denial, suspension, ACL, original trigger identity, additive channel and outlet update guards passed' result;
