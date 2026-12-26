@@ -435,6 +435,33 @@ jobs:
       - name: Verify tenant protection, OTP lock, token rotation and expiry
         run: psql -v ON_ERROR_STOP=1 -f scripts/delivery_handoff_pg_security_test.sql
 
+  owner-workspace-assignment-postgres-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_owner_workspace_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_owner_workspace_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bite_owner_workspace_qa
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate automatic Owner presentation on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f scripts/owner_workspace_assignment_pg_test.sql
+
   universal-owner-postgres-qa:
     runs-on: ubuntu-latest
     timeout-minutes: 5
