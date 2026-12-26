@@ -1,4 +1,14 @@
 # Bite master completion tracker
+## 26 December 2026 — Front desk and in-stay corrections, candidate
+
+- Base #516 at 3a265a19. No production deployment, backend changes, financial writes, or external sends in these checks.
+- Approved, eligible single reservations use the reviewed prefill. The document input now distinguishes the back image from the Back button. A correction still removes the prior submission. Approval leaves the room reserved.
+- The occupied room and stay expose the existing reversal form and explain the separate unpaid departure process. Settings links to 13 permitted source views for a hybrid owner. Closing, balance, audit and posting restrictions remain in the canonical actions.
+- Handed-over deliveries placed at least 24 hours ago remain visible in review without being marked delivered. Dismissed alerts remain recoverable per browser and operator. The optional service bell needs a foreground browser session.
+- Ported the private guest interface and selected notifications from #508 without deploying push, new workers, or new backend primitives. Do not merge the superseded overlapping UI changes as-is.
+- [Owner exercise](../scripts/owner_shift_browser.py), [guest documents](../scripts/arrival_documents_browser.py), [QR and guest services](../scripts/room_qr_browser_smoke.py) and [PostgreSQL regression](../scripts/owner_pro_hotel_pg_test.cjs) use synthetic data. [Packaging](../scripts/build_reception_shift.py) verifies the reviewed input archive and local release integrity.
+- Local evidence includes 1,831 Node assertions/tests and 112 hotel, 120 room integration, 46 operations, 22 restaurant and 5 settings checks. QR smoke exercised 320, 360, 390, 430, 768 and 1366 px. These are not field acceptance. Actual message delivery, background audio, shift handover, production settlement and broad commercial launch remain outside this candidate.
+
 ## 26 December 2026 — Owner 4.0 deployed and hotel-only P092 follow-up
 
 - [#515](https://github.com/gauravjoshi2999/restaurant-os/pull/515) merged at c91d9272. [PR CI](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/51953525649) and [Main CI](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/51954989990) both finished with 24 successful jobs. Only the failed native-stack setup was retried. Protected preview bdc7459c and production fd6407a3. Nine live package comparisons matched. Smart Room migration installed with staged activation. Two eligible properties enabled, zero mismatches, three new intake guards and existing stay revocation active. No public document or payment changes. In isolated mobile Chromium using a disposable PostgreSQL stay, a water request reached staff, completed with no sale, refreshed and subsequently lost access upon revocation.

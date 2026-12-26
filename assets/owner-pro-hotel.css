@@ -37,3 +37,22 @@
 .dep-desk .actions .btn,.dep-card .actions .btn{font-size:13px;min-height:44px;white-space:normal;max-width:100%;text-decoration:none}
 .dep-card+.dep-card{margin-block-start:8px}.dep-rows>.dep-card{margin:0}
 @media(max-width:520px){.dep-desk{padding:10px}.dep-desk .actions .btn,.dep-card .actions .btn{flex:1 1 108px;justify-content:center}}
+
+.h-stay-fix{margin:12px 0;padding:10px 14px;border:1px solid #dfd7c9;background:#fffaf0;border-radius:14px}
+.h-stay-fix summary{cursor:pointer;padding:7px 0;font-weight:650;color:#744725}
+.sr-desk-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.sr-desk-metrics>div{min-width:0;overflow-wrap:anywhere;padding:9px}
+.sr-inbox-list .record{align-items:flex-start;flex-wrap:wrap;gap:10px}
+.sr-inbox-list .record-main{min-width:min(190px,100%);overflow-wrap:anywhere}
+.sr-inbox-list .actions{flex-wrap:wrap}
+@media(max-width:480px){.sr-inbox-list .record{display:flex;flex-direction:column}.sr-inbox-list .actions{width:100%;display:flex}.sr-inbox-list .actions button{flex:1;min-height:44px}}
+
+.toast[role=status]{pointer-events:none}
+.h-stay-fix{width:100%;flex-basis:100%;min-width:0;overflow-wrap:anywhere}
+.h-stay-fix summary,.h-stay-fix button,.sr-inbox-list button{scroll-margin-block:100px 135px}
+.h-stay-fix summary{display:flex;align-items:center;min-height:44px;justify-content:space-between;gap:8px}
+.h-stay-fix summary::after{content:'+'}.h-stay-fix[open] summary::after{content:'−'}
+.owner-fix-list summary{padding:14px 0;display:list-item;cursor:pointer;font-weight:700;scroll-margin-block:128px}
+.owner-fix-list .record{flex-wrap:wrap;overflow-wrap:anywhere;gap:8px}
+.owner-fix-list .record-main{min-width:min(220px,100%);flex:1}
+@media(max-width:800px){.h-stay-fix{margin-bottom:24px}.sr-inbox-list .actions button{flex:1 1 100px}}
