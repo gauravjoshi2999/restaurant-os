@@ -28,6 +28,19 @@ end
 $old$) then
   raise exception 'Unexpected existing POS or marketplace guard; review drift';
  end if;
+ -- Preserve the original trigger's identity, enabled state, guarded column
+ -- and function binding. Abort rather than repair unexpected production drift.
+ if not exists(
+  select 1 from pg_trigger t
+   where t.tgrelid='public.orders'::regclass and t.tgname='bite_registration_order_guard'
+    and not t.tgisinternal and t.tgenabled='O' and t.tgtype=23 and t.tgqual is null
+    and t.tgfoid='private.bite_registration_order_guard()'::regprocedure
+    and t.tgattr::text=(select attnum::text from pg_attribute
+      where attrelid='public.orders'::regclass and attname='restaurant_id' and not attisdropped)
+ ) or exists(select 1 from pg_trigger t where t.tgrelid='public.orders'::regclass
+   and t.tgname='bite_registration_channel_guard') then
+  raise exception 'Unexpected original registration trigger or channel guard; review drift';
+ end if;
 end $guard$;
 
 -- An application is not an ownership claim. Derive the relationship from
@@ -116,6 +129,21 @@ create or replace function private.bite_registration_order_guard() returns trigg
 language plpgsql security definer set search_path='' as $$
 declare pid uuid; room_charge boolean; trial_ok boolean;
 begin
+ -- Guard the source as well as the destination. Moving a pending POS bill
+ -- to an approved or unrelated outlet must not evade private-bill isolation.
+ if tg_op='UPDATE' then
+  if (new.restaurant_id is distinct from old.restaurant_id or new.channel is distinct from old.channel)
+   and (exists(select 1 from private.bite_owner_registrations s where s.restaurant_id=old.restaurant_id)
+     or exists(select 1 from public.bite_outlet_applications a where a.restaurant_id=old.restaurant_id))
+   and not exists(
+    select 1 from public.bite_property_outlets o join public.restaurants r on r.id=o.restaurant_id
+    where o.restaurant_id=old.restaurant_id and r.status='Active' and r.onboarding_status='approved'
+     and (exists(select 1 from private.bite_owner_registrations s where s.restaurant_id=o.restaurant_id and s.property_id=o.property_id)
+       or exists(select 1 from public.bite_outlet_applications a where a.restaurant_id=o.restaurant_id and a.property_id=o.property_id))
+   ) then
+   raise exception 'Private POS bill outlet or channel cannot be changed' using errcode='42501';
+  end if;
+ end if;
  if not exists(select 1 from private.bite_owner_registrations s where s.restaurant_id=new.restaurant_id)
     and not exists(select 1 from public.bite_outlet_applications a where a.restaurant_id=new.restaurant_id) then
   return new;
@@ -156,10 +184,13 @@ begin
  if not trial_ok then raise exception 'An active trial with available POS allowance or active subscription is required' using errcode='42501';end if;
  return new;
 end $$;
--- Also prevent changing a private bill into a marketplace channel.
-drop trigger bite_registration_order_guard on public.orders;
-create trigger bite_registration_order_guard before insert or update of restaurant_id,channel on public.orders
- for each row execute function private.bite_registration_order_guard();
+-- The original insert / restaurant_id-update trigger object stays intact.
+-- Add only channel-change coverage; if the outlet really changes, the
+-- original trigger handles it. Explicit no-op channel updates are unaffected.
+create trigger bite_registration_channel_guard before update of channel on public.orders
+ for each row when (old.channel is distinct from new.channel
+   and old.restaurant_id is not distinct from new.restaurant_id)
+ execute function private.bite_registration_order_guard();
 
 -- Existing approved links, deliberate modules, pending status and financial
 -- records are untouched. Missing or ambiguous applications are not invented.
