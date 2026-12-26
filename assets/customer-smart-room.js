@@ -57,7 +57,10 @@ function billSummary(bill){
  const keys=['charges','paid','balance','deposit_held'];
  if(!bill||typeof bill!=='object'||keys.some(k=>typeof bill[k]!=='number'||!Number.isFinite(bill[k])||Math.abs(bill[k])>Number.MAX_SAFE_INTEGER/100))return '';
  const row=(name,key)=>'<p>'+name+' <strong>'+money(bill[key])+'</strong></p>';
- return '<section class="bite-guest-refund"><h3>Current room bill</h3><p>Confirmed charges only. Pending requests are shown separately below.</p>'+row('Total charges','charges')+row('Paid / applied advance','paid')+row(bill.balance<0?'Credit balance':'Balance due','balance')+row('Refundable deposit held','deposit_held')+'<p>Reception confirms the final checkout invoice.</p></section>';
+ return '<section class="bite-guest-refund"><h3>'+tr('Current room bill','कमरे का मौजूदा बिल')+'</h3><p>'+tr('Confirmed charges only. Pending requests are shown separately.','सिर्फ पक्के शुल्क शामिल हैं। लंबित अनुरोध अलग दिखते हैं।')+'</p>'+
+ row(tr('Total charges','कुल शुल्क'),'charges')+row(tr('Paid / applied advance','प्राप्त राशि और समायोजित एडवांस'),'paid')+
+ row(bill.balance<0?tr('Credit balance','जमा शेष'):tr('Balance due','बकाया'),'balance')+row(tr('Refundable deposit held','वापसी योग्य जमा'),'deposit_held')+
+ '<p>'+tr('Reception confirms the final checkout invoice.','अंतिम बिल रिसेप्शन पर जाँचें।')+'</p></section>';
 }
 function checkoutNotice(v){
  const at=Date.parse(v.checkout_at),remaining=at-Date.parse(v.server_now);
@@ -66,24 +69,57 @@ function checkoutNotice(v){
  return '<section class="bite-guest-refund" role="status"><strong>Checkout · चेकआउट '+esc(date)+' IST</strong>'+
   (remaining<=1800000?'<p>Checking out soon? Request checkout below or call reception to extend your stay.</p><p lang="hi">चेकआउट का समय पास है। ठहराव बढ़ाने के लिए रिसेप्शन से बात करें।</p>':'')+'</section>';
 }
+const ui={page:'home',lang:'en',query:''};
+const tr=(en,hi)=>ui.lang==='hi'?hi:en;
+const screenNames=()=>({home:tr('Home','होम'),menu:tr('Food','खाना'),orders:tr('Orders','अनुरोध'),bill:tr('My stay','मेरा ठहराव'),services:tr('Services','सेवाएँ')});
+const serviceLabel=k=>({water:tr('Drinking water','पीने का पानी'),assistance:tr('Reception assistance','रिसेप्शन सहायता'),housekeeping:tr('Housekeeping','कमरे की सफ़ाई'),checkout:tr('Request checkout','चेकआउट अनुरोध')}[k]||services[k]||'Service');
+const srIcons={'home': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z"/></svg>', 'menu': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v8m0 2v8M18 3c-3 2-4 5-4 8h4m0-8v18"/></svg>', 'orders': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2m6 2V2M9 10h6M9 14h6m-6 4h3"/></svg>', 'bill': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19v-8m18 8v-6a2 2 0 0 0-2-2H3m0 5h18M5 11V6h6a3 3 0 0 1 3 3v2"/></svg>', 'services': '<svg class="sr-nav-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18M5 15a7 7 0 1 1 14 0H5Zm7-9V3m-2 0h4"/></svg>'};
+const navTab=(page,label)=>'<button type="button" data-sr="nav" data-page="'+page+'"><span class="sr-nav-glyph">'+srIcons[page]+'</span><span class="sr-nav-label">'+esc(label)+'</span></button>';
+const tab=(page,label,extra='')=>'<button type="button" data-sr="nav" data-page="'+page+'" '+extra+'>'+esc(label)+'</button>';
+function displayPage(){
+ if(!content)return;
+ for(const node of content.querySelectorAll('[data-sr-page]'))node.hidden=node.dataset.srPage!==ui.page;
+ for(const node of content.querySelectorAll('[data-sr="nav"]'))node.setAttribute('aria-current',node.dataset.page===ui.page?'page':'false');
+ if(ui.page==='menu')applyMenuSearch();
+}
+function applyMenuSearch(){
+ const query=ui.query.trim().toLocaleLowerCase();
+ for(const node of content.querySelectorAll('[data-sr-item]'))node.hidden=!node.textContent.toLocaleLowerCase().includes(query);
+}
 function render(){
  if(!state.view)return;
  const v=state.view,outlets=v.outlets||[],out=outlets.find(x=>x.id===state.outlet)||outlets[0];state.outlet=out?.id||null;
  const foodEnabled=!!(out&&v.food_enabled);
- const orders=state.requests.map(x=>'<article class="bite-guest-refund"><strong>'+esc(label(x.status))+'</strong><p>'+esc((x.items||[]).map(z=>z.quantity+'× '+z.item_name).join(', '))+'</p><p>'+money(x.quoted_total)+' · '+esc(x.posted?'Posted to room bill':x.status==='cancelled'?'Not posted':'Pending — not a final charge')+'</p>'+(x.reason?'<p>'+esc(x.reason)+'</p>':'')+'</article>').join('');
- let form='';
- if(state.recoveryBlocked){form='<p role="alert">'+esc(recoveryWarning)+'</p>';}
- else if(state.attempt){form='<p>Your previous request needs confirmation. Check its status or retry the same request; do not place a duplicate.</p><div class="bite-guest-stay-actions"><button data-sr="retry" type="button">Retry same request</button></div>';}
- else if(foodEnabled){form='<label>Hotel restaurant<select id="biteSRRestaurant">'+outlets.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===out.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>Choose food<select id="biteSRItem">'+(out.menu||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+money(x.price)+'</option>').join('')+'</select></label><div id="biteSROptions"></div><label>Quantity<input id="biteSRQuantity" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label>Cooking note (optional)<input id="biteSRNote" maxlength="100"></label><button data-sr="add" type="button">Add item</button><h3>Current cart</h3>'+state.lines.map((x,j)=>'<p>'+esc(x.quantity)+'× '+esc((out.menu||[]).find(m=>m.id===x.menu_item_id)?.name||'Menu item')+' <button type="button" data-sr="remove" data-index="'+j+'">Remove</button></p>').join('')+(state.lines.length?'<button data-sr="quote" type="button">Review price</button>':'')+
- (state.quote?'<section><h3>Review your request</h3>'+state.quote.lines.map(x=>'<p>'+esc(x.quantity)+'× '+esc(x.item_name)+' · '+esc((x.options||[]).map(o=>o.name).join(', '))+' · '+money(x.line_total)+'</p>').join('')+'<strong>'+money(state.quote.food_subtotal)+'</strong><p>Only added to the room bill after delivery.</p><button data-sr="submit" type="button">Send food request</button></section>':'');}
- // No empty food section in a hotel-only stay. Prior requests and unresolved
- // attempts remain visible even after the outlet is disabled.
+ if(!foodEnabled&&ui.page==='menu')ui.page='home';
  const allowed=Array.isArray(v.services)?v.services.filter(x=>Object.hasOwn(services,x)):[];
- const freeForm=!state.recoveryBlocked&&!state.attempt&&allowed.length?'<h3>Room assistance</h3><label>Service<select id="biteSRService">'+allowed.map(x=>'<option value="'+esc(x)+'">'+esc(services[x])+'</option>').join('')+'</select></label><label>Request details (optional)<textarea id="biteSRServiceNote" maxlength="250" rows="2"></textarea></label><p>No charge. Checkout requests are reviewed by reception; your room stays active until reception completes checkout.</p><button data-sr="service" type="button">Send service request</button>':'';
- const serviceRows=state.assistance.map(x=>'<article class="bite-guest-refund"><strong>'+esc(services[x.service]||'Service')+' · '+esc(x.status==='completed'?'Completed':x.status==='in_progress'?'In progress':label(x.status))+'</strong><p>'+esc(x.note||'')+'</p><p>No charge'+(x.overdue?' · Awaiting staff':'')+'</p>'+(x.resolution?'<p>'+esc(x.resolution)+'</p>':'')+'</article>').join('');
- const foodHistory=foodEnabled||state.requests.length?'<h3>My food requests</h3>'+(orders||'<p>No request recorded.</p>'):'';
- content.innerHTML='<section><h3>'+esc(v.property.name)+'</h3><p>Room '+esc(v.room_number)+' · active stay</p><p>Reception '+esc(v.property.phone||'')+'</p>'+checkoutNotice(v)+billSummary(v.bill)+form+freeForm+'<h3>My service requests</h3>'+(serviceRows||'<p>No service request recorded.</p>')+foodHistory+'<div class="bite-guest-stay-actions"><button data-sr="refresh" type="button">Refresh status</button></div></section>';
- if(foodEnabled&&!state.recoveryBlocked&&!state.attempt)renderOptions();
+ const locked=state.recoveryBlocked||!!state.attempt;
+ const orderState=s=>({requested:tr('Awaiting confirmation','स्वीकृति लंबित'),in_progress:tr('Preparing','तैयार हो रहा है'),ready:tr('Ready for delivery','डिलीवरी के लिए तैयार'),completed:tr('Delivered','पहुँच गया'),cancelled:tr('Rejected / cancelled','अस्वीकृत / रद्द')}[s]||label(s));
+ const orders=state.requests.map(x=>'<article class="sr-card sr-order"><div class="sr-row"><strong>'+esc(orderState(x.status))+'</strong><span class="sr-pill">'+money(x.quoted_total)+'</span></div><p>'+esc((x.items||[]).map(z=>z.quantity+'× '+z.item_name).join(', '))+'</p><div class="sr-track" aria-hidden="true">'+['requested','in_progress','ready','completed'].map((k,i)=>'<i class="'+(x.status!=='cancelled'&&i<=['requested','in_progress','ready','completed'].indexOf(x.status)?'on':'')+'"></i>').join('')+'</div><small>'+esc(x.posted?tr('Posted to room bill','कमरे के बिल में जुड़ा'):x.status==='cancelled'?tr('Not posted','बिल में नहीं जुड़ा'):tr('Pending — not a final charge','अभी अंतिम शुल्क नहीं'))+'</small>'+(x.reason?'<p role="status">'+esc(x.reason)+'</p>':'')+'</article>').join('');
+ const serviceRows=state.assistance.map(x=>'<article class="sr-card sr-order"><div class="sr-row"><strong>'+esc(serviceLabel(x.service))+'</strong><span class="sr-pill">'+esc(x.status==='completed'?tr('Completed','पूरा हुआ'):x.status==='in_progress'?tr('In progress','काम जारी'):orderState(x.status))+'</span></div><p>'+esc(x.note||'')+'</p><small>'+tr('No charge','निःशुल्क')+(x.overdue?' · '+tr('Awaiting staff','स्टाफ की प्रतीक्षा'):'')+'</small>'+(x.resolution?'<p>'+esc(x.resolution)+'</p>':'')+'</article>').join('');
+ const pending=state.requests.filter(x=>!['completed','cancelled'].includes(x.status)).length+state.assistance.filter(x=>!['completed','cancelled'].includes(x.status)).length;
+ const banner='<header class="sr-hero"><div class="sr-row"><small>'+tr('WELCOME TO','आपका स्वागत है')+'</small><button data-sr="language" type="button" class="sr-lang" aria-label="Change language">'+(ui.lang==='en'?'हिंदी':'English')+'</button></div><h2>'+esc(v.property.name)+'</h2><p>'+tr('Your private hotel concierge','आपकी निजी होटल सेवाएँ')+'</p><div class="sr-row"><strong>'+tr('Room ','कमरा ')+esc(v.room_number)+'</strong><span class="sr-pill">'+tr('Active stay','चालू ठहराव')+'</span></div></header>';
+ const phone=String(v.property.phone||'').replace(/[ ()-]/g,'');
+ const call=/^\+?\d{7,15}$/.test(phone)?'<a class="sr-call" href="tel:'+esc(phone)+'">'+tr('Call reception','रिसेप्शन को कॉल')+'</a>':'';
+ let recovery='';
+ if(state.recoveryBlocked)recovery='<aside class="sr-warning" role="alert">'+esc(recoveryWarning)+'</aside>';
+ else if(state.attempt)recovery='<aside class="sr-warning"><p>'+tr('Previous request needs confirmation. Retry the same request; avoid duplicates.','पिछला अनुरोध जाँचें। उसी अनुरोध को दोबारा भेजें।')+'</p><button data-sr="retry" type="button">'+tr('Retry same request','वही अनुरोध फिर भेजें')+'</button></aside>';
+ const serviceTile=(k,sub)=>'<button class="sr-tile" data-sr="choose-service" data-service="'+esc(k)+'" type="button"><strong>'+esc(serviceLabel(k))+'</strong><small>'+esc(sub)+'</small></button>';
+ const home='<section data-sr-page="home"><div class="sr-section-head"><h3>'+tr('How may we help?','हम आपकी क्या सहायता करें?')+'</h3></div><div class="sr-tiles">'+(foodEnabled?tab('menu',tr('Order food','खाना मँगाएँ'),'class="sr-tile sr-food"'): '')+
+ allowed.filter(k=>k!=='checkout').map(k=>serviceTile(k,k==='water'?tr('Deliver to your room','कमरे तक सेवा'):k==='housekeeping'?tr('Request cleaning','सफ़ाई का अनुरोध'):tr('Speak with our team','होटल से सहायता'))).join('')+
+ tab('bill',tr('Room bill & checkout','कमरे का बिल और चेकआउट'),'class="sr-tile"')+tab('orders',tr('Track requests','अनुरोध की स्थिति')+' · '+pending,'class="sr-tile"')+'</div>'+checkoutNotice(v)+call+'</section>';
+ const menuCards=foodEnabled?(out.menu||[]).map(x=>'<button type="button" class="sr-menu-item" data-sr="pick-item" data-id="'+esc(x.id)+'" data-sr-item><span><strong>'+esc(x.name)+'</strong><small>'+tr('View / customize','चुनें / अपनी पसंद')+'</small></span><b>'+money(x.price)+'</b></button>').join(''):'';
+ let form='';
+ if(foodEnabled&&!locked){form='<label>'+tr('Hotel restaurant','होटल रेस्टोरेंट')+'<select id="biteSRRestaurant">'+outlets.map(x=>'<option value="'+esc(x.id)+'"'+(x.id===out.id?' selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label><label>'+tr('Search menu','मेनू खोजें')+'<input id="biteSRSearch" type="search" maxlength="100" placeholder="'+tr('Search dishes','खाने का नाम')+'" value="'+esc(ui.query)+'"></label><div class="sr-menu-list">'+menuCards+'</div><section class="sr-card" id="srCustomize"><h3>'+tr('Customize your selection','अपनी पसंद चुनें')+'</h3><label>'+tr('Choose food','खाना चुनें')+'<select id="biteSRItem">'+(out.menu||[]).map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+' · '+money(x.price)+'</option>').join('')+'</select></label><div id="biteSROptions"></div><label>'+tr('Quantity','मात्रा')+'<input id="biteSRQuantity" type="number" min="1" max="20" value="1" inputmode="numeric"></label><label>'+tr('Cooking note (optional)','खाने की पसंद (वैकल्पिक)')+'<input id="biteSRNote" maxlength="100"></label><button data-sr="add" type="button">'+tr('Add item','कार्ट में जोड़ें')+'</button></section><section class="sr-card"><h3>'+tr('Your cart','आपका कार्ट')+'</h3>'+state.lines.map((x,j)=>'<div class="sr-row sr-cart"><span>'+esc(x.quantity)+'× '+esc((out.menu||[]).find(m=>m.id===x.menu_item_id)?.name||'Menu item')+'</span><button class="sr-outline" type="button" data-sr="remove" data-index="'+j+'">'+tr('Remove','हटाएँ')+'</button></div>').join('')+(state.lines.length?'<button data-sr="quote" type="button">'+tr('Review price','कीमत जाँचें')+'</button>':'<p>'+tr('Choose an item from the menu.','मेनू से खाना चुनें।')+'</p>')+'</section>'+
+ (state.quote?'<section class="sr-card sr-quote"><h3>'+tr('Review your request','ऑर्डर की समीक्षा')+'</h3>'+state.quote.lines.map(x=>'<p>'+esc(x.quantity)+'× '+esc(x.item_name)+' · '+esc((x.options||[]).map(o=>o.name).join(', '))+' · '+money(x.line_total)+'</p>').join('')+'<div class="sr-row"><b>'+tr('Total','कुल')+'</b><strong>'+money(state.quote.food_subtotal)+'</strong></div><p>'+tr('Charged only after confirmed delivery.','डिलीवरी की पुष्टि के बाद ही बिल में जुड़ेगा।')+'</p><button data-sr="submit" type="button">'+tr('Send food request','ऑर्डर भेजें')+'</button></section>':'');}
+ const freeForm=!locked&&allowed.length?'<label>'+tr('Service','सेवा')+'<select id="biteSRService">'+allowed.map(x=>'<option value="'+esc(x)+'">'+esc(serviceLabel(x))+'</option>').join('')+'</select></label><label>'+tr('Request details (optional)','विवरण (वैकल्पिक)')+'<textarea id="biteSRServiceNote" maxlength="250" rows="3"></textarea></label><p>'+tr('No charge. Checkout is completed by reception.','निःशुल्क। चेकआउट रिसेप्शन पूरा करेगा।')+'</p><button data-sr="service" type="button">'+tr('Send service request','अनुरोध भेजें')+'</button>':'';
+ const menu='<section data-sr-page="menu"><h3>'+tr('In-room dining','कमरे में खाना')+'</h3>'+form+'</section>';
+ const tasks='<section data-sr-page="orders"><div class="sr-row"><h3>'+tr('Track your requests','अपने अनुरोध देखें')+'</h3><button class="sr-outline" data-sr="refresh" type="button">'+tr('Refresh','ताज़ा करें')+'</button></div>'+'<p>'+tr('Keep this page open for live updates. If you close it, reopen your private link or contact reception.','लाइव अपडेट के लिए यह पेज खुला रखें। बंद होने पर निजी लिंक फिर खोलें या रिसेप्शन से संपर्क करें।')+'</p>'+orders+serviceRows+(!orders&&!serviceRows?'<p>'+tr('No requests recorded yet.','अभी कोई अनुरोध नहीं है।')+'</p>':'')+'</section>';
+ const bill='<section data-sr-page="bill"><h3>'+tr('Your stay','आपका ठहराव')+'</h3>'+checkoutNotice(v)+billSummary(v.bill)+(allowed.includes('checkout')?serviceTile('checkout',tr('Reception confirms your departure','रिसेप्शन प्रस्थान की पुष्टि करेगा')):'')+(allowed.includes('assistance')?'<button class="sr-outline" data-sr="extend" type="button">'+tr('Request stay extension','ठहराव बढ़ाने का अनुरोध')+'</button>':'')+call+'</section>';
+ const servicesPage='<section data-sr-page="services"><h3>'+tr('Room assistance','कमरे की सहायता')+'</h3>'+freeForm+call+'</section>';
+ const links=['home',...(foodEnabled?['menu']:[]),'orders','bill','services'];
+ content.innerHTML='<div class="sr-app">'+banner+recovery+'<div class="sr-content">'+home+menu+tasks+bill+servicesPage+'</div><nav class="sr-nav" aria-label="Guest navigation">'+links.map(k=>navTab(k,screenNames()[k])).join('')+'</nav></div>';
+ if(foodEnabled&&!locked)renderOptions();
+ displayPage();
  for(const node of content.querySelectorAll('button,input,select,textarea'))node.disabled=state.busy;
 }
 function renderOptions(){
@@ -137,7 +173,10 @@ async function refresh({initial=false}={}){
     else foodChanged=true;
    }else foodChanged=true;
   }
-  status.textContent=state.recoveryBlocked?recoveryWarning:cartNotice?cartNotice:foodChanged?'Hotel access verified. Menu changed; review the food selection and options again.':'Hotel access verified.';
+  const hindi=typeof ui!=='undefined'&&ui.lang==='hi';
+  const heading=typeof dialog!=='undefined'&&dialog?.querySelector?.('#biteSmartRoomTitle');
+  if(heading)heading.textContent=hindi?'मेहमान सेवाएँ':'Guest services';
+  status.textContent=state.recoveryBlocked?recoveryWarning:cartNotice?cartNotice:foodChanged?'Hotel access verified. Menu changed; review the food selection and options again.':hindi?'कमरे का लिंक मान्य है।':'Hotel access verified.';
  }catch(e){if(!current(seq,token))return;clearView();status.textContent=e.code==='42501'?'Guest access expired or revoked. Ask reception for a new link.':safeError();content.innerHTML='<button type="button" data-sr="refresh">Retry access</button>';}
 }
 async function mutate(action,serviceDetails){
@@ -169,7 +208,7 @@ async function mutate(action,serviceDetails){
     await rpc('bite_guest_food_submit_v1',{p_token:token,p_restaurant:p.restaurant,p_request:p.key,p_lines:p.lines,p_quote_token:p.quoteToken});
    if(!current(seq,token))return;
    if(!result?.id||!['requested','in_progress','ready','completed','cancelled'].includes(result.status))throw Error(safeError());
-   state.attempt=null;if(p.kind!=='service'){state.lines=[];state.quote=null;}persist();status.textContent='Request recorded. No new payment was collected.';
+   state.attempt=null;if(p.kind!=='service'){state.lines=[];state.quote=null;}ui.page='orders';persist();status.textContent='Request recorded. No new payment was collected.';
    await refresh();
   }
  }catch(e){if(current(seq,token)){
@@ -188,7 +227,7 @@ function close(){
 }
 function open(token){
  if(!dialog.open){returnFocus=document.activeElement;dialog.showModal();}
- if(state.token!==token){state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.recoveryBlocked=false;state.mutation=null;state.busy=false;clearView();}
+ if(state.token!==token){ui.page='home';ui.query='';state.sequence++;state.token=token;state.lines=[];state.quote=null;state.attempt=null;state.outlet=null;state.storageKey=null;state.recoveryBlocked=false;state.mutation=null;state.busy=false;clearView();}
  document.body.dataset.guestStayOpen='true';const sheet=document.getElementById('biteLocationSheet');if(sheet){sheet.hidden=true;document.body.classList.remove('bite-location-locked');}
  clearInterval(timer);if(!tokenPattern.test(token)){clearView();status.textContent='Invalid guest link. Ask reception for a valid stay link.';return;}void refresh({initial:true});timer=setInterval(()=>{if(!state.busy&&dialog.open&&document.visibilityState==='visible')void refresh();},30000);
 }
@@ -201,21 +240,32 @@ function init(client){
  dialog.innerHTML='<div class="bite-guest-stay-head"><div><small>BITE · SMART ROOM</small><h2 id="biteSmartRoomTitle">Guest services</h2></div><button type="button" data-sr-close aria-label="Close guest services">×</button></div><p role="status" aria-live="polite" data-sr-status></p><div data-sr-content></div>';
  document.body.append(dialog);content=dialog.querySelector('[data-sr-content]');status=dialog.querySelector('[data-sr-status]');dialog.querySelector('[data-sr-close]').onclick=close;
  dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
+ content.addEventListener('input',e=>{if(e.target.id==='biteSRSearch'){ui.query=e.target.value;applyMenuSearch();}});
  content.addEventListener('change',e=>{
   if(e.target.id==='biteSRRestaurant'){if(state.lines.length){status.textContent='Remove your current cart items before changing restaurant.';render();return;}state.outlet=e.target.value;state.quote=null;render();}
   if(e.target.id==='biteSRItem')renderOptions();
  });
  content.addEventListener('click',e=>{
   const target=e.target.closest('[data-sr]');if(!target||state.busy)return;const a=target.dataset.sr;
+
+  if(a==='language'){ui.lang=ui.lang==='en'?'hi':'en';void refresh();return;}
+  if(a==='nav'){ui.page=target.dataset.page;displayPage();const pane=content.querySelector('.sr-content');if(pane)pane.scrollTop=0;dialog.scrollTop=0;return;}
   if(a==='refresh'){void refresh();return;}
   if(!state.view)return;
+  if(a==='choose-service'||a==='extend'){
+   if(state.recoveryBlocked||state.attempt){ui.page='orders';displayPage();return;}
+   ui.page='services';displayPage();const field=content.querySelector('#biteSRService');if(field)field.value=a==='extend'?'assistance':target.dataset.service;
+   if(a==='extend')content.querySelector('#biteSRServiceNote').value=tr('I would like to extend my stay. Please confirm availability and rent.','मैं ठहराव बढ़ाना चाहता हूँ। उपलब्धता और किराये की पुष्टि करें।');
+   return;
+  }
+  if(a==='pick-item'){const item=content.querySelector('#biteSRItem');if(item){item.value=target.dataset.id;renderOptions();content.querySelector('#srCustomize')?.scrollIntoView?.({block:'nearest'});}return;}
   if(a==='remove'){state.lines=state.lines.filter((_,j)=>j!==Number(target.dataset.index));state.quote=null;render();return;}
   if(a==='add'){try{const line={menu_item_id:content.querySelector('#biteSRItem').value,quantity:Number(content.querySelector('#biteSRQuantity').value),option_choice_ids:[...content.querySelectorAll('[data-choice]:checked')].map(x=>x.value),note:content.querySelector('#biteSRNote').value};state.lines=addLine(state.lines,line);state.quote=null;render();}catch(error){status.textContent=error.message;}return;}
   if(a==='service'){void mutate(a,{service:content.querySelector('#biteSRService')?.value,note:content.querySelector('#biteSRServiceNote')?.value});return;}
   if(['quote','submit','retry'].includes(a))void mutate(a);
  });
  document.addEventListener('visibilitychange',()=>{if(!dialog.open)return;if(document.visibilityState==='hidden'){state.sequence++;clearView();status.textContent='Guest information hidden.';}else void refresh();});
- function route(){const t=guestToken(root.location.hash);if(t)open(t);else if(dialog.open)close();}
+ function route(){const t=guestToken(root.location.hash);if(t){if(state.token!==t)Object.assign(ui,{page:'home',query:''});open(t);}else if(dialog.open)close();}
  root.addEventListener('hashchange',route);root.addEventListener('online',()=>{if(dialog.open&&!state.busy)void refresh();});route();
 }
 if(typeof module!=='undefined'&&module.exports)module.exports={addLine,validAttempt,readSavedAttempt,billSummary,guestToken};else root.BiteSmartRoom={init};

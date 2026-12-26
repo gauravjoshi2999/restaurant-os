@@ -159,7 +159,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         this.view=id;this.p=params;this.close(true);this._pageError='';
         root.clearInterval?.(orderPoll);
         orderPoll=null;
-        if(['orders','order-detail','hotel','housekeeping','room-service'].includes(id)&&this.allowed(id)){
+        if(['orders','order-detail','hotel','housekeeping','room-service','home','notifications'].includes(id)&&this.allowed(id)){
           orderPoll=root.setInterval?.(()=>void this.refreshOpenOrderQueue(),30000);
         }
         const method=options.replace?'replaceState':'pushState';
@@ -200,7 +200,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       async refreshOpenOrderQueue(){
         const view=this.view,scope=this.scope(),navigation=this._navigationSequence;
         const hotel=resources.get('hotel');
-        const module=['orders','order-detail'].includes(view)?'restaurant':['hotel','housekeeping','room-service'].includes(view)&&hotel?.load&&(hotel.queueEnabled?.()||!this.ready('hotel'))?'hotel':null;
+        const module=['orders','order-detail'].includes(view)?'restaurant':(['hotel','housekeeping','room-service'].includes(view)||(['home','notifications'].includes(view)&&this.can('cap:hotel_rooms')&&this.can('perm:hotel_rooms')))&&hotel?.load&&(hotel.queueEnabled?.()||!this.ready('hotel'))?'hotel':null;
         if(!module||!this.allowed(view)||!this.current(scope)||
            this.busy||this.modalOptions||root.navigator?.onLine===false||
            realDocument?.visibilityState==='hidden')return;
@@ -523,7 +523,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
   let orderRefreshTimer;
   function scheduleQueueRead(){
     const target=app;
-    if(!target||!['orders','order-detail','hotel','housekeeping','room-service'].includes(target.view)||orderRefreshTimer)return;
+    if(!target||!['orders','order-detail','hotel','housekeeping','room-service','home','notifications'].includes(target.view)||orderRefreshTimer)return;
     orderRefreshTimer=root.setTimeout(()=>{
       orderRefreshTimer=null;
       if(target===app)void target.refreshOpenOrderQueue();

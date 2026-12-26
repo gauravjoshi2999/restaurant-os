@@ -23,6 +23,9 @@ await act('sent','a');assert.match(detail(),/Sent/);
 rows[id]={status:'submitted',revision:'b'};await sync();
 await act('review','b');assert.match(A.dialog.body,/Test form/);
 await act('approve','b');assert.match(detail(),/Open prefilled check-in/);
+assert.doesNotMatch(detail(),/data-act="h-start"/);
+await A.actions['h-start']({bookingId:id});assert.equal(A.s.hotel.draft.guestName,'Test form');
+assert.equal(A.s.hotel.draft.pcRevision,'c');
 await act('prefill','c');assert.equal(A.s.hotel.draft.guestName,'Test form');
 assert.equal(A.s.hotel.draft.bookingId,id);assert.equal(A.s.hotel.draft.maskedConfirmed,false);assert.equal(A.view,'checkin');
 assert.equal(A.s.hotel.stays.find(s=>s.id===id).status,'reserved');console.log('PASS owner UI test doubles: share, mark sent, review, approval, check-in draft only')

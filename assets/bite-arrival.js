@@ -1,6 +1,8 @@
 (()=>{
 'use strict';
 const $=s=>document.querySelector(s),f=$('form'),fields=f.elements,panels=[...document.querySelectorAll('section')];
+// The back button and the ID photo share a form collection key. Select the file input explicitly.
+const backImage=f.querySelector('input[type=file][name=back]');
 let token=location.hash.slice(1),en=false,step=0,info,busy=false;
 history.replaceState(null,'',location.pathname);
 const t=x=>x.split('|')[+en],err=msg=>{$('#err').textContent=msg;scrollTo(0,0)};
@@ -12,7 +14,7 @@ function paint(){
  $('button[type=submit]').textContent=busy?t('भेज रहे हैं…|Sending…'):step===2?t('जमा करें|Submit'):t('आगे →|Continue →');
  if(info){
  const correction={arrival:'आने का समय|Arrival time',identity:'पहचान पत्र|Identity',guest:'मेहमान की जानकारी|Guest details'};
- $('#summary').textContent=info.arrival+' → '+info.departure+' · '+info.adults+t(' वयस्क| adults')+' · '+info.children+t(' बच्चे| children')+' · #'+info.reference+(info.reason?' · '+t('सुधारें|Correct')+' '+t(correction[info.reason]):'');
+ $('#summary').textContent=info.arrival+' → '+info.departure+' · '+info.adults+t(' वयस्क| adults')+' · '+info.children+t(' बच्चे| children')+' · #'+info.reference+(info.reason?' · '+t('सुधारें|Correct')+' '+t(correction[info.reason])+t('। गोपनीयता के लिए पिछली जानकारी हटा दी गई है। कृपया पूरा फॉर्म फिर भरें।|. For privacy, the previous submission was cleared. Please complete the full form again.') :'');
  $('#notice').textContent=info.terms+'\n\n'+info.privacy;
  }
 }
@@ -27,7 +29,7 @@ function adjust(){
  fields.visaExpiry.parentElement.hidden=fields.permission.value!=='visa';
 }
 f.onchange=e=>{
- if(['kind','idType'].includes(e.target.name)){fields.front.value=fields.back.value=fields.last4.value=''}
+ if(['kind','idType'].includes(e.target.name)){fields.front.value=backImage.value=fields.last4.value=''}
  if(!['policy','privacy'].includes(e.target.name))fields.privacy.checked=fields.policy.checked=false;
  if(['front','back','kind','idType'].includes(e.target.name))fields.masked.checked=false;
  adjust();
@@ -61,7 +63,7 @@ f.onsubmit=async e=>{
  delete data.front;delete data.back;data.notice=info.notice;
  busy=true;paint();$('button[type=submit]').disabled=true;
  try{
- const front=data.idType==='Aadhaar'?null:await photo(fields.front.files[0]),back=front?await photo(fields.back.files[0]):null;
+ const front=data.idType==='Aadhaar'?null:await photo(fields.front.files[0]),back=front?await photo(backImage.files[0]):null;
  const r=await post({action:'submit',revision:info.revision,data,front,back});
  if(!r.submitted)throw Error();
  token='';f.reset();f.hidden=true;$('#done').hidden=false;err('');

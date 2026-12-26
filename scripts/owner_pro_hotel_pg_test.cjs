@@ -57,6 +57,27 @@ await c.query('begin');await as();property=await api('bite_create_property',['Sy
 await c.query('savepoint checkin_receivers');
 assert.equal((await api('bite_owner_pro_hotel_workspace',[property])).named_checkin_receipts,true);
 const nextDay=(await sql('select ($1::date+1)::text d',[day]))[0].d;
+// The desk must not use a mistaken arrival reversal as a way to discharge debt.
+for(const paid of [false,true]){
+ await c.query('savepoint mistaken_arrival');
+ const r=await book(spec(rooms[0],{departure:nextDay,departure_time:'11:00'}),paid?{advance:{amount:125,method:'Cash',account_note:'Synthetic reception'}}:{});
+ const id=r.stays[0].id;
+ const state=async()=> (await admin('select status,owner_pro_version as version from public.bite_stays where id=$1',[id]))[0];
+ const payload={id,expected_version:(await state()).version,reason:'Wrong room tapped at reception',status:'cancelled',retain:0};
+ const key=crypto.randomUUID(),reverse=()=>cmd('cancel',payload,key);
+ if(paid){
+   await bad('Do not reverse a checked-in room with a real receipt',reverse,/activity|receipt|payment/i);
+   assert.equal((await state()).status,'in_house');
+ }else{
+   const result=await reverse();
+   assert.deepEqual(await reverse(),result);
+   assert.equal((await state()).status,'cancelled');
+   const ledger=await admin("select f.status, count(*) filter(where e.kind='reversal')::int as reversals from public.bite_folios f join public.bite_folio_entries e on e.folio_id=f.id where f.stay_id=$1 group by f.status",[id]);
+   assert.equal(ledger[0].status,'settled');assert.ok(ledger[0].reversals>0);
+   ok('Same-day mistaken arrival reversed once, retained folio and room charge reversal');
+ }
+ await c.query('rollback to savepoint mistaken_arrival');await c.query('release savepoint mistaken_arrival');
+}
 await c.query('savepoint precheck');
 {
  const sp=spec(rooms[0],{mode:'reserve',departure:nextDay,departure_time:'11:00'});

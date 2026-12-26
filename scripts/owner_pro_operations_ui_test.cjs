@@ -35,7 +35,26 @@ async function main(){
  console.log('PASS Professional cash closing rejects malformed counts and stale same-total source before financial RPC.');
  const originalMin=fixture.stock[0].min;fixture.stock[0].min=fixture.stock[0].quantity+1;assert(opsModule.notices().some(x=>x.id==='ops-stock-low:'+fixture.stock[0].id&&x.route==='stock-ledger'));A.s.settings.inventory=false;assert.equal(opsModule.notices().length,0);A.s.settings.inventory=true;fixture.stock[0].min=originalMin;
  const expected=['daily-book','expenses','khata','customer-ledger','cashbook','settlements','suppliers','purchases','inventory','stock-ledger','recipes','wastage','staff','staff-profile','attendance','leave','payroll','reports','expense-entry'];
- assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,44);assert.equal(Object.keys(A.actions).length,78);assert.equal(typeof A.forms['op-pnl-calculate'],'function');assert.equal(typeof A.forms['op-bank-review-check'],'function');assert.equal(typeof A.forms['op-month-review-load'],'function');assert.equal(typeof A.forms['op-hotel-receivers-load'],'function');assert.equal(typeof A.actions['op-hotel-receivers'],'function');
+ assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,44);assert.equal(Object.keys(A.actions).length,79);
+ {
+  const jump=A.actions['op-audit-source'],prior={can:A.can,allowed:A.allowed,go:A.go},saved=A.s.period,savedDay=opsModule.readKey()[2],visited=[];
+  assert.equal(typeof jump,'function');
+  A.go=view=>visited.push(view);A.allowed=()=>true;A.can=()=>false;
+  await jump({business:day,view:'cashbook'});
+  A.can=prior.can;A.allowed=()=>false;
+  await jump({business:day,view:'daily-book'});
+  A.allowed=()=>true;
+  await jump({business:day,view:'expenses'});
+  await jump({business:'invalid',view:'daily-book'});
+  assert.deepEqual(visited,[]);assert.equal(A.s.period,saved);
+  await jump({business:day,view:'daily-book'});
+  assert.equal(A.s.period.from,day);assert.equal(A.s.period.to,day);
+  await jump({business:day,view:'cashbook'});
+  assert.deepEqual(visited,['daily-book','cashbook']);
+  assert.equal(opsModule.readKey()[2],day);
+  Object.assign(A,prior);A.s.period=saved;await A.actions["op-cash-day"]({}, {value:savedDay});
+ }
+ assert.equal(typeof A.forms['op-pnl-calculate'],'function');assert.equal(typeof A.forms['op-bank-review-check'],'function');assert.equal(typeof A.forms['op-month-review-load'],'function');assert.equal(typeof A.forms['op-hotel-receivers-load'],'function');assert.equal(typeof A.actions['op-hotel-receivers'],'function');
  for(const id of expected){A.view=id;A.p={};const html=A.routes[id].render();assert.equal(typeof html,'string');assert(html.length>20,id);assert(!/\bundefined\b|NaN/.test(html),id+' contains invalid value');}
  const cases=[['op-ledger-detail',{id:fixture.ledger[0].id}],['op-expense-detail',{id:fixture.expenses[0].id}],['op-expense-edit',{}],['op-customer-edit',{id:fixture.customers[0].id}],['op-customer-collect',{id:fixture.customers[0].id}],['op-customer-due',{id:fixture.customers[0].id}],['op-cash-count',{day}],['op-cash-view',{id:fixture.cashClosings[0].id}],['op-cash-reopen',{id:fixture.cashClosings[0].id}],['op-settlement-detail',{id:fixture.settlements[0].id}],['op-supplier-detail',{id:fixture.suppliers[0].id}],['op-supplier-edit',{id:fixture.suppliers[0].id}],['op-supplier-pay',{id:fixture.suppliers[0].id}],['op-purchase-detail',{id:fixture.purchases[0].id}],['op-purchase-edit',{}],['op-stock-edit',{id:fixture.stock[0].id}],['op-stock-count',{id:fixture.stock[0].id}],['op-recipe-detail',{id:fixture.recipes[0].id}],['op-recipe-edit',{id:fixture.recipes[0].id}],['op-recipe-use',{id:fixture.recipes[0].id}],['op-recipe-use-detail',{id:fixture.recipeUses[0].id}],['op-waste-add',{id:fixture.stock[0].id}],['op-waste-detail',{id:fixture.wastes[0].id}],['op-staff-edit',{id:fixture.staff[0].id}],['op-staff-status',{id:fixture.staff[0].id}],['op-advance',{id:fixture.staff[0].id}],['op-attendance',{id:fixture.staff[0].id,day}],['op-leave-add',{}],['op-leave-detail',{id:fixture.leaves[0].id}],['op-report-preset',{}],['op-month-review',{}],['op-bank-review',{}],['op-pnl-review',{}]];
  for(const [action,args]of cases){lastModal=null;await A.actions[action](args);assert(lastModal,action+' missing dialog');assert(!/\bundefined\b|NaN/.test(lastModal.body||''),action+' invalid dialog value');}
@@ -160,6 +179,6 @@ async function main(){
  assert.equal(A.ops.customerBalance(otherCustomer.id),0);assert.equal(A.ops.customerEntries(otherCustomer.id).length,0);assert.equal(A.ops.supplierDue(otherSupplier.id),0);
  opsModule.clear();assert.equal(A.ops.customerBalance(customer.id),0);assert.equal(A.ops.customerEntries(customer.id).length,0);assert.equal(A.ops.supplierDue(supplier.id),0);assert.equal(A.ops.cashExpected(day),0);
  console.log('PASS indexed accounts: customer statements, supplier dues, cash methods, deposit exclusion and scope reset.');
- console.log('PASS operations: 19 routes, 78 actions, 44 forms, 33 detail/editor dialogs, empty/loading states.');
+ console.log('PASS operations: 19 routes, 79 actions, 44 forms, 33 detail/editor dialogs, empty/loading states.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
