@@ -71,14 +71,21 @@ A.deskRooms=()=>{
  const list=H.rooms.filter(r=>r.active!==false);
  // Derive the compact board in the same permission and property scope as the counts.
  let occupied=0,ready=0;
- const strip=[];
+ const strip=[],board=[];
  for(const r of list){
   const state=roomStatus(r,day);
   if(active(r.id))occupied++;
   if(state==='ready')ready++;
-  if(strip.length<12&&A.allowed?.('room-detail'))strip.push({id:r.id,number:r.number,state});
+  if(A.allowed?.('room-detail')){
+   if(strip.length<12)strip.push({id:r.id,number:r.number,state});
+   board.push({id:r.id,number:r.number,type:r.type,floor:r.floor,state});
+  }
  }
- return {total:list.length,occupied,ready,strip};
+ const inside=H.stays.filter(s=>s.status==='inhouse');
+ const balances=canHotelFinance()&&A.can('finance')?inside.map(s=>s.totals?.balance):null;
+ const outstanding=balances?.every(Number.isSafeInteger)?balances.reduce((t,x)=>t+Math.max(x,0),0):null;
+ const arrivals=A.allowed?.('reservations')?H.stays.filter(s=>s.status==='reserved'&&s.arrival===day).length:null;
+ return {total:list.length,occupied,ready,strip,board,arrivals,departures:inside.filter(s=>s.departure===day).length,outstanding,day};
 };
 A.hotelPriorities=()=>[
  {route:'hotel',filter:'late-checkout',title:T('चेकआउट में देरी','Late checkout'),count:A.reviewReady?.('hotel')?lateDepartures().length:null},
@@ -100,10 +107,12 @@ function roomQrLink(r){
  const hash=new URLSearchParams({'room-entry':r.id,label:T('कमरा ','Room ')+String(r.number||r.id)});
  return '<a class="btn secondary" href="room-qr-card.html#'+e(hash.toString())+'" target="_blank" rel="noopener noreferrer">'+e(T('Smart Room QR प्रिंट','Print Smart Room QR'))+'</a>';
 }
-function renderRoom(){const r=room(A.p.id||H.selectedRoom)||H.rooms[0];if(!r)return A.empty('अभी कोई कमरा नहीं','पहला कमरा जोड़ें।',b('कमरा जोड़ें','h-room-edit',{},'primary'));const s=active(r.id);const reserved=H.stays.filter(x=>x.roomId===r.id&&x.status==='reserved');return `<section class="h-stay-banner"><div class="h-stay-identity"><span class="h-avatar">${A.icon('bed')}</span><div><div class="h-kicker">कमरा ${e(r.number||r.id)} · मंज़िल ${e(r.floor)}</div><h2>${e(r.type)}</h2><div class="small muted">${m(r.rate)} / रात · ${r.capacity} मेहमान तक</div></div></div><div class="actions">${tag(roomStatus(r,day))}${b('कमरा बदलें','h-room-edit',{id:r.id},'secondary')}${roomQrLink(r)}</div></section>${s?departureCard(s):''}<div class="h-grid-main"><div class="stack">${s?A.panel('चालू ठहराव',`<div class="h-detail-cells">${cell('मेहमान',e(stayGuestName(s)))}${cell('तय किराया',m(s.rate)+(s.dayUse?' / Day-use':' / रात'))}${cell('लोग',s.adults+' वयस्क · '+s.children+' बच्चे')}${cell('चेक-इन',A.date(s.arrival)+' · '+e(s.arrivalTime))}${cell('चेकआउट',A.date(s.departure)+' · '+e(s.departureTime))}${cell('Stay ID',e(s.id))}</div><div class="actions" style="margin-top:20px">${b('पूरा ठहराव','h-open-stay',{id:s.id},'primary')}${b('मेहमान और ID','h-guest-profile',{id:s.guestId},'secondary')}${canIssueRoomGuest(s)?b(T('Smart Room link','Smart Room link'),'h-smart-room-link',{id:s.id},'secondary')+b(T('Link बंद करें','Revoke link'),'h-smart-room-revoke',{id:s.id},'ghost') +b(T('सेवा अनुरोध दर्ज करें','Enter service request'),'h-guest-service-manual',{id:s.id},'secondary'):''}${canManualFood(s)?b(T('खाने का अनुरोध दर्ज करें','Enter food request'),'h-manual-food-open',{id:s.id},'secondary'):''}</div>`):A.panel('कमरे की स्थिति',`<p>${roomStatus(r,day)==='ready'?'यह कमरा अगले मेहमान के लिए उपलब्ध है।':e(r.notes||'अगले चेक-इन से पहले स्थिति की जाँच करें।')}</p><div class="actions">${roomStatus(r,day)==='ready'?b('चेक-इन शुरू करें','h-start',{roomId:r.id},'primary'):''}${b('स्थिति बदलें','h-room-status',{id:r.id},'secondary')}</div>`)}${A.panel('कमरे के काम',`<div class="h-action-grid">${s?tile('तारीख / किराया बदलें','पहले और बाद का हिसाब देखें','h-amend',{id:s.id},'calendar'):tile('नई बुकिंग','उपलब्ध तारीखें चुनें','h-booking-new',{roomId:r.id},'calendar')}${s?tile('कमरा बदलें','उपलब्ध कमरे में transfer','h-move',{id:s.id},'arrow-right'):tile('कमरे का नोट','अगली शिफ्ट के लिए जानकारी','h-room-note',{id:r.id},'edit')}${s?tile(s.dnd?'DND हटाएँ':'परेशान न करें','कमरे की DND स्थिति','h-dnd',{id:s.id},'bell'):tile('पुराने ठहराव','इस कमरे का इतिहास','h-history-room',{id:r.id},'clock')}${s?tile('Security जमा','अलग जमा और वापसी का हिसाब','h-deposit',{id:s.id},'wallet'):tile('कमरा हटाएँ','खाली कमरे को संग्रहित करें','h-room-delete',{id:r.id},'trash')}</div>`)}${A.panel('आने वाली बुकिंग',reserved.length?reserved.map(x=>miniStay(x,true)).join(''):A.empty('कोई अगली बुकिंग नहीं','इस कमरे के लिए बुकिंग बना सकते हैं।',b('बुकिंग बनाएँ','h-booking-new',{roomId:r.id},'secondary')))}</div>${s?summary(s):`<aside class="h-summary"><div class="h-kicker">कमरे की जानकारी</div>${sumRow('तय बेस किराया',m(r.rate))}${sumRow('क्षमता',r.capacity+' लोग')}${sumRow('मंज़िल',e(r.floor))}<p class="small muted">${e(r.notes||'कोई अतिरिक्त नोट नहीं')}</p>${A.note('हर चेक-इन में agreed rent अलग से बदल सकते हैं।')}</aside>`}</div>`;}
+function renderRoom(){const r=room(A.p.id||H.selectedRoom)||H.rooms[0];if(!r)return A.empty('अभी कोई कमरा नहीं','पहला कमरा जोड़ें।',b('कमरा जोड़ें','h-room-edit',{},'primary'));const s=active(r.id);const reserved=H.stays.filter(x=>x.roomId===r.id&&x.status==='reserved');return `<section class="h-stay-banner"><div class="h-stay-identity"><span class="h-avatar">${A.icon('bed')}</span><div><div class="h-kicker">कमरा ${e(r.number||r.id)} · मंज़िल ${e(r.floor)}</div><h2>${e(r.type)}</h2><div class="small muted">${m(r.rate)} / रात · ${r.capacity} मेहमान तक</div></div></div><div class="actions">${tag(roomStatus(r,day))}${b('कमरा बदलें','h-room-edit',{id:r.id},'secondary')}${roomQrLink(r)}</div></section>${s?departureCard(s):''}<div class="h-grid-main"><div class="stack">${s?A.panel('चालू ठहराव',`<div class="h-detail-cells">${cell('मेहमान',e(stayGuestName(s)))}${cell('तय किराया',m(s.rate)+(s.dayUse?' / Day-use':' / रात'))}${cell('लोग',s.adults+' वयस्क · '+s.children+' बच्चे')}${cell('चेक-इन',A.date(s.arrival)+' · '+e(s.arrivalTime))}${cell('चेकआउट',A.date(s.departure)+' · '+e(s.departureTime))}${cell('Stay ID',e(s.id))}</div><div class="actions" style="margin-top:20px">${b('पूरा ठहराव','h-open-stay',{id:s.id},'primary')}${b('मेहमान और ID','h-guest-profile',{id:s.guestId},'secondary')}${canIssueRoomGuest(s)?b(T('Smart Room link · WhatsApp','Smart Room link · WhatsApp'),'h-smart-room-link',{id:s.id},'secondary')+b(T('Link बंद करें','Revoke link'),'h-smart-room-revoke',{id:s.id},'ghost') +b(T('सेवा अनुरोध दर्ज करें','Enter service request'),'h-guest-service-manual',{id:s.id},'secondary'):''}${canManualFood(s)?b(T('खाने का अनुरोध दर्ज करें','Enter food request'),'h-manual-food-open',{id:s.id},'secondary'):''}</div>`):A.panel('कमरे की स्थिति',`<p>${roomStatus(r,day)==='ready'?'यह कमरा अगले मेहमान के लिए उपलब्ध है।':e(r.notes||'अगले चेक-इन से पहले स्थिति की जाँच करें।')}</p><div class="actions">${roomStatus(r,day)==='ready'?b('चेक-इन शुरू करें','h-start',{roomId:r.id},'primary'):''}${b('स्थिति बदलें','h-room-status',{id:r.id},'secondary')}</div>`)}${A.panel('कमरे के काम',`<div class="h-action-grid">${s?tile('तारीख / किराया बदलें','पहले और बाद का हिसाब देखें','h-amend',{id:s.id},'calendar'):tile('नई बुकिंग','उपलब्ध तारीखें चुनें','h-booking-new',{roomId:r.id},'calendar')}${s?tile('कमरा बदलें','उपलब्ध कमरे में transfer','h-move',{id:s.id},'arrow-right'):tile('कमरे का नोट','अगली शिफ्ट के लिए जानकारी','h-room-note',{id:r.id},'edit')}${s?tile(s.dnd?'DND हटाएँ':'परेशान न करें','कमरे की DND स्थिति','h-dnd',{id:s.id},'bell'):tile('पुराने ठहराव','इस कमरे का इतिहास','h-history-room',{id:r.id},'clock')}${s?tile('Security जमा','अलग जमा और वापसी का हिसाब','h-deposit',{id:s.id},'wallet'):tile('कमरा हटाएँ','खाली कमरे को संग्रहित करें','h-room-delete',{id:r.id},'trash')}</div>`)}${A.panel('आने वाली बुकिंग',reserved.length?reserved.map(x=>miniStay(x,true)).join(''):A.empty('कोई अगली बुकिंग नहीं','इस कमरे के लिए बुकिंग बना सकते हैं।',b('बुकिंग बनाएँ','h-booking-new',{roomId:r.id},'secondary')))}</div>${s?summary(s):`<aside class="h-summary"><div class="h-kicker">कमरे की जानकारी</div>${sumRow('तय बेस किराया',m(r.rate))}${sumRow('क्षमता',r.capacity+' लोग')}${sumRow('मंज़िल',e(r.floor))}<p class="small muted">${e(r.notes||'कोई अतिरिक्त नोट नहीं')}</p>${A.note('हर चेक-इन में agreed rent अलग से बदल सकते हैं।')}</aside>`}</div>`;}
 function currentStay(){if(A.p.id)return stay(A.p.id);return stay(H.selectedStay)||H.stays.find(x=>x.status==='inhouse')||H.stays[0];}
 function stayBanner(s){const group=H.groups.find(g=>g.id===s.groupId),reference=s.register_number?'रजिस्टर #'+s.register_number:'Stay '+s.id.slice(0,8);return `<section class="h-stay-banner"><div class="h-stay-identity">${guestAvatar(stayGuestName(s))}<div><div class="h-kicker">कमरा ${e(roomLabel(s.roomId))} · <span title="Stay ID: ${e(s.id)}">${e(reference)}</span>${s.groupId?` · <span title="Group ID: ${e(s.groupId)}">${e(group?.name||'ग्रुप')}</span>`:''}</div><h2>${e(stayGuestName(s))}</h2><div class="small muted">${A.date(s.arrival)} → ${A.date(s.departure)} · ${s.dayUse?'Day-use':stayLength(s.arrival,s.departure)} · ${s.adults+s.children} लोग</div></div></div><div class="actions">${tag(s.status)}${b('मेहमान का रिकॉर्ड','h-guest-profile',{id:s.guestId},'secondary')}${s.groupId?b('पूरा ग्रुप','h-open-group',{id:s.groupId},'secondary'):''}</div></section>`;}
-function renderStay(){const s=currentStay();if(!s)return emptyStay();return stayBanner(s)+departureCard(s)+`<div class="h-grid-main"><div class="stack">${A.panel('ठहराव और शर्तें',`<div class="h-detail-cells">${cell('आगमन',A.date(s.arrival)+' · '+e(s.arrivalTime))}${cell('प्रस्थान',A.date(s.departure)+' · '+e(s.departureTime))}${cell('तय किराया',m(s.rate))}${cell('वयस्क / बच्चे',s.adults+' / '+s.children)}${cell('बिल',m(total(s)))}${cell('Security जमा',m(held(s)))}</div>`)}${A.panel('अगला काम',`<div class="h-action-grid">${tile('Folio और भुगतान','सभी charges और receipts','h-open-folio',{id:s.id},'receipt')}${tile('मेहमान की जानकारी','नाम, शहर और दोनों ID','h-guest-profile',{id:s.guestId},'users')}${s.status==='inhouse'?tile('तारीख / किराया बदलें','बढ़ाएँ, घटाएँ या rate सुधारें','h-amend',{id:s.id},'calendar')+tile('कमरा बदलें','राशि और room history सुरक्षित','h-move',{id:s.id},'bed'):''}${tile('बिल का प्रीव्यू','प्रिंट, कॉपी और डाउनलोड','h-invoice',{ids:[s.id]},'file')}${s.status==='inhouse'?tile('चेकआउट','रकम और security निपटाएँ','h-checkout-start',{ids:[s.id]},'check'):tile('नई बुकिंग','इसी मेहमान का अगला ठहराव','h-booking-new',{guestId:s.guestId},'plus')}</div>`)}${A.panel('इस ठहराव की activity',hist(s))}</div>${summary(s)}</div>`;}
+function renderStay(){const s=currentStay();if(!s)return emptyStay();return stayBanner(s)+
+ (canIssueRoomGuest(s)?'<div class="smart-stay-actions">'+b(T('Smart Room लिंक · WhatsApp','Smart Room link · WhatsApp'),'h-smart-room-link',{id:s.id},'primary','link')+
+ b(T('लिंक बंद करें','Revoke link'),'h-smart-room-revoke',{id:s.id},'ghost')+'</div>':'')+departureCard(s)+`<div class="h-grid-main"><div class="stack">${A.panel('ठहराव और शर्तें',`<div class="h-detail-cells">${cell('आगमन',A.date(s.arrival)+' · '+e(s.arrivalTime))}${cell('प्रस्थान',A.date(s.departure)+' · '+e(s.departureTime))}${cell('तय किराया',m(s.rate))}${cell('वयस्क / बच्चे',s.adults+' / '+s.children)}${cell('बिल',m(total(s)))}${cell('Security जमा',m(held(s)))}</div>`)}${A.panel('अगला काम',`<div class="h-action-grid">${tile('Folio और भुगतान','सभी charges और receipts','h-open-folio',{id:s.id},'receipt')}${tile('मेहमान की जानकारी','नाम, शहर और दोनों ID','h-guest-profile',{id:s.guestId},'users')}${s.status==='inhouse'?tile('तारीख / किराया बदलें','बढ़ाएँ, घटाएँ या rate सुधारें','h-amend',{id:s.id},'calendar')+tile('कमरा बदलें','राशि और room history सुरक्षित','h-move',{id:s.id},'bed'):''}${tile('बिल का प्रीव्यू','प्रिंट, कॉपी और डाउनलोड','h-invoice',{ids:[s.id]},'file')}${s.status==='inhouse'?tile('चेकआउट','रकम और security निपटाएँ','h-checkout-start',{ids:[s.id]},'check'):tile('नई बुकिंग','इसी मेहमान का अगला ठहराव','h-booking-new',{guestId:s.guestId},'plus')}</div>`)}${A.panel('इस ठहराव की activity',hist(s))}</div>${summary(s)}</div>`;}
 function serviceFor(s){
  const matches=x=>x.stay_id===s.id&&(!x.room_id||x.room_id===s.roomId);
  return [...guestFoodRows.filter(matches),...guestAssistanceRows.filter(matches),...H.service.filter(x=>x.stayId===s.id&&x.status!=='delivered')];
@@ -1137,8 +1146,29 @@ actionHotel('h-hk-edit','housekeeping_work',({id})=>{if(!hk())throw Error('House
 formHotel('h-hk-save','housekeeping_work',v=>{if(!hk())throw Error('Housekeeping बंद है।');return mutation('hk-save',()=>proCommand('task_save',{id:v.id||undefined,room_id:v.roomId,title:v.title,priority:v.priority,assigned_to:v.assigned||undefined,note:v.notes}),'Housekeeping काम सहेजा गया।');});
 actionHotel('h-hk-next','housekeeping_work',({id})=>{const t=source.tasks.find(x=>x.id===id);if(!t)throw Error('Task unavailable');if(t.status==='in_progress')return modalForm('सफाई पूरी करने की जाँच','h-hk-complete',`<div class="h-review-block">${reviewRow('कमरा',e(roomLabel(t.room_id)))}</div>${[['bed','बिस्तर और linen साफ़ हैं'],['bath','बाथरूम साफ़ है'],['amenities','पानी / amenities जाँचे हैं'],['inspection','Supervisor inspection के लिए तैयार है']].map(([name,label])=>`<label class="check-row"><input type="checkbox" name="${name}" value="yes" required><span>${e(label)}</span></label>`).join('')}${field('Shift का नोट','note',t.note||'',{maxlength:250})}${A.note('यह सफाई पूरी करेगा। कमरे को Ready करने की अनुमति supervisor के पास रहेगी।')}`,{id},'सफाई पूरी करें');return mutation('hk-start',()=>proCommand('task_complete',{id,note:t.note||''}),'सफाई शुरू दर्ज हुई।');});
 formHotel('h-hk-complete','housekeeping_work',v=>{const checklist=Object.fromEntries(['bed','bath','amenities','inspection'].map(k=>[k,v[k]==='yes']));if(Object.values(checklist).some(v=>!v))throw Error('चारों जाँच पूरी करें।');return mutation('hk-complete',()=>proCommand('task_complete',{id:v.id,note:v.note||'',checklist}),'सफाई पूरी हुई। Supervisor inspection बाकी है।');});
+// Only the open dialog owns the issued bearer URL. Never put it into navigation,
+ // a data attribute, browser storage or a prefetched third party link.
+ const roomShares=new WeakMap();
+ function roomPhone(s){
+  const raw=String(s.guestSnapshot?.phone||guest(s.guestId)?.phone||'').trim().replace(/[() .-]/g,'');
+  if(/^[6-9]\d{9}$/.test(raw))return '91'+raw;
+  if(/^91[6-9]\d{9}$/.test(raw))return raw;
+  return /^\+[1-9]\d{7,14}$/.test(raw)?raw.slice(1):'';
+ }
+ actionHotel('h-smart-share',null,({op},el)=>{
+  const input=el?.closest('.smart-stay-share')?.querySelector('textarea');
+  const item=input&&roomShares.get(input),s=item&&stay(item.id);
+  if(!item||!input.isConnected||item.until<=Date.now()||!canIssueRoomGuest(s)||s.roomId!==item.room||
+    s.guestId!==item.guest||item.key!==A.scope().key||loadedScope!==item.key||input.value!==item.url)
+   throw Error(T('यह लिंक बंद है। कमरा दोबारा खोलें।','Reopen this stay to verify access.'));
+  if(op==='copy')return A.copy(item.url);
+  if(op!=='whatsapp'||!item.phone||item.phone!==roomPhone(s))throw Error(T('मेहमान का नंबर जाँचें।','Verify the guest number.'));
+  const msg=T('स्वागत है · ','Welcome to ')+A.s.property.name+'\n'+
+   T('अपने कमरे की सेवा के लिए निजी Smart Room लिंक खोलें। इसे आगे न भेजें।','Use this private Smart Room link for room service. Please do not forward it.')+'\n'+item.url;
+  return root.open('https://wa.me/'+item.phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
+ });
 function canIssueRoomGuest(s){
- return guestServiceEnabled&&!!s&&!deskInfo(s)?.actual&&s.status==='inhouse'&&['owner','manager','receptionist'].includes(A.scope().role)&&(A.can('perm:checkin')||A.can('perm:stay_manage'));
+ return guestServiceEnabled&&source?.guest_service_inbox?.intake_enabled!==false&&A.s.settings?.roomService!==false&&loadedScope===A.scope().key&&!!s&&!deskInfo(s)?.actual&&s.status==='inhouse'&&['owner','manager','receptionist'].includes(A.scope().role)&&(A.can('perm:checkin')||A.can('perm:stay_manage'));
 }
 actionHotel('h-smart-room-link',null,({id})=>{
  const s=stay(id);if(!canIssueRoomGuest(s))throw Error('Active stay permission required');
@@ -1146,12 +1176,27 @@ actionHotel('h-smart-room-link',null,({id})=>{
  body:A.note(T('सिर्फ वर्तमान मेहमान को भेजें। पुराना service link बंद हो जाएगा।','Share only with the current guest. The prior service link will be revoked.')),
  label:T('नया link बनाएँ','Issue link'),onConfirm:async()=>{
   const scope=A.scope();if(!canIssueRoomGuest(stay(id)))throw Error('Active stay permission required');
+  const tokenRoom=s.roomId,tokenGuest=s.guestId,confirmation=A.modalOptions;
+  if(confirmation?.issuingRoomLink)return false;
+  if(confirmation)confirmation.issuingRoomLink=true;
+  try{
   const result=await A.rpc('bite_room_guest_issue_v1',{p_property:scope.propertyId,p_stay:id});
   A.assertCurrent(scope);
-  if(!/^[a-f0-9]{64}$/.test(result?.token||'')||!Number.isFinite(Date.parse(result.expires_at)))throw Error('Guest link not confirmed');
+  if(confirmation!==A.modalOptions)return false;
+  const current=stay(id),until=Date.parse(result?.expires_at);
+  if(!canIssueRoomGuest(current)||current.roomId!==tokenRoom||current.guestId!==tokenGuest||
+     !/^[a-f0-9]{64}$/.test(result?.token||'')||!Number.isFinite(until)||until<=Date.now())throw Error('Guest link not confirmed');
   const url=new URL('room-guest.html',root.location.href);url.search='';url.hash='room='+result.token;
-  A.modal({title:T('मेहमान का निजी link','Private guest link'),body:A.note(T('इस link को सार्वजनिक जगह या group में न भेजें।','Do not post this link publicly or in a group.'))+
-   '<label>'+e(T('केवल मेहमान के लिए','For the current guest only'))+'<textarea rows="3" readonly autocomplete="off">'+e(url.href)+'</textarea></label><p>'+e(T('समाप्ति','Expires'))+' · '+e(new Date(result.expires_at).toLocaleString('en-IN'))+'</p>'});
+  const phone=roomPhone(current),hint=phone?T('WhatsApp पर भेजने से पहले नंबर जाँचें','Confirm the WhatsApp recipient')+' · •••• '+phone.slice(-4):
+    T('मोबाइल नंबर जाँचें। अभी केवल कॉपी उपलब्ध है।','Verify the mobile number. Only copy is available.');
+  A.modal({title:T('मेहमान का निजी link','Private guest link'),body:'<div class="smart-stay-share">'+
+   A.note(T('सिर्फ मौजूदा मेहमान को भेजें। ग्रुप में न भेजें।','Send only to the current guest. Never post in a group.'))+
+   '<label>'+e(T('Smart Room लिंक','Smart Room link'))+'<textarea rows="3" readonly autocomplete="off" spellcheck="false">'+e(url.href)+'</textarea></label><p>'+e(T('समाप्ति','Expires'))+' · '+e(new Date(until).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}))+' IST</p><p>'+e(hint)+'</p><div class="actions">'+
+   b(T('कॉपी करें','Copy link'),'h-smart-share',{op:'copy'},'secondary','link')+
+   (phone?b(T('WhatsApp पर भेजें','Send on WhatsApp'),'h-smart-share',{op:'whatsapp'},'primary'):'')+'</div></div>'});
+  const input=document.querySelector('.smart-stay-share textarea');
+  if(input)roomShares.set(input,{id,key:scope.key,room:tokenRoom,guest:tokenGuest,phone,url:url.href,until});
+  }finally{if(confirmation)delete confirmation.issuingRoomLink;}
  }});
 });
 actionHotel('h-smart-room-revoke',null,({id})=>{
@@ -1193,7 +1238,7 @@ formHotel('h-guest-service-manual-save','hotel_rooms',v=>{
  * finance access. Menu, price and final posting are still canonical server RPCs. */
 const foodKey=x=>typeof x==='string'&&/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x);
 function manualFoodAccess(){return guestServiceEnabled&&loadedScope===A.scope().key&&A.manualFoodPermission?.()===true;}
-function canManualFood(s){return manualFoodAccess()&&A.s.settings.roomService!==false&&A.can('cap:room_service')&&A.can('cap:charge_to_room')&&s?.status==='inhouse';}
+function canManualFood(s){return manualFoodAccess()&&source?.guest_service_inbox?.intake_enabled!==false&&A.s.settings.roomService!==false&&A.can('cap:room_service')&&A.can('cap:charge_to_room')&&s?.status==='inhouse';}
 function manualFoodRecoveryPanel(){
  if(!manualFoodAccess())return '';
  try{if(!A.manualFoodPending())return '';}catch{return A.note(T('पुराने खाने के अनुरोध की पुष्टि नहीं हो सकी। नया अनुरोध दर्ज न करें; Owner से जाँच करवाएँ।','Previous food request cannot be verified. Do not enter a replacement; ask the owner to review.'),'warning');}
@@ -1381,7 +1426,7 @@ function departureCard(s){
   if(code!=='hold'&&!x.locked)actions.push(b(T('संपर्क नहीं हुआ','No response'),'h-decision',{id:s.id,op:'hold'},'secondary'));
  }else if(manager&&canPay&&x.actual&&!x.locked)actions.push(b(T('प्रस्थान सुधारें','Undo departure report'),'h-decision',{id:s.id,op:'undo_left'},'secondary'));
  if(canPay&&manager&&q?.quote_hash&&(Number(q.early_credit)>0||Number(q.late_fee)>0))actions.unshift(b(T('शुल्क की समीक्षा','Review charges'),'h-policy-review',{id:s.id},'primary'));
- if(A.view!=='room-detail'&&canIssueRoomGuest(s)&&!x.actual&&end>deskNow())actions.push(b(T('नया निजी लिंक','New private link'),'h-smart-room-link',{id:s.id},'secondary'));
+ if(!['room-detail','hotel-stay'].includes(A.view)&&canIssueRoomGuest(s)&&!x.actual&&end>deskNow())actions.push(b(T('नया निजी लिंक','New private link'),'h-smart-room-link',{id:s.id},'secondary'));
  if(canHotelFinance()&&A.view!=='hotel-folio')actions.push(nav(T('बिल खोलें','Open folio'),'hotel-folio',{id:s.id}));
  const visibleName=canHotelFinance()||A.can('perm:guest_register');
  const metrics=canHotelFinance()&&s.totals?[ [T('किराया / रात','Nightly rate'),s.rate],[T('खाना','Food'),charges(s).filter(x=>x.kind==='food').reduce((n,x)=>n+x.amountPaise,0)],[T('भुगतान व एडवांस','Paid & advance'),paid(s)],[T('बाकी','Balance'),due(s)] ]:[];

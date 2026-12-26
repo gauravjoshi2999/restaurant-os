@@ -100,27 +100,78 @@ function priorityHome(hotel,restaurant){
  const icons={hotel:'calendar','room-service':'bell',orders:'food','held-bills':'receipt'};
  return items.length?'<div class="desk-jobs">'+items.map(x=>'<button type="button" data-act="navigate" data-args="'+E(JSON.stringify({id:x.route,p:{priority:x.filter}}))+'">'+A.icon(icons[x.route])+'<span>'+E(x.title)+'</span><b>'+(x.count==null?'—':E(x.count))+'</b></button>').join('')+'</div>':'';
 }
-function roomStrip(beds){
- if(!beds?.strip?.length||!dashboardLink('room-detail')||!dashboardLink('hotel'))return '';
- const stateText={ready:T('तैयार','Ready'),occupied:T('भरा','Occupied'),cleaning:T('सफाई','Cleaning'),blocked:T('बंद','Blocked'),reserved:T('आरक्षित','Reserved')};
- const chips=beds.strip.map(r=>'<button class="room-chip '+(Object.hasOwn(stateText,r.state)?r.state:'blocked')+'" type="button" data-act="navigate" data-args="'+E(JSON.stringify({id:'room-detail',p:{id:r.id}}))+'"><b data-bite-user-value>'+E(r.number??'—')+'</b><span>'+E(stateText[r.state]||'—')+'</span></button>').join('');
- return '<section class="desk-room-panel"><header><h2>'+T('कमरों की स्थिति','Room status')+'</h2>'+jump('hotel','',T('सभी कमरे','All rooms')+' ('+beds.total+')','ghost')+'</header><div class="desk-rooms">'+chips+'</div></section>';
+let selectedState='all',boardScope='',motionScope='';
+const roomStates=()=>[
+ ['occupied',T('भरे कमरे','Occupied'),'#2767a7'],['ready',T('तैयार','Ready'),'#177a63'],
+ ['reserved',T('आरक्षित','Reserved'),'#a35a21'],['cleaning',T('सफ़ाई','Cleaning'),'#9667b2'],['blocked',T('बंद','Blocked'),'#686f79']
+];
+A.on('desk-filter',({state})=>{
+ if(A.view!=='home'||!dashboardLink('hotel')||!['all',...roomStates().map(x=>x[0])].includes(state))return;
+ selectedState=state;A.refresh();
+ document.querySelector('.room-filters [aria-pressed="true"]')?.focus({preventScroll:true});
+});
+function boardPanel(beds,pct){
+ if(!dashboardLink('hotel')||!dashboardLink('room-detail'))return '';
+ const states=roomStates(),list=beds?.board||[],count=k=>list.filter(x=>x.state===k).length;
+ const filters=[['all',T('सभी','All')],...states].map(([state,label])=>
+  '<button type="button" data-act="desk-filter" data-args="'+E(JSON.stringify({state}))+'" aria-pressed="'+(state===selectedState)+'">'+
+  (state==='all'?'':'<i class="status-swatch '+state+'"></i>')+E(label)+' <b>'+(state==='all'?list.length:count(state))+'</b></button>').join('');
+ const groups=new Map();
+ for(const r of list){
+  if(selectedState!=='all'&&r.state!==selectedState)continue;
+  const state=states.find(v=>v[0]===r.state)||states[4];
+  if(!groups.has(r.floor))groups.set(r.floor,[]);
+  groups.get(r.floor).push('<button type="button" class="ops-room '+state[0]+'" data-act="navigate" data-args="'+
+   E(JSON.stringify({id:'room-detail',p:{id:r.id}}))+'"><span class="ops-room-top"><strong data-bite-user-value>'+E(r.number)+'</strong></span>'+
+   '<span class="ops-room-type" data-bite-user-value>'+E(r.type||'')+'</span><span class="ops-room-state"><i></i>'+E(state[1])+'</span></button>');
+ }
+ const floors=Array.from(groups,([floor,rows])=>'<div class="room-floor">'+(floor?'<h3>'+T('मंज़िल','Floor')+' <span data-bite-user-value>'+E(floor)+'</span></h3>':'')+
+  '<div class="ops-room-grid">'+rows.join('')+'</div></div>').join('');
+ return '<section class="ops-panel ops-room-board"><div class="ops-panel-heading"><div><h2>'+T('रूम बोर्ड','Room board')+'</h2><p>'+T('ठहराव देखने के लिए कमरा चुनें','Choose a room to manage its stay')+'</p></div>'+
+  jump('hotel','bed',T('कमरे सँभालें','Manage rooms'),'ghost')+'</div>'+
+  (beds?'<div class="occupancy-strip"><div class="occupancy-label"><strong>'+pct+'</strong><span>'+T('भरे कमरे','Room occupancy')+'</span></div><div class="occupancy-meter" aria-hidden="true">'+
+   states.map(([k,,color])=>'<span style="background:'+color+';width:'+(100*count(k)/Math.max(beds.total,1))+'%"></span>').join('')+'</div></div><div class="room-filters">'+filters+'</div>'+
+   (floors||'<p>'+T('इस स्थिति में कोई कमरा नहीं है।','No rooms in this category.')+'</p>'):'<p>'+T('कमरे देखने के लिए होटल खोलें।','Open Hotel to review availability.')+'</p>')+'</section>';
 }
-function daySummary(beds){
- const finance=dashboardLink('daily-book')&&A.can('finance'),rooms=dashboardLink('hotel'),orders=dashboardLink('orders')&&A.can('orders');
- const book=finance?A.deskLedger?.():null, queue=orders?A.deskOrders?.():null;
- const amount=x=>x==null?'—':A.moneyPaise(x);
- const tile=(id,label,value,caption,ic)=>'<button type="button" class="desk-metric" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'"><span class="desk-caption">'+A.icon(ic)+E(label)+'</span><strong>'+E(value)+'</strong><small>'+E(caption)+'</small></button>';
- const cards=[
-  finance?tile('daily-book',T('आज की बिक्री','Today’s sales'),amount(book?.sales),T('डेली बुक','Daily Book'),'chart'):'',
-  finance?tile('daily-book',T('प्राप्त राशि','Recorded inflows'),amount(book?.inflow),T('जाँच बाकी','Pending review'),'wallet'):'',
-  rooms?tile('hotel',T('भरे कमरे','Occupied'),beds?beds.occupied+' / '+beds.total:'—',beds?beds.ready+T(' तैयार',' ready'):T('कमरे देखें','Room status'),'bed'):'',
-  orders?tile('orders',T('सक्रिय ऑर्डर','Active orders'),queue?queue.total:'—',queue?queue.newCount+T(' नए',' new'):T('ऑर्डर देखें','View orders'),'orders'):''
- ].join('');
- return cards?'<div class="desk-metrics">'+cards+'</div>':'';
+function operationsHome(beds,finance){
+ const hotel=dashboardLink('hotel'),food=A.s.mode!=='hotel',orders=food&&dashboardLink('orders')&&A.can('orders');
+ const key=A.scope().key;
+ if(boardScope!==key){selectedState='all'; boardScope=key;}
+ const pct=beds?.total?Math.round(100*beds.occupied/beds.total)+'%':'—';
+ const ring=hotel?'<button type="button" class="occupancy" data-act="navigate" data-args="{&quot;id&quot;:&quot;hotel&quot;}"><span class="dial"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="28"/><circle cx="32" cy="32" r="28" pathLength="100" stroke-dasharray="'+(parseInt(pct,10)||0)+' 100"/></svg><b>'+pct+'</b></span>'+T('भरे कमरे','Occupancy')+'</button>':'';
+ const title=hotel?T('होटल का सारांश','Hotel overview'):T('रेस्टोरेंट का सारांश','Restaurant overview');
+ const hero='<div class="home-welcome ops-head"><div class="ops-hero"><div class="ops-heading"><div class="ops-date">'+A.icon('calendar')+E(A.date(beds?.day||A.today))+'</div><h1>'+title+'</h1><div class="day-note">'+T('आज का काम','Today’s work')+'</div></div>'+ring+'</div>';
+ const quick=(hotel?jump('checkin','plus',T('मेहमान चेक-इन','Guest check-in'),'primary'):'')+
+   (food?jump('new-bill','pos',T('नया POS बिल','New POS bill'),hotel?'secondary':'primary'):'')+
+   (hotel&&dashboardLink('reservations')&&A.can('perm:reservation_entry')?
+    (beds?btn(T('नई बुकिंग','New reservation'),'h-booking-new',{},'ghost','calendar'):jump('reservations','calendar',T('बुकिंग','Reservations'),'ghost')):'')+
+   (!hotel&&orders?jump('orders','orders',T('ऑर्डर','Orders'),'secondary'):'');
+ const stat=(id,ic,color,label,value,caption,total)=>dashboardLink(id)?'<button type="button" class="ops-stat '+color+'" data-act="navigate" data-args="'+E(JSON.stringify({id}))+'"><span class="ops-stat-label">'+A.icon(ic)+'<span>'+label+'</span></span><strong>'+E(value??'—')+(total!=null?' <em>/ '+E(total)+'</em>':'')+'</strong><small>'+caption+'</small></button>':'';
+ const queue=orders?A.deskOrders?.():null;
+ const cards=hotel?
+  stat('hotel','bed','blue',T('भरे कमरे','Occupied rooms'),beds?.occupied,T('ठहरे हुए मेहमान','In-house guests'),beds?.total)+
+  stat('hotel','check','green',T('कमरे तैयार','Rooms ready'),beds?.ready,T('चेक-इन के लिए','Available for check-in'))+
+  stat('reservations','calendar','amber',T('आज आने वाले','Arrivals today'),beds?.arrivals,T('निर्धारित चेक-इन','Scheduled check-ins'))+
+  stat('hotel','clock','purple',T('आज जाने वाले','Departures today'),beds?.departures,T('चेकआउट बाकी','Checkouts due')):
+  (orders?stat('orders','orders','blue',T('चालू ऑर्डर','Active orders'),queue?.total,T('ऑर्डर सूची','Current order queue'))+
+   stat('orders','bell','amber',T('नए ऑर्डर','Awaiting approval'),queue?.newCount,T('नए अनुरोध','New requests'))+
+   stat('orders','food','purple',T('बन रहे हैं','Preparing'),queue?.preparing,T('रसोई में','In the kitchen'))+
+   stat('orders','check','green',T('तैयार','Ready for handover'),queue?.ready,T('पिकअप और डिलीवरी','Pickup and delivery')):'');
+ const money=(route,ic,title,n)=>dashboardLink(route)?'<button type="button" data-act="navigate" data-args="'+E(JSON.stringify({id:route}))+'"><span class="money-ic">'+A.icon(ic)+'</span><span><small>'+title+'</small><strong>'+E(Number.isSafeInteger(n)?A.moneyPaise(n):'—')+'</strong></span></button>':'';
+ const strip=A.can('finance')&&dashboardLink('daily-book')?money('daily-book','chart',T('आज की बिक्री','Today’s sales'),finance?.sales)+
+  money('daily-book','wallet',T('दर्ज जमा','Recorded inflows'),finance?.inflow)+
+  (hotel&&A.can('perm:folios')?money('guest-bills','receipt',T('कमरों का बाकी','In-house dues'),beds?.outstanding):''):'';
+ const animate=motionScope!==key&&(!hotel||beds);
+ if(animate)motionScope=key;
+ const jobs=priorityHome(hotel,food);
+ const desk=jobs||orders?'<section class="ops-panel"><div class="ops-panel-heading"><h2>'+T('आज के काम','Today’s activity')+'</h2></div>'+
+  (orders&&hotel?stat('orders','orders','blue',T('चालू ऑर्डर','Active orders'),queue?.total,T('ऑर्डर देखें','View orders')):'')+jobs+'</section>':'';
+ return '<div class="ops-overview'+(animate?' welcome-motion':'')+'">'+hero+(quick?'<div class="ops-head-actions">'+quick+'</div>':'')+'</div>'+
+  (cards?'<div class="ops-stat-grid">'+cards+'</div>':'')+(strip?'<div class="ops-money-strip">'+strip+'</div>':'')+
+  '<div class="ops-main-grid">'+boardPanel(beds,pct)+desk+'</div></div>';
 }
 function dailyPanel(){
- const day=A.date(A.businessDay||A.today);
+
  const beds=dashboardLink('hotel')?A.deskRooms?.():null;
  const quick=[['hotel','bed'],['room-service','bell'],['reservations','calendar'],['expense-entry','plus'],['reports','chart']].map(([id,ic])=>jump(id,ic)).join('');
  const notes=A.s.inbox.filter(x=>!x.read&&x.route&&dashboardLink(x.route)).slice(0,4);
@@ -133,13 +184,13 @@ function dailyPanel(){
   '<div><span>'+E(sources[i])+'</span><div class="desk-track"><i style="width:'+Math.min(100,Math.abs(n)*100/highest)+'%"></i></div><b>'+E(A.moneyPaise(n))+'</b></div>'
  ).join('')+'</div></section>':'';
  const attention=alerts?'<section><h2>'+T('ध्यान दें','Needs attention')+'</h2><div class="desk-notices">'+alerts+'</div></section>':'';
- return '<div class="home-welcome"><div><div class="desk-date">'+A.icon('calendar')+E(day)+'</div><h1>'+T('कारोबार का सारांश','Business overview')+'</h1><span class="desk-scope">'+T('आज का काम','Today’s work')+'</span></div><div class="desk-cta">'+jump('new-bill','plus',T('नया POS बिल','New POS bill'),'primary')+jump('checkin','user',T('चेक-इन','Guest check-in'),'secondary')+'</div></div>'+daySummary(beds)+
+ return operationsHome(beds,finance)+
  (quick?'<div class="desk-shortcuts">'+quick+'</div>':'')+
  (chart||attention?'<div class="desk-insights">'+chart+attention+'</div>':'')+
- roomStrip(beds)+'<div class="desk-work"><p class="desk-day">'+T('कारोबारी दिन · सुबह 11 से अगली सुबह 11','Business day · 11 AM to 11 AM next day')+'</p>'+actions+'</div>';
+ '<div class="desk-work"><p class="desk-day">'+T('कारोबारी दिन · सुबह 11 से अगली सुबह 11','Business day · 11 AM to 11 AM next day')+'</p>'+actions+'</div>';
 }
 register('home','Owner workspace','', 'home','home',()=>{
-const hasHotel=A.s.mode!=='restaurant',hasRestaurant=A.s.mode!=='hotel';let html=priorityHome(hasHotel,hasRestaurant)+dailyPanel();
+const hasHotel=A.s.mode!=='restaurant',hasRestaurant=A.s.mode!=='hotel';let html=dailyPanel();
 html+='<div class="home-actions"'+(!(hasHotel&&hasRestaurant)?' style="grid-template-columns:1fr;max-width:850px"':'')+'>';
 if(hasHotel)html+='<div class="home-column"><div class="column-label">'+E(T('होटल','HOTEL'))+'</div>'+homeTile('Room Status',T('खाली कमरे और चेकआउट','Rooms and checkout'),'hotel','bed','hotel','green','')+homeTile('Check-in',T('नए मेहमान की एंट्री','Register a guest'),'checkin','user','guest','green','')+'</div>';
 if(hasRestaurant)html+='<div class="home-column"><div class="column-label">'+E(T('रेस्टोरेंट','RESTAURANT'))+'</div>'+homeTile('New POS Bill',T('नया बिल बनाएं','Create a bill'),'new-bill','pos','pos','emphasis','')+homeTile('Daily Book',T('बिक्री और भुगतान','Sales and payments'),'daily-book','document','book','','')+'</div>';
