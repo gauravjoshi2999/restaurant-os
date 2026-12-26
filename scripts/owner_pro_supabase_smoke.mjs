@@ -635,6 +635,33 @@ try {
   assert.deepEqual(await rpc(config,null,'bite_public_stay_availability',webSearch),[]);
   const webBooking=(await db.query("select guest_id,room_id from public.bite_stays where id=$1",[webStay])).rows[0];
   assert.equal(webBooking.room_id,onlineRoom.id);
+  // Isolated Auth/PostgREST only. Same confirmed reservation, no public document URL.
+  {
+    const pc={p_property:property,p_stay:webStay,p_action:'issue',p_revision:null,p_reason:null};
+    await db.query("insert into private.bite_pc_enabled values ($1,'Synthetic reception terms only','Synthetic privacy notice only')",[property]);
+    await deniedRpc(config,other,'bite_pc_staff',pc);
+    const issued=await rpc(config,owner,'bite_pc_staff',pc);
+    const summary={p_token:issued.token,p_revision:null,p_data:null,p_front:null,p_back:null};
+    await deniedRpc(config,other,'bite_pc_guest',summary,['42501','PGRST202']);
+    const service={token:config.SERVICE_ROLE_KEY};
+    const page=await rpc(config,service,'bite_pc_guest',summary);
+    const {validate}=await import('../supabase/functions/bite-precheck/validation.mjs');
+    const body=validate({action:'submit',token:issued.token,revision:page.revision,data:{
+      notice:page.notice,name:'Synthetic guest',phone:'9000000098',city:'Synthetic address',country:'India',time:'14:00',
+      request:'',companions:Array.from({length:page.adults-1},()=> 'Synthetic adult'),policy:true,privacy:true,masked:true,idType:'Aadhaar',last4:'0000'}});
+    const outcomes=await Promise.all([body,body].map(payload=>api(config,service,'/rest/v1/rpc/bite_pc_guest',{method:'POST',body:payload})));
+    assert.equal(outcomes.filter(x=>x.ok&&x.data?.submitted).length,1);
+    assert.equal(outcomes.filter(x=>!x.ok&&x.data?.code==='42501').length,1);
+    const rev=async()=> (await rpc(config,owner,'bite_pc_staff',{...pc,p_action:'list'})).rows[webStay].revision;
+    const review={...pc,p_revision:await rev(),p_action:'review'};
+    await deniedRpc(config,other,'bite_pc_staff',review);
+    assert.equal((await rpc(config,owner,'bite_pc_staff',review)).data.name,'Synthetic guest');
+    await rpc(config,owner,'bite_pc_staff',{...review,p_action:'approve'});
+    assert.equal((await db.query('select status from public.bite_stays where id=$1',[webStay])).rows[0].status,'reserved');
+    await rpc(config,owner,'bite_pc_staff',{...pc,p_revision:await rev(),p_action:'revoke'});
+    await deniedRpc(config,service,'bite_pc_guest',summary);
+    done('P014 P016 native booking pre check-in tenant denial, concurrent single submission, approval without occupancy, revocation');
+  }
   const identityArgs={p_request:webRequest};
   await deniedRpc(config,cashier,'bite_customer_prearrival_identity',{...identityArgs,p_action:'status'});
   const reviewArgs={p_property:property,p_stay:webStay};

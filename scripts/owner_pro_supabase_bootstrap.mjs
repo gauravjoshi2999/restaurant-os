@@ -81,6 +81,7 @@ try {
     console.log('Applied Smart Room candidate ONLY to disposable native stack: '+candidate.name);
   }
   await db.query(await readFile(root+'docs/sql/hotel_checkin_receivers_candidate.sql','utf8'));
+  await db.query(await readFile(root+'docs/sql/bite_precheck_v1.sql','utf8'));
   await db.query("notify pgrst, 'reload schema'");
   assert.deepEqual(await native(), before, 'Migrations must not replace native Auth/Storage helpers');
   assert.deepEqual(await verifyManagedDefaultPrivileges(db, manifest.managed_default_privileges), managedDefaultsBefore, 'Native managed default ACLs changed during reviewed migrations');

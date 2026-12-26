@@ -83,6 +83,62 @@ def check_legacy_host_layout(page, artifacts):
         page.wait_for_function('window.qaOwner.app.ready("shell")')
     return checks
 
+def check_guest_precheck(browser, base, public):
+    """Independent mobile contexts with synthetic responses only. Never contact a hosted API."""
+    import secrets
+    import shutil
+    for ext in ('html','js'):
+        name='bite-arrival.'+ext
+        shutil.copyfile(ROOT / 'assets' / name,public / name)
+    # Keep the CI fixture on loopback, including all fetch requests.
+    for path in (public / 'bite-arrival.html', public / 'bite-arrival.js'):
+        path.write_text(path.read_text().replace('https://wedbgpybbgsszcmffoha.supabase.co',base))
+    token=secrets.token_hex(32)
+    submissions=[]
+    def respond(route):
+        data=route.request.post_data_json
+        if data.get('token') != token or submissions:
+            return route.fulfill(status=400,json={'unavailable':True})
+        if data['action']=='summary':
+            return route.fulfill(json=dict(name='Synthetic Hotel',arrival='2030-01-01',departure='2030-01-02',adults=1,children=0,reference='example',terms='Example policy',privacy='Example privacy',revision='example',notice='example'))
+        submissions.append(data)
+        route.fulfill(json={'submitted':True})
+    contexts=[]
+    try:
+        url=base+'/bite-arrival.html#'+token
+        for width in (320,360):
+            ctx=browser.new_context(viewport={'width':width,'height':760},is_mobile=True,has_touch=True)
+            contexts.append(ctx)
+            ctx.route(base+'/functions/v1/bite-precheck',respond)
+            page=ctx.new_page()
+            page.goto(url)
+            page.locator('form').wait_for(state='visible',timeout=5000)
+            assert '#' not in page.url
+        first=contexts[0].pages[0]
+        first.locator('#lang').click()
+        for field,value in [('name','Synthetic Guest'),('phone','0000000000'),('city','Synthetic address'),('time','12:00')]:
+            first.locator('input[name='+field+'],textarea[name='+field+']').fill(value)
+        submit=first.locator('button[type=submit]')
+        submit.click()
+        first.locator('input[name=last4]').fill('0000')
+        first.locator('input[name=masked]').check()
+        submit.click()
+        first.locator('input[name=policy]').check()
+        first.locator('input[name=privacy]').check()
+        submit.click()
+        first.locator('#done').wait_for(state='visible',timeout=5000)
+        assert len(submissions)==1 and submissions[0]['data']['name']=='Synthetic Guest'
+        assert submissions[0]['front'] is None and submissions[0]['back'] is None
+        second=contexts[1].pages[0]
+        second.goto('about:blank')
+        second.goto(url)
+        second.get_by_text('Link unavailable',exact=False).wait_for(timeout=5000)
+        assert not second.locator('form').is_visible()
+        print('PASS guest arrival UI with two independent mobile contexts and synthetic transport',flush=True)
+    finally:
+        for ctx in contexts:
+            ctx.close()
+
 def main():
     if os.environ.get('CI') != 'true':
         raise SystemExit('CI only. Use sites-preview and CUA for local browser verification.')
@@ -102,6 +158,7 @@ def main():
         try:
             with sync_playwright() as playwright:
                 browser = playwright.chromium.launch()
+                check_guest_precheck(browser, base, destination / 'public')
                 checkin_widths = check_mobile_checkin(browser, base)
                 page = browser.new_page(viewport={'width': 1440, 'height': 1000}, device_scale_factor=1)
                 errors = []
