@@ -39,7 +39,7 @@
  }
  function textRow(name,label,v,n){return inp(name,label,'required maxlength="'+n+'"',v)}
  function menuFields(){
-   return '<h2>'+hi('Restaurant application','रेस्टोरेंट आवेदन')+'</h2>'+info(hi('Only your application is created. POS requires approval. You can also add tables and items later.','केवल आवेदन बनेगा। POS के लिए मंज़ूरी ज़रूरी है। टेबल और आइटम बाद में भी जोड़ सकते हैं।'))+
+   return '<h2>'+hi('Restaurant application','रेस्टोरेंट आवेदन')+'</h2>'+info(hi('You can add tables and items later. Internal POS and public restaurant listing have separate requirements.','टेबल और आइटम बाद में भी जोड़ सकते हैं। निजी POS और सार्वजनिक लिस्टिंग की शर्तें अलग हैं।'))+
    inp('tables',hi('Number of tables','टेबल की संख्या'),'required type="number" min="0" max="150" inputmode="numeric"')+
    '<label class="field">'+hi('Import CSV / TSV (optional)','CSV / TSV फ़ाइल से मेन्यू जोड़ें (वैकल्पिक)')+'<input id="menuFile" type="file" accept=".csv,.tsv,text/csv,text/tab-separated-values"><small>'+hi('Choose a spreadsheet exported as UTF-8 CSV or TSV. Valid rows replace the menu draft below; review them before submitting.','स्प्रेडशीट को UTF-8 CSV या TSV में सेव करें। सही लाइनें नीचे के मेन्यू ड्राफ्ट को बदलेंगी; जमा करने से पहले जाँचें।')+'</small></label>'+
    '<label class="field">'+hi('Paste menu (optional)','मेन्यू पेस्ट करें (वैकल्पिक)')+'<textarea rows="5" name="menu" maxlength="25000" placeholder="Tea, 20, veg&#10;Egg curry, 150, egg">'+esc(state.menu)+'</textarea><small>'+hi('Up to 250 rows. Name, price and veg / egg / nonveg. Use commas or spreadsheet tabs.','250 लाइन तक। नाम, कीमत और veg / egg / nonveg को कॉमा या टैब से अलग करें।')+'</small></label>';
@@ -72,13 +72,18 @@
      info(conditions())+submit(food()?(hotel()?hi('Start trial & submit application','ट्रायल शुरू करें और आवेदन भेजें'):hi('Submit restaurant application','रेस्टोरेंट आवेदन भेजें')):hi('Start private hotel trial','निजी होटल ट्रायल शुरू करें'))+btn('inventory',hi('Edit details','जानकारी बदलें'));
    case 'done':return header(hi('Your workspace is ready','आपका डैशबोर्ड तैयार है'),hi('Sign in with this email whenever you return.','अगली बार इसी ईमेल से लॉगिन करें।'))+
      (hotel()?'<div class="success">'+hi('Private hotel trial started. See Subscription in your owner settings for usage and dates.','निजी होटल ट्रायल शुरू हुआ। उपयोग और तारीखें सेटिंग्स में Subscription में देखें।')+'</div>':'')+
-     (food()?info(hi('Restaurant application submitted. POS access is pending approval. No public listing has been created.','रेस्टोरेंट आवेदन जमा हुआ। POS की मंज़ूरी बाकी है। कोई सार्वजनिक लिस्टिंग नहीं बनी है।')):'')+openDesk();
-   case 'linked':return header(hi('Account already linked','अकाउंट पहले से जुड़ा है'),hi('Use your existing workspace. If you applied for a restaurant, approval is still required before billing.','अपना मौजूदा डैशबोर्ड खोलें। रेस्टोरेंट में बिलिंग के लिए मंज़ूरी ज़रूरी है।'))+openDesk();
+     (food()?info(hi('Restaurant application submitted. No public listing was created. ','रेस्टोरेंट आवेदन जमा हुआ। सार्वजनिक लिस्टिंग नहीं बनी है। ')+posNotice()):'')+openDesk();
+   case 'linked':return header(hi('Account already linked','अकाउंट पहले से जुड़ा है'),hi('Open your dashboard. For POS, check the linked outlet, your permissions and your available billing allowance.','डैशबोर्ड खोलें। POS के लिए जुड़ा आउटलेट, अपनी अनुमति और बची हुई बिल सीमा जाँचें।'))+openDesk();
    case 'retry':return header(hi('Check your account','अपना अकाउंट जाँचें'),hi('We could not confirm the last step. Recheck before trying again.','पिछले चरण की पुष्टि नहीं हो पाई। फिर से जाँचें।'))+btn('check',hi('Check status','स्थिति जाँचें'),'solid');
    }
  }
  function openDesk(){return '<a class="solid" href="'+dashboard+'">'+hi('Open owner dashboard','मालिक डैशबोर्ड खोलें')+'</a>'}
- function conditions(){return (hotel()?hi('30-day private hotel trial. No payment or automatic renewal. ','30 दिन का निजी होटल ट्रायल। कोई भुगतान या ऑटो रिन्यूअल नहीं। '):'')+(food()?hi('Restaurant access requires review. ','रेस्टोरेंट के लिए मंज़ूरी ज़रूरी है। '):'')+hi('Public listing and online sales stay off.','सार्वजनिक लिस्टिंग और ऑनलाइन बिक्री बंद रहेंगी।')}
+ function posNotice(){
+   return hotel()
+     ? hi('For internal bills, open POS. A linked outlet, billing permission and available trial or plan allowance are required.','निजी बिल के लिए POS खोलें। जुड़ा आउटलेट, बिलिंग की अनुमति और ट्रायल या प्लान में बची बिल सीमा ज़रूरी है।')
+     : hi('Restaurant-only accounts have no hotel trial. Internal POS requires a linked outlet, billing permission and an active plan with bills remaining. Contact BITE support for activation.','केवल रेस्टोरेंट को होटल ट्रायल नहीं मिलता। निजी POS के लिए जुड़ा आउटलेट, बिलिंग अनुमति और सक्रिय प्लान में बची बिल सीमा ज़रूरी है। सेवा शुरू करने के लिए BITE सहायता से संपर्क करें।');
+ }
+ function conditions(){return (hotel()?hi('30-day private hotel trial. No payment or automatic renewal. ','30 दिन का निजी होटल ट्रायल। कोई भुगतान या ऑटो रिन्यूअल नहीं। '):'')+(food()?posNotice()+' ':'')+hi('Public listing and online sales stay off.','सार्वजनिक लिस्टिंग और ऑनलाइन बिक्री बंद रहेंगी।')}
  function draw(next=screen){
    screen=next;
    const labels=[hi('Account','अकाउंट'),hi('Business','बिज़नेस'),hi('Setup','सेटअप'),hi('Review','समीक्षा'),hi('Dashboard','डैशबोर्ड')];
