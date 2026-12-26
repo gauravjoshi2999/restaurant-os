@@ -3,7 +3,9 @@
 
 - Based on Main 7b3ec91e. Reuse CI 51893550153 only for that baseline. Owner reservation entry, manual WhatsApp share, bilingual arrival form, scoped staff review, correction and assisted check-in. Existing final staff confirmation remains mandatory.
 - Isolated synthetic evidence: local PostgreSQL with stub permissions, guest validator and Chromium form submission. No horizontal overflow across three steps in frames sized 320, 360, 390, 430, 768, 1024 and 1366. Reopening submitted link in second tab denied. No real delivery or production acceptance implied.
-- No property enabled. Pending real permission and private image tests, independent mobile sessions, reception and group review, retention, approved notices, rollback and release gates. No payment or subscription change. See docs/BITE_PRECHECK_RELEASE.md.
+- PR #512. Run 51932664371 on 6629fda9 confirmed canonical PostgreSQL 17 booking, role denial, one-time submission, post-approval reserved state, final check-in retry and revocation. Owner timer regression addressed. This is evidence for that revision only.
+- Existing partner staging only: additive migration and restricted guest endpoint deployed with no properties enabled. RLS on all three tables, no direct authenticated private table read, denied anonymous staff and guest RPC, invalid guest token refused. Existing staging entitlement unavailable. No subscription changes.
+- Approved optional guest terms and bilingual privacy notice in docs/sql/bite_precheck_policy.sql. No property enabled. Pending private image acceptance, independent mobile contexts, retention, recovery, protected merge, Main CI and live checks. See docs/BITE_PRECHECK_RELEASE.md.
 
 ## 26 December 2026 — Automatic Professional Dashboard assignment (candidate)
 
