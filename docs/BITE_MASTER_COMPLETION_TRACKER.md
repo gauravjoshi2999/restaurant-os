@@ -1,5 +1,12 @@
 # Bite master completion tracker
 
+## 26 December 2026 — Automatic Professional Dashboard assignment (candidate)
+
+- Exact starting Main `90765cae4feb31a0ad1d6e97eda8f7828f226d16` (#507). Read-only production evidence: Hotel Jaina n Jerry is hybrid and has no row in `bite_property_ui_preferences`. Three hybrid and four restaurant properties have missing preferences, all seven have active canonical Owner memberships. One hybrid already has Professional. Existing default for ordinary preferences is legacy. Founder explicitly authorized all three supported types, preserving all payment/security gates.
+- Candidate `docs/sql/owner_workspace_auto_assignment.sql` guards the exact existing canonical creation function body, provisions its new property out of the same transaction, and fills missing rows only for properties with an active owner. No existing preference, housekeeping, subscription, capability, membership, invoice, room/order or payment change. Explicit legacy selections are preserved as deliberate rollback overrides; default remains legacy for unprovisioned rows. No client-side flags or permission expansion.
+- New isolated regression `scripts/owner_workspace_assignment_pg_test.sql` covers all three business types via actual verified registration, old missing/Professional/legacy/inactive owner cases, trial and pending outlet boundaries, request replay, ACL and cross-tenant read denial. Added independent PostgreSQL 17 CI job. Execution is pending; no PASS claimed.
+- This is a database-only presentation migration: existing verified #507 Cloudflare application remains intact. Require exact PR/Main QA, current production catalog and recovery compatibility, pilot/expansion release approval, reviewed migration, read-only verification of all affected preference rows, and the signed-in Owner's acceptance. Do not switch on any paid subscription, order, listing, payment, or refund. No added spend. P005/P130/P133/P137/P141 scoped; previous accepted evidence is not rerun manually.
+
 ## 22 December 2026 — Multi-page sales website (candidate)
 
 - Exact baseline #506 Main 4b40af1d; reuse prior CI 22/22 and production archive digest 1917ad19ddd01a725754c79c5c9ff48ffbef0c6de48cf4375d059eca96a50772 only. Previous production deployment aca4a612-0e18-4521-98cc-547a81add41f remains rollback candidate only after live verification.
