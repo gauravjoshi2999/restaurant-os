@@ -41,10 +41,60 @@ async function book(sp,extra={}){const q=await quote(sp);return cmd('book',{quot
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_noop_amendment_candidate.sql'),'utf8'));
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_manual_ota_reference_candidate.sql'),'utf8'));
 await c.query(fs.readFileSync(path.join(repo,'docs/sql/hotel_checkin_receivers_candidate.sql'),'utf8'));
+// Booking pre check-in on this disposable database only. Mirror the hosted pgcrypto namespace.
+await c.query(`create schema if not exists extensions;
+do $test$
+begin
+ if not exists(select from pg_roles where rolname='service_role') then create role service_role nologin; end if;
+ if to_regprocedure('extensions.gen_random_bytes(integer)') is null then
+  if to_regprocedure('public.gen_random_bytes(integer)') is not null then
+    execute 'create function extensions.gen_random_bytes(integer) returns bytea language sql as ''select public.gen_random_bytes($1)''';
+  else create extension if not exists pgcrypto schema extensions;end if;
+ end if;
+end $test$;`);
+await c.query(fs.readFileSync(path.join(repo,'docs/sql/bite_precheck_v1.sql'),'utf8'));
 await c.query('begin');await as();property=await api('bite_create_property',['Synthetic Owner Professional Hotel','hotel',crypto.randomUUID()]);day=(await sql("select (now() at time zone 'Asia/Kolkata')::date::text as business_date"))[0].business_date;guest=(await api('bite_property_command',[property,'guest_save',{full_name:'Synthetic Guest',phone:'7777777771',address:'Synthetic address',country:'India'},crypto.randomUUID()])).id;for(let n=1;n<=7;n++){rooms.push((await api('bite_property_command',[property,'room_save',{number:String(100+n),room_type:'Synthetic room',floor:'1',nightly_rate:1000,adults:3,children:2},crypto.randomUUID()])).id);}front=crypto.randomUUID();back=crypto.randomUUID();for(const id of [front,back])await admin("insert into public.bite_guest_documents(id,property_id,guest_id,kind,mime_type,byte_size,object_path,status,created_by,completed_at) values($1,$2,$3,'masked_id','image/png',20,$4,'ready',$5,now())",[id,property,guest,property+'/'+guest+'/'+id+'.png',owner]);
 await c.query('savepoint checkin_receivers');
 assert.equal((await api('bite_owner_pro_hotel_workspace',[property])).named_checkin_receipts,true);
 const nextDay=(await sql('select ($1::date+1)::text d',[day]))[0].d;
+await c.query('savepoint precheck');
+{
+ const sp=spec(rooms[0],{mode:'reserve',departure:nextDay,departure_time:'11:00'});
+ const stay=(await book(sp)).stays[0].id;
+ const staff=(action,rev=null)=>api('bite_pc_staff',[property,stay,action,rev,null]);
+ assert.equal((await staff('list')).enabled,false);
+ await admin("insert into private.bite_pc_enabled values($1,'Synthetic property policy only','Synthetic privacy notice only')",[property]);
+ await as(foreignOwner);await bad('P014 unrelated owner denied invitation',()=>staff('issue'));await as();
+ const issued=await staff('issue');
+ await staff('sent',issued.revision);
+ const open=[issued.token,null,null,null,null];
+ await bad('P016 direct authenticated guest endpoint denied',()=>api('bite_pc_guest',open));
+ await c.query('reset role');await c.query('set role service_role');
+ const page=await api('bite_pc_guest',open);
+ const {validate}=await import('../supabase/functions/bite-precheck/validation.mjs');
+ const input=validate({action:'submit',token:issued.token,revision:page.revision,data:{notice:page.notice,name:'Synthetic Guest',city:'Synthetic address',phone:'7777777771',country:'India',time:'12:00',request:'',companions:[],policy:true,privacy:true,masked:true,idType:'Aadhaar',last4:'1234'}});
+ assert.equal((await api('bite_pc_guest',Object.values(input))).submitted,true);
+ await bad('single-use invitation refuses replay',()=>api('bite_pc_guest',open));
+ await as();
+ const revision=async()=> (await staff('list')).rows[stay].revision;
+ const submitted=await revision();
+ assert.equal((await staff('review',submitted)).data.last4,'1234');
+ await bad('unapproved guest cannot prefill',()=>staff('prefill',submitted));
+ await staff('approve',submitted);
+ const checked=await staff('prefill',await revision());
+ assert.equal(checked.data.name,'Synthetic Guest');
+ const row=(await admin('select status,owner_pro_version,guest_id from public.bite_stays where id=$1',[stay]))[0];
+ assert.equal(row.status,'reserved');assert.equal(row.guest_id,guest);
+ const check={...sp,mode:'checkin',stay_id:stay},q=await quote(check);
+ const payload={quote:check,quote_hash:q.hash,guest_id:guest,expected_version:row.owner_pro_version,registration:reg()},key=crypto.randomUUID();
+ const saved=await cmd('book',payload,key);
+ assert.equal(saved.stays[0].id,stay);
+ assert.deepEqual(await cmd('book',payload,key),saved);
+ assert.equal((await staff('list')).rows[stay],undefined);
+ assert.equal((await admin('select status from public.bite_stays where id=$1',[stay]))[0].status,'in_house');
+ ok('P014 P016 owner approval leaves room reserved until canonical check-in, retry and revocation');
+}
+await c.query('rollback to savepoint precheck');
 for(const [index,transport] of ['Car','Bike'].entries()){
  const roomSpec=spec(rooms[index],{departure:nextDay,departure_time:'11:00'});
  const receipt={amount:125,method:'Bank Transfer',account_note:'Synthetic Receiver',verified:false};

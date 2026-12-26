@@ -221,7 +221,7 @@ function groupArrivalPanel(s){
 // Pre-arrival intake. The canonical booking action remains the only check-in writer.
 let pcKey='',pcTimer,pcRows={},pcEnabled=false,pcSeq=0;
 const pcLinks=new Map();
-function pcClear(){pcSeq++;root.clearTimeout(pcTimer);pcTimer=null;pcEnabled=false;pcKey='';pcRows={};pcLinks.clear()}
+function pcClear(){pcSeq++;if(pcTimer!=null)root.clearTimeout?.(pcTimer);pcTimer=null;pcEnabled=false;pcKey='';pcRows={};pcLinks.clear()}
 const pcAllowed=()=>A.can('cap:reservations')&&A.can('perm:reservation_entry');
 const pcReviewer=()=>A.can('perm:guest_entry')&&A.can('perm:checkin')&&A.can('cap:guest_register');
 async function pcRpc(action,id=null,revision=null,reason=null){
@@ -236,9 +236,9 @@ function pcChime(){
  osc.connect(g);g.connect(c.destination);osc.onended=()=>void c.close();osc.start();osc.stop(c.currentTime+.34)}catch{}
 }
 async function pcSync(scope){
- if(!pcAllowed()||!root.crypto?.randomUUID||!A.ctx?.sb?.rpc)return;
+ if(!root.setTimeout||!root.clearTimeout||!pcAllowed()||!root.crypto?.randomUUID||!A.ctx?.sb?.rpc)return;
  if(pcKey!==scope.key){pcClear();pcKey=scope.key}
- const seq=++pcSeq;root.clearTimeout(pcTimer);
+ const seq=++pcSeq;if(pcTimer!=null)root.clearTimeout?.(pcTimer);
  try{
  if(root.document?.hidden)return;
  const result=await pcRpc('list');A.assertCurrent(scope);
