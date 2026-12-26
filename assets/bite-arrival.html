@@ -1,0 +1,34 @@
+<!doctype html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://wedbgpybbgsszcmffoha.supabase.co; script-src 'self'; style-src 'unsafe-inline'; img-src blob:; form-action 'none'; base-uri 'none'"><title>BITE · Pre check-in</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f6f4;color:#133a33;font:16px/1.55 system-ui,sans-serif}main{max-width:680px;margin:auto;padding:16px}header,nav{display:flex;align-items:center;justify-content:space-between;gap:10px}strong{font-size:23px}strong i{color:#ed6229}button,input,select,textarea{font:inherit;border:1px solid #bad1c8;background:white;border-radius:11px;min-height:46px;padding:10px;color:inherit;max-width:100%}button{font-weight:650;cursor:pointer}button:disabled{opacity:.5}button[type=submit]{background:#08644e;color:white;padding:12px 20px;flex:1}article{background:linear-gradient(120deg,#103b34,#076753);color:white;padding:19px;border-radius:18px;margin:14px 0;overflow-wrap:anywhere}h1,h2,p{margin:0 0 10px}h1{font-size:24px}h2{font-size:20px}form{padding:18px;background:white;border-radius:16px;border:1px solid #d9e4df}section{display:grid;gap:14px;margin:16px 0}label{display:grid;gap:6px;min-width:0;font-weight:600}input,select,textarea{font-weight:400;min-width:0;width:100%}label:has([type=checkbox]){display:flex;align-items:flex-start;font-weight:400;gap:10px}input[type=checkbox]{width:21px;min-height:21px;flex:none;accent-color:#08644e}small{font-size:14px}progress{width:100%;accent-color:#138068}#err{color:#8a341e;font-weight:600;white-space:pre-line}#notice{white-space:pre-line;overflow-wrap:anywhere}[hidden]{display:none!important}#extra,#others,#uploads{display:grid;gap:12px}
+</style></head>
+<body><main><header><strong>bite<i>.</i></strong><button id="lang" type="button">English</button></header>
+<article><h1 id="hotel">Pre check-in</h1><div id="summary">बुकिंग जाँच रहे हैं… · Checking booking…</div></article>
+<p id="err" role="alert"></p><form hidden autocomplete="off" novalidate><small id="step"></small><progress max="3" value="1"></progress>
+<section><h2 data-l="मेहमान की जानकारी|Guest details"></h2><label><span data-l="पूरा नाम|Full name"></span><input name="name" required maxlength="100"></label>
+<label><span data-l="मोबाइल नंबर|Mobile number"></span><input type="tel" name="phone" required pattern="([+]91[0-9]{10}|[+]?[0-9]{7,11})"></label>
+<label><span data-l="स्थायी पता|Permanent address"></span><textarea name="city" required maxlength="260"></textarea></label>
+<div id="others"></div><label><span data-l="आने का समय (भारत)|Expected arrival (IST)"></span><input type="time" name="time" required></label>
+<label><span data-l="विशेष अनुरोध · वैकल्पिक|Special request · optional"></span><textarea name="request" maxlength="320"></textarea></label></section>
+<section hidden><h2 data-l="पहचान पत्र|Identity"></h2>
+<label><span data-l="मेहमान का प्रकार|Guest type"></span><select name="kind"><option value="in" data-l="भारतीय|Indian"></option><option value="out" data-l="विदेशी या OCI|Foreign or OCI"></option></select></label>
+<label><span data-l="पहचान पत्र|ID type"></span><select name="idType"><option>Aadhaar</option><option>Driving licence</option><option>Voter ID</option><option>Passport</option></select></label>
+<label><span data-l="ID या पासपोर्ट के केवल अंतिम 4 अक्षर या अंक|Only the last 4 characters of ID or passport"></span><input name="last4" required maxlength="4" pattern="[0-9]{4}"></label>
+<div id="extra" hidden>
+<label><span data-l="राष्ट्रीयता|Nationality"></span><input name="country" maxlength="60" required></label>
+<label><span data-l="पासपोर्ट की वैधता|Passport expiry"></span><input type="date" name="passportExpiry" required></label>
+<label><span data-l="प्रवेश अनुमति|Entry permission"></span><select name="permission"><option value="visa">Visa</option><option value="oci">OCI</option><option value="exempt" data-l="छूट|Exempt"></option></select></label>
+<label><span data-l="वीज़ा या OCI के अंतिम 4 अक्षर या अंक|Visa or OCI last 4"></span><input name="visa" maxlength="4" required pattern="[A-Za-z0-9]{4}"></label>
+<label><span data-l="वीज़ा की वैधता|Visa expiry"></span><input type="date" name="visaExpiry" required></label></div>
+<p id="aad" data-l="आधार वैकल्पिक है। इसकी फोटो न भेजें। रिसेप्शन पर मास्क की हुई प्रति दिखाएँ।|Aadhaar is optional. Do not upload it. Show a masked copy at reception."></p>
+<div id="uploads" hidden><p data-l="केवल मास्क की हुई JPEG या PNG दें। नंबर के अंतिम चार छोड़कर बाकी और QR छिपाएँ। आधार की फोटो न डालें।|Upload masked JPEG or PNG only. Cover QR and all but the last four characters. Never attach Aadhaar."></p>
+<label><span data-l="सामने|Front"></span><input name="front" type="file" accept="image/jpeg,image/png" required></label>
+<label><span data-l="पीछे|Back"></span><input name="back" type="file" accept="image/jpeg,image/png" required></label></div>
+<label><input type="checkbox" name="masked" required><span data-l="मैंने कोई पूरा ID नंबर या बिना मास्क की हुई प्रति नहीं दी है।|I have not provided a full ID number or an unmasked copy."></span></label></section>
+<section hidden><h2 data-l="नियम और सहमति|Policy and consent"></h2><div id="notice"></div>
+<label><input type="checkbox" name="policy" required><span data-l="मैं होटल के नियम स्वीकार करता हूँ।|I accept the hotel policy."></span></label>
+<label><input type="checkbox" name="privacy" required><span data-l="मुझे साथियों की अनुमति है। इस बुकिंग के लिए होटल को दी गई जानकारी जाँचने की सहमति है।|I have my companions’ permission and consent to the hotel reviewing these details for this booking."></span></label>
+<small data-l="अंतिम चेक-इन रिसेप्शन पर होगा।|Reception will confirm check-in on arrival."></small></section>
+<nav><button type="button" id="back" data-l="पीछे|Back"></button><button type="submit"></button></nav></form>
+<h2 id="done" hidden data-l="जानकारी भेज दी गई है। आगमन पर मूल ID रिसेप्शन पर दिखाएँ।|Details submitted. Present original ID at reception on arrival."></h2></main>
+<script src="bite-arrival.js"></script></body></html>

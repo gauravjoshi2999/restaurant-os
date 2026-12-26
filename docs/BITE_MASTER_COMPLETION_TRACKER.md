@@ -1,4 +1,9 @@
 # Bite master completion tracker
+## 26 December 2026 — Booking pre check-in candidate · HOLD
+
+- Based on Main 7b3ec91e. Reuse CI 51893550153 only for that baseline. Owner reservation entry, manual WhatsApp share, bilingual arrival form, scoped staff review, correction and assisted check-in. Existing final staff confirmation remains mandatory.
+- Isolated synthetic evidence: local PostgreSQL with stub permissions, guest validator and Chromium form submission. No horizontal overflow across three steps in frames sized 320, 360, 390, 430, 768, 1024 and 1366. Reopening submitted link in second tab denied. No real delivery or production acceptance implied.
+- No property enabled. Pending real permission and private image tests, independent mobile sessions, reception and group review, retention, approved notices, rollback and release gates. No payment or subscription change. See docs/BITE_PRECHECK_RELEASE.md.
 
 ## 26 December 2026 — Automatic Professional Dashboard assignment (candidate)
 
