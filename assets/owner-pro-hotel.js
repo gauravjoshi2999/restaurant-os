@@ -1168,7 +1168,7 @@ formHotel('h-hk-complete','housekeeping_work',v=>{const checklist=Object.fromEnt
   return root.open('https://wa.me/'+item.phone+'?text='+encodeURIComponent(msg),'_blank','noopener,noreferrer');
  });
 function canIssueRoomGuest(s){
- return guestServiceEnabled&&source?.guest_service_inbox?.intake_enabled!==false&&A.s.settings?.roomService!==false&&loadedScope===A.scope().key&&!!s&&!deskInfo(s)?.actual&&s.status==='inhouse'&&['owner','manager','receptionist'].includes(A.scope().role)&&(A.can('perm:checkin')||A.can('perm:stay_manage'));
+ return guestServiceEnabled&&source?.guest_service_inbox?.intake_enabled!==false&&loadedScope===A.scope().key&&!!s&&!deskInfo(s)?.actual&&s.status==='inhouse'&&['owner','manager','receptionist'].includes(A.scope().role)&&(A.can('perm:checkin')||A.can('perm:stay_manage'));
 }
 actionHotel('h-smart-room-link',null,({id})=>{
  const s=stay(id);if(!canIssueRoomGuest(s))throw Error('Active stay permission required');

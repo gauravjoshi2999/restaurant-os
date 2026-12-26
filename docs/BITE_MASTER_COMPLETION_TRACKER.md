@@ -1,4 +1,9 @@
 # Bite master completion tracker
+## 26 December 2026 — Owner 4.0 deployed and hotel-only P092 follow-up
+
+- [#515](https://github.com/gauravjoshi2999/restaurant-os/pull/515) merged at c91d9272. [PR CI](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/51953525649) and [Main CI](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/51954989990) both finished with 24 successful jobs. Only the failed native-stack setup was retried. Protected preview bdc7459c and production fd6407a3. Nine live package comparisons matched. Smart Room migration installed with staged activation. Two eligible properties enabled, zero mismatches, three new intake guards and existing stay revocation active. No public document or payment changes. In isolated mobile Chromium using a disposable PostgreSQL stay, a water request reached staff, completed with no sale, refreshed and subsequently lost access upon revocation.
+- P092 follow-up fixes the hotel-only link on room and stay detail. The restaurant room-service capability gates food posting. Private assistance uses the scoped hotel inbox, active stay and reception permissions. The new targeted regression failed before the fix and passed afterwards. No database change. Physical operator device and real delivery remain unverified.
+
 ## 26 December 2026 — Owner 4.0 and private Smart Room access
 
 - Release candidate based on [#514](https://github.com/gauravjoshi2999/restaurant-os/pull/514). The [4.0 visual reference](https://bite-owner-professional-4-preview.amiablescout4.chatgpt.site/#home) supplies presentation only. Real counts, permissions, transaction forms, room projections and accounting remain on the existing authenticated contracts. Recorded inflows and open in-house balances are distinct. No projected balances from sample data.
