@@ -54,3 +54,6 @@ with TemporaryDirectory() as tmp:
    browser.close()
    print(f'PASS: {checks} route/viewport renders, six calculator, sample POS, enquiry and legacy redirect flows.')
  finally:server.shutdown();server.server_close()
+
+from owner_pos_notice_browser import check as check_pos_notice
+check_pos_notice()
