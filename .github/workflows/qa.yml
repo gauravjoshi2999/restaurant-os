@@ -462,6 +462,33 @@ jobs:
       - name: Validate automatic Owner presentation on disposable PostgreSQL
         run: psql -v ON_ERROR_STOP=1 -f scripts/owner_workspace_assignment_pg_test.sql
 
+  owner-internal-pos-postgres-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: bite_owner_internal_pos_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bite_owner_internal_pos_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: bite_owner_internal_pos_qa
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate private outlet linking and entitlement on disposable PostgreSQL
+        run: psql -v ON_ERROR_STOP=1 -f scripts/owner_internal_pos_auto_link_pg_test.sql
+
   universal-owner-postgres-qa:
     runs-on: ubuntu-latest
     timeout-minutes: 5
