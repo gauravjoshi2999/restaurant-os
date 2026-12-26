@@ -34,7 +34,7 @@ const publicDish=p=>p.id!=='5eaf5d26-a1a7-4f56-94ff-7ab1f8331af9'&&!["fa056832-f
 A.deskOrders=()=>{
  if(!A.can('orders')||!A.reviewReady?.('orders')||!R.loaded||R.scopeKey!==A.scope().key)return null;
  const open=R.orders.filter(o=>['new','preparing','ready','handed-over'].includes(o.status));
- return {total:open.length,newCount:open.filter(o=>o.status==='new').length};
+ return {total:open.length,newCount:open.filter(o=>o.status==='new').length,preparing:open.filter(o=>o.status==='preparing').length,ready:open.filter(o=>o.status==='ready').length};
 };
 A.diningPriorities=()=>[
  ...(A.can('orders')?[{title:T('तैयार खाना','Ready food'),count:A.reviewReady?.('orders')?R.orders.filter(o=>o.status==='ready').length:null,route:'orders',filter:'ready'}]:[]),

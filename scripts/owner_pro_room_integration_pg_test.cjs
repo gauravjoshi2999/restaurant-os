@@ -107,6 +107,7 @@ async function main(){
  await admin("update public.restaurants set is_published=true,status='Active',onboarding_status='approved' where id=$1",[rid]);
  await sign();
  const nextRoom=(await rpc('bite_property_command',[pid,'room_save',{number:'702',room_type:'Synthetic room transfer',floor:'7',nightly_rate:1000,adults:2,children:1},randomUUID()])).id;
+ await require('./owner_smart_rollout.cjs')({admin,read,pid,owner,stay,rpc,pass,rejected,sign,other});
  const session=await rpc('bite_room_guest_issue_v1',[pid,stay.id]);assert.match(session.token,/^[a-f0-9]{64}$/);
  const guestView=()=>rpc('bite_room_guest_view_v1',[session.token]);
  const projectedBill=totals=>Object.fromEntries(['charges','paid','balance','deposit_held'].map(key=>[key,totals[key]]));
@@ -202,6 +203,11 @@ async function main(){
  await rejected('anon cannot fulfill',()=>rpc('bite_guest_food_staff_v1',[pid,pending.id,'fulfill','ready','']),/permission denied/);
  await rejected('foreign request identity rejected',()=>rpc('bite_guest_food_status_v1',[serviceSession.token,randomUUID()]),/unavailable/);
  await sign();
+ await admin('update private.bite_room_rollout set enabled=false');
+ const drain=(await rpc('bite_owner_pro_hotel_workspace',[pid])).guest_service_inbox;
+ assert.equal(drain.intake_enabled,false);assert.ok(drain.food.some(x=>x.id===pending.id));
+ await rejected('rollout freeze keeps pending tasks visible but blocks new guest access',()=>rpc('bite_room_guest_issue_v1',[pid,stay.id]),/denied/);
+ await admin('update private.bite_room_rollout set enabled=true');
  const counts=()=>admin("select (select count(*)::int from orders) orders,(select count(*)::int from bite_folio_entries) entries,(select count(*)::int from private.owner_recipe_uses) stock,(select count(*)::int from restaurant_order_payments) receipts");
  assert.deepEqual(await counts(),baseline);assert.equal((await rpc('bite_guest_food_queue_v1',[pid])).filter(x=>x.id===pending.id).length,1);
  for(const [id,quantity] of [['L056',1],['L057',2],['L058',5],['L062',1],['L063',1]]){
