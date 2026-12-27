@@ -35,7 +35,7 @@ async function main(){
  console.log('PASS Professional cash closing rejects malformed counts and stale same-total source before financial RPC.');
  const originalMin=fixture.stock[0].min;fixture.stock[0].min=fixture.stock[0].quantity+1;assert(opsModule.notices().some(x=>x.id==='ops-stock-low:'+fixture.stock[0].id&&x.route==='stock-ledger'));A.s.settings.inventory=false;assert.equal(opsModule.notices().length,0);A.s.settings.inventory=true;fixture.stock[0].min=originalMin;
  const expected=['daily-book','expenses','khata','customer-ledger','cashbook','settlements','suppliers','purchases','inventory','stock-ledger','recipes','wastage','staff','staff-profile','attendance','leave','payroll','reports','expense-entry'];
- assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,44);assert.equal(Object.keys(A.actions).length,79);
+ assert.deepEqual(Object.keys(A.routes).sort(),expected.sort());assert.equal(Object.keys(A.forms).length,48);assert.equal(Object.keys(A.actions).length,86);
  {
   const jump=A.actions['op-audit-source'],prior={can:A.can,allowed:A.allowed,go:A.go},saved=A.s.period,savedDay=opsModule.readKey()[2],visited=[];
   assert.equal(typeof jump,'function');
@@ -179,6 +179,6 @@ async function main(){
  assert.equal(A.ops.customerBalance(otherCustomer.id),0);assert.equal(A.ops.customerEntries(otherCustomer.id).length,0);assert.equal(A.ops.supplierDue(otherSupplier.id),0);
  opsModule.clear();assert.equal(A.ops.customerBalance(customer.id),0);assert.equal(A.ops.customerEntries(customer.id).length,0);assert.equal(A.ops.supplierDue(supplier.id),0);assert.equal(A.ops.cashExpected(day),0);
  console.log('PASS indexed accounts: customer statements, supplier dues, cash methods, deposit exclusion and scope reset.');
- console.log('PASS operations: 19 routes, 79 actions, 44 forms, 33 detail/editor dialogs, empty/loading states.');
+ console.log('PASS operations: 19 routes, 86 actions, 48 forms, 33 detail/editor dialogs, empty/loading states.');
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});

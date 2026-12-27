@@ -74,9 +74,121 @@ window.BiteOwnerProfessional.register('operations', function(A){
   A.on('op-ledger-export',({id})=>{const x=O.ledger.find(y=>y.id===id);if(x)csv('bite-transaction.csv',['Date','Reference','Kind','Source','Method','Amount INR'],[[x.day,x.ref,x.kind,x.source,x.method,x.amountPaise/100]]);});
 
   // ACCOUNTS: all totals follow posted source events, not independent counters.
+  // Payment accounts are opt-in. Choices have no balances or private transaction details.
+  const paOwner=()=>A.scope().role==='owner'&&A.can('finance');
+  const paTitle=()=>CT('भुगतान खाते और सेटलमेंट','Payment accounts & settlement');
+  const paButton=()=>paOwner()?rowActions(B(paTitle(),'pa-open',{},'secondary','wallet')):'';
+  let paState=null,paSeq=0;
+  async function paOptional(scope,mode){
+    let timer;
+    try{
+      const res=await Promise.race([A.rpc('bite_pa_read_v1',{p_property:scope.propertyId,p_mode:mode}),
+        new Promise(resolve=>{timer=setTimeout(()=>resolve(null),3200);})]);
+      return A.current(scope)?res:null;
+    }catch{return null;}finally{clearTimeout(timer);}
+  }
+  A.paChoices=async scope=>{
+    if(!A.can('perm:payment_entry'))return [];
+    const data=await paOptional(scope,'choices');
+    return Array.isArray(data)?data:[];
+  };
+  A.paSelect=(items,label,name,value='')=>{
+    if(!items?.length)return '';
+    return F(label,name,value||items.find(x=>x.preferred)?.label,{type:'select',required:true,
+      options:items.map(x=>({value:x.label,label:x.label+(x.personal?CT(' · व्यक्तिगत',' · Personal'):'')}))});
+  };
+  const paAccount=id=>paState?.data.accounts.find(x=>x.id===id);
+  function paCheck(){
+    if(!paState||!A.current(paState.scope)||!paOwner()||paState.view!==A.view)throw Error('Reopen Payment accounts.');
+    return paState.data;
+  }
+  const paBack=()=>B(CT('सभी खाते','All accounts'),'pa-back',{},'secondary');
+  const paLabel=x=>x.label+(x.preferred?' ★':'')+(!x.active?CT(' · बंद',' · Archived'):'');
+  function paHome(){
+    const data=paCheck(),acc=data.accounts,unmatched=data.rows.filter(r=>!r.account_id);
+    const amount=acc.filter(a=>a.kind==='personal').reduce((s,a)=>s+Math.max(a.balance,0),0);
+    const top=metrics([[CT('व्यक्तियों से लेना बाकी','Held by individuals'),M(amount),CT('वर्तमान सत्यापित शेष','Current confirmed balance')],[CT('खाता चुनना बाकी','Unmatched'),unmatched.length,CT('सभी दिन','All days')]]);
+    const dates=form('pa-period',F(CT('से','From'),'from',data.from,{type:'date',required:true})+F(CT('तक','Through'),'to',data.to,{type:'date',required:true}),CT('विवरण देखें','View period'));
+    const cards=acc.map(a=>'<section class="panel"><h3>'+E(paLabel(a))+'</h3>'+
+      detail([[CT('अभी शेष','Current balance'),M(a.balance)],[CT('मिलान बाकी','Pending'),M(a.pending)]])+
+      rowActions(B(CT('लेनदेन','Transactions'),'pa-ledger',{id:a.id},'secondary')+
+        (a.active&&a.balance>0?B(CT('जमा / ट्रांसफर','Settle / transfer'),'pa-move',{id:a.id,action:'transfer'})+
+         B(CT('खर्च दर्ज करें','Expense'),'pa-move',{id:a.id,action:'expense'},'secondary'):'')+
+        (a.active&&!a.preferred&&a.kind==='business'?B(CT('मुख्य खाता बनाएँ','Make default'),'pa-config',{id:a.id,action:'default'},'secondary'):'')+
+        (a.active&&!a.preferred&&a.kind!=='cash'&&!a.balance&&!a.pending?B(CT('बंद करें','Archive'),'pa-config',{id:a.id,action:'archive'},'ghost'):''))+'</section>').join('');
+    const missing=unmatched.map(r=>'<section class="panel">'+cell(r.day+' · '+r.source+' · '+r.method+' · '+M(r.cents),r.reference||r.entry)+
+      form('pa-assign',F(CT('वास्तविक खाता','Actual account'),'id','',{type:'select',required:true,options:[{value:'',label:'—'},...acc.filter(x=>x.active&&x.kind!=='cash').map(x=>({value:x.id,label:x.label}))]})+paMemo(),CT('मिलान करें','Match'),{entry:r.entry,source:r.source})+'</section>').join('');
+    const add=form('pa-add',F(CT('खाते का छोटा नाम','Account label'),'label','',{required:true,maxlength:64,placeholder:'Hotel QR'})+
+      F(CT('प्रकार','Type'),'kind','business',{type:'select',options:[{value:'business',label:CT('व्यवसाय','Business')},...(acc.length?[{value:'personal',label:CT('व्यक्तिगत','Personal')}]:[])]}),CT('खाता जोड़ें','Add account'));
+    const history=data.audit.map(x=>'<p class="record-meta">'+E(A.date(x.at)+' · '+x.action+' · '+(paAccount(x.details.id)?.label||x.details.label||'')+
+      (x.details.to?' → '+paAccount(x.details.to)?.label:'')+' '+(x.details.paise?M(Number(x.details.paise)):'')+' '+(x.details.memo||'')+' · '+x.by)+'</p>').join('');
+    A.modal({title:paTitle(),wide:true,subtitle:data.from+' – '+data.to+' · 11 AM IST',
+      body:A.note(CT('शुरुआत के बाद दर्ज रसीदें। यह बैंक बैलेंस नहीं है।','Receipts since setup. Balances exclude prior history and are not bank balances.'))+
+        (acc.length?top+dates+cards+missing+'<details><summary>'+E(CT('बदलाव का इतिहास','Audit history'))+'</summary>'+history+'</details>':'')+
+        '<h3>'+E(CT('नया खाता','New account'))+'</h3>'+A.note(CT('केवल छोटा नाम डालें। बैंक नंबर या PIN न डालें।','Use a label only. Never enter account numbers or PINs.'))+add});
+  }
+  async function paOpen(from=null,to=null){
+    if(!paOwner())return;
+    const scope=A.scope(),view=A.view,seq=++paSeq,dialog=A._modalSequence;
+    const data=await A.rpc('bite_pa_read_v1',{p_property:scope.propertyId,p_mode:'report',p_from:from,p_to:to});
+    if(seq!==paSeq||view!==A.view||dialog!==A._modalSequence||!A.current(scope)||!paOwner())return;
+    if(!Array.isArray(data?.accounts)||!Array.isArray(data?.rows))throw Error('Account report unavailable');
+    paState={scope,data,view};paHome();
+  }
+  const paMemo=()=>F(CT('संदर्भ या कारण','Reference or reason'),'memo','',{required:true,minlength:3,maxlength:140});
+  async function paWrite(action,payload){
+    const data=paCheck(),scope=A.scope();
+    const result=await A.mutate('pa-write',()=>A.idempotent('pa:'+action,payload,
+      p_request=>A.rpc('bite_pa_manage_v1',{p_property:scope.propertyId,p_action:action,p_payload:payload,p_request})),
+      {close:true,reload:'operations',success:CT('रिकॉर्ड सेव हुआ','Record saved')});
+    if(result&&A.current(scope))await paOpen(data.from,data.to);
+  }
+  A.on('pa-open',()=>paOpen());
+  A.on('pa-back',()=>paHome());
+  A.form('pa-period',d=>paOpen(d.from,d.to));
+  A.form('pa-add',d=>paWrite('add',{label:d.label.trim(),kind:d.kind}));
+  A.form('pa-assign',d=>paWrite('assign',d));
+  A.on('pa-config',({id,action})=>{
+    paCheck();const a=paAccount(id);
+    A.confirm({title:action==='archive'?CT('खाता बंद करें?','Archive account?'):CT('मुख्य खाता बदलें?','Change default?'),body:E(a.label),onConfirm:()=>paWrite(action,{id})});
+  });
+  A.on('pa-move',({id,action})=>{
+    const data=paCheck(),a=paAccount(id),transfer=action==='transfer';
+    const dest=data.accounts.filter(x=>x.id!==id&&x.active&&x.kind!=='personal');
+    const to=transfer?F(CT('कहाँ जमा किया','Transferred to'),'to','',{type:'select',required:true,options:[{value:'',label:'—'},...dest.map(x=>({value:x.id,label:x.label}))]}):'';
+    A.modal({title:a.label+' · '+M(a.balance),body:paBack()+A.note(CT('वास्तविक लेनदेन के बाद ही दर्ज करें। यहाँ से पैसा नहीं भेजा जाएगा।','Record only completed movements. This does not send money.'))+
+      form('pa-save',to+F(CT('राशि ₹','Amount ₹'),'amount','',{type:'number',step:'0.01',min:0.01,max:a.balance/100,required:true})+paMemo()+
+        F(CT('मैंने राशि जाँच ली है','I verified this amount'),'checked',false,{type:'checkbox',required:true}),
+        transfer?CT('ट्रांसफर दर्ज करें','Record transfer'):CT('खर्च दर्ज करें','Record expense'),{id,action})});
+  });
+  A.form('pa-save',d=>{
+    const amount=A.paise(d.amount);
+    if(!d.checked||amount<=0)throw Error('Verify a positive amount');
+    return paWrite(d.action,{id:d.id,paise:amount,memo:d.memo.trim(),...(d.action==='transfer'?{to:d.to}:{})});
+  });
+  function paLines(id){
+    const data=paCheck(),a=paAccount(id);
+    const rows=data.rows.filter(x=>x.account_id===id);
+    const summary=[a.label,data.from+' – '+data.to,'Opening '+M(a.opening),'Closing '+M(a.closing),'Current pending '+M(a.pending)];
+    return {a,rows,summary};
+  }
+  A.on('pa-ledger',({id})=>{
+    const {a,rows,summary}=paLines(id);
+    A.modal({wide:true,title:a.label,subtitle:summary.slice(1).join(' · '),body:rowActions(paBack()+B('CSV','pa-csv',{id},'secondary')+B('WhatsApp','pa-share',{id},'secondary'))+
+     (rows.length?table([CT('दिन','Day'),CT('स्रोत','Source'),CT('तरीका','Method'),CT('राशि','Amount'),CT('स्थिति','Status')],rows.map(x=>[E(x.day),cell(x.source+' · '+x.kind,x.reference||x.entry),E(x.method),M(x.cents),E(x.status)])):A.note(CT('इस अवधि में कोई लेनदेन नहीं है।','No transactions in this period.')))});
+  });
+  A.on('pa-csv',({id})=>{
+    const {rows,summary}=paLines(id);
+    A.download('BITE-account.csv',A.csv([summary,['Day','Source','Kind','Method','INR','Status','Reference','Entry','Recorded by'],...rows.map(x=>[x.day,x.source,x.kind,x.method,x.cents/100,x.status,x.reference,x.entry,x.actor])]));
+  });
+  A.on('pa-share',({id})=>{
+    const {summary}=paLines(id);
+    A.modal({title:'WhatsApp',body:'<p>'+E(summary.join(' · '))+'</p><a class="btn primary" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+E(encodeURIComponent(summary.join('\n')))+'">'+E(CT('सारांश खोलें','Open summary'))+'</a>'+paBack()});
+  });
+
   A.route('daily-book',{title:'दिन का हिसाब',subtitle:'बिक्री, मिली रकम और किए गए भुगतान का साफ़ हिसाब।',section:'accounts',icon:'book',permission:'finance'},()=>{
     const rows=ledger(),sales=salesAmount(rows),collections=collectionAmount(rows),payments=sum(rows.filter(x=>x.kind==='expense'||x.kind==='refund'),'amountPaise');
-    return tabs('accounts')+dates()+metrics([['बिक्री',M(sales),CT('अंतिम होटल बिल, अलग POS और ऑनलाइन फूड','Final hotel bills, standalone POS and online food')],[CT('दर्ज जमा (जाँच बाकी)','Recorded inflows (review)'),M(collections),CT('शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं','Opening balances and manual entries may be included'),'orange'],['भुगतान / refund',M(payments),'Actual outflows'],['जमा सुरक्षा राशि',M(O.depositHeldPaise),'चुनी हुई अंतिम तारीख तक held']])+A.panel('हर स्रोत का हिसाब',table(['रेफ़रेंस','प्रकार','तरीका','राशि','विवरण'],searchRows(rows,'daily',['ref','description','source']).map(x=>[cell(x.ref||x.id,x.description),E(kindLabel(x.kind)),E(methodLabel(x.method||'—')),M(x.amountPaise),B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),rowActions(search('daily')+B('CSV डाउनलोड','op-export',{kind:'daily'},'secondary','download')))+A.note('बिक्री: अंतिम hotel bill और standalone POS एक बार। Timestamp वाले records का दिन सुबह 11 बजे बदलता है; चुनी हुई accounting dates अपने दिन पर रहती हैं। जमा राशि बिक्री नहीं है।')+A.note(CT('दर्ज जमा का कुल सत्यापित ग्राहक भुगतान नहीं है। मूल स्रोत और बैंक मिलान अलग जाँचें।','Recorded inflows are not verified customer receipts. Review original sources and bank reconciliation separately.'));
+    return tabs('accounts')+paButton()+dates()+metrics([['बिक्री',M(sales),CT('अंतिम होटल बिल, अलग POS और ऑनलाइन फूड','Final hotel bills, standalone POS and online food')],[CT('दर्ज जमा (जाँच बाकी)','Recorded inflows (review)'),M(collections),CT('शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं','Opening balances and manual entries may be included'),'orange'],['भुगतान / refund',M(payments),'Actual outflows'],['जमा सुरक्षा राशि',M(O.depositHeldPaise),'चुनी हुई अंतिम तारीख तक held']])+A.panel('हर स्रोत का हिसाब',table(['रेफ़रेंस','प्रकार','तरीका','राशि','विवरण'],searchRows(rows,'daily',['ref','description','source']).map(x=>[cell(x.ref||x.id,x.description),E(kindLabel(x.kind)),E(methodLabel(x.method||'—')),M(x.amountPaise),B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),rowActions(search('daily')+B('CSV डाउनलोड','op-export',{kind:'daily'},'secondary','download')))+A.note('बिक्री: अंतिम hotel bill और standalone POS एक बार। Timestamp वाले records का दिन सुबह 11 बजे बदलता है; चुनी हुई accounting dates अपने दिन पर रहती हैं। जमा राशि बिक्री नहीं है।')+A.note(CT('दर्ज जमा का कुल सत्यापित ग्राहक भुगतान नहीं है। मूल स्रोत और बैंक मिलान अलग जाँचें।','Recorded inflows are not verified customer receipts. Review original sources and bank reconciliation separately.'));
   });
   A.route('expenses',{title:'खर्च और भुगतान',subtitle:'बिल, उसकी रसीद और बाकी भुगतान एक जगह।',section:'accounts',icon:'receipt',permission:'finance'},()=>{
     const all=O.expenses.filter(inRange).filter(x=>workspace({workspace:x.workspace})),f=state('expenses');let rows=searchRows(all,'expenses',['title','id','category']);if(f.status!=='all')rows=rows.filter(x=>f.status==='missing'?!x.receipt:expenseStatus(x)===f.status);
@@ -110,7 +222,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const cashOpening=day=>Number(O.cashSnapshots?.[day]?.openingPaise||0);
   const cashExpected=day=>cashOpening(day)+sum(cashEntries(day),x=>x.amountPaise*cashDirection(x));
   function cashAllowed(day,method){if(method==='cash'&&O.cashClosings.some(x=>x.day===day&&x.status==='closed')){A.modal({title:'इस दिन का Cash closing सेव है',body:A.note('इस locked दिन पर नया नकद record नहीं जुड़ सकता। किसी खुले दिन पर documented correction करें।')+N('Cashbook खोलें','cashbook')});return false;}return true;}
-  A.route('cashbook',{title:'Cashbook और दिन बंद',subtitle:'पूरी property का नकद: होना चाहिए कितना, गिना कितना, अंतर क्यों है।',section:'accounts',icon:'wallet',permission:'finance'},()=>{const day=O.cashDay||BUSINESS_DAY,rows=cashEntries(day),expected=cashExpected(day),closing=O.cashClosings.find(x=>x.day===day&&x.status==='closed'),legacy=O.legacyCashLocks?.find(x=>x.day===day);return tabs('accounts')+`<div class="toolbar">${F('कारोबार की तारीख','cashDay',day,{type:'date',change:'op-cash-day'})}${statusBadge(closing?'Closing saved':legacy?'Legacy day locked':'Open day',closing?'green':'orange')}</div>`+metrics([['Opening float',M(cashOpening(day)),O.cashSnapshots?.[day]?.openingSource||'Opening cash input'],['नकद अंदर',M(sum(rows.filter(x=>cashDirection(x)>0),'amountPaise')),'Collections + deposits'],['नकद बाहर',M(sum(rows.filter(x=>cashDirection(x)<0),'amountPaise')),'Payments + refunds'],['अपेक्षित नकद',M(expected),'Opening + in − out','green']])+`<div class="grid cols-2">${A.panel('गिनती और मिलान',closing?detail([['गिना हुआ नकद',M(closing.countedPaise)],['सेव की गई अपेक्षा',M(closing.expectedPaise)],['अंतर',M(closing.variancePaise)],['कारण',E(closing.note||'मिलान सही')]])+rowActions(B('Closing देखें','op-cash-view',{id:closing.id},'secondary')+B('दोबारा खोलें','op-cash-reopen',{id:closing.id},'ghost')):legacy?detail([['पुराना बंद रिकॉर्ड',E(legacy.source)],['उस समय गिना नकद',M(legacy.countedPaise)],['उस समय अपेक्षित',M(legacy.expectedPaise)]])+A.note('पुराना दिन बंद है। सभी स्रोत जाँचकर Owner इसे दोबारा खोल सकते हैं।')+(O.legacyCashReview?.canReopen?B('दिन दोबारा खोलें','op-cash-reopen',{legacyDay:day},'secondary'):A.note('Property और संबंधित restaurant cashbooks की Owner अनुमति चाहिए।')):A.note('पहले नोट और सिक्के गिनें। अंतर होने पर कारण लिखें।')+B('नकद गिनें और जाँचें','op-cash-count',{day}))}${A.panel('जमा राशि अलग',detail([['नकद deposit लिया',M(sum(rows.filter(x=>x.kind==='deposit-in'),'amountPaise'))],['नकद deposit लौटाया',M(sum(rows.filter(x=>x.kind==='deposit-out'||x.depositApplied),'amountPaise'))]])+A.note('Deposit इस ड्रॉअर में रखा नकद हो सकता है; इसे बिक्री या आय में नहीं जोड़ते।'))}</div>`+A.panel('नकद की हर चाल',table(['रेफ़रेंस','प्रकार','अंदर','बाहर','विवरण'],rows.map(x=>[cell(x.ref,x.description),E(kindLabel(x.kind)),cashDirection(x)>0?M(x.amountPaise):'—',cashDirection(x)<0?M(x.amountPaise):'—',B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),B('Cashbook CSV','op-export',{kind:'cash',day},'secondary'))+A.panel('पुरानी closing',table(['तारीख','गिना','अंतर','स्थिति','विवरण'],O.cashClosings.map(x=>[E(A.date(x.day)),M(x.countedPaise),M(x.variancePaise),A.badge(x.status==='closed'?'Closed':'Reopened',x.status==='closed'?'green':'gray'),B('देखें','op-cash-view',{id:x.id},'ghost')])) )+(O.legacyCashReopens.length?A.panel('पुराने दिनों को दोबारा खोलने का इतिहास',table(['तारीख','कारण','समय','मूल snapshots'],O.legacyCashReopens.map(x=>[E(A.date(x.day)),E(x.reason),E(A.date(x.reopenedAt)),B('देखें','op-cash-view',{id:x.id,legacyReopen:true},'ghost')]))):'');});
+  A.route('cashbook',{title:'Cashbook और दिन बंद',subtitle:'पूरी property का नकद: होना चाहिए कितना, गिना कितना, अंतर क्यों है।',section:'accounts',icon:'wallet',permission:'finance'},()=>{const day=O.cashDay||BUSINESS_DAY,rows=cashEntries(day),expected=cashExpected(day),closing=O.cashClosings.find(x=>x.day===day&&x.status==='closed'),legacy=O.legacyCashLocks?.find(x=>x.day===day);return tabs('accounts')+paButton()+`<div class="toolbar">${F('कारोबार की तारीख','cashDay',day,{type:'date',change:'op-cash-day'})}${statusBadge(closing?'Closing saved':legacy?'Legacy day locked':'Open day',closing?'green':'orange')}</div>`+metrics([['Opening float',M(cashOpening(day)),O.cashSnapshots?.[day]?.openingSource||'Opening cash input'],['नकद अंदर',M(sum(rows.filter(x=>cashDirection(x)>0),'amountPaise')),'Collections + deposits'],['नकद बाहर',M(sum(rows.filter(x=>cashDirection(x)<0),'amountPaise')),'Payments + refunds'],['अपेक्षित नकद',M(expected),'Opening + in − out','green']])+`<div class="grid cols-2">${A.panel('गिनती और मिलान',closing?detail([['गिना हुआ नकद',M(closing.countedPaise)],['सेव की गई अपेक्षा',M(closing.expectedPaise)],['अंतर',M(closing.variancePaise)],['कारण',E(closing.note||'मिलान सही')]])+rowActions(B('Closing देखें','op-cash-view',{id:closing.id},'secondary')+B('दोबारा खोलें','op-cash-reopen',{id:closing.id},'ghost')):legacy?detail([['पुराना बंद रिकॉर्ड',E(legacy.source)],['उस समय गिना नकद',M(legacy.countedPaise)],['उस समय अपेक्षित',M(legacy.expectedPaise)]])+A.note('पुराना दिन बंद है। सभी स्रोत जाँचकर Owner इसे दोबारा खोल सकते हैं।')+(O.legacyCashReview?.canReopen?B('दिन दोबारा खोलें','op-cash-reopen',{legacyDay:day},'secondary'):A.note('Property और संबंधित restaurant cashbooks की Owner अनुमति चाहिए।')):A.note('पहले नोट और सिक्के गिनें। अंतर होने पर कारण लिखें।')+B('नकद गिनें और जाँचें','op-cash-count',{day}))}${A.panel('जमा राशि अलग',detail([['नकद deposit लिया',M(sum(rows.filter(x=>x.kind==='deposit-in'),'amountPaise'))],['नकद deposit लौटाया',M(sum(rows.filter(x=>x.kind==='deposit-out'||x.depositApplied),'amountPaise'))]])+A.note('Deposit इस ड्रॉअर में रखा नकद हो सकता है; इसे बिक्री या आय में नहीं जोड़ते।'))}</div>`+A.panel('नकद की हर चाल',table(['रेफ़रेंस','प्रकार','अंदर','बाहर','विवरण'],rows.map(x=>[cell(x.ref,x.description),E(kindLabel(x.kind)),cashDirection(x)>0?M(x.amountPaise):'—',cashDirection(x)<0?M(x.amountPaise):'—',B('खोलें','op-ledger-detail',{id:x.id},'ghost')])),B('Cashbook CSV','op-export',{kind:'cash',day},'secondary'))+A.panel('पुरानी closing',table(['तारीख','गिना','अंतर','स्थिति','विवरण'],O.cashClosings.map(x=>[E(A.date(x.day)),M(x.countedPaise),M(x.variancePaise),A.badge(x.status==='closed'?'Closed':'Reopened',x.status==='closed'?'green':'gray'),B('देखें','op-cash-view',{id:x.id},'ghost')])) )+(O.legacyCashReopens.length?A.panel('पुराने दिनों को दोबारा खोलने का इतिहास',table(['तारीख','कारण','समय','मूल snapshots'],O.legacyCashReopens.map(x=>[E(A.date(x.day)),E(x.reason),E(A.date(x.reopenedAt)),B('देखें','op-cash-view',{id:x.id,legacyReopen:true},'ghost')]))):'');});
   A.on('op-cash-day',(_,el)=>{O.cashDay=el.value;A.refresh();});
   A.on('op-cash-count',({day})=>{if(O.legacyCashLocks?.some(x=>x.day===day))return A.unavailable('पुराना दिन बंद है','मूल cashbook closing की जाँच के बिना इस दिन नया closing नहीं बनता।');A.modal({title:'नकद गिनती',subtitle:A.date(day),body:form('op-cash-review',F('Opening cash (₹)','opening',cashOpening(day)/100,{type:'number',min:0,step:.01,required:true})+`<div class="op-denominations">${[500,200,100,50,20,10,5,2,1].map(n=>F(`₹${n} के नोट / सिक्के`,'n'+n,0,{type:'number',min:0,step:1,input:'op-cash-live'})).join('')}</div><div class="op-count-total" id="op-cash-total">गिना गया: ${M(0)}</div>`+F('या कुल गिनी हुई रकम (₹)','counted','',{type:'number',min:0,step:.01,hint:'इसे भरेंगे तो कुल रकम इस्तेमाल होगी।'})+F('अंतर / closing note','note','',{type:'textarea',rows:2}),'मिलान देखें',{day,token:token()})});});
   function currentCashProof(day){
@@ -223,7 +335,7 @@ window.BiteOwnerProfessional.register('operations', function(A){
   if(state('reports').status==='all')state('reports').status='sales';
   const reportKind=()=>state('reports').status;
   function reportRows(){const key=reportKind();if(key==='stock')return searchRows(O.stock.flatMap(s=>s.movements.filter(inRange).map(m=>({id:m.id,day:m.day,ref:m.ref,description:`${s.name} · ${m.quantity} ${s.unit}`,source:'stock',kind:m.kind,amountPaise:Math.round(m.quantity*s.ratePaise),stockId:s.id}))), 'reports',['ref','description','kind']);if(key==='team')return searchRows(O.attendance.filter(inRange).map(x=>({...x,ref:x.id,description:`${staff(x.staffId)?.name} · ${x.status}`,source:'team',kind:x.status,amountPaise:0})), 'reports',['ref','description','kind']);const kinds=key==='sales'?['sale','sale-adjustment']:key==='collections'?['collection']:['expense','refund'];return searchRows(ledger().filter(l=>kinds.includes(l.kind)),'reports',['ref','description','source']);}
-  A.route('reports',{title:'Business reports',subtitle:'रिपोर्ट बदलें, स्रोत तक जाएँ और वही rows डाउनलोड करें।',section:'business',icon:'chart',permission:'finance'},()=>{const rows=reportRows(),kind=reportKind(),total=sum(rows,'amountPaise'),groups={};rows.forEach(x=>groups[x.source]=(groups[x.source]||0)+x.amountPaise);const max=Math.max(1,...Object.values(groups).map(Math.abs));return dates()+(canReadHotelReceipts()?rowActions(B(CT('मासिक ऑनलाइन भुगतान','Monthly online payments'),'op-hotel-receivers',{},'secondary','wallet')):'')+(A.can('settings')&&window.BiteMonthReview?rowActions(B('Monthly review · मासिक हिसाब','op-month-review',{},'secondary','calendar')+(window.BiteHistoricalCsv?B('Bank / UPI statement check','op-bank-review',{},'secondary','wallet'):'')+B('Profit & Loss draft','op-pnl-review',{},'secondary','chart')):'')+`<div class="toolbar">${filter('reports',[['sales','बिक्री'],['collections',CT('दर्ज जमा','Recorded inflows')],['payments','Payments'],['stock','Stock'],['team','Attendance']])}${B('Filter सेव करें','op-report-preset',{},'secondary')}${B('CSV डाउनलोड','op-export',{kind:'report'},'primary')}</div>`+(O.presets.length?`<div class="chips">${O.presets.map(p=>B(p.name,'op-report-preset-load',{id:p.id},'ghost')).join('')}</div>`:'')+metrics([['रिपोर्ट',({sales:'बिक्री',collections:CT('दर्ज जमा','Recorded inflows'),payments:'Payments',stock:'Stock movements',team:'Attendance'})[kind],'चुने हुए स्रोत'],['Records',String(rows.length),`${period().from} — ${period().to}`],...(kind!=='team'?[['कुल',M(total),kind==='stock'?'मौजूदा लागत पर movement value':'Visible rows का total']]:[])])+`<div class="grid cols-2">${A.panel('स्रोत के अनुसार',Object.entries(groups).length?`<div class="op-bars">${Object.entries(groups).map(([source,value])=>`<div><div class="spread"><strong>${E(sourceLabel(source))}</strong><span>${M(value)}</span></div><div class="op-bar-track"><span style="width:${Math.abs(value)/max*100}%"></span></div></div>`).join('')}</div>`:A.empty('कोई records नहीं','दूसरी तारीख या report चुनें।'))}${A.panel('रिपोर्ट का आधार',A.note(kind==='sales'?'Final hotel bills, standalone POS और online food value अलग स्रोत हैं। Online में restaurant discount के बाद food value है; delivery और provider refunds अलग हैं। कमरे का POS final hotel bill में एक बार आता है।':kind==='collections'?CT('दर्ज जमा में शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं; यह सत्यापित ग्राहक भुगतान नहीं है। Settlement और मूल स्रोत अलग जाँचें।','Recorded inflows may include opening balances and manual entries; these are not verified customer receipts. Review original sources and Settlement separately.'):kind==='payments'?'Paid expenses, supplier payments, staff payments और refund outflows शामिल हैं।':kind==='stock'?'Stock report में quantities की चाल है; यह profit या पूरी inventory valuation report नहीं है।':'Attendance records हैं; missing attendance को अपने आप absent नहीं मानते।')+N('दिन का हिसाब खोलें','daily-book'))}</div>`+A.panel('Contributing records',search('reports','स्रोत / reference खोजें')+table(['तारीख','स्रोत / प्रकार','विवरण','राशि','खोलें'],rows.map(x=>[E(A.date(x.day)),cell(sourceLabel(x.source),kindLabel(x.kind)),cell(x.ref,x.description),kind==='team'?'—':M(x.amountPaise),x.stockId?N('Stock ledger','stock-ledger',{id:x.stockId},'ghost'):x.staffId?N('Profile','staff-profile',{id:x.staffId},'ghost'):B('Source detail','op-ledger-detail',{id:x.id},'ghost')])));});
+  A.route('reports',{title:'Business reports',subtitle:'रिपोर्ट बदलें, स्रोत तक जाएँ और वही rows डाउनलोड करें।',section:'business',icon:'chart',permission:'finance'},()=>{const rows=reportRows(),kind=reportKind(),total=sum(rows,'amountPaise'),groups={};rows.forEach(x=>groups[x.source]=(groups[x.source]||0)+x.amountPaise);const max=Math.max(1,...Object.values(groups).map(Math.abs));return dates()+paButton()+(canReadHotelReceipts()?rowActions(B(CT('मासिक ऑनलाइन भुगतान','Monthly online payments'),'op-hotel-receivers',{},'secondary','wallet')):'')+(A.can('settings')&&window.BiteMonthReview?rowActions(B('Monthly review · मासिक हिसाब','op-month-review',{},'secondary','calendar')+(window.BiteHistoricalCsv?B('Bank / UPI statement check','op-bank-review',{},'secondary','wallet'):'')+B('Profit & Loss draft','op-pnl-review',{},'secondary','chart')):'')+`<div class="toolbar">${filter('reports',[['sales','बिक्री'],['collections',CT('दर्ज जमा','Recorded inflows')],['payments','Payments'],['stock','Stock'],['team','Attendance']])}${B('Filter सेव करें','op-report-preset',{},'secondary')}${B('CSV डाउनलोड','op-export',{kind:'report'},'primary')}</div>`+(O.presets.length?`<div class="chips">${O.presets.map(p=>B(p.name,'op-report-preset-load',{id:p.id},'ghost')).join('')}</div>`:'')+metrics([['रिपोर्ट',({sales:'बिक्री',collections:CT('दर्ज जमा','Recorded inflows'),payments:'Payments',stock:'Stock movements',team:'Attendance'})[kind],'चुने हुए स्रोत'],['Records',String(rows.length),`${period().from} — ${period().to}`],...(kind!=='team'?[['कुल',M(total),kind==='stock'?'मौजूदा लागत पर movement value':'Visible rows का total']]:[])])+`<div class="grid cols-2">${A.panel('स्रोत के अनुसार',Object.entries(groups).length?`<div class="op-bars">${Object.entries(groups).map(([source,value])=>`<div><div class="spread"><strong>${E(sourceLabel(source))}</strong><span>${M(value)}</span></div><div class="op-bar-track"><span style="width:${Math.abs(value)/max*100}%"></span></div></div>`).join('')}</div>`:A.empty('कोई records नहीं','दूसरी तारीख या report चुनें।'))}${A.panel('रिपोर्ट का आधार',A.note(kind==='sales'?'Final hotel bills, standalone POS और online food value अलग स्रोत हैं। Online में restaurant discount के बाद food value है; delivery और provider refunds अलग हैं। कमरे का POS final hotel bill में एक बार आता है।':kind==='collections'?CT('दर्ज जमा में शुरुआती शेष और मैन्युअल जमा शामिल हो सकते हैं; यह सत्यापित ग्राहक भुगतान नहीं है। Settlement और मूल स्रोत अलग जाँचें।','Recorded inflows may include opening balances and manual entries; these are not verified customer receipts. Review original sources and Settlement separately.'):kind==='payments'?'Paid expenses, supplier payments, staff payments और refund outflows शामिल हैं।':kind==='stock'?'Stock report में quantities की चाल है; यह profit या पूरी inventory valuation report नहीं है।':'Attendance records हैं; missing attendance को अपने आप absent नहीं मानते।')+N('दिन का हिसाब खोलें','daily-book'))}</div>`+A.panel('Contributing records',search('reports','स्रोत / reference खोजें')+table(['तारीख','स्रोत / प्रकार','विवरण','राशि','खोलें'],rows.map(x=>[E(A.date(x.day)),cell(sourceLabel(x.source),kindLabel(x.kind)),cell(x.ref,x.description),kind==='team'?'—':M(x.amountPaise),x.stockId?N('Stock ledger','stock-ledger',{id:x.stockId},'ghost'):x.staffId?N('Profile','staff-profile',{id:x.staffId},'ghost'):B('Source detail','op-ledger-detail',{id:x.id},'ghost')])));});
 
   function canReadHotelReceipts(){return A.can('finance')&&A.can('cap:hotel_rooms')&&A.can('cap:folios')&&A.can('perm:folios')&&!!window.BiteMonthReview;}
   function hotelReceiptReport(month,rows){
@@ -520,18 +632,20 @@ window.BiteOwnerProfessional.register('operations', function(A){
   const operationsReadKey=()=>[period().from,period().to,O.cashDay||BUSINESS_DAY,O.attendanceDay||DAY,O.selectedMonth+'-01'];
   async function load(scope){
     const [from,to,cashDay,attendanceDay,month]=operationsReadKey();
+    const alertRead=paOwner()?paOptional(scope,'alerts'):null;
     const data=await A.rpc('owner_operations_workspace',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_from:from,p_to:to,p_cash_day:cashDay,p_attendance_day:attendanceDay,p_month:month});A.assertCurrent(scope);
     if(!data||data.version!==1)throw Error('Operations backend का compatible version उपलब्ध नहीं है।');
     await Promise.all([...new Set([...Object.values(commandNames),'payroll_prepare','recipe_retry','legacy_cash_reopen'])].map(action=>A.recoverRequest('operations:'+action,async request=>
       (await A.rpc('owner_operations_request_status',{p_property:scope.propertyId,p_restaurant:scope.restaurantId,p_action:action,p_request:request}))===true
     )));A.assertCurrent(scope);
     const ui={filters:O.filters,selectedMonth:O.selectedMonth,attendanceDay:O.attendanceDay,cashDay:O.cashDay};
-    Object.assign(O,emptyState(),data,ui,{ready:true});I=indexWorkspace();
+    const paAlerts=await alertRead;A.assertCurrent(scope);Object.assign(O,emptyState(),data,ui,{ready:true,paAlerts});I=indexWorkspace();
 
   }
   function notices(){
-    if(!O.ready||!O.rights.inventory||!A.can('cap:inventory')||A.s.settings.inventory===false)return [];
-    return O.stock.filter(x=>x.active!==false&&stockQty(x)<Number(x.min||0)).map(x=>({id:'ops-stock-low:'+x.id,title:x.name+' का stock कम है',body:`उपलब्ध ${stockQty(x)} ${x.unit} · चुनी हुई न्यूनतम मात्रा ${x.min} ${x.unit}`,route:'stock-ledger',params:{id:x.id},kind:'stock'}));
+    const alerts=O.paAlerts,extra=O.ready&&paOwner()&&(alerts?.personal||alerts?.missing)?[{id:'pa-'+A.scope().propertyId+'-'+BUSINESS_DAY+'-'+alerts.personal+'-'+alerts.missing,title:paTitle(),body:CT('आज व्यक्तिगत खाते में रसीदें','Personal receipts today')+' · '+alerts.personal+' / '+CT('खाता चुनना बाकी','Unmatched')+' · '+alerts.missing,route:'reports',params:{},kind:'payment'}]:[];
+    if(!O.ready||!O.rights.inventory||!A.can('cap:inventory')||A.s.settings.inventory===false)return extra;
+    return O.stock.filter(x=>x.active!==false&&stockQty(x)<Number(x.min||0)).map(x=>({id:'ops-stock-low:'+x.id,title:x.name+' का stock कम है',body:`उपलब्ध ${stockQty(x)} ${x.unit} · चुनी हुई न्यूनतम मात्रा ${x.min} ${x.unit}`,route:'stock-ledger',params:{id:x.id},kind:'stock'})).concat(extra);
   }
-  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){cashReview=null;pnlResult=null;Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
+  return {load,readKey:operationsReadKey,readTtlMs:15000,notices,clear(){paState=null;paSeq++;cashReview=null;pnlResult=null;Object.keys(O).forEach(k=>delete O[k]);Object.assign(O,emptyState());I=indexWorkspace();}};
 });
