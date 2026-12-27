@@ -142,6 +142,7 @@ def check_guest_precheck(browser, base, public):
 def main():
     if os.environ.get('CI') != 'true':
         raise SystemExit('CI only. Use sites-preview and CUA for local browser verification.')
+    subprocess.run(['python', str(ROOT / 'scripts/arrival_recovery_browser.py')], check=True)
     reference = ROOT / 'qa/reference/bite-owner-interactive-preview.html'
     assert hashlib.sha256(reference.read_bytes()).hexdigest() == REFERENCE_SHA
     artifacts = ROOT / 'artifacts/owner-professional'

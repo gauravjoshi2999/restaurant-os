@@ -5,10 +5,17 @@ const $=s=>document.querySelector(s),f=$('form'),fields=f.elements,panels=[...do
 const backImage=f.querySelector('input[type=file][name=back]');
 let token=location.hash.slice(1),en=false,step=0,info,busy=false;
 history.replaceState(null,'',location.pathname);
+const retry=document.createElement('button');
+retry.id='retry-summary';retry.type='button';retry.hidden=true;
+$('#summary').after(retry);
+let loading=false;
+const isToken=()=>/^[0-9a-f]{64}$/.test(token);
 const t=x=>x.split('|')[+en],err=msg=>{$('#err').textContent=msg;scrollTo(0,0)};
 function paint(){
  document.documentElement.lang=en?'en':'hi';$('#lang').textContent=en?'हिन्दी':'English';
  for(const x of document.querySelectorAll('[data-l]'))x.textContent=t(x.dataset.l);
+ retry.textContent=t('फिर कोशिश करें|Retry');
+ if(!retry.hidden)$('#summary').textContent=t('बुकिंग की जाँच अधूरी है। इंटरनेट जाँचकर फिर कोशिश करें।|Booking check interrupted. Check your connection and try again.');
  $('#step').textContent=t('प्री चेक-इन|Pre check-in')+' · '+(step+1)+' / 3';$('progress').value=step+1;
  $('#back').hidden=!step;panels.forEach((x,i)=>x.hidden=i!==step);
  $('button[type=submit]').textContent=busy?t('भेज रहे हैं…|Sending…'):step===2?t('जमा करें|Submit'):t('आगे →|Continue →');
@@ -37,9 +44,17 @@ f.onchange=e=>{
 $('#lang').onclick=()=>{en=!en;paint()};
 $('#back').onclick=()=>{if(!busy&&step){step--;paint();err('')}};
 async function post(body){
- if(!/^[0-9a-f]{64}$/.test(token))throw Error();
- const res=await fetch('https://wedbgpybbgsszcmffoha.supabase.co/functions/v1/bite-precheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...body}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(22000)});
- if(!res.ok)throw Error();return res.json();
+ if(!isToken())throw Error();
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),22000);
+ try{
+ const res=await fetch('https://wedbgpybbgsszcmffoha.supabase.co/functions/v1/bite-precheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token,...body}),cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:controller.signal});
+ if(!res.ok){
+  const error=new Error();
+  error.denied=res.status>=400&&res.status<500&&res.status!==408;
+  throw error;
+ }
+ return await res.json();
+ }finally{clearTimeout(timer)}
 }
 async function photo(file){
  if(!file||!['image/jpeg','image/png'].includes(file.type)||file.size>8000000)throw Error();
@@ -57,7 +72,17 @@ f.onsubmit=async e=>{
  for(const field of panels[step].querySelectorAll('input,textarea,select'))if(!field.closest('[hidden]')&&!field.reportValidity())return;
  if(step<2){step++;paint();err('');return}
  const data=Object.fromEntries(new FormData(f));
- data.foreign=data.kind==='out';if(!data.foreign)data.country='India';data.idType=fields.idType.value;
+ // Match the single-line fields accepted by the pre-check-in validator.
+ for(const key of ['city','request'])data[key]=data[key].replace(/[\r\n\t]+/g,' ').trim();
+ data.foreign=data.kind==='out';
+ if(!data.foreign){
+  data.country='India';
+  for(const key of ['passportExpiry','permission','visa','visaExpiry'])delete data[key];
+ }else{
+  if(data.permission==='exempt')delete data.visa;
+  if(data.permission!=='visa')delete data.visaExpiry;
+ }
+ data.idType=fields.idType.value;
  data.companions=[...$('#others').querySelectorAll('input')].map(x=>x.value);
  for(const k of ['masked','policy','privacy'])data[k]=fields[k].checked;
  delete data.front;delete data.back;data.notice=info.notice;
@@ -70,11 +95,28 @@ f.onsubmit=async e=>{
  }catch{err(t('जमा होने की पुष्टि नहीं हुई। विवरण, फोटो और लिंक जाँचें या रिसेप्शन से संपर्क करें।|Submission unconfirmed. Check details, images and link or contact reception.'))}
  finally{busy=false;$('button[type=submit]').disabled=false;paint()}
 };
-paint();post({action:'summary'}).then(r=>{
+// Retry only the read. Keep the link in memory and never replay a submission.
+async function loadBooking(){
+ if(loading||info)return;
+ loading=true;retry.hidden=true;
+ $('#summary').textContent=t('बुकिंग जाँच रहे हैं…|Checking booking…');
+ try{
+ const r=await post({action:'summary'});
+ if(!r?.revision||!r.notice||!Number.isInteger(r.adults)||r.adults<1||r.adults>25)throw Error();
  info=r;$('#hotel').textContent=r.name;
  for(let i=1;i<r.adults;i++){
  const label=document.createElement('label');label.innerHTML=`<span data-l="वयस्क साथी ${i} का नाम|Adult companion ${i} name"></span><input maxlength="100" required>`;$('#others').append(label);
  }
  f.hidden=false;adjust();paint();
-}).catch(()=>{$('#summary').textContent='लिंक उपलब्ध नहीं है। रिसेप्शन से संपर्क करें। · Link unavailable. Contact reception.'});
+ }catch(error){
+  if(error.denied||!isToken()){
+   token='';
+   $('#summary').textContent='लिंक उपलब्ध नहीं है। रिसेप्शन से संपर्क करें। · Link unavailable. Contact reception.';
+  }else{
+   retry.hidden=false;paint();
+  }
+ }finally{loading=false}
+}
+retry.onclick=loadBooking;
+paint();loadBooking();
 })();
