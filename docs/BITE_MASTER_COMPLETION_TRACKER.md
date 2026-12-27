@@ -1,4 +1,11 @@
 # Bite master completion tracker
+## 27 December 2026 — P081 delivery handover actions
+
+- Reproduced on the Owner Professional restaurant module in 8ee33300. Order detail showed direct cancellation and another handover after a delivery had already been handed over. The existing server command permits cancellation only before handover.
+- Restrict the order detail controls to the permitted active order states. Keep delivery OTP verification, provider refund status, the order summary, and valid preparation actions. Stale cancellation and handover forms stop before dispatch when the loaded order has advanced. No changes to the server, payment, inventory, closing or subscription policies.
+- Two new synthetic [restaurant checks](../scripts/owner_pro_restaurant.test.cjs) passed locally on the candidate with Node 24.24.0. Run with `node --test --test-name-pattern='^P081' scripts/owner_pro_restaurant.test.cjs`. Include exact PR and protected main checks plus Pages preview and version verification before claiming deployment.
+- The related P056 isolated test retained one two-item line worth INR 480 during a ten-second transport outage. A separate lost response at issue kept the request pending without displaying a receipt. Device restart, provider confirmation and physical handover remain separate evidence. The prior [main workflow](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/52097703525) predates this change. No live order, charge or refund was used.
+
 ## 26 December 2026 — #517 front desk, folio, housekeeping and day audit
 
 - Extend [#517](https://github.com/gauravjoshi2999/restaurant-os/pull/517) from 7a9ac1ee. The [first QA run](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/51982807015) covers only the initial corrections. Use the PR's latest commit checks, main run and deployment record for subsequent evidence.

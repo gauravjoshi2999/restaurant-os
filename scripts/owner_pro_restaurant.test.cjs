@@ -529,3 +529,43 @@ test('P0 pending quote rejects room context changed on the same draft object',as
  const outcome=pending.result.catch(error=>error);pending.release();const error=await outcome;
  assert.equal(d.lines.length,0);assert.equal(error?.code,'BITE_STALE_POS_QUOTE');
 });
+
+test('P081 handed-over orders await OTP without stale handover or cancel commands', async () => {
+ const h=harness(), {A}=h;
+ const row=h.tables.orders.find(o=>o.channel==='Own Platform'&&o.status==='Ready'&&o.delivery_type==='delivery');
+ assert.ok(row);
+ row.status='Handed Over';
+ await h.resource.load(h.scope);
+ A.p={id:row.id};
+ const html=A.routes['order-detail'].render();
+ assert.equal(html.includes('data-act="r-order-cancel"'),false);
+ assert.equal(html.includes('data-act="r-order-next"'),false);
+ assert.ok(html.includes('OTP')&&html.includes('data-act="r-refund"')&&html.includes('data-act="r-order-export"'));
+ const before=h.calls.length;
+ await A.actions['r-order-cancel']({id:row.id});
+ assert.ok(!A.lastModal);
+ for(const [name,data] of [['r-order-cancel',{reason:'test'}],['r-order-handover',{confirm:'yes',receiver:'test'}]]){
+  await assert.rejects(async()=>A.forms[name]({id:row.id,...data}),/Refresh|फिर खोलें/);
+ }
+ assert.equal(h.calls.length,before);
+});
+test('P081 valid actions remain on active orders and are hidden from staff or closed orders',async()=>{
+ const h=harness(),{A}=h;
+ await h.resource.load(h.scope);
+ const order=A.s.restaurant.orders.find(o=>o.type==='Delivery'&&o.status==='ready');
+ A.p={id:order.id};
+ for(const [state,paid,allowNext,allowCancel] of [
+  ['new',true,true,true],['new',false,false,true],['preparing',true,true,true],['ready',true,true,true],
+  ['completed',true,false,false],['cancelled',true,false,false],['unknown',true,false,false]
+ ]){
+  Object.assign(order,{status:state,paid});
+  const html=A.routes['order-detail'].render();
+  assert.equal(html.includes('data-act="r-order-next"'),allowNext,state);
+  assert.equal(html.includes('data-act="r-order-cancel"'),allowCancel,state);
+ }
+ order.status='ready';
+ await A.actions['r-order-next']({id:order.id});
+ assert.ok(A.lastModal.body.includes('r-delivery-link')&&A.lastModal.body.includes('OTP'));
+ h.setRole('staff');
+ assert.doesNotMatch(A.routes['order-detail'].render(),/data-act="r-order-(next|cancel)"/);
+});
