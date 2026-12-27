@@ -80,3 +80,125 @@ begin
  raise notice 'PASS: verified refund is idempotent and preserves provider evidence and no double ledger';
 end$$;
 rollback;
+
+-- Extend only the isolated CI database with the canonical weekly draft RPC.
+do $$begin
+  if current_database()<>'bite_refund_sync_qa' then raise exception 'Disposable CI database only'; end if;
+end$$;
+create schema private;
+create function auth.uid() returns uuid language sql stable as
+  $$select '90000000-0000-0000-0000-000000000001'::uuid$$;
+create function public.is_platform_admin() returns boolean language sql stable as
+  $$select current_setting('test.fee_admin',true) is not distinct from 'yes'$$;
+alter table public.orders add status text default 'Completed',
+  add order_date timestamptz default '2022-02-02 09:00+00';
+alter table public.order_financials add channel text default 'Own Platform',
+  add is_demo boolean default false,add settlement_status text default 'not_ready',
+  add provider_fee_actual numeric(14,2),add food_subtotal numeric default 50,
+  add restaurant_discount numeric default 0, add commission_amount numeric default 3;
+alter table public.bite_refund_jobs add attempts integer default 0;
+create table private.bite_refund_no_reissue_v1(order_id uuid primary key);
+create table public.bite_owner_refund_requests(order_id uuid,status text);
+create table public.restaurant_order_refunds(order_id uuid);
+create table public.restaurant_settlements(
+ id uuid primary key default gen_random_uuid(),restaurant_id uuid,period_start date,period_end date,
+ currency text default 'INR',gross_order_value numeric,commission_total numeric,
+ provider_fees_actual numeric,refunds_actual numeric,other_adjustments numeric default 0,net_payable numeric,status text,created_by uuid);
+create table public.restaurant_settlement_items(
+ settlement_id uuid,order_financial_id uuid unique,order_amount numeric,commission_amount numeric,refund_amount numeric);
+\ir ../supabase/weekly_settlement_drafts.sql
+begin;
+\ir ../supabase/merchant_settlement_review_guard_v1.sql
+do $$
+declare
+ a uuid:='10000000-0000-0000-0000-000000000001';
+ b uuid:='10000000-0000-0000-0000-000000000002';
+ shop uuid:='20000000-0000-0000-0000-000000000001';
+ sid uuid; st text;
+begin
+ if exists(select from pg_proc p where p.pronamespace='private'::regnamespace
+   and p.proname like 'bite%merchant%' and (has_function_privilege('authenticated',p.oid,'execute')
+   or has_function_privilege('anon',p.oid,'execute') or has_function_privilege('service_role',p.oid,'execute')))
+ then raise exception 'A trigger helper was exposed';end if;
+ begin
+  perform public.record_order_payment_reconciliation(b,0,0);
+  raise exception 'Admin required';
+ exception when raise_exception then
+  if sqlerrm not like 'Only a signed-in%' then raise;end if;
+ end;
+ perform set_config('test.fee_admin','yes',true);
+ update public.orders set status='Cancelled' where id=a;
+ foreach st in array array['approved','pending_approval','processing','submitted','failed','succeeded','rejected'] loop
+  update public.bite_refund_jobs set status=st where order_id=b;
+  begin
+   perform public.record_order_payment_reconciliation(b,0,0);
+   raise exception 'Unresolved refund allowed fee entry %',st;
+  exception when check_violation then null; end;
+ end loop;
+ update public.bite_refund_jobs set status='rejected',provider_status='NOT_INITIATED',provider_checked_at=now() where order_id=b;
+ insert into private.bite_refund_no_reissue_v1 values (b);
+ begin
+  perform public.record_order_payment_reconciliation(b,0,0);
+  raise exception 'Hold ignored';
+ exception when check_violation then null; end;
+ delete from private.bite_refund_no_reissue_v1;
+ update public.order_financials set payment_status='unpaid' where order_id=b;
+ begin
+  perform public.record_order_payment_reconciliation(b,0,0);
+  raise exception 'Manual fee marked unpaid order paid';
+ exception when check_violation then null; end;
+ update public.order_financials set payment_status='paid' where order_id=b;
+ begin
+  perform public.record_order_payment_reconciliation(b,0,1);
+  raise exception 'Manual fee injected a refund';
+ exception when check_violation then null; end;
+ begin
+  perform public.record_order_payment_reconciliation(b,'NaN',0);
+  raise exception 'Non-finite fee accepted';
+ exception when check_violation then null; end;
+ insert into public.bite_owner_refund_requests values(b,'pending');
+ begin
+  perform public.record_order_payment_reconciliation(b,0,0);
+  raise exception 'Pending owner request ignored';
+ exception when check_violation then null; end;
+ delete from public.bite_owner_refund_requests;
+ perform public.record_order_payment_reconciliation(b,0,0);
+ perform public.record_order_payment_reconciliation(b,0,0);
+ begin
+  perform public.record_order_payment_reconciliation(b,2,0);
+  raise exception 'Existing fee overwritten';
+ exception when check_violation then null; end;
+ update public.bite_refund_jobs set status='pending_approval' where order_id=b;
+ begin
+  perform public.create_weekly_settlement_draft(shop,'2022-02-01','2022-02-07');
+  raise exception 'Refund in weekly draft';
+ exception when check_violation then null; end;
+ if exists(select from public.restaurant_settlements) or exists(select from public.restaurant_settlement_items)
+ then raise exception 'Partial weekly draft retained';end if;
+ update public.bite_refund_jobs set status='rejected' where order_id=b;
+ sid:=public.create_weekly_settlement_draft(shop,'2022-02-01','2022-02-07');
+ if not exists(select from public.restaurant_settlements where id=sid and net_payable=47)
+ then raise exception 'Valid weekly draft failed';end if;
+ begin
+  update public.restaurant_settlements set status='pending',net_payable=net_payable+1 where id=sid;
+  raise exception 'Incorrect draft total was accepted';
+ exception when check_violation then null; end;
+ update public.restaurant_settlements set status='pending' where id=sid;
+ update public.bite_refund_jobs set status='approved' where order_id=b;
+ begin
+  update public.restaurant_settlements set status='processing' where id=sid;
+  raise exception 'Late refund bypassed settlement review';
+ exception when check_violation then null; end;
+ -- Verified refund observation still works and cannot be reversed by the fee RPC.
+ perform set_config('request.jwt.claim.role','service_role',true);
+ perform public.bite_record_verified_refund_observation(
+   '60000000-0000-0000-0000-000000000001','bite_rf_60000000000000000000000000000001','SUCCESS',174,'INR');
+ begin
+  perform public.record_order_payment_reconciliation(a,0,0);
+  raise exception 'Recorded refund erased';
+ exception when check_violation then null; end;
+ if not exists(select from public.order_financials where order_id=a and payment_status='refunded'
+      and refund_amount_actual=174 and provider_fee_actual is null) then raise exception 'Provider truth lost';end if;
+ raise notice 'PASS: merchant fee, draft rollback, late refund, provider observation, release and permissions';
+end$$;
+rollback;
