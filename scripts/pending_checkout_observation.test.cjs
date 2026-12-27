@@ -166,3 +166,93 @@ test('manual dispatch keeps the existing Vault signer private and adds no grants
  assert.match(sql,/':drain'/);assert.match(sql,/'offset',0/);
  assert.doesNotMatch(sql,/\b(create|grant|update|delete|insert|alter|drop)\b|cron\.schedule/i);
 });
+
+function expiredFixture(opt={}) {
+ const i={...base,status:'expired',provider_attempted_at:null,provider_reconciliation_state:null,updated_at:old,...opt.source};
+ const order={order_id:cfId,customer_details:{customer_id:customer},order_currency:'INR',order_amount:174,
+  order_status:'TERMINATED',cf_order_id:'1101',...opt.order};
+ const dropped={cf_payment_id:'901',payment_currency:'INR',order_amount:174,payment_amount:174,
+  order_id:cfId,payment_status:'USER_DROPPED',...opt.payment};
+ const calls=[],filters=[],rpc=[];
+ const db={
+  async rpc(name){rpc.push(name);assert.equal(name,'bite_verify_auto_refund_dispatch');return {data:!opt.deny};},
+  from(t){
+   assert.equal(t,'bite_live_checkout_intents');
+   const q={async range(lo,hi){filters.push(['range',lo,hi]);return {data:opt.rows??[i]};},
+    async maybeSingle(){return {data:{...i,...opt.fresh},error:opt.readError};}};
+   for(const k of ['select','eq','not','is','lt','order'])q[k]=(...args)=>{filters.push([k,...args]);return q;};
+   return q;
+  }
+ };
+ const providerFetch=async(url,init)=>{
+  calls.push([url,init.method,init.redirect]);
+  const body=calls.length===1?order:calls.length===2?(opt.payments??[dropped]):{...order,...opt.last};
+  return Response.json(body,{status:opt.http??200,headers:opt.headers});
+ };
+ const run=async(offset=0)=>(await helper).observePendingCheckouts({
+  db,providerFetch,appId:'PRIVATE_APP',secret:'PRIVATE_SECRET',expiredOnly:true,offset,now});
+ return {i,db,providerFetch,calls,filters,rpc,run,dropped};
+}
+
+test('local expiry targets only unresolved stored references, binds the private page, verifies again and never writes',async()=>{
+ const f=expiredFixture(),v=await f.run(4);
+ assert.equal(v.status,'expired_checkout_observation');
+ assert.equal(v.no_action_taken,true);assert.equal(v.bank_credit_independently_verified,false);
+ assert.equal(v.page_sha256,require('node:crypto').createHash('sha256').update(cfId+'|INR|17400').digest('hex'));
+ assert.deepEqual(v.results,[{terminal:'TERMINATED',attempts:{FAILED:0,USER_DROPPED:1,NOT_ATTEMPTED:0}}]);
+ for(const filter of [['eq','status','expired'],['not','provider_order_id','is',null],['is','activated_order_id',null],
+  ['is','provider_reconciliation_state',null],['range',4,7]])
+  assert.ok(f.filters.some(x=>JSON.stringify(x)===JSON.stringify(filter)));
+ assert.deepEqual(f.calls,['','/payments',''].map(s=>['https://api.cashfree.com/pg/orders/'+cfId+s,'GET','error']));
+ assert.equal(f.rpc.length,0);
+ for(const s of [iid,customer,restaurant,cfId,'PRIVATE_','17400','cf_payment_id'])assert.ok(!JSON.stringify(v).includes(s));
+ const empty=await expiredFixture({order:{order_status:'EXPIRED'},payments:[]}).run();
+ assert.equal(empty.results[0].terminal,'EXPIRED');assert.equal(empty.results[0].attempts.USER_DROPPED,0);
+ const ok=await expiredFixture({payments:['FAILED','NOT_ATTEMPTED'].map((s,i)=>({...f.dropped,cf_payment_id:i+1,payment_status:s}))}).run();
+ assert.deepEqual(ok.results[0].attempts,{FAILED:1,USER_DROPPED:0,NOT_ATTEMPTED:1});
+});
+test('local expiry holds paid, pending, late, malformed, mismatched, incomplete, stale or ambiguous evidence',async()=>{
+ const {dropped}=expiredFixture();
+ for(const cfg of [{http:404},{http:503},{http:206},{headers:{link:'next'}},{payments:[dropped,dropped]},
+  {payments:{}},{order:{customer_details:{}}},{order:{order_currency:'USD'}},{order:{order_amount:175}},
+  {order:{order_status:'ACTIVE'}},{order:{order_status:'PAID'}},{last:{order_status:'PAID'}},
+  {last:{order_status:'EXPIRED'}},{last:{order_id:'other'}},{last:{cf_order_id:'change'}},{readError:{}},
+  {fresh:{customer_id:restaurant}},{fresh:{updated_at:'new'}},{fresh:{provider_attempted_at:old}},
+  {fresh:{provider_reconciliation_state:'paid_conflict'}},{fresh:{status:'activated'}},
+  ...['PENDING','SUCCESS','CANCELLED','VOID','other',null,['FAILED']].map(payment_status=>({payment:{payment_status}})),
+  ...[{order_id:'other'},{order_amount:null},{payment_amount:1},{is_captured:true},{cf_payment_id:'0'},
+   {cf_payment_id:9007199254740992},{payment_currency:'USD'},{order_currency:'USD'}].map(payment=>({payment}))]){
+  const f=expiredFixture(cfg),v=await f.run();assert.ok(v.results[0].review,JSON.stringify(cfg));
+  assert.ok(!v.results[0].terminal);assert.ok(f.calls.every(c=>c[1]==='GET'));assert.equal(f.rpc.length,0);
+ }
+});
+test('local expiry rejects bad input before any provider call and bounds page size',async()=>{
+ for(const source of [{status:'awaiting_payment'},{provider_order_id:null},{provider_order_id:'other'},
+  {currency:'USD'},{amount:0},{activated_order_id:iid},{provider_reconciliation_state:'unpaid'},
+  {created_at:new Date(now).toISOString()}]){
+  const f=expiredFixture({source});assert.equal((await f.run()).results[0].review,'source');assert.equal(f.calls.length,0);
+ }
+ const {i}=expiredFixture();
+ for(const rows of [[i,i],Array.from({length:5},(_,id)=>({...i,id}))]){
+  const f=expiredFixture({rows});await assert.rejects(f.run());assert.equal(f.calls.length,0);
+ }
+ const f=expiredFixture({rows:[]});assert.equal((await f.run()).examined,0);assert.equal(f.calls.length,0);
+});
+test('local expiry uses only authenticated internal drain and returns before money paths',async()=>{
+ for(const [action,deny,offset,status] of [['run',false,0,400],['preflight',false,0,400],
+  ['drain',true,0,401],['drain',false,-1,400],['drain',false,0,200]]){
+  const f=expiredFixture({deny});let handler;
+  const ctx={Deno:{serve:fn=>handler=fn,env:{get:k=>k==='BITE_MAINTENANCE_SECRET'?undefined:'dummy'}},
+   createClient:()=>f.db,observePendingCheckouts:(await helper).observePendingCheckouts,
+   fetch:f.providerFetch,Request,Response,AbortSignal,console};
+  vm.createContext(ctx);
+  vm.runInContext(stripTypeScriptTypes(fs.readFileSync('supabase/functions/bite-auto-refund/index.ts','utf8')
+    .replace(/^import .*;\n/gm,''),{mode:'strip'}),ctx);
+  const res=await handler(new Request('https://test.invalid/',{method:'POST',headers:{
+   'x-bite-auto-refund-ts':'1795534200','x-bite-auto-refund-signature':'a'.repeat(64)},
+   body:JSON.stringify({action,mode:'expired_checkout_inspect',offset})}));
+  assert.equal(res.status,status);assert.equal(f.calls.length,status===200?3:0);
+  if(status===200)assert.equal((await res.json()).status,'expired_checkout_observation');
+  assert.ok(f.rpc.every(k=>k==='bite_verify_auto_refund_dispatch'));
+ }
+});
