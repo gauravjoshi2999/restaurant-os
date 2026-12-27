@@ -1,4 +1,11 @@
 # Bite master completion tracker
+## 27 December 2026 — P125 cancelled reservations in reporting
+
+- An unbilled cancellation closed with a zero balance can appear as a final sale in the operations workspace. The source amount is zero. Reporting must distinguish this case from a valid invoice for zero.
+- Project a separate noncash cancelled-stay row only for the original hotel sale key in the authorized property, settled without an invoice or snapshot and linked to a cancelled stay. Keep the daily record and immutable ID. Leave the underlying ledger, closing hash, money movements, staff permissions, bookings, refunds and provider state unchanged. No client deployment required.
+- Verify through the disposable [operations test](../scripts/owner_pro_operations_pg_test.cjs), exact-head CI, main and a comparison of the reporting expression to the original ledger before and after migration. Rollback by restoring the original workspace function definition only after checking for intervening changes. Production release requires its own evidence.
+- Previous release [#523](https://github.com/gauravjoshi2999/restaurant-os/pull/523), [main 063d375d](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/52138236840) had 24/24 successful checks. Pages preview 3cfa53cd required Access sign-in. Production 70a04d63 was verified with both version documents and the release-specific restaurant module. One existing handed-over delivery showed OTP pending, refund status and order export, with no duplicate handover or direct cancellation. No order was changed. Physical delivery and customer OTP completion remain independent.
+
 ## 27 December 2026 — P081 delivery handover actions
 
 - Reproduced on the Owner Professional restaurant module in 8ee33300. Order detail showed direct cancellation and another handover after a delivery had already been handed over. The existing server command permits cancellation only before handover.
