@@ -87,6 +87,11 @@ async function main(){
  const registration={flow_version:3,male:1,female:0,children:0,arrived_from:'Synthetic origin',next_destination:'Synthetic destination',transport:'Other',id_front:front,id_back:back,guest_snapshot:{full_name:'Synthetic integration guest',phone:'7777777771',country:'India',address:'Synthetic address',email:'',id_type:'Masked ID',id_last4:'1234'},additional_ids:[]};
  const spec={mode:'checkin',arrival:day,departure:day,arrival_time:'00:01',departure_time:'23:59',rooms:[{room_id:room,nightly_rate:1000,adults:1,children:0}]},hq=await rpc('bite_owner_pro_hotel_quote',[pid,spec]);
  const booking=await rpc('bite_owner_pro_hotel_command',[pid,'book',{quote:spec,quote_hash:hq.hash,guest_id:guest,registration},randomUUID()]),stay=booking.stays[0];
+ await c.query('savepoint accounts');
+ await admin(read('docs/sql/payment_accounts_v1.sql'));
+ await require('./payment_accounts_integration.cjs')({rpc,admin,pid,rid,stay,day,pass,rejected});
+ await c.query('rollback to accounts');
+ await c.query('release accounts');
  await c.query('savepoint departures');
  await require('./owner_departures_pg.cjs')({pid,stay,admin,sign,rpc,owner,other,rejected,pass,day,room,q});
  await c.query('rollback to departures');
