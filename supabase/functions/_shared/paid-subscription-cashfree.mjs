@@ -17,15 +17,18 @@ function quoteInfo(quote) {
      || quote.amount_paise < 100 || quote.currency !== 'INR') throw new Error('Invalid frozen subscription quote');
  return {id:'bite_sub_'+quote.attempt_id.replaceAll('-',''), amount:quote.amount_paise};
 }
-function matches(order, q) {
- return order?.order_id === q.id && order.order_currency === 'INR' && paise(order.order_amount) === q.amount;
+function matches(order, q, customer) {
+ return order?.order_id === q.id && order.customer_details?.customer_id === customer
+   && order.order_currency === 'INR' && paise(order.order_amount) === q.amount;
 }
 function paymentMatches(payment, q) {
- return payment?.order_id === q.id && payment.payment_currency === 'INR' && paise(payment.payment_amount) === q.amount;
+ return payment?.order_id === q.id && payment.payment_currency === 'INR'
+   && (payment.order_currency === undefined || payment.order_currency === 'INR')
+   && paise(payment.order_amount) === q.amount && paise(payment.payment_amount) === q.amount;
 }
-function paymentId(value) {
+function providerId(value) {
  if (typeof value !== 'string' && !Number.isSafeInteger(value)) return null;
- return /^[0-9]{1,32}$/.test(String(value)) ? String(value) : null;
+ return /^[1-9][0-9]{0,31}$/.test(String(value)) ? String(value) : null;
 }
 export function createPaidCashfreeAdapter({env, fetchProvider=fetch, now=Date.now}) {
  function credentials() {
@@ -36,8 +39,12 @@ export function createPaidCashfreeAdapter({env, fetchProvider=fetch, now=Date.no
  }
  async function provider(url, headers, options={}) {
   const response=await fetchProvider(url,{...options,headers:{...headers,...options.headers},
-    redirect:'error',signal:AbortSignal.timeout(12000)});
+    redirect:'error',signal:options.signal ?? AbortSignal.timeout(12000)});
   if (response.status===409 && options.method==='POST') return {conflict:true};
+  if (options.method!=='POST' && (response.status!==200 || response.headers?.has('link')
+       || response.headers?.has('x-next-page') || response.headers?.has('content-range'))) {
+   throw new Error('Incomplete subscription provider response');
+  }
   if (!response.ok) throw new Error('Subscription provider unavailable; retry the same attempt');
   return {data:await response.json()};
  }
@@ -61,7 +68,7 @@ export function createPaidCashfreeAdapter({env, fetchProvider=fetch, now=Date.no
    let result=await provider(endpoint,headers,{method:'POST',headers:{'x-idempotency-key':quote.attempt_id},body:JSON.stringify(body)});
    if (result.conflict) result=await provider(endpoint+'/'+q.id,headers);
    const order=result.data;
-   if (!matches(order,q)) throw new Error('Subscription provider order mismatch');
+   if (!matches(order,q,contact.customer_id)) throw new Error('Subscription provider order mismatch');
    if (['PAID','EXPIRED','TERMINATED'].includes(order.order_status)) return {status:'check_payment'};
    const providerExpiry=Date.parse(order.order_expiry_time);
    if (order.order_status!=='ACTIVE' || typeof order.payment_session_id!=='string' || !order.payment_session_id
@@ -72,25 +79,41 @@ export function createPaidCashfreeAdapter({env, fetchProvider=fetch, now=Date.no
      payment_session_id:order.payment_session_id,expires_at:order.order_expiry_time};
   },
   // Closing new sales must not prevent verification of already-created orders.
-  async verify(quote) {
+  async verify(quote,ownerId=quote?.owner_id) {
+   const review={status:'awaiting_review'};
+   if (typeof ownerId!=='string' || !uuid.test(ownerId)) return review;
+   // Both callers supply a trusted owner UUID, never a client-provided contact.
+   const customer='bite_owner_'+ownerId.replaceAll('-','');
    const q=quoteInfo(quote),headers=credentials(),url=endpoint+'/'+q.id;
-   const {data:order}=await provider(url,headers);
-   if (!matches(order,q)) throw new Error('Subscription provider order mismatch');
+   // Keep the full sequence inside the existing five-row scheduler budget.
+   const options={signal:AbortSignal.timeout(18000)};
+   const {data:order}=await provider(url,headers,options);
+   if (!matches(order,q,customer)) throw new Error('Subscription provider order mismatch');
    if (order.order_status==='ACTIVE') return {status:'awaiting_payment'};
-   if (!['PAID','EXPIRED','TERMINATED'].includes(order.order_status)) return {status:'awaiting_review'};
-   const {data:payments}=await provider(url+'/payments',headers);
+   const cfOrder=providerId(order.cf_order_id);
+   if (!cfOrder || !['PAID','EXPIRED','TERMINATED'].includes(order.order_status)) return review;
+   const {data:payments}=await provider(url+'/payments',headers,options);
    if (!Array.isArray(payments) || payments.some(p=>p?.order_id!==q.id)) throw new Error('Invalid subscription payment list');
-   const successful=payments.filter(p=>p.payment_status==='SUCCESS');
-   if (order.order_status==='PAID') {
-    const p=successful[0],id=paymentId(p?.cf_payment_id);
-    if (successful.length!==1 || !id || !paymentMatches(p,q)
-        || payments.some(other=>other!==p && !terminal.has(other.payment_status))) {
-     return {status:'awaiting_review'};
-    }
-    return {status:'verified',provider_payment_id:id,amount_paise:q.amount,currency:'INR'};
+   // A capped response or contradictory retry is not complete payment evidence.
+   if (payments.length>=100) return review;
+   const seen=new Set();
+   let captured=null;
+   for(const p of payments){
+    const id=providerId(p.cf_payment_id);
+    if (!id || seen.has(id) || !paymentMatches(p,q)) return review;
+    seen.add(id);
+    if (p.payment_status==='SUCCESS'){
+     if (p.is_captured!==true || captured) return review;
+     captured=id;
+    }else if (!terminal.has(p.payment_status) || p.is_captured!==false) return review;
    }
-   if (payments.every(p=>terminal.has(p.payment_status))) return {status:'closed_unpaid'};
-   return {status:'awaiting_review'};
+   if ((order.order_status==='PAID')!==!!captured) return review;
+   // Bind the list to the same owner, provider object and state before either RPC.
+   const {data:latest}=await provider(url,headers,options);
+   if (!matches(latest,q,customer) || providerId(latest.cf_order_id)!==cfOrder
+       || latest.order_status!==order.order_status) return review;
+   return captured ? {status:'verified',provider_payment_id:captured,amount_paise:q.amount,currency:'INR'}
+     : {status:'closed_unpaid'};
   }
  };
 }

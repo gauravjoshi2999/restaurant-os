@@ -39,15 +39,15 @@ export function createPaidVerificationHandler({authenticate,loadAttempt,record,c
     return reply(503,{error:'Could not load subscription checkout'});
    }
    if(quote.status==='paid'){
-    if(!quote.receipt)return reply(503,{error:'Payment receipt requires review'});
+    if(quote.receipt?.attempt_id!==scope.p_attempt)return reply(503,{error:'Payment receipt requires review'});
     return reply(200,{environment:'production',status:'verified',receipt:quote.receipt});
    }
    if(quote.status==='closed')return reply(200,{environment:'production',status:'closed_unpaid'});
    if(quote.status!=='pending')return reply(409,{error:'Subscription checkout requires review'});
-   const evidence=await adapter.verify(quote);
+   const evidence=await adapter.verify(quote,actor);
    if(evidence.status==='verified'){
     if(evidence.amount_paise!==quote.amount_paise||evidence.currency!==quote.currency
-      ||typeof evidence.provider_payment_id!=='string'||!/^\d{1,32}$/.test(evidence.provider_payment_id)){
+      ||typeof evidence.provider_payment_id!=='string'||!/^[1-9]\d{0,31}$/.test(evidence.provider_payment_id)){
      return reply(409,{error:'Payment evidence requires review'});
     }
     const saved=await record({...scope,p_payment_id:evidence.provider_payment_id,
