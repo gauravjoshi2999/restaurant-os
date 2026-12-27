@@ -28,7 +28,7 @@ test('mismatched amount and transport error are review only',async()=>{
  }
 });
 test('pending order is observed without ledger mutation',async()=>{
- const w=await worker({observe:async args=>assert.deepEqual(args,{p_attempt:'a',p_outcome:'waiting'})});
+ const w=await worker({observe:async args=>{assert.deepEqual(args,{p_attempt:'a',p_outcome:'waiting'});return {error:null};}});
  assert.equal((await (await w(signed())).json()).waiting,1);
 });
 
@@ -36,4 +36,13 @@ test('signed readiness reports only configuration booleans; missing secrets stop
  const w=await worker({configuration:()=>({gateway_configured:false,sales_switch:false}),loadBatch:async()=>assert.fail('queue accessed')});
  const r=await w(signed());assert.equal(r.status,503);
  assert.deepEqual(await r.json(),{error:'Subscription gateway credentials unavailable',gateway_configured:false,sales_switch:false});
+});
+
+test('failed outcome persistence cannot report a healthy reconciliation',async()=>{
+ for(const observe of [async()=>({error:{code:'fixture'}}),async()=>{throw Error('fixture');},async()=>undefined]){
+  const w=await worker({observe});
+  const response=await w(signed());
+  assert.equal(response.status,503);
+  assert.doesNotMatch(JSON.stringify(await response.json()),/fixture/);
+ }
 });
