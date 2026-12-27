@@ -43,7 +43,7 @@ Deno.serve(async(req:Request)=>{
   if(!body||!["run","drain","preflight"].includes(body.action))return json({error:"Invalid action"},400);
   // Signed diagnostic is read-only and valid even while the refund rollout is
   // OFF. This is not available through the customer's authenticated "run".
-  if(body.mode!==undefined&&!(body.action==="drain"&&["preflight","reconcile","checkout_inspect"].includes(body.mode)))
+  if(body.mode!==undefined&&!(body.action==="drain"&&["preflight","reconcile","checkout_inspect","expired_checkout_inspect"].includes(body.mode)))
    return json({error:"Invalid mode"},400);
   const auth=req.headers.get("authorization")||"";
   const db=createClient(url,service);
@@ -80,11 +80,12 @@ Deno.serve(async(req:Request)=>{
   // Internal observation only, under the existing Vault-signed drain auth.
   // It returns before every refund-policy, issuance and activation branch.
   // Browser/customer "run" and Super Admin preflight cannot select this mode.
-  if(body.action==="drain"&&body.mode==="checkout_inspect"){
+  if(body.action==="drain"&&(body.mode==="checkout_inspect"||body.mode==="expired_checkout_inspect")){
    if(!Number.isInteger(body.offset)||body.offset<0||body.offset>10000)
     return json({error:"Invalid observation offset"},400);
    try{return json(await observePendingCheckouts({db,providerFetch:fetch,
-    appId:Deno.env.get("CASHFREE_APP_ID"),secret:Deno.env.get("CASHFREE_SECRET_KEY"),offset:body.offset}));}
+    appId:Deno.env.get("CASHFREE_APP_ID"),secret:Deno.env.get("CASHFREE_SECRET_KEY"),offset:body.offset,
+    expiredOnly:body.mode==="expired_checkout_inspect"}));}
    catch{return json({error:"Checkout observation unavailable",no_action_taken:true},503);}
   }
   const {data:config,error:configError}=await db.from("bite_operations_config")

@@ -11,9 +11,10 @@ const orderStatuses = ['ACTIVE', 'PAID', 'EXPIRED', 'TERMINATED', 'TERMINATION_R
 const paymentStatuses = ['SUCCESS', 'NOT_ATTEMPTED', 'FAILED', 'USER_DROPPED', 'VOID', 'CANCELLED', 'PENDING'];
 const fields = 'id,customer_id,restaurant_id,amount,currency,status,provider_order_id,activated_order_id,created_at';
 
-export async function observePendingCheckouts({db, providerFetch, appId, secret, offset = 0, now = Date.now()}) {
+export async function observePendingCheckouts({db, providerFetch, appId, secret, offset = 0, now = Date.now(), expiredOnly = false}) {
   if (!Number.isInteger(offset) || offset < 0 || offset > 10000) throw Error('Invalid observation offset');
   if (!appId || !secret) throw Error('Provider unavailable');
+  if (expiredOnly === true) return inspectExpired({db, providerFetch, appId, secret, offset, now});
   // Recent active checkouts stay outside this diagnostic. Oldest-first paging
   // is stable while this observer leaves every source record unchanged.
   const {data, error} = await db.from('bite_live_checkout_intents').select(fields)
@@ -103,4 +104,81 @@ export async function observePendingCheckouts({db, providerFetch, appId, secret,
   // Aggregate-only output: no IDs, amounts, contact/bank data, payment session
   // IDs, provider payloads or credentials escape this signed service branch.
   return stats;
+}
+
+// A separate signed mode for *locally* expired attempts only. No order ID,
+// customer or URL from the caller. Never invoke checkout maintenance or an
+// accounting RPC. This evidence is not authorization to clear a checkout hold.
+async function inspectExpired({db, providerFetch, appId, secret, offset, now}) {
+  const select = fields + ',provider_attempted_at,provider_reconciliation_state,updated_at';
+  const cutoff = now - 30 * 60000;
+  const {data, error} = await db.from('bite_live_checkout_intents').select(select)
+    .eq('status', 'expired').not('provider_order_id', 'is', null)
+    .is('activated_order_id', null).is('provider_reconciliation_state', null)
+    .lt('created_at', new Date(cutoff).toISOString())
+    .order('created_at', {ascending:true}).order('id', {ascending:true})
+    .range(offset, offset + 3);
+  if (error || !Array.isArray(data) || data.length > 4 ||
+      new Set(data.map(i => i.id)).size !== data.length) throw Error('Observation unavailable');
+
+  async function get(path) {
+    const r = await providerFetch('https://api.cashfree.com/pg/orders/' + path, {
+      method:'GET', redirect:'error', signal:AbortSignal.timeout(8000),
+      headers:{'x-api-version':'2023-08-01','x-client-id':appId,'x-client-secret':secret}
+    });
+    if (r.status !== 200 || !r.ok || r.headers?.has('link') || r.headers?.has('x-next-page'))
+      throw Error('Incomplete provider response');
+    return r.json();
+  }
+  async function check(i) {
+    if (!uuid(i.id) || !uuid(i.customer_id) || !uuid(i.restaurant_id) ||
+        i.status !== 'expired' || i.currency !== 'INR' || !cents(i.amount) ||
+        i.activated_order_id !== null || i.provider_reconciliation_state !== null ||
+        !(Date.parse(i.created_at) < cutoff) || !Number.isFinite(Date.parse(i.updated_at)) ||
+        i.provider_order_id !== 'bite_live_' + i.id.replaceAll('-', '')) return {review:'source'};
+    const ref = i.provider_order_id;
+    const exact = o => o?.order_id === ref && o.customer_details?.customer_id === i.customer_id &&
+      o.order_currency === 'INR' && cents(o.order_amount) === cents(i.amount);
+    const first = await get(ref);
+    if (!exact(first)) return {review:'order_mismatch'};
+    if (!['EXPIRED','TERMINATED'].includes(first.order_status)) return {review:'nonterminal_or_paid'};
+    const rows = await get(ref + '/payments');
+    if (!Array.isArray(rows) || rows.length >= 100) return {review:'incomplete_payments'};
+    const seen = new Set(), counts = {FAILED:0,USER_DROPPED:0,NOT_ATTEMPTED:0};
+    for (const p of rows) {
+      const raw = p?.cf_payment_id;
+      const id = Number.isSafeInteger(raw) ? String(raw) : raw;
+      if (typeof id !== 'string' || !/^[1-9]\d{0,39}$/.test(id) || seen.has(id) ||
+          p.order_id !== ref || p.payment_currency !== 'INR' ||
+          (p.order_currency !== undefined && p.order_currency !== 'INR') ||
+          cents(p.order_amount) !== cents(i.amount) || cents(p.payment_amount) !== cents(i.amount) ||
+          (p.is_captured !== undefined && p.is_captured !== false) ||
+          typeof p.payment_status !== 'string' || !Object.hasOwn(counts,p.payment_status))
+        return {review:'payment_conflict'};
+      seen.add(id);
+      counts[p.payment_status]++;
+    }
+    const last = await get(ref);
+    if (!exact(last) || last.order_status !== first.order_status ||
+        last.cf_order_id !== first.cf_order_id) return {review:'order_changed'};
+    const fresh = await db.from('bite_live_checkout_intents').select(select).eq('id',i.id).maybeSingle();
+    if (fresh.error || !fresh.data || select.split(',').some(k=>i[k] !== fresh.data[k]))
+      return {review:'source_changed'};
+    return {terminal:first.order_status, attempts:counts};
+  }
+
+  // Results are ordinal only. Bind the entire ordered page to a digest so
+  // the operator can reject stale/reordered pages without exposing raw IDs.
+  const page = data.map(i=>[i.provider_order_id,i.currency,cents(i.amount)].join('|')).join('\n');
+  const digest = await crypto.subtle.digest('SHA-256',new TextEncoder().encode(page));
+  const results = [];
+  for (let n=0; n<data.length; n+=2) {
+    results.push(...await Promise.all(data.slice(n,n+2).map(async i=>{
+      try { return await check(i); } catch { return {review:'lookup_unavailable'}; }
+    })));
+  }
+  return {status:'expired_checkout_observation', offset, examined:data.length,
+    page_sha256:Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join(''),
+    results, no_action_taken:true, bank_credit_independently_verified:false,
+    observed_at:new Date(now).toISOString()};
 }
