@@ -1,0 +1,96 @@
+'use strict';
+const fs=require('node:fs');const path=require('node:path');const assert=require('node:assert/strict');const {randomUUID}=require('node:crypto');
+const {Client}=require(process.env.BITE_QA_PG_MODULE||'pg');
+const root=path.resolve(__dirname,'..');
+if(!process.env.BITE_QA_PG_MODULE&&process.env.BITE_ALLOW_DISPOSABLE_PG!=='1')throw Error('Explicit disposable PostgreSQL opt-in required.');
+if(process.env.PGHOST!=='127.0.0.1'||process.env.BITE_ALLOW_DISPOSABLE_PG!=='1')throw Error('Disposable loopback only');
+const database='bite_pro_payment_accounts';
+if(!/^bite_pro_[a-z0-9_]+$/.test(database))throw Error('Only a bite_pro_ disposable database name is allowed.');
+const quotedDatabase='"'+database.replace(/"/g,'""')+'"';
+async function connect(name=database){const c=new Client({database:name});await c.connect();return c;}
+async function main(){
+ const admin=await connect('postgres');await admin.query(`DROP DATABASE IF EXISTS ${quotedDatabase} WITH (FORCE)`);await admin.query(`CREATE DATABASE ${quotedDatabase}`);await admin.end();
+ const c=await connect();
+ try{
+  await c.query(fs.readFileSync(path.join(root,'scripts/owner_pro_operations_pg_fixture.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'supabase/migrations/20261130022055_owner_professional_operations.sql'),'utf8'));
+  await c.query(fs.readFileSync(path.join(root,'docs/sql/payment_accounts_v1.sql'),'utf8'));
+  const ids={owner:randomUUID(),manager:randomUUID(),cashier:randomUUID(),other:randomUUID(),p:randomUUID(),p2:randomUUID(),r:randomUUID(),r2:randomUUID()};
+  const dates=(await c.query("select (now()at time zone 'Asia/Kolkata')::date::text as day, ((now()at time zone 'Asia/Kolkata')::date-1)::text yesterday, (date_trunc('month',now()at time zone 'Asia/Kolkata')-interval '1 month')::date::text as month")).rows[0];
+  await c.query('insert into auth.users(id)select unnest($1::uuid[])',[[ids.owner,ids.manager,ids.cashier,ids.other]]);
+  await c.query("insert into restaurants(id,name,created_by)values($1,'Synthetic outlet A',$3),($2,'Synthetic outlet B',$4)",[ids.r,ids.r2,ids.owner,ids.other]);
+  const caps=['reporting','inventory','staff_management','expenses','restaurant_pos','restaurant_menu'];
+  await c.query("insert into bite_properties(id,business_id,name,business_type,capabilities)values($1,$1,'Synthetic property A','hybrid',$3),($2,$2,'Synthetic property B','hybrid',$3)",[ids.p,ids.p2,caps]);
+  await c.query('insert into bite_property_outlets values($1,$2),($3,$4)',[ids.p,ids.r,ids.p2,ids.r2]);
+  await c.query("insert into bite_property_members(property_id,user_id,role)values($1,$2,'owner'),($1,$3,'manager'),($1,$4,'cashier'),($5,$6,'owner')",[ids.p,ids.owner,ids.manager,ids.cashier,ids.p2,ids.other]);
+  await c.query("insert into restaurant_members(restaurant_id,user_id,role)values($1,$2,'owner'),($1,$3,'manager'),($1,$4,'staff'),($5,$6,'owner')",[ids.r,ids.owner,ids.manager,ids.cashier,ids.r2,ids.other]);
+  await c.query("insert into bite_property_staff_permissions(property_id,user_id,permissions,updated_by)values($1,$2,$3,$4),($1,$5,$6,$4)",[ids.p,ids.manager,['inventory','stock_entry','staff_management','staff_entry'],ids.owner,ids.cashier,['pos_entry','payment_entry','expense_entry']]);
+  const sign=async(client,user=ids.owner)=>{await client.query('reset role');await client.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);await client.query('set role authenticated');};
+  await sign(c);
+ const {p,r,owner,cashier,other}=ids;
+ const adminQuery=async(q,args=[])=>{await c.query('reset role');try{return(await c.query(q,args)).rows;}finally{await sign(c);}};
+ const act=async(action,data,request=randomUUID(),db=c)=>(await db.query('select public.bite_pa_manage_v1($1,$2,$3,$4) r',[p,request,action,data])).rows[0].r;
+ const read=async(mode='report',db=c)=>(await db.query('select public.bite_pa_read_v1($1,$2) r',[p,mode])).rows[0].r;
+ const account=async id=>(await read()).accounts.find(a=>a.id===id);
+ const deny=async(fn,msg)=>assert.rejects(fn,msg);
+ assert.deepEqual(await read('choices'),[]);
+ await deny(()=>act('add',{kind:'personal',label:'Staff'}),/business/);
+ const bank=(await act('add',{kind:'business',label:'Hotel QR'})).account;
+ const person=(await act('add',{kind:'personal',label:'Shift A'})).account;
+ const drawer=(await read()).accounts.find(a=>a.kind==='cash').id;
+ await deny(()=>act('add',{kind:'personal',label:'shift a'}),/duplicate/);
+ await deny(()=>act('default',{id:person}),/Invalid/);
+ await sign(c,cashier);assert.equal((await read('choices')).length,2);
+ await deny(()=>act('add',{kind:'personal',label:'Bad'}),/Owner only/);
+ await deny(()=>read(),/Owner only/);await deny(()=>c.query('select * from private.pa_links'),/permission denied/);
+ await sign(c,other);await deny(()=>read(),/Membership/);await sign(c);
+ console.log('PASS opt-in, membership, restricted selector, owner only, private tables');
+ const entry=randomUUID(),folio=randomUUID(),order=randomUUID();
+ await adminQuery("insert into public.orders(id,restaurant_id,order_code,channel,amount,created_by)values($1,$2,'EXAMPLE','POS - Takeaway',3200,$3)",[order,r,owner]);
+ // Synthetic receipt fixture uses the same context and source triggers as the RPC.
+ await adminQuery('begin');
+ await adminQuery("insert into private.pa_context values(pg_current_xact_id(),$1,$2,$3)",[p,owner,{online:person,Card:bank}]);
+ await adminQuery("insert into public.bite_folio_entries(id,property_id,folio_id,kind,category,description,amount,status,method,created_by) values($1,$2,$3,'advance','payment','Example',1500,'pending','UPI',$4)",[entry,p,folio,owner]);
+ await adminQuery("insert into public.restaurant_order_payments(restaurant_id,order_id,amount,payment_method,created_by) values($1,$2,1500,'UPI',$3),($1,$2,1200,'Cash',$3),($1,$2,500,'Card',$3)",[r,order,owner]);
+ await adminQuery('delete from private.pa_context');await adminQuery('commit');
+ assert.equal((await account(person)).pending,150000);assert.equal((await account(person)).balance,150000);
+ assert.equal((await account(drawer)).balance,120000);assert.equal((await account(bank)).balance,50000);
+ await adminQuery("update public.bite_folio_entries set status='confirmed' where id=$1",[entry]);
+ assert.equal((await account(person)).balance,300000);assert.equal((await read('alerts')).personal,2);
+ const key=randomUUID(),move={id:person,to:bank,paise:200000,memo:'Verified transfer'};
+ assert.deepEqual(await act('transfer',move,key),await act('transfer',move,key));
+ await deny(()=>act('transfer',{...move,paise:1},key),/conflict/);
+ await deny(()=>act('transfer',{...move,to:randomUUID(),paise:100}),/different/);
+ await deny(()=>act('transfer',move),/exceeds/);
+ for(const paise of [-1,0,0.01,'1e3'])await deny(()=>act('expense',{...move,paise}),/positive/);
+ assert.equal((await account(bank)).balance,250000);assert.equal((await account(person)).balance,100000);
+ const peer=await connect();try{
+  await sign(peer);const attempts=await Promise.allSettled([c,peer].map(db=>act('expense',{id:person,paise:60000,memo:'Vegetables'},randomUUID(),db)));
+  assert.equal(attempts.filter(x=>x.status==='fulfilled').length,1);
+ }finally{await peer.end();}
+ assert.equal((await account(person)).balance,40000);
+ const legs=await adminQuery("select kind,amount::int from public.bite_daily_book_entries where property_id=$1 order by kind",[p]);
+ assert.deepEqual(legs,[{kind:'expense',amount:600},{kind:'transfer_in',amount:2000},{kind:'transfer_out',amount:2000}]);
+ await deny(()=>adminQuery("delete from public.bite_daily_book_entries where property_id=$1",[p]),/immutable/);
+ console.log('PASS verified hotel + split POS, transfer, duplicate, invalid, concurrent expense and immutable legs');
+ await adminQuery("insert into public.restaurant_order_refunds(restaurant_id,order_id,refund_amount,reason,payment_method,created_by) values($1,$2,50,'Returned','UPI',$3)",[r,order,owner]);
+ const missing=(await read()).rows.find(x=>!x.account_id);
+ assert.equal(missing.cents,-5000);assert.equal((await read('alerts')).missing,1);
+ const assignment={id:person,entry:missing.entry,source:missing.source,memo:'Verified refund'};
+ await act('assign',assignment);await deny(()=>act('assign',assignment),/unassigned/);
+ assert.equal((await account(person)).balance,35000);
+ await act('transfer',{...move,to:drawer,paise:35000});await act('archive',{id:person});
+ assert.equal((await account(drawer)).balance,155000);assert.equal((await read('choices')).length,1);
+ assert.equal((await read()).audit.length,7);
+ const standby=(await act('add',{label:'Business B',kind:'business'})).account;
+ await act('default',{id:standby});assert.equal((await read('choices'))[0].id,standby);
+ await adminQuery("insert into private.owner_cash_closings(property_id,day,opening_cash,counted_cash,expected_cash,difference,note,source_hash,snapshot,created_by)values($1,private.owner_ops_business_day(now()),0,0,0,0,'test','test','{}',$2)",[p,owner]);
+ await deny(()=>act('transfer',{id:bank,to:drawer,memo:'Locked',paise:500}),/locked/);
+ assert.equal((await account(bank)).balance,250000);
+ console.log('PASS business default, closed day protected');
+ const cutoff=await adminQuery("select private.owner_ops_business_day('2026-12-10 10:59:59+05:30')::text a,private.owner_ops_business_day('2026-12-10 11:00+05:30')::text b");
+ assert.deepEqual(cutoff,[{a:'2026-12-09',b:'2026-12-10'}]);
+ console.log('PASS refund match, cash settlement, archive, audit, 11 AM IST');
+ }finally{await c.end();}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;});
