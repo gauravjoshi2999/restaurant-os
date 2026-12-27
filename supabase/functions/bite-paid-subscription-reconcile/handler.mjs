@@ -19,7 +19,7 @@ export function createReconciliationHandler({authorize,loadBatch,adapter,record,
     try{
      const scope={p_property:row.property_id,p_actor:row.owner_id,p_attempt:row.attempt_id};
      const evidence=await adapter.verify(row);
-     if(evidence.status==='verified'&&evidence.amount_paise===row.amount_paise&&evidence.currency===row.currency&&typeof evidence.provider_payment_id==='string'&&/^\d{1,32}$/.test(evidence.provider_payment_id)){
+     if(evidence.status==='verified'&&evidence.amount_paise===row.amount_paise&&evidence.currency===row.currency&&typeof evidence.provider_payment_id==='string'&&/^[1-9]\d{0,31}$/.test(evidence.provider_payment_id)){
       const r=await record({...scope,p_payment_id:evidence.provider_payment_id,p_amount_paise:row.amount_paise,p_currency:row.currency});
       if(!r.error&&r.data?.attempt_id===row.attempt_id)outcome='verified';
      }else if(evidence.status==='closed_unpaid'){
@@ -27,7 +27,9 @@ export function createReconciliationHandler({authorize,loadBatch,adapter,record,
       if(!r.error&&r.data===true)outcome='closed';
      }else if(evidence.status==='awaiting_payment')outcome='waiting';
     }catch{/* Transport errors, including missing provider orders, are not proof of nonpayment. */}
-    try{await observe({p_attempt:row.attempt_id,p_outcome:outcome});}catch{}
+    // Do not report success when the retry/backoff record was lost.
+    const observation=await observe({p_attempt:row.attempt_id,p_outcome:outcome});
+    if(!observation || observation.error) return reply(503,{error:'Reconciliation observation unavailable'});
     totals.checked++;totals[outcome]++;
    }
    return reply(200,{...totals,gateway_configured:true,sales_switch:readiness.sales_switch===true});
