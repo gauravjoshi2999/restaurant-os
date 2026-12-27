@@ -179,10 +179,12 @@ function dailyPanel(){
  const actions=A.btn(pendingOverview?T('लोड हो रहा है…','Loading…'):T('बाकी काम देखें','Check open tasks'),'priority-read',{},'ghost','refresh');
  const finance=dashboardLink('daily-book')&&A.can('finance')?A.deskLedger?.():null;
  const sources=[T('होटल','Hotel'),'POS',T('ऑनलाइन','Online')];
- const highest=finance?Math.max(1,...finance.totals.map(Math.abs)):1;
- const chart=finance?'<section><h2>'+T('आज की बिक्री','Sales overview')+'</h2><div class="desk-bars">'+finance.totals.map((n,i)=>
-  '<div><span>'+E(sources[i])+'</span><div class="desk-track"><i style="width:'+Math.min(100,Math.abs(n)*100/highest)+'%"></i></div><b>'+E(A.moneyPaise(n))+'</b></div>'
- ).join('')+'</div></section>':'';
+ const channels=A.s.mode==='hotel'?[0]:A.s.mode==='restaurant'?[1,2]:[0,1,2];
+ const highest=finance?Math.max(1,...channels.map(i=>Math.abs(finance.totals[i]))):1;
+ const chart=finance?'<section><h2>'+T('आज की बिक्री','Sales overview')+'</h2><div class="desk-bars">'+channels.map(i=>{
+  const n=finance.totals[i];
+  return '<div><span>'+E(sources[i])+'</span><div class="desk-track"><i style="width:'+Math.min(100,Math.abs(n)*100/highest)+'%"></i></div><b>'+E(A.moneyPaise(n))+'</b></div>';
+ }).join('')+'</div></section>':'';
  const attention=alerts?'<section><h2>'+T('ध्यान दें','Needs attention')+'</h2><div class="desk-notices">'+alerts+'</div></section>':'';
  return operationsHome(beds,finance)+
  (quick?'<div class="desk-shortcuts">'+quick+'</div>':'')+
