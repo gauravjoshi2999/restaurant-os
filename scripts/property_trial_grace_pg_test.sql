@@ -11,8 +11,9 @@ create temporary table grace_original_functions as
                  'private.bite_pc_eligible(uuid)'::regprocedure);
 \ir ../docs/sql/property_trial_grace_candidate.sql
 begin;
-do $test$
-declare k text; actor uuid; pid uuid; outlet uuid; room_id_v uuid; room2 uuid; guest uuid; booked jsonb; booked_id uuid; folio uuid; attempt uuid; bill uuid; base timestamptz:=statement_timestamp(); u jsonb; req uuid; booking jsonb; before_count integer;
+create temporary table grace_cases(kind text primary key,actor uuid,property_id uuid);
+do $fixture$
+declare k text; actor uuid; pid uuid;
 begin
  foreach k in array array['pending','approved'] loop
   actor:=gen_random_uuid();
@@ -20,7 +21,20 @@ begin
   perform set_config('request.jwt.claim.sub',actor::text,true);
   perform set_config('request.jwt.claim.role','authenticated',true);
   pid:=public.bite_start_owner_v1(actor,gen_random_uuid(),jsonb_build_object('name','Synthetic grace hotel','type','hybrid','owner','Synthetic','city','Test','address','Test address','phone','9000000000',
-   'rooms','[{"number":"101","type":"Double","adults":2,"children":1,"rate":1200},{"number":"102","type":"Double","adults":2,"children":1,"rate":1200}]'::jsonb,'menu','[{"name":"Tea","price":20,"diet":"veg"}]'::jsonb,'tables',0));
+    'rooms','[{"number":"101","type":"Double","adults":2,"children":1,"rate":1200},{"number":"102","type":"Double","adults":2,"children":1,"rate":1200}]'::jsonb,'menu','[{"name":"Tea","price":20,"diet":"veg"}]'::jsonb,'tables',0));
+  insert into grace_cases values(k,actor,pid);
+ end loop;
+end $fixture$;
+-- Registration intentionally links its outlet in a deferred trigger. Finish
+-- the canonical registration transaction's deferred constraints before testing.
+set constraints all immediate;
+do $test$
+declare c record; k text; actor uuid; pid uuid; outlet uuid; room_id_v uuid; room2 uuid; guest uuid; booked jsonb; booked_id uuid; folio uuid; attempt uuid; bill uuid; base timestamptz:=statement_timestamp(); u jsonb; req uuid; booking jsonb; before_count integer;
+begin
+ for c in select * from grace_cases order by kind loop
+  k:=c.kind;actor:=c.actor;pid:=c.property_id;
+  perform set_config('request.jwt.claim.sub',actor::text,true);
+  perform set_config('request.jwt.claim.role','authenticated',true);
   select restaurant_id into strict outlet from public.bite_property_outlets where property_id=pid;
   if k='approved' then
    perform set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
