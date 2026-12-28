@@ -7,6 +7,11 @@ import re
 import sys
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
+if __package__:
+    from .owner_policy_pages import PAGES, render
+else:
+    from owner_policy_pages import PAGES, render
+
 ROOT = Path(__file__).resolve().parents[1] / 'website/owner-entry'
 BASE = '48b1a645f00fb19575459ef544c5cf10043028b4735513a67047d29aeeb43cce'
 ORIGIN = 'https://biteos.pages.dev'
@@ -48,7 +53,7 @@ def build(src, revision, output):
     url = extract(r"const SUPABASE_URL='(https://wedbgpybbgsszcmffoha[.]supabase[.]co)';", desk)
     key = extract(r"const SUPABASE_KEY='(sb_publishable_[a-zA-Z0-9_-]+)';", desk)
     tag = extract(r'(<meta name="google-site-verification" content="[^"]+">)', files['index.html'].decode())
-    for name in ('style.css', 'owner.css', 'mark.svg', 'hotel.webp', 'desk.webp', 'app.js', 'start.js'):
+    for name in ('style.css', 'owner.css', 'policies.css', 'mark.svg', 'hotel.webp', 'desk.webp', 'app.js', 'start.js'):
         body = (ROOT / name).read_bytes()
         if name == 'start.js':
             body = body.replace(b'%%URL%%', url.encode()).replace(b'%%KEY%%', key.encode())
@@ -58,8 +63,9 @@ def build(src, revision, output):
         digest = hashlib.sha384(files[match[1]]).digest()
         return match[0] + ' integrity="sha384-' + base64.b64encode(digest).decode() + '"'
 
-    for name in ('index.html', 'start.html', 'privacy.html'):
-        page = (ROOT / name).read_text()
+    pages = {name: (ROOT / name).read_text(encoding='utf-8') for name in ('index.html', 'start.html')}
+    pages.update(render())
+    for name, page in pages.items():
         if name == 'index.html':
             page = page.replace('<title>', tag + '<title>', 1)
         files[name] = re.sub(r'(?:src|href)="/(owner-entry/[^"]+[.](?:js|css))"', sri, page).encode()
@@ -75,7 +81,8 @@ def build(src, revision, output):
             redirects += f'/{name}{suffix} {dest} 302\n'
     files['_redirects'] = redirects.encode() + files['_redirects']
     headers = files['_headers'].decode().split(ORIGIN, 1)[0]
-    for suffix in ('/', '/privacy', '/sitemap.xml'):
+    public_paths = ['/'] + ['/' + slug for slug in PAGES]
+    for suffix in public_paths + ['/sitemap.xml']:
         headers += ORIGIN + suffix + '\n  ! X-Robots-Tag\n'
     headers += ('/start\n  Content-Security-Policy: default-src \'self\'; base-uri \'none\'; '
                 "object-src 'none'; frame-ancestors 'none'; form-action 'none'; "
@@ -83,11 +90,14 @@ def build(src, revision, output):
                 f"connect-src {url}; img-src 'self' data:\n")
     files['_headers'] = headers.encode()
     robots = files['robots.txt'].decode().splitlines()
-    files['robots.txt'] = ('\n'.join(line for line in robots if not line.startswith('Allow: /restaurant-os/'))
-                          + '\nAllow: /owner-entry/\n').encode()
+    robots = [rule for rule in robots if not rule.startswith('Allow: /restaurant-os/')]
+    additions = ['Allow: /owner-entry/'] + ['Allow: ' + path + '$' for path in public_paths]
+    files['robots.txt'] = ('\n'.join(robots + [x for x in additions if x not in robots]) + '\n').encode()
+    urls = ''.join(f'  <url><loc>{ORIGIN}{path}</loc></url>\n' for path in public_paths)
     files['sitemap.xml'] = (
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
-        f'  <url><loc>{ORIGIN}/</loc></url>\n  <url><loc>{ORIGIN}/privacy</loc></url>\n</urlset>\n').encode()
+        + urls + '</urlset>\n').encode()
+    files['site-reference.txt'] = (ROOT / 'site-reference.txt').read_bytes()
     files['owner-entry/version.json'] = json.dumps({'entry': revision, 'dashboard': PREVIOUS},
                                                    sort_keys=True).encode()
     with ZipFile(output, 'x') as out:

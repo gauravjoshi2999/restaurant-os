@@ -145,3 +145,6 @@ button:disabled{cursor:wait}
 #main .heading{font-size:20px;font-weight:bold}
 #result{scroll-margin-top:25px}
 @media(max-width:390px){.choice label{padding-top:11px}}
+
+.policies{display:flex;align-items:center;justify-content:center;gap:0 15px;flex-wrap:wrap;margin-top:7px}
+.policies a{min-height:40px;color:#515c55;font-size:14px;text-decoration:underline;text-underline-offset:3px}
