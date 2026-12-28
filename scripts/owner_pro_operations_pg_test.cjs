@@ -38,6 +38,43 @@ async function main(){
   const ws=async(client=c,user=ids.owner)=>{await sign(client,user);return(await client.query('select public.owner_operations_workspace($1,$2,$3::date,$4::date,$4::date,$4::date,$5::date) result',[ids.p,ids.r,dates.month,dates.day,dates.month])).rows[0].result;};
   const reject=async(fn,pattern)=>{await assert.rejects(fn,pattern);};
   let workspace=await ws();assert.equal(workspace.version,1);assert.deepEqual(workspace.stock,[]);assert(workspace.rights.payroll);
+  // P125: compare a closed cancellation with an issued free invoice. The
+  // read projection may change, but the original daily closing proof may not.
+  {
+   const migration=fs.readFileSync(path.join(root,'supabase/migrations/20261227171500_owner_cancelled_reservation_reporting.sql'),'utf8');
+   await c.query('reset role');
+   const definition=async()=> (await c.query("select pg_get_functiondef('public.owner_operations_workspace(uuid,uuid,date,date,date,date,date)'::regprocedure) as src")).rows[0].src;
+   const beforeSql=await definition();
+   await c.query('begin');
+   await c.query('create table public.bite_stays(id uuid primary key,property_id uuid not null,status text not null)');
+   const cases=[['cancelled',null,null],['checked_out','FREE',{totals:{charges:0}}],['checked_out','POSITIVE',{totals:{charges:120}}],['checked_out',null,null],['cancelled','ISSUED',{totals:{charges:0}}],['cancelled',null,{totals:{charges:0}}]];
+   const folios=[];
+   for(const [status,number,snapshot] of cases){
+    const stay=randomUUID(),folio=randomUUID();folios.push(folio);
+    await c.query('insert into bite_stays values($1,$2,$3)',[stay,ids.p,status]);
+    await c.query("insert into bite_folios(id,property_id,stay_id,status,invoice_number,invoice_snapshot,settled_at) values($1,$2,$3,'settled',$4,$5::jsonb,($6::date+time '13:00') at time zone 'Asia/Kolkata')",[folio,ids.p,stay,number,snapshot,dates.day]);
+   }
+   const original=await ws();
+   assert.equal(original.ledger.filter(x=>x.kind==='sale'&&x.source==='hotel').length,6);
+   await c.query('reset role');await c.query(migration);
+   const revised=await ws(),cancelled=revised.ledger.filter(x=>x.kind==='cancelled-stay');
+   assert.deepEqual(cancelled.map(x=>x.ref),[folios[0]]);
+   assert.match(cancelled[0].description,/Cancelled reservation/);
+   assert.deepEqual(revised.cashSnapshots,original.cashSnapshots);
+   assert.ok(original.cashSnapshots[dates.day].sourceHash);
+   assert.deepEqual(revised.ledger.map(x=>x.id===cancelled[0].id?{...x,kind:'sale',description:'Final hotel bill'}:x),original.ledger);
+   const sales=revised.ledger.filter(x=>x.kind==='sale'&&x.source==='hotel');
+   assert.equal(sales.length,5);assert.equal(sales.reduce((n,x)=>n+x.amountPaise,0),12000);
+   assert(sales.some(x=>x.ref===folios[1]&&x.amountPaise===0));
+   const denied=await ws(c,ids.cashier);assert(!denied.rights.finance);assert(!denied.ledger?.length);
+   await c.query('reset role');await c.query('savepoint duplicate_report_patch');
+   await assert.rejects(c.query(migration),/anchor .* changed/);
+   await c.query('rollback to duplicate_report_patch');
+   await c.query(beforeSql);assert.equal(await definition(),beforeSql);
+   assert.deepEqual((await ws()).ledger,original.ledger);
+   await c.query('rollback');await sign(c);
+   console.log('PASS P125 unbilled cancellation separated, zero invoice kept, roles and closing proof unchanged, rollback verified');
+  }
   // Run the opening flow on a disposable transaction, leaving all existing fixture checks unchanged.
   const openingId=randomUUID(), openingRows=[{kind:'cash',label:'Cash drawer',amount:'1500.05'},{kind:'bank',label:'Synthetic bank A',amount:'8000.10'},{kind:'bank',label:'Synthetic bank B',amount:'0'}];
   const open=async(request=openingId,rows=openingRows,confirm=true,prop=ids.p,rest=ids.r)=>
