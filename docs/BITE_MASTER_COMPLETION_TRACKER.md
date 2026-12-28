@@ -1,4 +1,12 @@
 # Bite master completion tracker
+
+## 28 December 2026 — P138 pilot continuity and checkout review
+
+- Founder authorized a one-property, no-cost trial extension before the existing pilot ended. An atomic, expected-value-guarded maintenance transaction moved only the existing expiry from 28 December 2026 20:59:52 IST to 27 January 2027 20:59:52 IST. Start date, 15-room and 300-bill caps, historical usage (10 bills), and paid subscription state remained unchanged. Audit event and read-back verified; signed-in Owner Plans & usage independently displayed 27 January and 10/300. No paid term, payment, refund, new listing, or new trial. Review continuity before that new expiry; this is not a universal free-plan change.
+- Checkout candidate adds selected-room date/rent review using the existing owner/manager-authorized amendment quote, immutable room corrections and version gates. No automatic early credit or refund. Show pending receipts on the checkout screen; prevent submission while the canonical selected balance has pending receipts, credit or invalid totals. Receipt review retains existing payment verification permission, folio identity and server-side checks. Refresh the tender draft when the selected stay's authoritative version or totals change. Preserve food, tax, receipt, and group folio identity.
+- New isolated fixture exercises INR 3,120 before and INR 1,620 after a revised room charge projection, INR 500 pending receipt, exact folio isolation, explicit quote without a write, selected group blocking, draft reset after authoritative totals change, and revocation of permissions. Run `BITE_CHECKOUT_ONLY=1 node scripts/owner_pro_hotel.test.cjs`. Local new checks passed with zero live financial writes. Candidate still requires protected PR/Main checks, authenticated preview and release verification; no field checkout performed.
+- Existing P138 expired-stay checkout/invoice/export and role restrictions remain release gates. No quota bypass, recurring free extension, automatic subscription payment, cash closing or refund was introduced. Physical device and provider gates remain independent.
+
 ## 28 December 2026 — P134 Owner Home on slow connections
 
 - [#527](https://github.com/gauravjoshi2999/restaurant-os/pull/527) starts eligible Home reads without the 180 ms timer delay. Data Saver retains room and daily-book reads. The first available result can paint while the other read is pending. Navigation, property, permission and freshness checks still apply. No stored guest or account snapshot was added.
