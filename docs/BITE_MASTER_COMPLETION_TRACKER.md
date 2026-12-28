@@ -1,4 +1,10 @@
 # Bite master completion tracker
+## 28 December 2026 — P134 Owner Home on slow connections
+
+- [#527](https://github.com/gauravjoshi2999/restaurant-os/pull/527) starts eligible Home reads without the 180 ms timer delay. Data Saver retains room and daily-book reads. The first available result can paint while the other read is pending. Navigation, property, permission and freshness checks still apply. No stored guest or account snapshot was added.
+- [Candidate QA](https://github.com/gauravjoshi2999/restaurant-os/actions/runs/52219272833) on 07277fb1 passed 24 jobs including 710 route renders and 24 dialog checks. Mobile check-in changes the synthetic hotel capabilities and explicitly invalidates the previous read. Local checks covered delayed finance, Data Saver, reconnection, rapid return, in-flight reuse and denied finance.
+- Preview 3aff326e is Access-protected. Previous production 70a04d63. See the PR release record for updated branch and main checks and deployment verification. Real device timing and signed-in property reproduction remain separate from synthetic evidence. No database or financial activation.
+
 ## 27 December 2026 — P125 cancelled reservations in reporting
 
 - An unbilled cancellation closed with a zero balance can appear as a final sale in the operations workspace. The source amount is zero. Reporting must distinguish this case from a valid invoice for zero.

@@ -160,7 +160,11 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         root.clearInterval?.(orderPoll);
         orderPoll=null;
         if(['orders','order-detail','hotel','housekeeping','room-service','home','notifications'].includes(id)&&this.allowed(id)){
-          orderPoll=root.setInterval?.(()=>void this.refreshOpenOrderQueue(),30000);
+          orderPoll=root.setInterval?.(()=>{
+            if(this.view==='home'&&this.resumeOverview){
+              if(realDocument?.visibilityState!=='hidden'&&root.navigator?.onLine!==false)this.resumeOverview();
+            }else void this.refreshOpenOrderQueue();
+          },30000);
         }
         const method=options.replace?'replaceState':'pushState';
         try{root.history[method]({biteOwnerProfessional:true,id,params},'','#owner/'+id);}catch{}
@@ -237,7 +241,13 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
       async preloadRoute(id){
         if(this._destroyed||this.busy||this.modalOptions||this.view!=='home'||!this.routes[id]||!this.allowed(id)||root.navigator?.onLine===false)return false;
         const scope=this.scope(),name=this.routes[id].module;
-        if(resources.get(name)?.promise)return false;
+        // Join an identical read on a fast return to Home. Never queue a
+        // speculative load behind another view's different request.
+        const resource=resources.get(name);
+        if(resource?.promise){
+          const key=scope.key+':'+readKey(resource,{view:id,params:{}});
+          if(resource.promiseKey!==key||resource.promiseRevision!==(resource.readRevision||0))return false;
+        }
         try{await this.loadModule(name,false,{view:id,params:{}});return this.current(scope);}catch(error){return false;}
       },
       invalidate(...names){for(const name of names.flat()){invalid.add(name);const resource=resources.get(name);if(resource)resource.readRevision=(resource.readRevision||0)+1;}},
@@ -381,6 +391,7 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
         const dialog=shadow.getElementById('dialog'),opener=this._modalOpener;
         if(dialog?.open)dialog.close();if(dialog)dialog.innerHTML='';this.modalOptions=null;this._confirm=null;this._modalScope=null;this._modalSequence++;
         if(opener?.isConnected)opener.focus();
+        if(!force&&this.view==='home')this.resumeOverview?.();
       },
       confirm(options){
         const scope=this.scope(),required=this.routes[this.view]?.permission;
@@ -530,7 +541,10 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     },250);
   }
   root.addEventListener?.('bite:order-queue-changed',scheduleQueueRead);
-  root.addEventListener?.('online',scheduleQueueRead);
+  root.addEventListener?.('online',()=>{
+    if(app?.view==='home'&&app.resumeOverview)app.resumeOverview();
+    else scheduleQueueRead();
+  });
   realDocument?.addEventListener?.('visibilitychange',()=>{if(realDocument.visibilityState==='visible')scheduleQueueRead();});
   root.BiteOwnerProfessional=api;
   root.addEventListener?.('popstate',event=>{if(app&&event.state?.biteOwnerProfessional)void app.go(event.state.id,event.state.params||{},{replace:true});});

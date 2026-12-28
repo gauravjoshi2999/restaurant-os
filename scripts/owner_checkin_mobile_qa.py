@@ -10,6 +10,8 @@ def check_mobile_checkin(browser, base):
             page.evaluate("""async () => {
                 const {app,hotel,rpcFixtures}=qaOwner;
                 hotel.named_checkin_receipts=true;
+                // Home may already have read the unmodified synthetic workspace.
+                app.invalidate("hotel");
                 rpcFixtures.bite_owner_pro_hotel_quote={total:10000,hash:'synthetic'};
                 await app.go('checkin');
             }""")

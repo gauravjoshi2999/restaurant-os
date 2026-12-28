@@ -455,3 +455,13 @@ test('P102 confirmed food result and definite rejection survive local retry clea
   assert.equal(submits,1);
  }
 });
+test('Home joins a matching workspace read without starting another request',async()=>{
+ let release,reads=0;
+ const pending=new Promise(resolve=>release=resolve);
+ const {app}=setup(context=>context.BiteOwnerProfessional.register('restaurant',A=>{
+  A.route('orders',{permission:'pos'},()=>'<div>Orders</div>');
+  return {readKey:()=>['orders'],load:async()=>{reads++;await pending;}};
+ }));
+ const first=app.preloadRoute('orders'),second=app.preloadRoute('orders');
+ release();assert.deepEqual(await Promise.all([first,second]),[true,true]);assert.equal(reads,1);
+});
