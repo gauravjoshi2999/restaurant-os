@@ -4,6 +4,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from hashlib import sha256, sha384
 from base64 import b64encode
 import sys, json, re
+from check_owner_release_assets import verify_mapping
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = '98ee6141c1bbc7c5ae1a959fe65624c67eee16795f48f4ec0dea54ef5123d2d0'
@@ -86,6 +87,7 @@ def assemble(base, revision):
             key = target.lstrip('/') if target.startswith('/') else str(Path(path).parent/target)
             if key not in files or ('integrity="'+integrity(files[key])+'"') not in tag:
                 raise ValueError('Integrity check failed for '+key)
+    verify_mapping(files)
     return files
 
 
