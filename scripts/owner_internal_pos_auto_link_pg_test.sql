@@ -203,3 +203,5 @@ rollback;
 select 'Internal POS: scoped existing/new attachment, no application or unverified/rejected backfill, owner context, public denial, trial and paid quota, cross-tenant and anonymous denial, suspension, ACL, original trigger identity, additive channel and outlet update guards passed' result;
 
 \ir owner_onboarding_precheck_pg_test.sql
+
+\ir property_trial_grace_pg_test.sql

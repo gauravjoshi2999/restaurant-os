@@ -19,15 +19,29 @@
   if(data?.status==='not_enrolled')return {status:data.status};
   if(!['trial','expired'].includes(data?.status)||typeof data.ends_at!=='string'||!Number.isFinite(Date.parse(data.ends_at))||
    !['pos_bills_used','pos_bill_limit','pos_bills_remaining','active_rooms','room_limit'].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0))throw Error('Trial usage unavailable');
+  if(Object.hasOwn(data,'entitlement_status')){
+   if(!['trial','grace','paid','locked'].includes(data.entitlement_status)||
+      typeof data.grace_active!=='boolean'||typeof data.new_operations_allowed!=='boolean'||
+      typeof data.grace_ends_at!=='string'||Date.parse(data.grace_ends_at)-Date.parse(data.ends_at)!==7*86400000||
+      data.grace_active!==(data.entitlement_status==='grace')||
+      data.new_operations_allowed!==(data.entitlement_status!=='locked'))throw Error('Trial entitlement unavailable');
+  }
   return data;
+ }
+ function graceActive(data,now=Date.now()){
+  return data?.entitlement_status==='grace'&&data.grace_active===true&&
+   now>=Date.parse(data.ends_at)&&now<Date.parse(data.grace_ends_at);
  }
  function trialNotices(data,property,now=Date.now()){
   if(!property||!data||!['trial','expired'].includes(data.status))return [];
   const days=Math.ceil((Date.parse(data.ends_at)-now)/86400000);
   const alerts=[];
-  if(data.status==='expired'||days<=0)alerts.push({id:'subscription:expiry',kind:'subscription',title:'Trial ended',subtitle:property.name,tab:'plans'});
+  if(data.entitlement_status==='paid')return alerts;
+  const grace=graceActive(data,now);
+  if(grace)alerts.push({id:'subscription:expiry',kind:'subscription',title:'Grace period: '+Math.ceil((Date.parse(data.grace_ends_at)-now)/86400000)+' days left',subtitle:property.name,tab:'plans'});
+  else if(data.status==='expired'||days<=0||data.entitlement_status==='locked')alerts.push({id:'subscription:expiry',kind:'subscription',title:'Trial ended',subtitle:property.name,tab:'plans'});
   else if(days<=7)alerts.push({id:'subscription:expiry',kind:'subscription',title:'Trial ends in '+days+' '+(days===1?'day':'days'),subtitle:property.name,tab:'plans'});
-  if(data.status==='trial'&&days>0&&property.business_type!=='hotel'&&data.pos_bills_remaining<=50){
+  if((grace||(data.status==='trial'&&days>0))&&data.entitlement_status!=='locked'&&property.business_type!=='hotel'&&data.pos_bills_remaining<=50){
    const count=data.pos_bills_remaining;
    alerts.push({id:'subscription:usage',kind:'subscription',title:count===0?'Trial POS bill allowance used':count+' POS '+(count===1?'bill':'bills')+' left',subtitle:property.name,tab:'usage'});
   }
@@ -145,10 +159,12 @@
    else{
     const days=Math.max(1,Math.ceil((Date.parse(data.ends_at)-Date.now())/86400000));
     const expired=data.status==='expired'||Date.parse(data.ends_at)<=Date.now();
-    detail='<section class="bs-usage"><h3>30-day trial</h3><strong>'+(expired?'Trial ended':days+' '+(days===1?'day':'days')+' left')+'</strong><p>'+(expired?'Trial ended ':'Trial ends ')+dateFormat.format(new Date(data.ends_at))+' IST.</p><dl>'+
+    const grace=graceActive(data),locked=data.entitlement_status==='locked'||(data.entitlement_status==='grace'&&!grace);
+    detail='<section class="bs-usage"><h3>30-day trial</h3><strong>'+(grace?'Grace period':data.entitlement_status==='paid'?'Active paid plan':expired||locked?'Trial ended':days+' '+(days===1?'day':'days')+' left')+'</strong><p>'+(expired?'Trial ended ':'Trial ends ')+dateFormat.format(new Date(data.ends_at))+' IST.</p>'+
+     (grace?'<p>Grace ends '+dateFormat.format(new Date(data.grace_ends_at))+' IST. New bookings and eligible POS bills can continue until then.</p>':locked?'<p>Active plan required for new bookings and POS bills. Existing reservations, checkout, bills and authorized reports remain available.</p>':'')+'<dl>'+
      (property.business_type==='hotel'?'':metric('POS bills',data.pos_bills_used,data.pos_bill_limit))+
      (property.business_type==='restaurant'?'':metric('Active rooms',data.active_rooms,data.room_limit))+'</dl>'+
-     (!expired&&property.business_type!=='hotel'?'<p>'+format.format(data.pos_bills_remaining)+' POS bills left</p>':'')+'</section>';
+     ((grace||!expired)&&!locked&&data.entitlement_status!=='paid'&&property.business_type!=='hotel'?'<p>'+format.format(data.pos_bills_remaining)+' POS bills left</p>':'')+'</section>';
    }
   }
   return detail+'<button class="bs-primary" type="button" data-sub-tab="plans">View plans</button><button type="button" data-sub-tab="history">Billing history</button>';
@@ -489,7 +505,7 @@
   doc().addEventListener('keydown',e=>{if(menu&&e.key==='Escape'){const anchor=menu._focus;closeMenu();anchor.focus();}});
   root.addEventListener('resize',paintHome);
  }
- const api={init,clear,propertyMenu,paintHome,notices,open,normalize,trialNotices,normalizeCatalog,paidOffers};
+ const api={init,clear,propertyMenu,paintHome,notices,open,normalize,graceActive,trialNotices,normalizeCatalog,paidOffers};
  if(typeof module==='object'&&module.exports)module.exports=api;
  else root.BiteOwnerSubscription=api;
 })(typeof window!=='undefined'?window:globalThis);
