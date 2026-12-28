@@ -2,6 +2,8 @@
 from pathlib import Path
 from html import escape
 import re
+import hashlib
+import base64
 import xml.etree.ElementTree as ET
 
 ORIGIN = 'https://biteos.pages.dev'
@@ -16,6 +18,12 @@ FRAGMENTS = Path(__file__).resolve().parents[1] / 'website/sales/policies'
 MARKER = '<a href="/privacy">Privacy &amp; legal</a>'
 POLICY_LINKS = ''.join(f'<a href="/{key}/">{escape(title)}</a>' for key, (title, _) in POLICIES.items())
 
+def policy_asset():
+    data = (FRAGMENTS / 'styles.css').read_bytes()
+    path = 'owner-entry/policies-' + hashlib.sha256(data).hexdigest()[:20] + '.css'
+    integrity = 'sha384-' + base64.b64encode(hashlib.sha384(data).digest()).decode()
+    return path, data, integrity
+
 def add_policy_pages(files):
     """Return an additive overlay only; reject an unexpected or already-patched entry."""
     out = dict(files)
@@ -29,6 +37,10 @@ def add_policy_pages(files):
     head = re.search(r'<head>[\s\S]*?</head>', home).group(0)
     footer = re.search(r'<footer\b[\s\S]*?</footer>', home).group(0)
     head = re.sub(r'<script\b[^>]*>[\s\S]*?</script>', '', head, flags=re.I)
+    style_path, style_data, integrity = policy_asset()
+    if style_path in out: raise ValueError('Existing policy style asset')
+    out[style_path] = style_data
+    head = head.replace('</head>', f'<link rel="stylesheet" href="/{style_path}" integrity="{integrity}"></head>')
     for slug, (title, description) in POLICIES.items():
         path = f'{slug}/index.html'
         if path in out or f'{slug}.html' in out or slug in out:
@@ -42,7 +54,7 @@ def add_policy_pages(files):
         if n != 1: raise ValueError('Missing description')
         page_head, n = re.subn(r'rel="canonical" href="[^"]*"', f'rel="canonical" href="{ORIGIN}/{slug}/"', page_head, count=1)
         if n != 1: raise ValueError('Missing canonical')
-        out[path] = ('<!doctype html><html lang="en">' + page_head + '<body><header><div class="wrap"><a class="brand" href="/">BITE · Eat. Repeat.</a></div></header><main id="top"><section class="wrap section"><a href="/">Back to BITE</a><article class="sales-card"><h1>' + escape(title) + '</h1>' + fragment + '</article></section></main>' + footer + '</body></html>').encode()
+        out[path] = ('<!doctype html><html lang="en">' + page_head + '<body class="sales-policy-page"><header><div class="wrap"><a class="brand" href="/">BITE · Eat. Repeat.</a></div></header><main id="top"><section class="wrap section"><a href="/">Back to BITE</a><article class="sales-card"><h1>' + escape(title) + '</h1>' + fragment + '</article></section></main>' + footer + '</body></html>').encode()
     ns = '{http://www.sitemaps.org/schemas/sitemap/0.9}'
     root = ET.fromstring(out['sitemap.xml'])
     if root.tag != ns + 'urlset': raise ValueError('Unexpected sitemap')

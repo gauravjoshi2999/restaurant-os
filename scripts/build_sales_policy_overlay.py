@@ -6,7 +6,7 @@ import json
 import re
 import sys
 
-from sales_policy_pages import POLICIES, SALES_ROUTES, add_policy_pages, policy_headers
+from sales_policy_pages import POLICIES, SALES_ROUTES, add_policy_pages, policy_headers, policy_asset
 
 def overlay(base, expected_sha256, entry_revision, dest):
     if not re.fullmatch(r'[a-f0-9]{64}', expected_sha256) or hashlib.sha256(Path(base).read_bytes()).hexdigest() != expected_sha256:
@@ -33,7 +33,7 @@ def overlay(base, expected_sha256, entry_revision, dest):
     version['entry'] = entry_revision
     files['owner-entry/version.json'] = json.dumps(version,sort_keys=True).encode()
     allowed = {f'{s}/index.html' if s else 'index.html' for s in SALES_ROUTES}|{'_headers','sitemap.xml','owner-entry/version.json'}
-    new = {f'{s}/index.html' for s in POLICIES}
+    new = {f'{s}/index.html' for s in POLICIES}|{policy_asset()[0]}
     if set(files)-set(original) != new or set(original)-set(files):
         raise ValueError('Unexpected overlay entries')
     if any(files[n]!=original[n] for n in original if n not in allowed):

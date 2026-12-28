@@ -6,7 +6,7 @@ import hashlib
 import json
 import unittest
 
-from sales_policy_pages import add_policy_pages, policy_headers, POLICIES, SALES_ROUTES
+from sales_policy_pages import add_policy_pages, policy_headers, POLICIES, SALES_ROUTES, policy_asset
 from build_sales_website import make, WEB, ROOT
 from build_sales_policy_overlay import overlay
 import ast
@@ -36,7 +36,7 @@ class Policies(unittest.TestCase):
         cls.files=original_fixture()
     def test_overlay_only_policy_and_footer(self):
         result=add_policy_pages(self.files)
-        self.assertEqual(set(result)-set(self.files),{f'{s}/index.html' for s in POLICIES})
+        self.assertEqual(set(result)-set(self.files),{f'{s}/index.html' for s in POLICIES}|{policy_asset()[0]})
         self.assertEqual(result['restaurant-os/index.html'],self.files['restaurant-os/index.html'])
         for s in SALES_ROUTES:
             body=result[f'{s}/index.html' if s else 'index.html']
@@ -45,6 +45,8 @@ class Policies(unittest.TestCase):
             page=result[k+'/index.html'].lower()
             self.assertNotIn(b'<script',page)
             self.assertNotIn(b'<form',page)
+            self.assertIn(b'sales-policy-page',page)
+            self.assertIn(policy_asset()[0].encode(),page)
             self.assertIn(f'https://biteos.pages.dev/{k}/'.encode(),page)
     def test_duplicate_rejected(self):
         with self.assertRaises(ValueError):add_policy_pages(add_policy_pages(self.files))
