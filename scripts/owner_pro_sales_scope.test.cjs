@@ -94,3 +94,17 @@ test('A late Home result cannot repaint another property or block a new visit',a
   assert.ok(paint.length);paint.length=0;A.current=()=>false;
   pending.resolve();await settle();assert.equal(paint.length,0);
 });
+test('Late housekeeping and legacy summary events queue one trailing Home read',async()=>{
+  const {A,timers,calls,ready}=overview();
+  const first=deferred(),read=A.preloadRoute;
+  A.preloadRoute=async id=>{calls.push('old:'+id);await first.promise;return true;};
+  A.afterOverview();timers.shift()();
+  A.resumeOverview();A.resumeOverview();
+  assert.equal(timers.length,0);
+  first.resolve();await settle();
+  assert.equal(timers.length,1);
+  ready.add('daily-book');A.preloadRoute=read;
+  timers.shift()();await settle();
+  assert.deepEqual(calls,['old:hotel','old:daily-book','hotel']);
+  assert.equal(timers.length,0);
+});
