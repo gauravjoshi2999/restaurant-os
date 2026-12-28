@@ -8,7 +8,7 @@ from subprocess import run
 from playwright.sync_api import sync_playwright
 from build_sales_website import preview
 import sys
-PAGES=['/','/hotel-management/','/restaurant-pos/','/hotel-restaurant/','/smart-room/','/pricing/','/demo/','/about/','/help/','/contact/','/apps/','/features/']
+PAGES=['/','/hotel-management/','/restaurant-pos/','/hotel-restaurant/','/smart-room/','/pricing/','/demo/','/about/','/help/','/contact/','/apps/','/features/','/terms/','/refunds/','/subscription/','/support/']
 with TemporaryDirectory() as tmp:
  preview(tmp)
  run([sys.executable,str(Path(__file__).with_name('check_sales_website.py')),tmp],check=True)
@@ -57,3 +57,7 @@ with TemporaryDirectory() as tmp:
 
 from owner_pos_notice_browser import check as check_pos_notice
 check_pos_notice()
+
+# New static policy checks also run on the actual CI browser.
+for name in ('sales_policy_test.py','sales_policy_browser.py'):
+ run([sys.executable,str(Path(__file__).with_name(name))],check=True)

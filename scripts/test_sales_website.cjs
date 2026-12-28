@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({...(process.env.CHROMIUM_PATH?{executablePath:process.env.CHROMIUM_PATH}:{}),args:['--no-sandbox']});
  const base=process.env.BITE_SALES_URL||'http://127.0.0.1:8765';
- const paths=['/','/hotel-management/','/restaurant-pos/','/hotel-restaurant/','/smart-room/','/pricing/','/demo/','/about/','/help/','/contact/','/apps/','/features/'];
+ const paths=['/','/hotel-management/','/restaurant-pos/','/hotel-restaurant/','/smart-room/','/pricing/','/demo/','/about/','/help/','/contact/','/apps/','/features/','/terms/','/refunds/','/subscription/','/support/'];
  let checks=0;
  for(const width of [320,360,390,430,768,1366]){
   const page=await browser.newPage({viewport:{width,height:900}});
