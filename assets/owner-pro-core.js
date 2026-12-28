@@ -528,7 +528,13 @@ csv(rows){return '\ufeff'+rows.map(r=>r.map(v=>{let s=String(v??'');if(/^[\t\r\n
     await mounted.go(mounted.routes[id]?id:'home',{}, {replace:true,onRender:()=>{if(app===mounted&&request===syncRequest&&signature(ctx)===scopeKey)options.onRender?.();}});return app===mounted&&signature(ctx)===scopeKey;
   }
   function clear(increment=true){clearRolloutNotice();if(increment)syncRequest++;generation++;app?.destroy();app=null;host?.remove();host=null;realDocument?.body.classList.remove('bite-owner-professional');const main=realDocument?.getElementById('mainApp');if(main)delete main.dataset.ownerProfessional;}
-  const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},preloadPOS(){const target=app;if(!target||target.view!=='home'||!target.allowed('new-bill'))return;const scope=target.scope();const run=()=>{if(app===target&&target.current(scope)&&target.view==='home'&&realDocument?.visibilityState!=='hidden')void target.preloadRoute('new-bill');};if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:1500});else root.setTimeout(run,250);},refresh(){if(app)app.invalidate('hotel','restaurant','operations','shell');},getApp(){return app;}};
+  const api={register(name,factory){if(factories.has(name))throw Error('Duplicate Owner module '+name);factories.set(name,factory);},init(context){ctx=context;},sync,clear,active(){return !!app;},busy(){return !!app?.busy;},hasDialog(){return !!app?.modalOptions;},navigate(id,params){return app?.go(legacyRoutes[id]||id,params);},preloadPOS(){const target=app;if(!target||target.view!=='home'||!target.allowed('new-bill'))return;const scope=target.scope();const run=()=>{if(app===target&&target.current(scope)&&target.view==='home'&&realDocument?.visibilityState!=='hidden')void target.preloadRoute('new-bill');};if(typeof root.requestIdleCallback==='function')root.requestIdleCallback(run,{timeout:1500});else root.setTimeout(run,250);},refresh(){
+    if(!app)return;
+    app.invalidate('hotel','restaurant','operations','shell');
+    // Legacy housekeeping and workspace reads can finish after Professional
+    // starts. Their event invalidates the revision of those in-flight reads.
+    if(app.view==='home'&&app.current(app.scope()))app.resumeOverview?.();
+  },getApp(){return app;}};
   // The open professional queue has its own projection. Refresh it from canonical
   // records even when the Android notification or a Realtime event was missed.
   let orderRefreshTimer;

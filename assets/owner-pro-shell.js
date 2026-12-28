@@ -86,18 +86,27 @@ async function loadOverview(explicit=false,automatic=false){
    if(current()&&reads.length>1)A.refresh();
   }));
   for(const id of reads.filter(id=>!primary.includes(id))){
-   if(!current())break;
+   if(!current()||marker.resume)break;
    if(!A.reviewReady(id))await A.preloadRoute(id);
   }
  }finally{
   if(pendingOverview===marker)pendingOverview=null;
-  if(current())A.refresh();
+  if(current()){
+   if(marker.resume)queued=-1;
+   A.refresh();
+  }
  }
 }
 A.on('priority-read',()=>loadOverview(true));
 A.on('overview-retry',()=>loadOverview());
 A.resumeOverview=()=>{
- if(!onHome())return;
+ if(!onHome()||!A.current(A.scope()))return;
+ // Do not consume a refresh while the invalidated batch still owns Home.
+ // One trailing pass reads only the workspaces which are still missing.
+ if(pendingOverview&&pendingOverview.seq===A._navigationSequence){
+  pendingOverview.resume=true;
+  return;
+ }
  queued=-1;
  A.refresh();
 };
