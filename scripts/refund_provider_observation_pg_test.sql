@@ -100,7 +100,9 @@ alter table public.bite_refund_jobs add attempts integer default 0;
 create table private.bite_refund_no_reissue_v1(order_id uuid primary key);
 create table public.bite_owner_refund_requests(order_id uuid,status text);
 create table public.restaurant_order_refunds(order_id uuid);
+create table public.restaurant_payout_profiles(restaurant_id uuid primary key,approval_status text);
 create table public.restaurant_settlements(
+ amount_paid numeric default 0,paid_at timestamptz,provider_reference text,
  id uuid primary key default gen_random_uuid(),restaurant_id uuid,period_start date,period_end date,
  currency text default 'INR',gross_order_value numeric,commission_total numeric,
  provider_fees_actual numeric,refunds_actual numeric,other_adjustments numeric default 0,net_payable numeric,status text,created_by uuid);
@@ -109,6 +111,7 @@ create table public.restaurant_settlement_items(
 \ir ../supabase/weekly_settlement_drafts.sql
 begin;
 \ir ../supabase/merchant_settlement_review_guard_v1.sql
+\ir ../supabase/merchant_payout_profile_guard_v1.sql
 do $$
 declare
  a uuid:='10000000-0000-0000-0000-000000000001';
@@ -117,7 +120,7 @@ declare
  sid uuid; st text;
 begin
  if exists(select from pg_proc p where p.pronamespace='private'::regnamespace
-   and p.proname like 'bite%merchant%' and (has_function_privilege('authenticated',p.oid,'execute')
+   and (p.proname like 'bite%merchant%' or p.proname='bite_payout_approval_required_v1') and (has_function_privilege('authenticated',p.oid,'execute')
    or has_function_privilege('anon',p.oid,'execute') or has_function_privilege('service_role',p.oid,'execute')))
  then raise exception 'A trigger helper was exposed';end if;
  begin
@@ -179,11 +182,60 @@ begin
  sid:=public.create_weekly_settlement_draft(shop,'2022-02-01','2022-02-07');
  if not exists(select from public.restaurant_settlements where id=sid and net_payable=47)
  then raise exception 'Valid weekly draft failed';end if;
+ -- A different restaurant's approval must never count for this draft.
+ insert into public.restaurant_payout_profiles values('20000000-0000-0000-0000-000000000002','Approved');
+ foreach st in array array['missing','Pending','Rejected'] loop
+  if st<>'missing' then
+   insert into public.restaurant_payout_profiles values(shop,st)
+    on conflict(restaurant_id) do update set approval_status=excluded.approval_status;
+  end if;
+  begin
+   update public.restaurant_settlements set status='pending' where id=sid;
+   raise exception 'Unapproved payout destination accepted';
+  exception when check_violation then
+   if sqlerrm not like 'An approved restaurant%' then raise;end if;
+  end;
+ end loop;
+ update public.restaurant_payout_profiles set approval_status='Approved' where restaurant_id=shop;
+ begin
+  update public.restaurant_settlements set amount_paid=47 where id=sid;
+  raise exception 'Payment amount set without release';
+ exception when check_violation then null; end;
+ begin
+  update public.restaurant_settlements set restaurant_id='20000000-0000-0000-0000-000000000002' where id=sid;
+  raise exception 'Draft moved to another restaurant';
+ exception when check_violation then null; end;
  begin
   update public.restaurant_settlements set status='pending',net_payable=net_payable+1 where id=sid;
   raise exception 'Incorrect draft total was accepted';
  exception when check_violation then null; end;
  update public.restaurant_settlements set status='pending' where id=sid;
+ update public.restaurant_payout_profiles set approval_status='Rejected' where restaurant_id=shop;
+ begin
+  update public.restaurant_settlements set status='processing' where id=sid;
+  raise exception 'Revoked profile accepted';
+ exception when check_violation then
+  if sqlerrm not like 'An approved restaurant%' then raise;end if;
+ end;
+ update public.restaurant_payout_profiles set approval_status='Approved' where restaurant_id=shop;
+ begin
+  update public.restaurant_settlements set status='processing' where id=sid;
+  begin
+   update public.restaurant_settlements set status='paid',amount_paid=46,provider_reference='fixture',paid_at=now() where id=sid;
+   raise exception 'Wrong transfer amount accepted';
+  exception when check_violation then null; end;
+  begin
+   update public.restaurant_settlements set status='paid',amount_paid=47,provider_reference=' ',paid_at=now() where id=sid;
+   raise exception 'Missing transfer reference accepted';
+  exception when check_violation then null; end;
+  update public.restaurant_settlements set status='paid',amount_paid=47,provider_reference='fixture',paid_at=now() where id=sid;
+  if not found then raise exception 'Valid synthetic release missing';end if;
+  begin
+   update public.restaurant_settlements set provider_reference='other' where id=sid;
+   raise exception 'Paid transfer reference overwritten';
+  exception when check_violation then null; end;
+  raise exception sqlstate 'QA001' using message='Undo synthetic release';
+ exception when sqlstate 'QA001' then null; end;
  update public.bite_refund_jobs set status='approved' where order_id=b;
  begin
   update public.restaurant_settlements set status='processing' where id=sid;
