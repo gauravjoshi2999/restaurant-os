@@ -4,6 +4,7 @@ from pathlib import Path
 from zipfile import ZipFile,ZipInfo,ZIP_DEFLATED
 from hashlib import sha256
 from build_owner_professional import DESK,integrity,substitute
+from check_owner_release_assets import verify_mapping
 
 BASE='6ea29c7141584b275b6bc429987500485540acd761a532392e9ded0f13ebcb9c'
 PREVIOUS='c91d92727df8e6698b516cde4ade10831c7c00e6'
@@ -31,6 +32,7 @@ def build(base,revision,output):
     version=json.loads(files['owner-entry/version.json'])
     version['dashboard']=revision
     files['owner-entry/version.json']=json.dumps(version,sort_keys=True).encode()
+    verify_mapping(files)
     with ZipFile(output,'x') as out:
         for key,body in sorted(files.items()):
             out.writestr(ZipInfo(key,(2026,12,26,0,0,0)),body,compress_type=ZIP_DEFLATED)
