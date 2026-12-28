@@ -16,7 +16,7 @@ function setup(options={}){
   if(name==='bite_owner_professional_preferences')return {version:1,revision:1,housekeeping:false,preferences:{city:'Synthetic city',contactEmail:'owner@example.invalid'}};
   if(name==='bite_hotel_workspace')return {members:[]};
   if(name==='bite_owner_subscription_catalog')return {version:1,offers};
-  if(name==='bite_property_trial_usage')return {status:'not_enrolled'};
+  if(name==='bite_property_trial_usage')return options.trialUsage||{status:'not_enrolled'};
   if(name==='bite_owner_delivery_zone_command')return {id:args.p_zone||'created-zone',replayed:false};
   if(name==='bite_owner_subscription_history')return {version:1,receipts:[],usage:[],receipt_count:0,usage_count:0};
   if(name==='bite_create_owner_support_ticket'){const now=stamp();tables.owner_support_tickets.push({id:args.p_request,property_id:args.p_property,restaurant_id:args.p_restaurant,owner_id:scope.userId,category:args.p_category,subject:args.p_subject,message:args.p_message,status:'Open',admin_response:null,created_at:now,updated_at:now});return {id:args.p_request,status:'Open',updated_at:now};}
@@ -108,4 +108,21 @@ test('P131 support screenshots require explicit privacy review before creating a
  const t=x.tables.owner_support_tickets[0];await x.resource.load(x.scope);await x.A.actions['ticket-open']({id:t.id});assert.match(x.getModal().body,/Do not include guest IDs/);
  await assert.rejects(()=>x.A.forms['ticket-reply']({reply:'Synthetic update'},form),/Confirm that private information/);assert.equal(x.calls.upload.length,1);assert.equal(x.tables.owner_support_messages.length,0);
  await x.A.forms['ticket-reply']({reply:'Text-only synthetic update'},emptyForm);assert.equal(x.tables.owner_support_messages.length,1);assert.equal(x.calls.upload.length,1);
+});
+
+test('Grace policy presents server-verified window, does not invent grace or permit new payments',async()=>{
+ const now=Date.now(),end=new Date(now-86400000).toISOString(),grace=new Date(now+6*86400000).toISOString();
+ const usage={status:'expired',ends_at:end,grace_ends_at:grace,grace_active:true,entitlement_status:'grace',new_operations_allowed:true,pos_bills_used:100,pos_bill_limit:300,pos_bills_remaining:200,active_rooms:7,room_limit:15};
+ assert.equal(subscription.graceActive(subscription.normalize(usage),now),true);
+ assert.equal(subscription.graceActive(usage,Date.parse(grace)),false);
+ assert.match(subscription.trialNotices(usage,{name:'Synthetic',business_type:'hybrid'},now)[0].title,/Grace period: 6 days left/);
+ assert.throws(()=>subscription.normalize({...usage,grace_ends_at:end}),/entitlement/);
+ assert.equal(subscription.graceActive({status:'expired',ends_at:end},now),false);
+ const x=setup({trialUsage:usage});await x.resource.load(x.scope);
+ const html=x.A.routes.subscription.render();assert.match(html,/Grace period/);assert.match(html,/checkout/);assert.match(html,/reports/);
+ assert.equal(x.calls.invoke.length,1);assert.equal(x.calls.invoke[0].body.action,'status');
+ const closed=setup({trialUsage:{...usage,grace_active:false,entitlement_status:'locked',new_operations_allowed:false}});await closed.resource.load(closed.scope);
+ assert.match(closed.A.routes.subscription.render(),/active plan चाहिए/);
+ const paid={...usage,grace_active:false,entitlement_status:'paid',new_operations_allowed:true};
+ assert.deepEqual(subscription.trialNotices(paid,{name:'Synthetic',business_type:'hybrid'},now),[]);
 });
