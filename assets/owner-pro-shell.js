@@ -65,36 +65,57 @@ function homeReads(){
  if(A.s.mode!=='hotel'&&A.can('orders'))need.push('orders');
  return need.filter(id=>dashboardLink(id)&&!A.reviewReady?.(id));
 }
-async function loadOverview(explicit=false){
- if(pendingOverview||A.view!=='home'||!A.current(A.scope())||!A.preloadRoute||!A.ready('shell'))return;
- const scope=A.scope(), seq=A._navigationSequence, stillHere=()=>A.view==='home'&&A.current(scope)&&seq===A._navigationSequence&&!A.modalOptions&&!A.busy;
+let queued=-1;
+const onHome=()=>!A._destroyed&&A.view==='home'&&!A.busy&&!A.modalOptions&&A.preloadRoute&&A.ready('shell');
+async function loadOverview(explicit=false,automatic=false){
+ if(!onHome()||!A.current(A.scope())||window.navigator?.onLine===false)return;
+ const scope=A.scope(),seq=A._navigationSequence;
+ if(pendingOverview&&pendingOverview.seq===seq)return;
  const pending=homeReads();
- // The full POS dataset is intentionally only requested from the explicit refresh.
+ // Keep the full POS read manual, and defer optional orders on metered connections.
  if(explicit&&A.s.mode!=='hotel'&&A.can('pos')&&dashboardLink('held-bills')&&!A.reviewReady('held-bills'))pending.push('held-bills');
- if(!pending.length)return;
- const marker={};pendingOverview=marker;
+ const reads=pending.filter(id=>explicit||id!=='orders'||!window.navigator?.connection?.saveData||A.s.mode==='restaurant');
+ if(!reads.length)return;
+ const marker={seq};pendingOverview=marker;
+ if(!automatic)A.refresh();
+ const current=()=>A.current(scope)&&seq===A._navigationSequence&&onHome();
  try{
-  const small=pending.filter(id=>!['orders','held-bills'].includes(id));
-  if(stillHere())await Promise.all(small.map(id=>A.preloadRoute(id)));
-  // Paint independent results early only if another read is still required.
-  if(stillHere()&&small.length&&pending.length>small.length)A.refresh();
-  for(const id of pending.filter(id=>['orders','held-bills'].includes(id))){
-   if(!stillHere())break;
+  const primary=reads.filter(id=>id==='hotel'||id==='daily-book');
+  await Promise.all(primary.map(async id=>{
+   await A.preloadRoute(id);
+   if(current()&&reads.length>1)A.refresh();
+  }));
+  for(const id of reads.filter(id=>!primary.includes(id))){
+   if(!current())break;
    if(!A.reviewReady(id))await A.preloadRoute(id);
   }
  }finally{
   if(pendingOverview===marker)pendingOverview=null;
-  if(stillHere())A.refresh();
+  if(current())A.refresh();
  }
 }
 A.on('priority-read',()=>loadOverview(true));
-let queued=-1;
-A.afterOverview=()=>{
- if(A.view!=='home'||!A.ready('shell')||queued===A._navigationSequence||!A.preloadRoute||typeof window.setTimeout!=='function')return;
- const scope=A.scope(),seq=queued=A._navigationSequence;
- if(window.navigator?.connection?.saveData||window.navigator?.onLine===false)return;
- window.setTimeout(()=>{if(A.current(scope)&&A.view==='home'&&seq===A._navigationSequence&&!A.modalOptions&&!A.busy)void loadOverview().catch(()=>{});},180);
+A.on('overview-retry',()=>loadOverview());
+A.resumeOverview=()=>{
+ if(!onHome())return;
+ queued=-1;
+ A.refresh();
 };
+A.afterOverview=()=>{
+ if(!onHome()||queued===A._navigationSequence||typeof window.setTimeout!=='function')return;
+ const scope=A.scope(),seq=queued=A._navigationSequence;
+ if(window.navigator?.onLine===false)return;
+ window.setTimeout(()=>{if(A.current(scope)&&seq===A._navigationSequence&&onHome())void loadOverview(false,true).catch(()=>{});},0);
+};
+function overviewStatus(){
+ if(!A.preloadRoute||!homeReads().some(id=>id!=='orders'||A.s.mode==='restaurant'))return '';
+ const offline=window.navigator?.onLine===false;
+ const loading=!offline&&(queued!==A._navigationSequence||pendingOverview?.seq===A._navigationSequence);
+ const message=offline?T('इंटरनेट जुड़ने पर आँकड़े दिखेंगे।','Waiting for connection'):
+  loading?T('आज के आँकड़े लोड हो रहे हैं…','Loading today’s figures…'):T('कुछ आँकड़े नहीं मिले।','Some figures are unavailable.');
+ return '<div class="desk-work" role="status"><span>'+message+'</span>'+
+  (offline||loading?'':A.btn(T('फिर कोशिश करें','Retry'),'overview-retry',{},'ghost','refresh'))+'</div>';
+}
 function priorityHome(hotel,restaurant){
  const items=[...(hotel&&A.hotelPriorities?A.hotelPriorities():[]),...(restaurant&&A.diningPriorities?A.diningPriorities():[])].filter(x=>dashboardLink(x.route));
  const icons={hotel:'calendar','room-service':'bell',orders:'food','held-bills':'receipt'};
@@ -166,7 +187,7 @@ function operationsHome(beds,finance){
  const jobs=priorityHome(hotel,food);
  const desk=jobs||orders?'<section class="ops-panel"><div class="ops-panel-heading"><h2>'+T('आज के काम','Today’s activity')+'</h2></div>'+
   (orders&&hotel?stat('orders','orders','blue',T('चालू ऑर्डर','Active orders'),queue?.total,T('ऑर्डर देखें','View orders')):'')+jobs+'</section>':'';
- return '<div class="ops-overview'+(animate?' welcome-motion':'')+'">'+hero+(quick?'<div class="ops-head-actions">'+quick+'</div>':'')+'</div>'+
+ return '<div class="ops-overview'+(animate?' welcome-motion':'')+'">'+hero+overviewStatus()+(quick?'<div class="ops-head-actions">'+quick+'</div>':'')+'</div>'+
   (cards?'<div class="ops-stat-grid">'+cards+'</div>':'')+(strip?'<div class="ops-money-strip">'+strip+'</div>':'')+
   '<div class="ops-main-grid">'+boardPanel(beds,pct)+desk+'</div></div>';
 }
