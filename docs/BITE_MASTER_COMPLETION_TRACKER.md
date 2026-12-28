@@ -1,5 +1,10 @@
 # Bite master completion tracker
 
+## Owner Professional release asset guard
+
+- Before uploading **any** assembled Pages ZIP, run `python scripts/check_owner_release_assets.py /path/to/final.zip`. The same validator runs inside static-site and maintained Owner-release builders. Read the actual index core URL, require all four script-relative styles alongside every retained core module, reject malformed or missing CSS, and require the active styles to match canonical packaged bytes. This is an additional artifact gate, not a substitute for SRI, protected CI or authenticated post-release visual verification.
+- `python -m unittest scripts.check_owner_release_assets_test` covers unversioned and versioned layouts, missing current/historical CSS, stale styles, bad/empty HTML responses, missing/ambiguous core, changed dynamic loader contract and duplicate ZIP entries. No application or backend runtime change. Do not publish any artifact until the validator and existing approved release gates pass. After deployment verify a visually styled authenticated Home screen on mobile and desktop; real device acceptance remains separate from source tests.
+
 ## 28 December 2026 — P138 pilot continuity and checkout review
 
 - Founder authorized a one-property, no-cost trial extension before the existing pilot ended. An atomic, expected-value-guarded maintenance transaction moved only the existing expiry from 28 December 2026 20:59:52 IST to 27 January 2027 20:59:52 IST. Start date, 15-room and 300-bill caps, historical usage (10 bills), and paid subscription state remained unchanged. Audit event and read-back verified; signed-in Owner Plans & usage independently displayed 27 January and 10/300. No paid term, payment, refund, new listing, or new trial. Review continuity before that new expiry; this is not a universal free-plan change.

@@ -3,6 +3,7 @@ from pathlib import Path
 import shutil
 import os
 import json
+from check_owner_release_assets import verify_package
 root=Path(__file__).resolve().parents[1];out=root/'dist/site'
 if out.exists():shutil.rmtree(out)
 out.mkdir(parents=True)
@@ -23,4 +24,5 @@ assert (out/'room-qr-card.html').is_file() and (out/'room-guest.html').is_file()
 assert (out/'assets/room-qr-entry.js').is_file() and (out/'assets/customer-smart-room.js').is_file()
 assert (out/'assets/vendor/qrcode.min.js').is_file()
 assert not (out/'supabase').exists() and not (out/'scripts').exists() and not (out/'qa').exists()
+verify_package(out)
 print('Packaged public runtime files in dist/site; test fixtures and source records excluded.')

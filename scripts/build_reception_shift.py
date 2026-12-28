@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from build_owner_professional import integrity, substitute, DESK, CSS
+from check_owner_release_assets import verify_mapping
 
 BASE = '4279b17b81dcaae3a98c9034db317fa1144bc92ec447a189b4a48b50ddb01171'
 ROOT = Path(__file__).resolve().parents[1]
@@ -63,6 +64,7 @@ def build(base, revision, output):
             key = url[1:] if url.startswith('/') else str(Path(name).parent/url)
             if key not in files or ('integrity="'+integrity(files[key])+'"') not in tag:
                 raise ValueError('SRI mismatch '+key)
+    verify_mapping(files)
     with ZipFile(output,'x') as out:
         for name,body in sorted(files.items()):
             out.writestr(ZipInfo(name,(2026,12,26,0,0,0)),body,compress_type=ZIP_DEFLATED)
