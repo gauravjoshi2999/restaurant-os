@@ -4,7 +4,7 @@ from pathlib import Path
 import hashlib, base64, sys, xml.etree.ElementTree as ET
 from urllib.parse import urlsplit
 root=Path(sys.argv[1])
-pages=['','hotel-management','restaurant-pos','hotel-restaurant','smart-room','pricing','demo','about','help','contact','apps','features']
+pages=['','hotel-management','restaurant-pos','hotel-restaurant','smart-room','pricing','demo','about','help','contact','apps','features','terms','refunds','subscription','support']
 routes={'/'+p+'/' if p else '/' for p in pages}
 protected={'/start','/restaurant-os/','/restaurant-os/contact','/privacy'}
 class Page(HTMLParser):
@@ -31,6 +31,11 @@ for slug in pages:
   assert integrity=='sha384-'+base64.b64encode(hashlib.sha384(data).digest()).decode(),path
  assert "form-action 'none'" in src and "connect-src 'none'" in src
  assert '/restaurant-os/' in p.links and '/start' in p.links
+ for policy in ('terms','refunds','subscription','support'):assert '/'+policy+'/' in p.links,(slug,policy)
+ if slug in ('terms','refunds','subscription','support'):
+  assert '<script' not in src.lower() and '<form' not in src.lower(),slug
+  assert 'href="/"' in src
+  if slug in ('refunds','support'):assert 'mailto:' in src
 pricing=(root/'pricing/index.html').read_text()
 for value in ['1,499','3,999','6,999','₹399/month','₹699/month','₹199 for 500 bills','public sales on hold','Sales disabled','plan-finder']:
  assert value in pricing,value
@@ -39,7 +44,7 @@ assert 'id="practice-body"' in (root/'demo/index.html').read_text()
 assert '\u20b91,499' in (root/'index.html').read_text()
 urls={x.text for x in ET.parse(root/'sitemap.xml').getroot().iter('{http://www.sitemaps.org/schemas/sitemap/0.9}loc')}
 assert {'https://biteos.pages.dev'+p for p in routes}<=urls
-print('PASS: 12 independent pages, canonical URLs, navigation, duplicate IDs, asset integrity, preserved CSP, pricing, demo and contact, sitemap.')
+print('PASS: 16 independent pages, canonical URLs, navigation, duplicate IDs, asset integrity, preserved CSP, pricing, demo and contact, sitemap.')
 
 # Test Cloudflare-hosted routes, not merely file existence under Python HTTPServer.
 redirects=[line.split() for line in (root/'_redirects').read_text().splitlines() if line.strip() and not line.lstrip().startswith('#')]
@@ -56,3 +61,8 @@ for line in headers.splitlines():
  if line and not line[0].isspace():header_path=line
  if line.strip()=='! X-Robots-Tag':assert header_path and header_path.startswith('https://biteos.pages.dev/'),header_path
 print('PASS: Cloudflare canonical routes and legacy aliases, production-only indexing; preview remains noindex.')
+
+assert 'id="grievance"' in (root/'support/index.html').read_text()
+assert '/support/#grievance' in (root/'terms/index.html').read_text()
+assert 'New paid subscriptions are currently closed' in (root/'subscription/index.html').read_text()
+print('PASS: four linked static policy pages, no scripts or forms, grievance anchor and sales hold.')

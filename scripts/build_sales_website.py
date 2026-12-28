@@ -5,6 +5,7 @@ from pathlib import Path
 import hashlib, base64, json, re, sys
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 from html import escape
+from sales_policy_pages import add_policy_pages, policy_headers
 ROOT=Path(__file__).resolve().parents[1]
 BASE='1917ad19ddd01a725754c79c5c9ff48ffbef0c6de48cf4375d059eca96a50772'
 PREVIOUS='4b40af1d5351b634e3cd078a8c747b51494dd7c4'
@@ -94,7 +95,7 @@ def make(source,original_app,practice,style,image,revision):
  result=pages(source,assets)
  result.update(assets)
  result['sitemap.xml']=('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+ORIGIN+url(k)+'</loc></url>' for k in PAGES)+'</urlset>').encode()
- return result
+ return add_policy_pages(result)
 # Cloudflare follows explicit redirects before matching static page assets.
 # Replace only the nine known legacy marketing rules; retain all app rules.
 LEGACY_MARKETING_REDIRECTS={"about":"about","contact":"enquiry","help":"faq"}
@@ -116,7 +117,7 @@ def sales_headers(raw):
    entry=f'{ORIGIN}/{slug}/\n  ! X-Robots-Tag\n'.encode()
    if entry in raw:raise ValueError('Unexpected existing route rule')
    raw+=entry
- return raw
+ return policy_headers(raw)
 def build(base,revision,dest):
  if not re.fullmatch('[a-f0-9]{40}',revision) or revision==PREVIOUS:raise ValueError('New full revision required')
  if hashlib.sha256(Path(base).read_bytes()).hexdigest()!=BASE:raise ValueError('Expected verified #506 archive')
